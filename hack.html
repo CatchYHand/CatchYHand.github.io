@@ -12370,10 +12370,17 @@ function jqRadioDraw(fresh){ const S=JQ, el=$g('.jq-ref'); if(!el) return; if(!S
   let box=el.querySelector('.jq-radio'); const list=S.radio||[];
   if(!box){ el.innerHTML=`<div class="jq-radio"><div class="jq-rdh"><svg class="ant" viewBox="0 0 24 24"><path d="M12 13v8M8 21h8M12 13l-4-9M12 13l4-9M7 9a7 7 0 0 0 10 0"/></svg><b>${T('Field Radio','前线电台')}</b><span class="ch">CH 07 · 41.25</span><i class="lamp"></i></div><div class="jq-rdg"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="jq-rdl"></div></div>`; box=el.querySelector('.jq-radio'); }
   const L=box.querySelector('.jq-rdl'), last=list[list.length-1];
-  L.innerHTML=list.length?list.map(m=>{ const av=GIMG(m.sp==='hq'?'jq-hdchief':'jq-hd'+m.sp);
-      return `<div class="jq-rm p${m.pri}${m.tag==='warn'?' wn':''}${m.sp==='hq'?' hq':''}${fresh&&m===last?' new':''}" data-r="${m.id}"><span class="av"><img src="${av}" alt=""></span><div class="tx"><div class="who"><b>${jqRName(m.sp)}</b>${m.pri>=3?`<em>${T('Urgent','紧急')}</em>`:m.tag==='warn'?`<em class="w">${T('Warning','警告')}</em>`:''}<small>${T('Move','第')} ${m.ply}${zh()?' 步':''}</small></div><p>${jqRText(m)}</p></div></div>`; }).join('')
-    :`<p class="jq-rdq">${T('Standing by. Your officers will call in when something on the field is worth reporting.','守听中。战场上一有值得报告的情况，各部军官就会来电。')}</p>`;
-  L.scrollTop=L.scrollHeight;
+  // only add the new messages and drop the ones that fell off the list: the existing rows (and their avatars) stay untouched, and the list scrolls only when something new arrives
+  const rowHTML=m=>{ const av=GIMG(m.sp==='hq'?'jq-hdchief':'jq-hd'+m.sp);
+      return `<div class="jq-rm p${m.pri}${m.tag==='warn'?' wn':''}${m.sp==='hq'?' hq':''}${fresh&&m===last?' new':''}" data-r="${m.id}"><span class="av"><img src="${av}" alt=""></span><div class="tx"><div class="who"><b>${jqRName(m.sp)}</b>${m.pri>=3?`<em>${T('Urgent','紧急')}</em>`:m.tag==='warn'?`<em class="w">${T('Warning','警告')}</em>`:''}<small>${T('Move','第')} ${m.ply}${zh()?' 步':''}</small></div><p>${jqRText(m)}</p></div></div>`; };
+  let added=false;
+  if(!list.length){ if(!L.querySelector('.jq-rdq')) L.innerHTML=`<p class="jq-rdq">${T('Standing by. Your officers will call in when something on the field is worth reporting.','守听中。战场上一有值得报告的情况，各部军官就会来电。')}</p>`; }
+  else { const q=L.querySelector('.jq-rdq'); if(q) q.remove();
+    const want=new Set(list.map(m=>String(m.id))); for(const r of [...L.querySelectorAll('.jq-rm')]) if(!want.has(r.dataset.r)) r.remove();
+    const have=new Set([...L.querySelectorAll('.jq-rm')].map(r=>r.dataset.r));
+    for(const r of L.querySelectorAll('.jq-rm.new')) if(!(fresh&&r.dataset.r===String(last.id))) r.classList.remove('new');
+    for(const m of list) if(!have.has(String(m.id))){ L.insertAdjacentHTML('beforeend',rowHTML(m)); added=true; } }
+  if(added) L.scrollTop=L.scrollHeight;
   if(fresh&&last&&!reduce){ box.classList.remove('rx'); void box.offsetWidth; box.classList.add('rx'); const n=L.querySelector('.jq-rm.new p'); if(n){ const full=n.textContent; n.textContent=''; n.classList.add('typing'); let i=0; const step=()=>{ if(!n.isConnected) return; i=Math.min(full.length,i+Math.max(1,Math.round(full.length/40))); n.textContent=full.slice(0,i); if(i<full.length) setTimeout(step,22); else n.classList.remove('typing'); }; setTimeout(step,380); } } }
 
 /* ---------- Vanguard battle score: the even-battle theme (bgm 5), then an advantage track and a disadvantage track, three stages each.
