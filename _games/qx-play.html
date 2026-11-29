@@ -425,6 +425,7 @@
   // 魔将体力降到 4 以下：当前回合立即终止（所有结算都停下），然后魔化
   class FiendShift { constructor(p) { this.qxFiendShift = true; this.player = p; } }
   const ALLIES = ['vanguard', 'mainstay', 'general'];
+  const DYING_OK = new Set(['enterDying', 'leaveDying', 'recovering', 'death', 'afterDeath']);
 
   function rng(seed) { // mulberry32
     let a = (seed >>> 0) || 1;
@@ -794,7 +795,10 @@
           const cands = this.skillList(owner).filter(s => {
             const t = s.def.triggers && s.def.triggers[event]; if (!t || done.has(s.key)) return false;
             if (owner.dead && !t.allowDead) return false;
-            try { return !!t.can(this, owner, data, s); } catch (e) { throw e; }
+            let ok; try { ok = !!t.can(this, owner, data, s); } catch (e) { throw e; }
+            // 濒死时求药优先：除了与濒死本身有关的时机（或技能写明可以），角色自己的技能要等脱离濒死后再检查是否满足条件
+            if (ok && owner.dying && !t.allowDying && !DYING_OK.has(event)) { (owner._dyingQ = owner._dyingQ || []).push({ event, data, key: s.key }); done.add(s.key); return false; }
+            return ok;
           });
           if (!cands.length) break;
           let inst = cands.find(s => s.def.triggers[event].first) || cands[0];   // first：设计上必须先结算的（如粮道不绝先补牌，再问步兵方阵），不询问先后
@@ -919,8 +923,19 @@
       }
       p.dying = false;
       if (p.dead) return;
-      if (p.hp <= 0) { yield* this.die(p, info ? info.source : null, info); return; }
+      if (p.hp <= 0) { p._dyingQ = null; yield* this.die(p, info ? info.source : null, info); return; }
       yield* this.trigger('leaveDying', { player: p });
+      // 脱离濒死后，再依次检查濒死期间被搁置的技能是否仍满足条件
+      const q = p._dyingQ || []; p._dyingQ = null;
+      for (const it of q) {
+        if (p.dead || p.dying) break;
+        const s = this.skillList(p).find(x => x.key === it.key); const t = s && s.def.triggers && s.def.triggers[it.event]; if (!t) continue;
+        if (!t.can(this, p, it.data, s)) continue;
+        const optional = t.optional != null ? t.optional : !(s.def.locked);
+        if (optional && !(yield* this.confirm(p, s.id, { event: it.event, data: this.describe(it.data) }))) continue;
+        if (!t.silent) this.log('skill', { seat: p.seat, skill: s.id, event: it.event });
+        yield* t.on(this, p, it.data, s);
+      }
     }
     *die(p, killer, info) {
       if (p.dead) return;
@@ -1886,9 +1901,9 @@
   CARD_DEFS.trident = weapon(4, {
     mods: { maxTargets: (g, o, v, p, card) => (p === o && isStrike(card)) ? v + 2 : v },
     triggers: {
-      cardUsing: { silent: true, can: (g, o, d) => d.use.from === o && isStrike(d.use.card) && d.use.targets.length > 1, *on(g, o, d) { d.use.data.trident = { done: [], hit: new Set() }; } },
-      damageDone: { silent: true, can: (g, o, d) => !!(d.use && d.use.data && d.use.data.trident && d.use.from === o && d.card === d.use.card), *on(g, o, d) { d.use.data.trident.hit.add(d.to); } },
-      effectBefore: { silent: true, can: (g, o, d) => !!(d.use && d.use.data && d.use.data.trident && d.use.from === o), *on(g, o, d) {
+      cardUsing: { silent: true, optional: false, can: (g, o, d) => d.use.from === o && isStrike(d.use.card) && d.use.targets.length > 1, *on(g, o, d) { d.use.data.trident = { done: [], hit: new Set() }; } },
+      damageDone: { silent: true, optional: false, can: (g, o, d) => !!(d.use && d.use.data && d.use.data.trident && d.use.from === o && d.card === d.use.card), *on(g, o, d) { d.use.data.trident.hit.add(d.to); } },
+      effectBefore: { silent: true, optional: false, can: (g, o, d) => !!(d.use && d.use.data && d.use.data.trident && d.use.from === o), *on(g, o, d) {
         const tr = d.use.data.trident; if (tr.done.some(t => !tr.hit.has(t))) { d.cancel = true; } tr.done.push(d.target); } },
     },
   });
@@ -3757,7 +3772,7 @@
       enterDying: { can: (g, o, d) => d.player === o, *on(g, o) { o.marks.evolveQ = 0; yield* g.draw(o, 2, 'fittest'); } },
       leaveDying: { first: true, can: (g, o, d) => d.player === o && !o.dead, *on(g, o) { yield* g.draw(o, 2, 'fittest'); } },
       // 濒死中回复体力：【物竞天择】的失去体力效果要等脱离濒死后再结算
-      recovered: { silent: true, optional: false, can: (g, o, d) => d.player === o && o.dying && d.amount > 0 && o.skills.includes('evolve'), *on(g, o, d) { o.marks.evolveQ = (o.marks.evolveQ || 0) + d.amount; } },
+      recovered: { silent: true, optional: false, allowDying: true, can: (g, o, d) => d.player === o && o.dying && d.amount > 0 && o.skills.includes('evolve'), *on(g, o, d) { o.marks.evolveQ = (o.marks.evolveQ || 0) + d.amount; } },
     },
   };
 
