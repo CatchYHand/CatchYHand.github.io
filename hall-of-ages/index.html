@@ -805,10 +805,15 @@
             return ok;
           });
           if (!cands.length) break;
-          let inst = cands.find(s => s.def.triggers[event].first) || cands[0];   // first：设计上必须先结算的（如粮道不绝先补牌，再问步兵方阵），不询问先后
-          if (cands.length > 1 && !inst.def.triggers[event].first) {
-            const a = yield* this.ask(owner, { kind: 'chooseSkillOrder', options: cands.map(s => s.key), event });
-            inst = cands.find(s => s.key === a) || cands[0];
+          // 先后顺序：first（必须先结算的）→ 锁定的 → 由玩家决定是否发动的 → last（必须最后结算的，如【涅墨亚狮皮】把伤害降为 1）
+          // 只有两个以上都由玩家决定是否发动时才询问先后；锁定的效果之间不询问
+          const T0 = s => s.def.triggers[event]; const isOpt = s => { const t = T0(s); return t.optional != null ? !!t.optional : !s.def.locked; };
+          const rank = s => T0(s).first ? 0 : T0(s).last ? 3 : isOpt(s) ? 2 : 1;
+          const best = Math.min(...cands.map(rank)); const tier = cands.filter(s => rank(s) === best);
+          let inst = tier[0];
+          if (best === 2 && tier.length > 1) {
+            const a = yield* this.ask(owner, { kind: 'chooseSkillOrder', options: tier.map(s => s.key), event });
+            inst = tier.find(s => s.key === a) || tier[0];
           }
           done.add(inst.key);
           const t = inst.def.triggers[event];
@@ -1394,7 +1399,8 @@
       const picked = new Set();
       if (this.colossus) {   // 3 打 1：魔将固定；盟军按先锋、中坚、大将的顺序各从 3 名里选
         const f = this.players.find(p => p.role === 'fiend');
-        const fiends = Object.keys(HEROES).filter(k => HEROES[k].fiend === 1);
+        let fiends = Object.keys(HEROES).filter(k => HEROES[k].fiend === 1);
+        if (fiends.length > 10) fiends = this.shuffle(fiends.slice()).slice(0, 10);   // 选将框最多展示 10 名魔将
         let fk = this.opts.fiendHero && HEROES[this.opts.fiendHero] ? this.opts.fiendHero : null;
         if (!fk) { const a = yield* this.ask(f, { kind: 'chooseHero', options: fiends.slice(), refreshed: fiends.map(() => true), noRefresh: true, chancellorHero: null }); fk = a && fiends.includes(a.pick) ? a.pick : this.pick(fiends); }
         this.assignHero(f, fk); picked.add(f.hero); this.log('heroChosen', { seat: f.seat, hero: f.hero });
@@ -1469,13 +1475,13 @@
         try {
           if (this.fiendPhase === 1) {
             for (const a of A) {
-              if (a.dead) { if (a.retreat) yield* this.regroupTick(a); continue; }
+              if (a.dead) { if (a.retreat || a.rallyPending) yield* this.regroupTick(a); continue; }
               yield* take(this, a);
               if (!F.dead) yield* take(this, F);
             }
           } else {
             if (!F.dead) yield* take(this, F);
-            for (const a of A) { if (a.dead) { if (a.retreat) yield* this.regroupTick(a); continue; } yield* take(this, a); }
+            for (const a of A) { if (a.dead) { if (a.retreat || a.rallyPending) yield* this.regroupTick(a); continue; } yield* take(this, a); }
           }
         } catch (e) {
           if (!e || !e.qxFiendShift) throw e;
@@ -1486,6 +1492,10 @@
     // 撤退重整：轮到该盟军时结算一轮——回复 1 点体力或摸一张牌（体力已满只能摸牌）；满 6 轮后满体力回场并摸牌，这一轮不行动
     *regroupTick(p) {
       this.log('regroupTurn', { seat: p.seat });
+      if (p.rallyPending) {   // 6 轮修整已满：这一轮回到战场，但这一轮不行动
+        p.rallyPending = false; p.dead = false; p.roleShown = true; p.dying = false; if (p.hp < 1) p.hp = 1;
+        this.log('rally', { seat: p.seat, hp: p.hp }); return;
+      }
       // 修整的第一回合一定回复 1 点体力；之后可以选回复或摸牌。体力不能超过上限（【适者生存】等限制体力的技能也照算）
       const cap = p.skills.includes('fittest') ? Math.min(1, p.maxHp) : p.maxHp;
       const first = p.retreat === 6;
@@ -1495,9 +1505,8 @@
       else { this.log('retreatTick', { seat: p.seat, left: p.retreat - 1, hp: p.hp }); const cs = this.takeTop(1); yield* this.moveCards({ cards: cs, to: 'hand', toPlayer: p, reason: 'retreat' }); this.log('draw', { seat: p.seat, n: 1, reason: 'retreat' }); }   // 修整中的角色也照样摸牌
       p.retreat--;
       if (p.retreat > 0) return;
-      // 修整结束：只是回到战场，不额外回复或摸牌
-      p.dead = false; p.roleShown = true; p.dying = false; if (p.hp < 1) p.hp = 1;
-      this.log('rally', { seat: p.seat, hp: p.hp });
+      // 修整满 6 轮：还不回场，等下一次轮到他时才回到战场（那一轮也不行动）
+      p.rallyPending = true;
     }
     // 横置 / 翻面统一走这里，以便「成为横置 / 翻至背面后」的技能（如【雷霆之怒】）能响应
     *setChained(p, on) { if (p.dead || !!p.chained === !!on) return; p.chained = !!on; this.log('chain', { seat: p.seat, on: !!on }); yield* this.trigger('chainChanged', { player: p, on: !!on }); }
@@ -2023,6 +2032,7 @@
   } } });
   CARD_DEFS.nemean = eq('armor', {
     skill: { locked: true, triggers: { damageTaking: {
+      last: true,   // 其他加伤（如【夺魂追命】）都算完后再降为 1，一定生效
       can: (g, o, d) => d.to === o && d.amount > 1 && armorOn(g, o, d.use),
       *on(g, o, d) { d.amount = 1; },
     } } },
@@ -4492,7 +4502,7 @@
     goal_chancellor: ['消灭所有焚卷人和伏笔者', 'Eliminate every Insurgent and the Schemer'],
     goal_fiend: ['击溃全部三名盟军', 'Rout all three allies at once'], goal_vanguard: ['与盟军一起击败魔将', 'Defeat the Fiend with your allies'], goal_mainstay: ['与盟军一起击败魔将', 'Defeat the Fiend with your allies'], goal_general: ['与盟军一起击败魔将', 'Defeat the Fiend with your allies'],
     winc_fiend: ['三名盟军同时处于撤退重整时你获胜；你在魔化后倒下则失败。', 'You win when all three allies are retreating at the same time; you lose if you fall after transforming.'], winc_vanguard: ['魔将魔化后倒下时盟军获胜；三名盟军同时撤退则失败。', 'The allies win when the Fiend falls after transforming, and lose if all three are retreating at once.'], winc_mainstay: ['魔将魔化后倒下时盟军获胜；三名盟军同时撤退则失败。', 'The allies win when the Fiend falls after transforming, and lose if all three are retreating at once.'], winc_general: ['魔将魔化后倒下时盟军获胜；三名盟军同时撤退则失败。', 'The allies win when the Fiend falls after transforming, and lose if all three are retreating at once.'],
-    fiendTag: ['变身技', 'Transform skill'], fiendlockedTag: ['变身技', 'Transform skill'], fiendactiveTag: ['变身技', 'Transform skill'], retreatA: ['修整中', 'Regrouping'], retreatB: ['剩余 {n} 回合', '{n} Rounds Left'], retreatB1: ['剩余 1 回合', '1 Round Left'],
+    fiendTag: ['变身技', 'Transform skill'], fiendlockedTag: ['变身技', 'Transform skill'], fiendactiveTag: ['变身技', 'Transform skill'], retreatA: ['修整中', 'Regrouping'], retreatB: ['剩余 {n} 回合', '{n} Rounds Left'], retreatB1: ['剩余 1 回合', '1 Round Left'], retreatB0: ['下回合回到战场', 'Returns next round'],
     goal_keeper: ['保护执笔者，消灭所有焚卷人和伏笔者', 'Protect the Chancellor; eliminate every Insurgent and the Schemer'],
     goal_insurgent: ['击败执笔者', 'Bring down the Chancellor'],
     goal_schemer: ['先除掉其他所有人，最后击败执笔者', 'Outlast everyone else, then defeat the Chancellor'],
@@ -4642,7 +4652,7 @@
         case 'loseHp': return ['dmg', zh ? `${S(e.seat)}失去 ${e.n} 点体力（体力 ${e.hp}）` : `${S(e.seat)} lost ${e.n} health (health ${e.hp})`];
         case 'dying': return ['dmg', zh ? `${S(e.seat)}进入濒死状态` : `${S(e.seat)} is dying`];
         case 'death': return e.retreat ? ['death', zh ? `${S(e.seat)}撤退修整（${e.retreat} 回合后回场）` : `${S(e.seat)} retreats to regroup (back in ${e.retreat} rounds)`] : ['death', zh ? `${S(e.seat)}阵亡，身份是${role(e.role)}` : `${S(e.seat)} has fallen. Role: ${role(e.role)}`];
-        case 'retreatTick': return ['heal', zh ? `${S(e.seat)}${e.heal ? '回复了 1 点体力' : '摸一张牌'}，还剩 ${e.left} 回合修整（体力 ${e.hp}）` : `${S(e.seat)} ${e.heal ? 'recovered 1 health' : 'draws a card'}; ${e.left} rounds of regrouping left (health ${e.hp})`];
+        case 'retreatTick': return ['heal', zh ? `${S(e.seat)}${e.heal ? '回复了 1 点体力' : '摸一张牌'}，${e.left ? `还剩 ${e.left} 回合修整` : '修整完毕，下回合回到战场'}（体力 ${e.hp}）` : `${S(e.seat)} ${e.heal ? 'recovered 1 health' : 'draws a card'}; ${e.left ? `${e.left} rounds of regrouping left` : 'done regrouping, returns next round'} (health ${e.hp})`];
         case 'regroupTurn': return ['turn', zh ? `—— ${S(e.seat)}修整 ——` : `— ${S(e.seat)} Regroups —`];
         case 'rally': return ['heal', zh ? `${S(e.seat)}修整完毕，回到战场` : `${S(e.seat)} has regrouped and returns to the battle`];
         case 'fiendShift': return ['death', zh ? `${S(e.seat)}魔化了！` : `${S(e.seat)} has transformed!`];
@@ -6183,6 +6193,9 @@ return { RandomAgent, SmartAgent, defaultAnswer, rel, tracker };
 #qx .qx-deq .qx-egv:has(.qx-eqon){clip-path:none}
 @keyframes qxeqglow{from{box-shadow:0 0 0 1px rgba(255,224,138,.55),0 0 8px 2px rgba(255,210,110,.55),inset 0 0 6px rgba(255,220,140,.25)}to{box-shadow:0 0 0 1px rgba(255,236,170,.9),0 0 18px 5px rgba(255,214,120,.9),inset 0 0 12px rgba(255,226,150,.45)}}
 #qx .qx-ebar.qx-eqcan{border-color:#c9a8ff;box-shadow:0 0 8px rgba(185,150,255,.55);cursor:pointer}
+#qx .qx-deq .qx-egv:has(.qx-eqcan){clip-path:none}
+#qx .qx-deq .qx-egv>.qx-ebar.qx-eqcan{transform:translateX(6px);border-color:#9fe0a8;animation:qxeqcan 1.4s ease-in-out infinite alternate;cursor:pointer;transition:transform .2s ease-out}   /* 可以主动发动的装备（如萨里沙长矛两张手牌当【杀】）：轻轻呼吸发光提醒 */
+@keyframes qxeqcan{from{box-shadow:0 0 0 1px rgba(150,230,160,.35),0 0 6px 1px rgba(127,191,143,.35)}to{box-shadow:0 0 0 1px rgba(170,245,180,.8),0 0 14px 4px rgba(127,191,143,.75)}}
 #qx .qx-ebar.qx-eqon{transform:translateX(16px);border-color:transparent;cursor:pointer;box-shadow:0 0 14px rgba(255,214,120,.55)}
 #qx .qx-ebar.qx-eqon::before{content:"";position:absolute;left:50%;top:50%;width:260px;height:260px;margin:-130px 0 0 -130px;background:conic-gradient(from 0deg,transparent 0deg 120deg,rgba(255,236,170,.15) 150deg,#fff6c8 176deg,transparent 180deg 300deg,rgba(255,236,170,.15) 330deg,#fff6c8 356deg,transparent 360deg);animation:qxspin 1.8s linear infinite;z-index:0}
 #qx .qx-ebar.qx-eqon::after{content:"";position:absolute;inset:2px;border-radius:3px;background:linear-gradient(180deg,#4a4438 0%,#2e2a24 45%,#1d1b18 100%);z-index:1}
@@ -6579,6 +6592,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
 #qx .qx-pic.qx-mcard.qx-picked{transform:translateY(-10px);box-shadow:0 0 0 3px #f6d873,0 0 16px #f6d873}
 #qx .qx-pic.qx-mcard.qx-dim{filter:brightness(.4);cursor:default}
 #qx .qx-mcards{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+#qx .qx-modal .qx-mcards{position:relative;z-index:2;padding-top:14px}   /* 悬停 / 选中时牌会上移：留出空间，不被上方的分隔线挡住 */
 #qx .qx-mback{width:100px;height:152px;cursor:pointer;transition:transform .12s,box-shadow .12s;border-radius:6px}
 #qx .qx-mback img{width:100%;height:100%;border-radius:6px;display:block;box-shadow:0 2px 6px rgba(0,0,0,.6)}
 #qx .qx-mback:hover,#qx .qx-modal .qx-pic.qx-mcard:not(.qx-dim):hover{transform:translateY(-6px);box-shadow:0 0 0 2px #7fd08f,0 0 12px #7fd08f}
@@ -8027,6 +8041,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     }
     // 武将牌上的牌（如「冠」）：立绘左上方一个按钮，写着名称和张数，点开看全部
     pileBtnHTML(p) {
+      if (this.pileView && this.pileView.seat === p.seat) { const pv = this.pileView, cs = (p.piles && p.piles[pv.k]) || []; const box = pv.el.querySelector('.qx-mcards'); const html = cs.map(c => this.cardHTML(c, 'qx-mcard')).join(''); if (!cs.length) setTimeout(() => this.closePileView(), 0); else if (box && box.dataset.h !== html) { box.innerHTML = html; box.dataset.h = html; } }   // 窗口开着时牌有变化：跟着更新
       const ks = Object.keys(p.piles || {}).filter(k => p.piles[k].length); if (!ks.length) return '';
       return `<div class="qx-piles">${ks.map(k => `<button class="qx-pilebtn" data-pilev="${p.seat}|${k}">${esc(this.T.t('pile_' + k))}<b>(${p.piles[k].length})</b></button>`).join('')}</div>`;
     }
@@ -8388,14 +8403,16 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       if (l.zone === 'deck') return 'deck';
       if (l.zone === 'discard') return 'pile';
       if (l.zone === 'process') return 'center';
+      if (l.zone === 'pile') return 'p:' + l.seat;   // 武将牌上的牌（如「冠」）：飞向 / 飞出武将立绘
       return 'none';
     }
-    keyVisible(k) { return k === 'h:' + this.me || /^(e|j):/.test(k) || k === 'center' || k === 'pile'; }
+    keyVisible(k) { return k === 'h:' + this.me || /^(e|j|p):/.test(k) || k === 'center' || k === 'pile'; }
     anchorEl(k) {
       const st = this.$('.qx-stage');
       if (k === 'deck' || k === 'pile' || k === 'center') return null;
-      const m = /^(h|e|j):(\d+)$/.exec(k); if (!m) return null;
+      const m = /^(h|e|j|p):(\d+)$/.exec(k); if (!m) return null;
       const s = +m[2];
+      if (m[1] === 'p') return s === this.me ? st.querySelector('.qx-dpor .qx-por') : st.querySelector(`.qx-st[data-seat="${s}"] .qx-por`);
       if (s === this.me) return m[1] === 'h' ? st.querySelector('.qx-dhand') : m[1] === 'e' ? st.querySelector('.qx-deq') : st.querySelector('.qx-dj');
       return st.querySelector(`.qx-st[data-seat="${s}"] .qx-por`);
     }
@@ -8451,7 +8468,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
             if (l.to === 'discard' && m0 && !this.center.some(e => e.id === id && e.kind !== 'equip' && !(e.kind === 'show' && !(e.log && e.log.type === 'omenShow')))) add(id, t('cap_discard', { s: who(+m0[2]) }), null, 'discard');   // 之前留下的装备 / 天兆影子不算：这次是弃置上桌
             // 雕琢等亮牌窗口里没被拿走的牌：从窗口落到桌面上，再变暗、淡出
             if (l.to === 'discard' && this.revealWin && this.revealWin.ids.includes(id) && !this.center.some(e => e.id === id)) add(id, t('cap_discard', { s: who(this.revealWin.seat) }), null, 'discard', true);
-            zrun.set(id, l.to === 'hand' ? 'h:' + l.seat : l.to === 'equip' ? 'e:' + l.seat : l.to === 'judge' ? 'j:' + l.seat : l.to === 'process' ? 'center' : l.to === 'discard' ? 'pile' : 'deck');
+            zrun.set(id, l.to === 'hand' ? 'h:' + l.seat : l.to === 'equip' ? 'e:' + l.seat : l.to === 'judge' ? 'j:' + l.seat : l.to === 'pile' ? 'p:' + l.seat : l.to === 'process' ? 'center' : l.to === 'discard' ? 'pile' : 'deck');
           }
         }
         else if (l.type === 'retouch') add(l.card, t('cap_retouch', { s: who(l.seat) }));
@@ -8469,7 +8486,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     }
     snapLocs() { const m = new Map(); for (const id in this.g.cards) m.set(+id, this.locKey(this.g.cards[id])); return m; }
     hpOf(p) { return this.hpShown && this.hpShown[p.seat] != null ? this.hpShown[p.seat] : p.hp; }
-    regrouping(p) { return !!(this.g && this.g.colossus && p.dead && p.retreat); }   // 3 打 1：修整中的盟军仍显示体力（体力上限的轮廓 + 当前体力）
+    regrouping(p) { return !!(this.g && this.g.colossus && p.dead && (p.retreat || p.rallyPending)); }   // 3 打 1：修整中的盟军仍显示体力（体力上限的轮廓 + 当前体力）
     isDeadShown(p) { return p.dead && !(this.deadHold && this.deadHold.has(p.seat)); }
     // 被指定为目标：武将框红色光效，直到这次结算结束（中央清空）
     setAimed(seats, on) {
@@ -8722,7 +8739,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       const keyOf = (l, id) => {
         const z = l.to;
         if (z === 'hand') return 'h:' + l.seat; if (z === 'equip') return 'e:' + l.seat; if (z === 'judge') return 'j:' + l.seat;
-        if (z === 'process') return 'center';
+        if (z === 'process') return 'center'; if (z === 'pile') return 'p:' + l.seat;
         if (z === 'discard') return (this.centerIds && this.centerIds.has(id)) || (this.center || []).some(e => e.id === id && e.kind === 'show' && e.log && e.log.type === 'omenShow') ? 'center' : 'pile';   // 亮在桌上的天兆牌判定完进弃牌堆：就地变成桌上的牌，再变暗淡出
         return 'deck';
       };
@@ -9674,7 +9691,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       return sleep(Math.max(500, 1300 * mult));
     }
     deadPlaque(p, anim) {
-      if (this.g && this.g.colossus && p.retreat) return `<div class="qx-dead qx-dretreat${anim ? ' qx-dnew' : ''}"><div class="qx-dplq"><b>${esc(this.T.t('retreatA'))}</b></div><div class="qx-dretn">${esc(this.T.t(p.retreat === 1 ? 'retreatB1' : 'retreatB', { n: p.retreat }))}</div></div>`;
+      if (this.g && this.g.colossus && (p.retreat || p.rallyPending)) return `<div class="qx-dead qx-dretreat${anim ? ' qx-dnew' : ''}"><div class="qx-dplq"><b>${esc(this.T.t('retreatA'))}</b></div><div class="qx-dretn">${esc(this.T.t(!p.retreat ? 'retreatB0' : p.retreat === 1 ? 'retreatB1' : 'retreatB', { n: p.retreat }))}</div></div>`;
       return `<div class="qx-dead${anim ? ' qx-dnew' : ''}"><img src="${this.idSrc(p.role, true)}" alt="${esc(this.T.role(p.role))}" data-zoomid="${p.role}"><div class="qx-dplq"><b>${esc(this.T.t('dead'))}</b></div></div>`; }
     // AI 思考时间（毫秒）
     thinkMs(req, ans) {
@@ -9984,7 +10001,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       const fxHTML = (k2, i) => fx && fx.i === i ? `<div class="qx-hpkfx" data-fixstyle style="--hpkd:-${now - fx.t0}ms"><div class="qx-hpkfp${fx.ta ? ' qx-hpkgo' : ''}"${fx.ta ? ' data-fixstyle' : ''} style="--hpkf:${fx.ta ? Math.max(fx.t0 + HPK_BURN_MS, fx.ta) - now : 0}ms"><img class="qx-hpkbk" src="${this.asset('seatgen/art/ui-heroback.webp')}" alt="" draggable="false">${fx.ta ? `<img class="qx-hpkfnt" src="${this.heroSrc(k2)}" alt="" draggable="false">` : ''}</div><img class="qx-hpkold" src="${this.heroSrc(fx.old)}" alt="" draggable="false"><img class="qx-hpkedge" src="${this.heroSrc(fx.old)}" alt="" draggable="false"><i class="qx-hpkemb"></i>${[12, 27, 41, 55, 68, 83, 34, 61].map((x, j) => { const sd = (j * 211) % 820; return `<b class="qx-hpkspk" style="left:${x}%;bottom:${Math.max(0, Math.round(sd / 950 * 124 - 12))}%;--sd:${sd}ms;--sx:${(j % 2 ? 1 : -1) * (6 + j * 2)}px"></b>`; }).join('')}</div>` : '';
       const card = (k2, i) => `<div class="qx-hpkcell"><div class="qx-hpkc${sel === k2 ? ' qx-on' : ''}${fxHTML(k2, i) ? ' qx-hpkburn' : ''}" data-hpk="${k2}" data-hpkhover="${k2}"><img src="${this.heroSrc(k2)}" alt="${esc(T.heroName(k2))}" draggable="false">${fxHTML(k2, i)}</div>${req.noRefresh ? '' : `<button class="qx-hpkre" data-refresh="${i}"${req.refreshed[i] || (fx && fx.i === i) || (fx && !fx.ta) ? ' disabled' : ''}>${esc(t(req.refreshed[i] || (fx && fx.i === i) ? 'hpkReDone' : 'hpkRe'))}</button>`}</div>`;
       const sovHTML = sov ? `<div class="qx-hpksov${E.HEROES[sov].faction === 'fiend' ? ' qx-hpksovF' : ''}"><div class="qx-hpksovt">${esc(t(g.colossus ? 'hpkFiendPicked' : 'hpkSovPicked'))}</div><div class="qx-hpkc qx-hpkbig"><img src="${this.heroSrc(sov)}" alt="" draggable="false"></div><div class="qx-hpksovn"><b>${esc(T.heroName(sov))}</b><em>${esc(T.heroTitle(sov))}</em><span class="qx-hpksovhp" title="${esc(t('hpN', { n: E.HEROES[sov].hp }))}">${Array.from({ length: E.HEROES[sov].hp }, () => `<img src="${E.HEROES[sov].faction === 'fiend' && window.QX_FIEND_ART ? window.QX_FIEND_ART.yy.gy1 : this.asset('seatgen/star-on.png')}" alt="">`).join('')}</span></div><div class="qx-hpksk" style="font-size:${this._hpkFs && this._hpkFs.k === sov ? this._hpkFs.fs : 13}px">${(E.HEROES[sov].fiendNext ? E.HEROES[E.HEROES[sov].fiendNext].skills : ((g.players.find(p => p.role === 'chancellor') || {}).skills || E.HEROES[sov].skills)).map(id => { const d = E.SKILLS[id] || {}; const tg = this.skTagText(d), tk = this.skTagKey(d); return `<p><b>${esc(T.skillName(id))}</b>${tg ? `<i class="qx-tagi qx-tg qx-tg-${tk}">${esc(tg)}</i>${this.skTag2(tk, 'qx-tagi qx-tg ')}` : ''}${esc(T.skillDesc(id))}</p>`; }).join('')}</div></div><div class="qx-hpkvl"></div>` : '';
-      const cols = sov ? 2 : (req.options.length >= 5 && req.options.length <= 6 && req.noRefresh ? req.options.length : 4);   // 魔将选将：5–6 名候选排成一行
+      const cols = sov ? 2 : (req.noRefresh && req.options.every(k => (E.HEROES[k] || {}).fiend === 1) ? Math.min(5, req.options.length) : 4);   // 魔将选将：一行 5 个，多的换行（最多 10 个）
       return `<div class="qx-box qx-uwin qx-hpk${sov ? ' qx-hpk2' : ''}"><i class="qx-optcn qx-optcn1"></i><i class="qx-optcn qx-optcn2"></i><i class="qx-optcn qx-optcn3"></i><i class="qx-optcn qx-optcn4"></i>
         <div class="qx-opthd"><i></i><span>${esc(t('chooseHero'))}</span><i></i></div>
         <div class="qx-hpkrole">${esc(t('hpkRole'))}<b class="qx-hpkr-${role}">${esc(T.role(role))}</b></div><div class="qx-hpkgoal">${esc(t('hpkGoal'))}<em>${esc(t('goal_' + role))}</em></div>
@@ -10181,7 +10198,8 @@ window.QX_FIEND_ART = {"hero": {"nero-zh": "data:image/webp;base64,UklGRpS5AwBXR
 #qx .qx-sc .qx-pilebtn b{font:900 68px/1 Georgia,serif;color:#ffe49a;margin-left:8px}
 #qx .qx-sc .qx-pilebtn:hover{filter:brightness(1.15)}
 #qx .qx-pilemodal{z-index:125}
-#qx .qx-pilebox{min-height:0;width:auto;max-width:min(92vw,900px)}
+#qx .qx-box.qx-pilebox{min-height:0;width:auto;min-width:300px;max-width:min(92vw,820px);padding:12px 22px 14px}
+#qx .qx-box.qx-pilebox .qx-mfoot{margin-top:10px}
 #qx .qx-hpksovF{gap:5px}
 #qx .qx-hpksovF .qx-hpkc.qx-hpkbig{width:128px;height:171px}
 #qx .qx-hpksovF .qx-hpksk{line-height:1.45;padding:6px 10px}
@@ -10694,7 +10712,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
       + sub(x('行动顺序', 'Turn Order'), p(x('第一阶段：先锋 → 魔将 → 中坚 → 魔将 → 大将 → 魔将，即每名盟军的回合之后魔将都行动一回合。第二阶段：魔将 → 先锋 → 中坚 → 大将，正常轮转。', 'Stage one: Vanguard → Fiend → Mainstay → Fiend → General → Fiend, so the Fiend takes a turn after each Ally. Stage two: Fiend → Vanguard → Mainstay → General, in normal rotation.')))
       + sub(x('魔化', 'Transformation'), p(x('魔将的体力降到 4 或以下时立即魔化：当前的结算全部中止；弃置其天兆区的所有牌，复原横置和翻面，清除其所有标记；体力上限变为 4 并回复至 4；保留手牌、军备和第一阶段的技能，获得魔化后的新技能。然后马上轮到魔将行动。', 'When the Fiend\'s health drops to 4 or less, it transforms at once: everything being resolved stops; it discards every card in its omen area, is unchained and turned face up, and loses all its tokens; its max health becomes 4 and it recovers to 4. It keeps its hand, its arsenal and its stage-one skills, and gains its new skills. Then the Fiend takes a turn right away.')))
       + sub(x('魔威滔天', 'Dread'), p(x('所有魔将魔化后都具有这条规则（不作为技能显示）：摸牌阶段，魔将额外摸 X 张牌（X 为当前存活的角色数）。', 'Every Fiend follows this rule after transforming (it is not shown as a skill): during its Draw phase, the Fiend draws X extra cards (X = the number of characters alive).')))
-      + sub(x('撤退修整', 'Regrouping'), p(x('盟军体力降到 0 且无人救回时不会出局，而是撤退修整 6 轮。修整中的角色每轮选择回复 1 点体力或摸一张牌（第一轮必定回复体力）；满 6 轮后回到战场。体力上限降到 0 的盟军直接阵亡，不再修整。有盟军撤退时，其余盟军可以各从牌堆摸一张牌。', 'An Ally whose health drops to 0 and is not saved does not leave the game but regroups for 6 rounds. Each round a regrouping Ally either recovers 1 health or draws a card (the first round always recovers). After 6 rounds they return to battle. An Ally whose max health drops to 0 falls for good. When an Ally retreats, each other Ally may draw a card from the deck.')))
+      + sub(x('撤退修整', 'Regrouping'), p(x('盟军体力降到 0 且无人救回时不会出局，而是撤退修整 6 轮。修整中的角色每轮选择回复 1 点体力或摸一张牌（第一轮必定回复体力）；满 6 轮后，下一次轮到该盟军时回到战场，但这一轮不行动。体力上限降到 0 的盟军直接阵亡，不再修整。有盟军撤退时，其余盟军可以各从牌堆摸一张牌。', 'An Ally whose health drops to 0 and is not saved does not leave the game but regroups for 6 rounds. Each round a regrouping Ally either recovers 1 health or draws a card (the first round always recovers). After 6 rounds, they return to battle the next time their turn comes around, but do not act that round. An Ally whose max health drops to 0 falls for good. When an Ally retreats, each other Ally may draw a card from the deck.')))
       + sub(x('其他规则', 'Other Rules'), p(x('本模式中，武器牌除了装备，也可以重铸（弃置并摸一张牌）。牌堆中有几张牌换成了更适合本模式的牌。', 'In this mode, weapons can also be recast (discard it and draw a card). A few cards in the deck are replaced with ones that suit this mode better.')))
       + sub(x('胜负', 'Victory'), p(x('三名盟军同时处于撤退修整时，魔将获胜；魔将在第二阶段被击败时，盟军获胜。', 'The Fiend wins when all three Allies are regrouping at the same time; the Allies win when they defeat the Fiend in stage two.'))));
 
