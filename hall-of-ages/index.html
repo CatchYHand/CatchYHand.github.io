@@ -4030,7 +4030,7 @@
   const fiendStrike = function* (g, o, t, via, extra) { const vc = V('strike', [], { viaSkill: via }); if (o.dead || t.dead || !g.canUseCard(o, vc, [t], { ignoreDistance: true })) return; yield* g.useCard(o, vc, [t], Object.assign({ noCount: true, ignoreDistance: true }, extra || {})); };
   S.tyranny = {
     name: ['暴政苛敛', 'TYRANNY'], type: 'locked', locked: true, fiend: true,
-    desc: ['其他角色的摸牌阶段结束时，除非其交给你一张谋略牌，否则你视为对其使用一张【杀】。你于出牌阶段外造成的伤害 +1。', 'At the end of another character\'s Draw phase, unless they give you a Stratagem card, you are treated as using a {Strike} on them. Damage you deal outside your Play phase is increased by 1.'],
+    desc: ['其他角色的摸牌阶段结束时，除非其交给你一张谋略牌，否则你视为对其使用一张【杀】。你于出牌阶段外造成的伤害 +1。', 'At the end of another character\'s Draw phase, unless they give you a Stratagem, you are treated as using a {Strike} on them. Damage you deal outside your Play phase is increased by 1.'],
     triggers: {
       phaseEnd: { optional: false, can: (g, o, d) => d.phase === 'draw' && d.player !== o && !d.player.dead && !o.dead, *on(g, o, d) {
         const t = d.player; const tricks = t.hand.filter(c => (E.CARD_DEFS[c.name] || {}).type === 'stratagem');
@@ -4131,7 +4131,7 @@
   };
   S.indulge = {
     name: ['骄奢淫恣', 'INDULGE'], type: 'locked', locked: true, fiend: true,
-    desc: ['每回合每名角色限一次：1. 当其他角色于其回合外获得牌后，你回复 1 点体力；2. 当其他角色于其回合外回复体力后，你摸两张牌。', 'Once per turn for each character and each effect: 1. After another character gains cards outside their turn, you recover 1 health. 2. After another character recovers health outside their turn, you draw 2 cards.'],
+    desc: ['每回合每名角色限一次：1. 当其他角色于其回合外获得牌后，你回复 1 点体力；2. 当其他角色于其回合外回复体力后，你摸两张牌。', 'Once per turn for each character and each effect: 1. After another character gains cards outside their turn, you recover 1 health. 2. After another character recovers health outside their turn, you draw 2.'],
     triggers: {
       afterMove: {
         can: (g, o, d) => !o.dead && o.hp < o.maxHp && indulgeGainers(g, o, d).length > 0,
@@ -4156,7 +4156,7 @@
   }
   S.veils = {
     name: ['七纱魔舞', 'VEILS'], type: 'normal', fiend: true,
-    desc: ['当其他角色对你或你对其他角色使用基本牌或谋略牌后，你可以令此牌的使用者和目标各摸一张牌，若如此做，此牌额外结算一次。', 'After another character uses a basic card or a Stratagem on you, or you use one on another character, you may have the user and each target draw a card. If you do, the card resolves one more time.'],
+    desc: ['当其他角色对你或你对其他角色使用基本牌或谋略牌后，你可以令此牌的使用者和目标各摸一张牌，若如此做，此牌额外结算一次。', 'After another character uses a basic card or a Stratagem on you, or you use one on another character, you may have the user and each target draw 1. If you do, the card resolves one more time.'],
     triggers: { cardResolved: {   // 这张牌结算完成后才询问
       can: (g, o, d) => { const u = d.use; if (o.dead || !u.from || u.from.dead || u.opts.response || u.data.aborted || u.data.veils || !basicOrStrat(u.card) || (E.CARD_DEFS[u.card.name] || {}).orderedTargets) return false;
         const ok = u.from === o ? u.targets.some(t => t !== o && !t.dead) : u.targets.includes(o); if (ok) o.marks.veilsCtx = { from: u.from.seat, card: u.card.name }; return ok; },
@@ -4175,7 +4175,7 @@
   function* addDao(g, q, n, src) { if (q.dead || n <= 0) return; q.marks.dao = daoOf(q) + n; if (src) q.marks.daoFrom = src.seat; g.log('daoMark', { seat: q.seat, n, total: q.marks.dao }); }
   S.preach = {
     name: ['蛊心布教', 'PREACH'], type: 'normal',
-    desc: ['其他角色的回合开始时，你可以令其摸一张牌并获得 1 枚「道法」标记；其他角色每有 1 枚「道法」标记，其手牌上限便 −1。你的回合开始时，你可以弃置所有角色的「道法」标记并摸等量的牌，然后若你的手牌数大于其他角色的手牌数之和，你可以对其他角色各造成 1 点伤害。', 'At the start of another character\'s turn, you may have them draw a card and gain 1 Doctrine token. Each Doctrine token a character has reduces their hand limit by 1. At the start of your turn, you may remove every Doctrine token from all characters and draw that many cards. Then, if you have more cards in hand than all other characters combined, you may deal 1 damage to each other character.'],
+    desc: ['其他角色的回合开始时，你可以令其摸一张牌并获得 1 枚「道法」标记；其他角色每有 1 枚「道法」标记，其手牌上限便 −1。你的回合开始时，你可以弃置所有角色的「道法」标记并摸等量的牌，然后若你的手牌数大于其他角色的手牌数之和，你可以对其他角色各造成 1 点伤害。', 'At the start of another character\'s turn, you may have them draw 1 and gain 1 Doctrine token. Each Doctrine token a character has reduces their hand limit by 1. At the start of your turn, you may remove every Doctrine token from all characters and draw 1 for each token removed. Then, if you have more cards in hand than all other characters combined, you may deal 1 damage to each other character.'],
     mods: { handLimit: (g, o, v, p) => p !== o && daoOf(p) ? Math.max(0, v - daoOf(p)) : v },
     triggers: { turnStart: {
       optional: false, silent: true,
@@ -4372,7 +4372,7 @@
   const chargeMode = (o) => o.skillState.chargeMode || 1;   // 1：你对别人；2：别人对你（存在 skillState 里，魔化不会清掉）
   S.charge = {
     name: ['铁骑冲锋', 'CHARGE'], type: 'locked', locked: true,
-    desc: ['游戏开始时，你获得效果一；你的回合结束时，你切换为另一项效果。1. 当你使用谋略牌指定其他角色为目标后，除非其打出一张【杀】，否则你对其造成 1 点伤害；2. 当你成为其他角色使用的谋略牌的目标后，除非其打出一张【杀】，否则你对其造成 1 点伤害。', 'At the start of the game, you have Effect I. At the end of your turn, switch to the other effect. I: After you use a Stratagem and choose other characters as targets, each of them takes 1 damage from you unless they play a {Strike}. II: After you become a target of a Stratagem used by another character, they take 1 damage from you unless they play a {Strike}.'],
+    desc: ['游戏开始时，你获得效果一；你的回合结束时，你切换为另一项效果。1. 当你使用谋略牌指定其他角色为目标后，除非其打出一张【杀】，否则你对其造成 1 点伤害；2. 当你成为其他角色使用的谋略牌的目标后，除非其打出一张【杀】，否则你对其造成 1 点伤害。', 'At the start of the game, you have effect 1. At the end of your turn, switch to the other effect. 1. After you use a Stratagem and choose other characters as targets, each of them takes 1 damage from you unless they play a {Strike}. 2. After you become a target of a Stratagem used by another character, they take 1 damage from you unless they play a {Strike}.'],
     triggers: {
       gameStart: { optional: false, silent: true, can: (g, o) => !o.dead, *on(g, o) { o.skillState.chargeMode = 1; g.log('chargeMode', { seat: o.seat, k: 1 }); } },
       turnEnd: { optional: false, silent: true, can: (g, o, d) => d.player === o && !o.dead, *on(g, o) { const k = chargeMode(o) === 1 ? 2 : 1; o.skillState.chargeMode = k; g.log('chargeMode', { seat: o.seat, k }); } },
@@ -4392,7 +4392,7 @@
   const FATES = ['fate1', 'fate2', 'fate3'];
   S.inevitable = {
     name: ['难逃一死', 'INEVITABLE'], type: 'locked', locked: true, fiend: true,
-    desc: ['回合开始时，你随机获得一项未拥有的效果并移除其余效果，然后摸 X 张牌（X 为你获得当前效果的次数）：1. 当你对其他角色造成伤害后，你令其随机弃置一张牌并翻面；2. 令其他角色的所有非锁定技和装备技能于其下个回合结束前无效；3. 你防止其他角色施加给你的除属性伤害以外的所有负面效果。', 'At the start of your turn, gain a random effect you do not have and remove the other, then draw X cards (X = the number of times you have gained this effect): 1. After you deal damage to another character, they discard a random card and flip over. 2. Every non-compulsory skill and equipment skill of the other characters is nullified until the end of their next turn. 3. Prevent every negative effect other characters inflict on you, except elemental damage.'],
+    desc: ['回合开始时，你随机获得一项未拥有的效果并移除其余效果，然后摸 X 张牌（X 为你获得当前效果的次数）：1. 当你对其他角色造成伤害后，你令其随机弃置一张牌并翻面；2. 令其他角色的所有非锁定技和装备技能于其下个回合结束前无效；3. 你防止其他角色施加给你的除属性伤害以外的所有负面效果。', 'At the start of your turn, gain a random effect you do not have and remove the other, then draw X (X = the number of times you have gained this effect): 1. After you deal damage to another character, they discard a random card and flip over. 2. Every non-compulsory skill and equipment skill of the other characters is nullified until the end of their next turn. 3. Prevent every negative effect other characters inflict on you, except elemental damage.'],
     mods: { blockNeg: (g, o, v, p, kind, by) => v || (p === o && o.marks.fate === 3 && by && by !== o) },
     triggers: {
       turnStart: {
@@ -4768,7 +4768,7 @@
         case 'negBlocked': return ['', zh ? `${S(e.seat)}防止了${S(e.by)}施加的负面效果` : `${S(e.seat)} prevents a negative effect from ${S(e.by)}`];
         case 'equipNull': return ['', zh ? `${S(e.seat)}的装备技能无效（直到其下个回合结束）` : `${S(e.seat)}'s equipment skills are nullified until the end of their next turn`];
         case 'equipBack': return ['', zh ? `${S(e.seat)}的装备技能恢复了` : `${S(e.seat)}'s equipment skills work again`];
-        case 'chargeMode': return ['', zh ? `${S(e.seat)}的【铁骑冲锋】切换为效果${['', '一（对别人用谋略牌时）', '二（别人对其用谋略牌时）'][e.k]}` : `${S(e.seat)}'s Charge switches to Effect ${['', 'I (when they use Stratagems on others)', 'II (when others use Stratagems on them)'][e.k]}`];
+        case 'chargeMode': return ['', zh ? `${S(e.seat)}的【铁骑冲锋】切换为效果${['', '一（对别人用谋略牌时）', '二（别人对其用谋略牌时）'][e.k]}` : `${S(e.seat)}'s Charge switches to effect ${['', '1 (when they use Stratagems on others)', '2 (when others use Stratagems on them)'][e.k]}`];
         case 'resolveAgain': return ['', zh ? `【${N(e.card)}】额外结算一次` : `${N(e.card)} resolves again`];
         case 'aborted': return ['', zh ? `【${N(e.card)}】的结算被中止` : `${N(e.card)} stops resolving`];
         case 'recast': return ['', zh ? `${S(e.seat)}重铸【${N(e.card)}】` : `${S(e.seat)} recast ${N(e.card)}`];
@@ -6997,12 +6997,12 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
   const QX_TOKENS = {
     // 【铁骑冲锋】当前的效果（攻 / 守），所有人都能看到
     charge: { name: ['铁骑冲锋', 'Charge'], noNum: true, count: p => (p.skills && p.skills.includes('charge') && p.skillState && p.skillState.chargeMode) ? 1 : 0, from: () => null,
-      title: p => [['', '效果一', '效果二'][p.skillState.chargeMode], ['', 'Effect I', 'Effect II'][p.skillState.chargeMode]],
-      desc: p => [['', '当你使用谋略牌指定其他角色为目标后，除非其打出一张【杀】，否则你对其造成 1 点伤害。你的回合结束时切换为效果二。', '当你成为其他角色使用的谋略牌的目标后，除非其打出一张【杀】，否则你对其造成 1 点伤害。你的回合结束时切换为效果一。'][p.skillState.chargeMode], ['', 'After you use a Stratagem on other characters, each takes 1 damage from you unless they play a Strike. Switches to Effect II at the end of your turn.', 'After you become a target of another character\'s Stratagem, they take 1 damage from you unless they play a Strike. Switches to Effect I at the end of your turn.'][p.skillState.chargeMode]],
+      title: p => [['', '效果一', '效果二'][p.skillState.chargeMode], ['', 'Effect 1', 'Effect 2'][p.skillState.chargeMode]],
+      desc: p => [['', '当你使用谋略牌指定其他角色为目标后，除非其打出一张【杀】，否则你对其造成 1 点伤害。你的回合结束时切换为效果二。', '当你成为其他角色使用的谋略牌的目标后，除非其打出一张【杀】，否则你对其造成 1 点伤害。你的回合结束时切换为效果一。'][p.skillState.chargeMode], ['', 'After you use a Stratagem on other characters, each takes 1 damage from you unless they play a Strike. Switches to effect 2 at the end of your turn.', 'After you become a target of another character\'s Stratagem, they take 1 damage from you unless they play a Strike. Switches to effect 1 at the end of your turn.'][p.skillState.chargeMode]],
       icon: p => { const k = p.skillState.chargeMode; const art = window.QX_FIEND_ART && window.QX_FIEND_ART.tok && window.QX_FIEND_ART.tok['charge' + k]; return art || ['', 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text x="50" y="74" text-anchor="middle" font-family="Noto Serif SC,serif" font-weight="900" font-size="72" fill="#f3d58a" stroke="#2a1505" stroke-width="5" paint-order="stroke">攻</text></svg>'), 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text x="50" y="74" text-anchor="middle" font-family="Noto Serif SC,serif" font-weight="900" font-size="72" fill="#f3d58a" stroke="#2a1505" stroke-width="5" paint-order="stroke">守</text></svg>')][k]; } },
     // 【难逃一死】当前的效果：所有人都能看到；右键 / 悬停看效果说明（正式图标到之前先用数字）
     fate: { name: ['难逃一死', 'Inevitable'], noNum: true, count: p => (p.marks && p.skills && p.skills.includes('inevitable') && p.marks.fate) ? 1 : 0, from: () => null,
-      title: p => [['', '效果一', '效果二', '效果三'][p.marks.fate], ['', 'Effect I', 'Effect II', 'Effect III'][p.marks.fate]],
+      title: p => [['', '效果一', '效果二', '效果三'][p.marks.fate], ['', 'Effect 1', 'Effect 2', 'Effect 3'][p.marks.fate]],
       desc: p => [['', '当你对其他角色造成伤害后，你令其随机弃置一张牌并翻面。', '其他角色的所有非锁定技和装备技能于其下个回合结束前无效。', '防止其他角色施加给你的除属性伤害以外的所有负面效果。'][p.marks.fate], ['', 'After you deal damage to another character, they discard a random card and flip over.', 'Other characters\' non-compulsory and equipment skills are nullified until the end of their next turn.', 'Prevent every negative effect other characters inflict on you, except elemental damage.'][p.marks.fate]],
       icon: p => { const k = p.marks.fate; const art = window.QX_FIEND_ART && window.QX_FIEND_ART.tok && window.QX_FIEND_ART.tok['fate' + k]; return art || ['', 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text x="50" y="74" text-anchor="middle" font-family="Noto Serif SC,serif" font-weight="900" font-size="72" fill="#f3d58a" stroke="#2a1505" stroke-width="5" paint-order="stroke">一</text></svg>'), 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text x="50" y="74" text-anchor="middle" font-family="Noto Serif SC,serif" font-weight="900" font-size="72" fill="#f3d58a" stroke="#2a1505" stroke-width="5" paint-order="stroke">二</text></svg>'), 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text x="50" y="74" text-anchor="middle" font-family="Noto Serif SC,serif" font-weight="900" font-size="72" fill="#f3d58a" stroke="#2a1505" stroke-width="5" paint-order="stroke">三</text></svg>')][k]; } },
     dao: { name: ['道法标记', 'Doctrine Token'], count: p => (p.marks && p.marks.dao) || 0, from: p => p.marks && p.marks.daoFrom, icon: () => (window.QX_FIEND_ART && window.QX_FIEND_ART.tok && window.QX_FIEND_ART.tok.dao) || '' },
