@@ -1166,6 +1166,7 @@
     canUseCard(p, card, targets, opts) {
       opts = opts || {};
       const d = CARD_DEFS[card.name]; if (!d) return false;
+      if (!this.q('useAllowed', true, p, card, opts)) return false;   // 例如【鸩毒扰梦】：本阶段已用过一张牌
       if (d.canUse && !d.canUse(this, p, card, opts)) return false;
       const auto = this.autoTargets(p, card);
       if (auto) {
@@ -1231,6 +1232,7 @@
         from.turnState.lastUsed = card.name;
         if ((CARD_DEFS[card.name] || {}).type !== 'equip') from.turnState.lastUsedNE = card.name;   // 本回合上一张使用的非装备牌
         if (family(card) === 'strike' && this.phase === 'play') from.turnState.usedStrikeInPlay = true;
+        if (this.phase === 'play') from.turnState.usedInPlay = (from.turnState.usedInPlay || 0) + 1;   // 本回合出牌阶段已使用的牌数（【鸩毒扰梦】用）
       }
       if (d.prepare) d.prepare(this, use);
 
@@ -3390,6 +3392,7 @@
           const u = yield* g.useCard(p, vc, [t], {});
           // 没有造成伤害：流程结束，本阶段不能再发动
           if (!u.data.dealt || p.dead || t.dead || !p.hand.length) break;
+          if (!g.q('useAllowed', true, p, vc, {})) break;   // 本阶段不能再使用牌（如【鸩毒扰梦】）
           if (!(yield* g.confirm(p, 'fireship', { repeat: true, target: t.seat }))) break;
         }
       },
@@ -4116,16 +4119,16 @@
   const fiendStrike = function* (g, o, t, via, extra) { const vc = V('strike', [], { viaSkill: via }); if (o.dead || t.dead || !g.canUseCard(o, vc, [t], { ignoreDistance: true })) return; yield* g.useCard(o, vc, [t], Object.assign({ noCount: true, ignoreDistance: true }, extra || {})); };
   S.tyranny = {
     name: ['暴政苛敛', 'TYRANNY'], type: 'locked', locked: true, fiend: true,
-    desc: ['其他角色的摸牌阶段结束时，除非其交给你一张谋略牌，否则你视为对其使用一张【杀】。你于出牌阶段外造成的伤害 +1。', 'At the end of another character\'s Draw phase, unless they give you a Stratagem, you are treated as using a {Strike} on them. Damage you deal outside your Play phase is increased by 1.'],
+    desc: ['其他角色的摸牌阶段结束时，除非其交给你一张谋略牌，否则你对其造成 1 点伤害。你于出牌阶段外造成的伤害 +1。', 'At the end of another character\'s Draw phase, unless they give you a Stratagem, you deal 1 damage to them. Damage you deal outside your Play phase is increased by 1.'],
     triggers: {
       phaseEnd: { optional: false, can: (g, o, d) => d.phase === 'draw' && d.player !== o && !d.player.dead && !o.dead, *on(g, o, d) {
         const t = d.player; const tricks = t.hand.filter(c => (E.CARD_DEFS[c.name] || {}).type === 'stratagem');
         if (tricks.length) { const [c] = yield* g.chooseOwnCards(t, 0, 1, 'h', 'tyrannyGive', c => (E.CARD_DEFS[c.name] || {}).type === 'stratagem', { skill: 'tyranny', to: o.seat, optional: true }); if (c) { yield* g.gainCards(o, [c], 'tyranny', t); return; } }
-        yield* fiendStrike(g, o, t, 'tyranny');
+        if (!t.dead && !o.dead) { g.log('aim', { seat: o.seat, targets: [t.seat] }); yield* g.damage({ from: o, to: t, amount: 1 }); }
       } },
       damageCausing: { silent: true, optional: false, can: (g, o, d) => d.from === o && !(g.current === o && g.phase === 'play'), *on(g, o, d) { d.amount += 1; } },
     },
-    ai: { cards: (g, me, req, A) => { const ok = req.options.map(id => g.card(id)); const parries = me.hand.filter(c => c.name === 'parry').length; if (parries && me.hp > 2) return []; ok.sort((a, b) => A.keep(g, me, a) - A.keep(g, me, b)); return [ok[0].id]; } },
+    ai: { cards: (g, me, req, A) => { const ok = req.options.map(id => g.card(id)); ok.sort((a, b) => A.keep(g, me, a) - A.keep(g, me, b)); return [ok[0].id]; } },
   };
   S.ravage = {
     name: ['扫荡千里', 'RAVAGE'], type: 'locked', locked: true, fiend: true,
@@ -4395,7 +4398,7 @@
   const DMG_STRAT = ['duel', 'invasion', 'arrowstorm', 'greekfire'];
   S.pursuit = {
     name: ['夺魂追命', 'PURSUIT'], type: 'normal', fiend: true,
-    desc: ['当你使用【杀】或可以造成伤害的谋略牌指定目标后，你可以令此牌不能被响应，若如此做，你下次受到的伤害 +1（可以累加，受到伤害后清零）。', 'After you use a {Strike} or a Stratagem that can deal damage and choose its targets, you may make it impossible to respond to. If you do, the next damage you take is increased by 1 (this stacks and is cleared after you take damage).'],
+    desc: ['当你使用【杀】或可以造成伤害的谋略牌指定目标后，你可以令此牌不能被响应且造成的伤害 +1，若如此做，你下次受到的伤害 +1（可以累加，受到伤害后清零）。', 'After you use a {Strike} or a Stratagem that can deal damage and choose its targets, you may make it impossible to respond to and have it deal 1 extra damage. If you do, the next damage you take is increased by 1 (this stacks and is cleared after you take damage).'],
     triggers: {
       targetConfirmed: {
         optional: false, silent: true,
@@ -4408,6 +4411,7 @@
           o.marks.pursuitDebt = (o.marks.pursuitDebt || 0) + 1;
         },
       },
+      damageCausing: { silent: true, optional: false, can: (g, o, d) => d.from === o && d.use && d.use.data && d.use.data.pursuit && d.to !== o, *on(g, o, d) { d.amount += 1; } },   // 此牌造成的伤害 +1
       damageTaking: { silent: true, optional: false, can: (g, o, d) => d.to === o && (o.marks.pursuitDebt || 0) > 0, *on(g, o, d) { d.amount += o.marks.pursuitDebt; d.pursuitDebt = o.marks.pursuitDebt; } },
       damaged: { silent: true, optional: false, allowDying: true, can: (g, o, d) => d.to === o && d.pursuitDebt, *on(g, o, d) { o.marks.pursuitDebt = Math.max(0, (o.marks.pursuitDebt || 0) - d.pursuitDebt); } },
     },
@@ -4439,7 +4443,7 @@
   };
   PROMPT_TEXT.coronationTake = ['妄尊加冕：选择{t}的一张牌作为「冠」', 'Coronation: choose a card of {t} to become a Crown'];
   PROMPT_TEXT.coronationGain = ['妄尊加冕：选择一张「冠」获得', 'Coronation: choose a Crown to take'];
-  PROMPT_TEXT.pursuitAsk = ['是否发动【夺魂追命】，令此牌不能被响应？你下次受到的伤害将 +{n}。', 'Use Pursuit: this card cannot be responded to? The next damage you take will be +{n}.'];
+  PROMPT_TEXT.pursuitAsk = ['是否发动【夺魂追命】，令此牌不能被响应且造成的伤害 +1？你下次受到的伤害将 +{n}。', 'Use Pursuit: this card cannot be responded to and deals 1 extra damage? The next damage you take will be +{n}.'];
   PROMPT_TEXT.wrath_damage = ['是否发动【雷霆之怒】，对所有其他角色各造成 {n} 点伤害？', 'Use Wrath to deal {n} damage to every other character?'];
   PROMPT_TEXT.wrath_loseHp = ['是否发动【雷霆之怒】，令所有其他角色各失去 {n} 点体力？', 'Use Wrath to make every other character lose {n} health?'];
   PROMPT_TEXT.wrath_maxHp = ['是否发动【雷霆之怒】，令所有其他角色各减 {n} 点体力上限？', 'Use Wrath to reduce every other character\'s max health by {n}?'];
@@ -4647,13 +4651,22 @@
   };
   S.nightshade = {
     name: ['鸩毒扰梦', 'NIGHTSHADE'], type: 'locked', locked: true, fiend: true,
-    desc: ['其他角色的判定阶段开始时，若其天兆区里没有牌，你令其进行一次天意判定：若结果为黑色，其跳过本回合的出牌阶段。', 'At the start of another character\'s Judge phase, if their omen area is empty, they invoke Fate: if it is black, they skip their Play phase this turn.'],
+    desc: ['其他角色的判定阶段开始时，若其天兆区里没有牌，你令其进行一次天意判定：若结果为黑色，其本回合的出牌阶段至多使用一张牌。', 'At the start of another character\'s Judge phase, if their omen area is empty, they invoke Fate: if it is black, they can use at most 1 card in their Play phase this turn.'],
+    mods: {
+      forbid: (g, o, v, p) => (p !== o && p.turnState.nightshade && g.current === p && g.phase === 'play' && (p.turnState.usedInPlay || 0) >= 1) ? true : v,
+      useAllowed: (g, o, v, p) => (p !== o && p.turnState.nightshade && g.current === p && g.phase === 'play' && (p.turnState.usedInPlay || 0) >= 1) ? false : v,
+    },
     triggers: { phaseStart: {
       optional: false,
       can: (g, o, d) => d.phase === 'judge' && d.player !== o && !d.player.dead && !d.player.judgeZone.length && !o.dead,
-      *on(g, o, d) { g.log('aim', { seat: o.seat, targets: [d.player.seat] }); const p = d.player; yield* g.judge(p, 'nightshade', function* (c) { if (c.color === 'black') { g.skipPhase(p, 'play'); g.log('nightshadeHit', { seat: p.seat }); } }); },
+      *on(g, o, d) { g.log('aim', { seat: o.seat, targets: [d.player.seat] }); const p = d.player; yield* g.judge(p, 'nightshade', function* (c) { if (c.color === 'black') { p.turnState.nightshade = true; g.log('nightshadeHit', { seat: p.seat }); } }); },
     } },
   };
+  // 出牌阶段会「使用牌」的主动技能：本阶段不能再使用牌时（如【鸩毒扰梦】），这些技能也不能发动
+  for (const k of ['vici', 'journal', 'invert', 'scheme', 'fireship', 'volley', 'laurel']) {
+    const a = S[k] && S[k].active; if (!a) continue; const oc = a.can;
+    a.can = function (g, p, ...r) { if (!g.q('useAllowed', true, p, null, { phase: true })) return false; return oc ? oc.call(this, g, p, ...r) : true; };
+  }
   S.vendetta = {
     name: ['睚眦必报', 'VENDETTA'], type: 'normal', fiend: true,
     desc: ['结束阶段，你可以选择至少一名对你造成过伤害的其他角色，除非其弃置 X 张牌（X 为其对你造成过伤害的次数，自你魔化后开始计算），否则其减 1 点体力上限。', 'At the start of your Finish phase, you may choose any number of other characters who have dealt damage to you. Each of them loses 1 max health unless they discard X cards (X = the number of times they have dealt damage to you since you transformed).'],
@@ -5079,7 +5092,7 @@
         case 'skill': return ['skill', zh ? `${S(e.seat)}发动【${skillName(e.skill)}】` : `${S(e.seat)} activates ${skillName(e.skill)}`];
         case 'damoclesMove': return ['', zh ? `【${N('damocles')}】移到${S(e.to)}` : `${N('damocles')} passes to ${S(e.to)}`];
         case 'codexOff': return ['', zh ? `${S(e.seat)}的【天马行空】本阶段无效` : `${S(e.seat)}'s Codex stops working this phase`];
-        case 'nightshadeHit': return ['', zh ? `${S(e.seat)}跳过本回合的出牌阶段` : `${S(e.seat)} skips their Play phase this turn`];
+        case 'nightshadeHit': return ['', zh ? `${S(e.seat)}本回合的出牌阶段至多使用一张牌` : `${S(e.seat)} can use at most 1 card in their Play phase this turn`];
         case 'omenHit': return ['', zh ? `${S(e.seat)}的【${N(e.card)}】生效` : `${N(e.card)} takes effect on ${S(e.seat)}`];
         case 'havocAdd': return ['', zh ? `${S(e.seat)}也成为了【${N(e.card)}】的目标` : `${S(e.seat)} also becomes a target of ${N(e.card)}`];
         case 'daoMark': return ['', e.clear ? (zh ? `${S(e.seat)}的「道法」标记被弃置` : `${S(e.seat)}'s Doctrine tokens are removed`) : (zh ? `${S(e.seat)}获得 ${e.n} 枚「道法」标记（共 ${e.total} 枚）` : `${S(e.seat)} gains ${e.n} Doctrine token${e.n > 1 ? 's' : ''} (${e.total} total)`)];
@@ -6579,7 +6592,7 @@ return { RandomAgent, SmartAgent, defaultAnswer, rel, tracker };
 #qx .qx-hpkc.qx-hpkbig{width:170px;height:227px;cursor:default}
 #qx .qx-hpkc.qx-hpkbig,#qx .qx-hpkc.qx-hpkbig:hover{top:0;transform:none;transition:none;box-shadow:0 6px 16px rgba(0,0,0,.6)}
 #qx .qx-hpksk{width:100%;box-sizing:border-box;flex:1;min-height:0;overflow:hidden;font-size:13px;line-height:1.55;color:#e8dcbc;background:rgba(14,10,6,.55);border:1px solid rgba(214,176,90,.35);border-radius:6px;padding:7px 12px}
-#qx .qx-hpksk p{margin:0 0 5px}
+#qx .qx-hpksk p{margin:0 0 9px}#qx .qx-hpksk p:last-child{margin-bottom:0}#qx .qx-box.qx-hpk.qx-hpk2{width:1020px}#qx .qx-hpk2 .qx-hpkbody{height:auto;min-height:484px;align-items:stretch}#qx .qx-hpk2 .qx-hpksov{height:auto}#qx .qx-hpk2 .qx-hpksk{flex:none;overflow:visible}#qx .qx-hpk2 .qx-hpkgrid{align-self:center}
 #qx .qx-hpksk b{color:#f6d98a;margin-right:4px}
 #qx .qx-hpksk .qx-tagi{margin-right:4px}
 #qx .qx-hpkvl{align-self:stretch;width:1px;background:linear-gradient(180deg,transparent,rgba(214,176,90,.75) 15%,rgba(214,176,90,.75) 85%,transparent);position:relative}
@@ -10509,7 +10522,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       // 换一个：旧武将从下往上烧掉，露出同一格里背面朝上的新武将，再翻面
       const fxHTML = (k2, i) => fx && fx.i === i ? `<div class="qx-hpkfx" data-fixstyle style="--hpkd:-${now - fx.t0}ms"><div class="qx-hpkfp${fx.ta ? ' qx-hpkgo' : ''}"${fx.ta ? ' data-fixstyle' : ''} style="--hpkf:${fx.ta ? Math.max(fx.t0 + HPK_BURN_MS, fx.ta) - now : 0}ms"><img class="qx-hpkbk" src="${this.asset('seatgen/art/ui-heroback.webp')}" alt="" draggable="false">${fx.ta ? `<img class="qx-hpkfnt" src="${this.heroSrc(k2)}" alt="" draggable="false">` : ''}</div><img class="qx-hpkold" src="${this.heroSrc(fx.old)}" alt="" draggable="false"><img class="qx-hpkedge" src="${this.heroSrc(fx.old)}" alt="" draggable="false"><i class="qx-hpkemb"></i>${[12, 27, 41, 55, 68, 83, 34, 61].map((x, j) => { const sd = (j * 211) % 820; return `<b class="qx-hpkspk" style="left:${x}%;bottom:${Math.max(0, Math.round(sd / 950 * 124 - 12))}%;--sd:${sd}ms;--sx:${(j % 2 ? 1 : -1) * (6 + j * 2)}px"></b>`; }).join('')}</div>` : '';
       const card = (k2, i) => `<div class="qx-hpkcell"><div class="qx-hpkc${sel === k2 ? ' qx-on' : ''}${fxHTML(k2, i) ? ' qx-hpkburn' : ''}" data-hpk="${k2}" data-hpkhover="${k2}"><img src="${this.heroSrc(k2)}" alt="${esc(T.heroName(k2))}" draggable="false">${fxHTML(k2, i)}</div>${req.noRefresh ? '' : `<button class="qx-hpkre" data-refresh="${i}"${req.refreshed[i] || (fx && fx.i === i) || (fx && !fx.ta) ? ' disabled' : ''}>${esc(t(req.refreshed[i] || (fx && fx.i === i) ? 'hpkReDone' : 'hpkRe'))}</button>`}</div>`;
-      const sovHTML = sov ? `<div class="qx-hpksov${E.HEROES[sov].faction === 'fiend' ? ' qx-hpksovF' : ''}"><div class="qx-hpksovt">${esc(t(g.colossus ? 'hpkFiendPicked' : 'hpkSovPicked'))}</div><div class="qx-hpkc qx-hpkbig"><img src="${this.heroSrc(sov)}" alt="" draggable="false"></div><div class="qx-hpksovn"><b>${esc(T.heroName(sov))}</b><em>${esc(T.heroTitle(sov))}</em><span class="qx-hpksovhp" title="${esc(t('hpN', { n: E.HEROES[sov].hp }))}">${Array.from({ length: E.HEROES[sov].hp }, () => `<img src="${E.HEROES[sov].faction === 'fiend' && window.QX_FIEND_ART ? window.QX_FIEND_ART.yy.gy1 : this.asset('seatgen/star-on.png')}" alt="">`).join('')}</span></div><div class="qx-hpksk" style="font-size:${this._hpkFs && this._hpkFs.k === sov ? this._hpkFs.fs : 13}px">${(E.HEROES[sov].fiendNext ? E.HEROES[E.HEROES[sov].fiendNext].skills : ((g.players.find(p => p.role === 'chancellor') || {}).skills || E.HEROES[sov].skills)).map(id => { const d = E.SKILLS[id] || {}; const tg = this.skTagText(d), tk = this.skTagKey(d); return `<p><b>${esc(T.skillName(id))}</b>${tg ? `<i class="qx-tagi qx-tg qx-tg-${tk}">${esc(tg)}</i>${this.skTag2(tk, 'qx-tagi qx-tg ')}` : ''}${esc(T.skillDesc(id))}</p>`; }).join('')}</div></div><div class="qx-hpkvl"></div>` : '';
+      const sovHTML = sov ? `<div class="qx-hpksov${E.HEROES[sov].faction === 'fiend' ? ' qx-hpksovF' : ''}"><div class="qx-hpksovt">${esc(t(g.colossus ? 'hpkFiendPicked' : 'hpkSovPicked'))}</div><div class="qx-hpkc qx-hpkbig"><img src="${this.heroSrc(sov)}" alt="" draggable="false"></div><div class="qx-hpksovn"><b>${esc(T.heroName(sov))}</b><em>${esc(T.heroTitle(sov))}</em><span class="qx-hpksovhp" title="${esc(t('hpN', { n: E.HEROES[sov].hp }))}">${Array.from({ length: E.HEROES[sov].hp }, () => `<img src="${E.HEROES[sov].faction === 'fiend' && window.QX_FIEND_ART ? window.QX_FIEND_ART.yy.gy1 : this.asset('seatgen/star-on.png')}" alt="">`).join('')}</span></div><div class="qx-hpksk" style="font-size:${this._hpkFs && this._hpkFs.k === sov ? this._hpkFs.fs : 13.5}px">${(E.HEROES[sov].fiendNext ? E.HEROES[E.HEROES[sov].fiendNext].skills : ((g.players.find(p => p.role === 'chancellor') || {}).skills || E.HEROES[sov].skills)).map(id => { const d = E.SKILLS[id] || {}; const tg = this.skTagText(d), tk = this.skTagKey(d); return `<p><b>${esc(T.skillName(id))}</b>${tg ? `<i class="qx-tagi qx-tg qx-tg-${tk}">${esc(tg)}</i>${this.skTag2(tk, 'qx-tagi qx-tg ')}` : ''}${esc(T.skillDesc(id))}</p>`; }).join('')}</div></div><div class="qx-hpkvl"></div>` : '';
       const cols = sov ? 2 : (req.noRefresh && req.options.every(k => (E.HEROES[k] || {}).fiend === 1) ? Math.min(5, req.options.length) : 4);   // 魔将选将：一行 5 个，多的换行（最多 10 个）
       return `<div class="qx-box qx-uwin qx-hpk${sov ? ' qx-hpk2' : ''}"><i class="qx-optcn qx-optcn1"></i><i class="qx-optcn qx-optcn2"></i><i class="qx-optcn qx-optcn3"></i><i class="qx-optcn qx-optcn4"></i>
         <div class="qx-opthd"><i></i><span>${esc(t('chooseHero'))}</span><i></i></div>
@@ -10532,10 +10545,12 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     }
     // 执笔者已选的武将技能：窗口大小固定，字号自动缩小到全部写得下（不出现滚动条）
     fitHpkSkills() {
-      const b = this.$('.qx-modal .qx-hpksk'); if (!b) return;
-      let fs = 13; b.style.fontSize = fs + 'px';
-      while (fs > 8.5 && b.scrollHeight > b.clientHeight + 1) { fs -= 0.5; b.style.fontSize = fs + 'px'; }
-      const sov = this.ui && this.ui.req && this.ui.req.chancellorHero; this._hpkFs = { k: sov, fs };   // 记住字号：之后重绘（换一个）不会退回 13px 把最后一个技能挤出框
+      const b = this.$('.qx-modal .qx-hpksk'); if (!b) return; const box = b.closest('.qx-box');
+      // 窗口按技能文字变高，字号不缩小；只有窗口比屏幕还高时，才把字号略微缩小（最小 12px）
+      let fs = 13.5; b.style.fontSize = fs + 'px';
+      const tooTall = () => box && box.getBoundingClientRect().height > innerHeight - 16;
+      while (fs > 12 && tooTall()) { fs -= 0.5; b.style.fontSize = fs + 'px'; }
+      const sov = this.ui && this.ui.req && this.ui.req.chancellorHero; this._hpkFs = { k: sov, fs };
     }
     // 悬停在候选武将上：技能窗口（和武将详情同样式，不带立绘）跟着鼠标走
     bindHeroHover() {
@@ -10728,11 +10743,7 @@ window.QX_MODE_ART = {"cover": "data:image/webp;base64,UklGRnbLAQBXRUJQVlA4IGrLA
 #qx .qx-pilemodal{z-index:125}
 #qx .qx-box.qx-pilebox{min-height:0;width:auto;min-width:300px;max-width:min(92vw,820px);padding:12px 22px 14px}
 #qx .qx-box.qx-pilebox .qx-mfoot{margin-top:10px}
-#qx .qx-hpksovF{gap:5px}
-#qx .qx-hpksovF .qx-hpkc.qx-hpkbig{width:128px;height:171px}
-#qx .qx-hpksovF .qx-hpksk{line-height:1.45;padding:6px 10px}
-#qx .qx-hpksovF .qx-hpksk p{margin:0 0 3px}
-#qx .qx-hpksovF .qx-hpksk .qx-tagi{font-size:.88em}
+/* 魔将选将：武将牌和文字不再缩小，窗口按内容变高（见 qx-ui 的 .qx-hpk2） */
 #qx .qx-sfiend .qx-sart{left:137px;top:47px;width:932px;height:1360px}
 #qx .qx-sfiend .qx-sstrip{left:16px;top:176px;width:106px;height:1231px;background:none!important;box-shadow:none}
 #qx .qx-sfiend .qx-snm{left:16px;top:216px;width:106px;max-height:930px}
