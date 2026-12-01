@@ -797,6 +797,9 @@
       for (const owner of order) {
         const done = new Set();
         for (let guard = 0; guard < 50; guard++) {
+          // 「进入濒死状态时」：角色已经脱离濒死（被救回、被【起死回生】回满）后，剩下的此类效果都不再发动
+          // 例如被【起死回生】替换成贞德后，贞德的【舍生取义】不能在没有濒死的情况下发动
+          if (event === 'enterDying' && data.player && (data.player.dead || data.player.hp > 0)) return data;
           const cands = this.skillList(owner).filter(s => {
             const t = s.def.triggers && s.def.triggers[event]; if (!t || done.has(s.key)) return false;
             if (owner.dead && !t.allowDead) return false;
@@ -3120,14 +3123,14 @@
   H.davinci = { faction: 'renaissance', hp: 3, gender: 'male', skills: ['codex', 'invert'], name: ['达·芬奇', 'Da Vinci'], title: ['全才', 'The Universal Man'], rating: 6 };
   S.codex = {
     name: ['步步高升', 'CODEX'], type: 'normal',
-    desc: ['出牌阶段，你可以摸两张牌，然后立即使用一张牌；若你不能或不使用，此技能于本阶段内无效。', 'During your Play phase, you may draw 2, then immediately use a card. If you cannot or do not, this skill has no effect for the rest of this phase.'],
+    desc: ['出牌阶段，你可以摸一张牌，然后立即使用一张牌；若你不能或不使用，此技能于本阶段内无效。', 'During your Play phase, you may draw 1, then immediately use a card. If you cannot or do not, this skill has no effect for the rest of this phase.'],
     active: {
       cards: { min: 0, max: 0 }, targets: { min: 0, max: 0 },
       can: (g, p) => g.current === p && g.phase === 'play' && !p.phaseState.codexOff && !p.phaseState.codexBusy,
       *use(g, p) {
         p.phaseState.codexBusy = true;
         try {
-          yield* g.draw(p, 2, 'codex');
+          yield* g.draw(p, 1, 'codex');
           if (p.dead) return;
           // 立即使用一张牌：取消、不能使用或使用失败，本阶段剩余时间内此技能无效
           const ans = yield* g.ask(p, { kind: 'play', forceUse: true, reason: 'codexUse', skill: 'codex' });
@@ -3799,8 +3802,8 @@
         return LAUREL_ALL.find(ok) || null;
       },
     },
-    triggers: { cardUsed: {   // 使用后：记下牌名和次数，摸 X 张
-      optional: false, silent: true,
+    triggers: { cardUsed: {   // 使用后：记下牌名和次数，摸 X 张（濒死时用来求药也要当场记次数，否则可以无限发动）
+      optional: false, silent: true, allowDying: true,
       can: (g, o, d) => d.use.from === o && d.use.card.viaSkill === 'laurel' && !o.dead,
       *on(g, o, d) { const st = laurelState(g, o); st.n++; st.names.push(d.use.card.name); yield* g.draw(o, st.n, 'laurel'); },
     } },
@@ -10214,8 +10217,9 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
         const wpn = rc && (D[u.sel[0].name] || {}).sub === 'weapon';   // 武器：既可以装备，也可以重铸
         btns = rc ? (wpn ? btn('ok', t('playBtn'), this.canConfirm(), 'qx-primary') : '') + btn('recast', t('recast'), true, wpn ? '' : 'qx-primary') : btn('ok', t(u.skill || u.active ? 'confirm' : 'playBtn'), this.canConfirm(), 'qx-primary');   // 选了技能：按钮写「确定」
         if (u.skill) { const c2 = this.curCard(); if (c2 && !g.autoTargets(me, c2) && D[c2.name].targets) text = this.tgText({ c: T.cardName(c2.name), min: D[c2.name].targets.min == null ? 1 : D[c2.name].targets.min, max: g.maxTargets(me, c2) }); }
-        if (u.skill || u.active) btns += btn('cancel', t('cancel'));
-        btns += btn('end', u.req.forceUse ? T.prompt('codexGiveUp') : t('endPlay'));
+        // 选了牌、技能或目标：第二个按钮是「取消」（取消选择）；什么都没选时才是「结束出牌」，避免误触直接结束回合
+        if (u.sel.length || u.skill || u.active || (u.targets || []).length) btns += btn('cancel', t('cancel'));
+        else btns += btn('end', u.req.forceUse ? T.prompt('codexGiveUp') : t('endPlay'));
       } else if (k === 'respond') {
         text = this.respondText(req);
         btns = btn('ok', t('confirm'), this.canConfirm(), 'qx-primary') + btn('cancel', t('cancel'));
@@ -10960,7 +10964,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
       B('因此你的红桃牌都算黑色：可以当【无懈可击】，展示时也按黑桃计。牌离开你之后恢复原来的花色。', 'So your Hearts are black: they can become Veto, and they count as Spades when shown. Once a card leaves you, it returns to its printed suit.'),
     ],
     davinci: [
-      B('每发动一次摸两张牌，并须立即使用一张牌；取消或没有能使用的牌时，本阶段不能再发动。', 'Each use draws 2 and you must use a card right away. If you cancel or have nothing usable, the skill stops for the rest of the phase.'),
+      B('每发动一次摸一张牌，并须立即使用一张牌；取消或没有能使用的牌时，本阶段不能再发动。', 'Each use draws 1 and you must use a card right away. If you cancel or have nothing usable, the skill stops for the rest of the phase.'),
     ],
     machiavelli: [
       B('以此法视为使用的都是【火杀】，造成火焰伤害，【亚麻胸甲】挡不住，横置的角色会传导。', 'These are all Fire Strikes: they deal fire damage, Linothorax cannot stop them, and they conduct through chains.'),
