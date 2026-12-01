@@ -2360,7 +2360,7 @@ html[lang=en] .wl-story p,.wl-story:lang(en) p{text-indent:0}
 /* lobby cover */
 .gl-art.cov{padding:0;background:#0d2a1e}
 .gl-art.cov::after{inset:.6rem;z-index:2}
-#qxhost{position:fixed;inset:0;z-index:2147483000;background:#0d1220}#qxhost iframe{position:absolute;inset:0;width:100%;height:100%;border:0}#qxhost .qxh-back{position:absolute;left:50%;top:10px;transform:translateX(-50%);padding:.35rem .9rem;border-radius:6px;border:1px solid rgba(222,180,100,.6);background:rgba(20,16,12,.8);color:#f3e2bd;font:600 13px/1.2 system-ui,sans-serif;cursor:pointer}#qxhost .qxh-back:hover{background:rgba(60,44,24,.9)}
+#qxhost{position:fixed;inset:0;z-index:2147483000;background:#0d1220}#qxhost iframe{position:absolute;inset:0;width:100%;height:100%;border:0}#qxhost .qxh-back{display:none;position:absolute;left:50%;top:10px;transform:translateX(-50%);padding:.35rem .9rem;border-radius:6px;border:1px solid rgba(222,180,100,.6);background:rgba(20,16,12,.8);color:#f3e2bd;font:600 13px/1.2 system-ui,sans-serif;cursor:pointer}#qxhost .qxh-back:hover{background:rgba(60,44,24,.9)}#qxhost .qxh-load{position:absolute;inset:0;z-index:2;background:#0b0906;transition:opacity .45s ease}#qxhost .qxh-load.out{opacity:0;pointer-events:none}#qxhost .qxh-load img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:brightness(.55)}#qxhost .qxh-lt{position:absolute;left:0;right:0;bottom:12%;display:flex;flex-direction:column;align-items:center;gap:.6rem;color:#f6e7c2;text-shadow:0 2px 8px #000}#qxhost .qxh-lt b{font:900 clamp(2rem,5vw,3.4rem)/1.1 'Noto Serif SC',Georgia,serif;letter-spacing:.2em;color:#ffe2a0}#qxhost .qxh-lt span{font:500 1rem/1.4 'Noto Sans SC',system-ui,sans-serif;letter-spacing:.08em;opacity:.85}#qxhost .qxh-lt i{width:9rem;height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,#ffd36a,transparent);background-size:200% 100%;animation:qxhLoad 1.2s linear infinite}@keyframes qxhLoad{0%{background-position:100% 0}100%{background-position:-100% 0}}
 .gl-cov{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:52% 40%;transition:transform .6s cubic-bezier(.2,.8,.2,1)}
 .gl-card:hover .gl-cov{transform:scale(1.05)}
 /* welcome: banner art, story set left */
@@ -10255,10 +10255,19 @@ function holdBgm(on){ try{ if(on){ bgmHeld=[TR.bgm,TR.decode].filter(t=>t&&t.pla
 /* ---------- The Hall of Ages: runs in its own full-screen frame ---------- */
 function qxOpen(){ if(document.getElementById('qxhost')) return;
   const h=document.createElement('div'); h.id='qxhost';
-  h.innerHTML=`<iframe src="hall-of-ages/index.html" allow="fullscreen; autoplay" title="${T('The Hall of Ages','群星议会')}"></iframe><button class="qxh-back" title="${T('All Games','游戏列表')}">${T('All Games','游戏列表')}</button>`;
+  h.innerHTML=`<iframe src="hall-of-ages/index.html" allow="fullscreen; autoplay" title="${T('The Hall of Ages','群星议会')}"></iframe><button class="qxh-back" title="${T('All Games','游戏列表')}">${T('All Games','游戏列表')}</button><div class="qxh-load"><img src="${GIMG('qx-cover')}" alt=""><div class="qxh-lt"><b>${T('The Hall of Ages','群星议会')}</b><span>${T('The everlasting lamp is kindling…','长明灯正在亮起……')}</span><i></i></div></div>`;
+  // 游戏自己有返回游艺厅的按钮（它会替我们点这个隐藏的按钮），加载期间只显示封面，不显示孤零零的按钮
+  const ld=h.querySelector('.qxh-load'); h.querySelector('iframe').addEventListener('load',()=>{ ld.classList.add('out'); setTimeout(()=>ld.remove(),500); },{once:true});
   h.querySelector('.qxh-back').onclick=()=>{ h.remove(); bgm(4); }; document.body.appendChild(h); bgm(7); }
 // 群星议会打魔将模式：一阶段 / 二阶段音乐，结束后回到本游戏的大厅音乐（变身时直接切换，不淡入淡出）
-addEventListener('message',e=>{ if(e.origin!==location.origin) return; const d=e.data||{}; if(d.t!=='qxbgm'||!document.getElementById('qxhost')) return; const k=d.k==='boss1'?8:d.k==='boss2'?9:7; bgm(k,k===9?.05:undefined); });
+addEventListener('message',e=>{ if(e.origin!==location.origin) return; const d=e.data||{}; if(d.t!=='qxbgm'||!document.getElementById('qxhost')) return; if(d.k==='win'||d.k==='lose'){ qxJingle(d.k==='win'); return; } const k=d.k==='boss1'?8:d.k==='boss2'?9:d.k==='std'?10:7; bgm(k,k===9?.05:undefined); });
+// 群星议会终局：胜利 / 失败音乐（与掼蛋相同）播放一次，结束后停两秒半，再回到本游戏的大厅音乐
+async function qxJingle(won){ try{ if(!AC) initAudio(); if(!AC) return; jingleStop(); bgm(0); const gen=JING.gen, k=won?'gd-win':'gd-lose';
+    if(!JING.buf[k]) JING.buf[k]=await fetch(VOX_URL(k)).then(r=>r.arrayBuffer()).then(a=>AC.decodeAudioData(a));
+    if(JING.gen!==gen||!document.getElementById('qxhost')) return;
+    if(!gdBus){ gdBus=AC.createGain(); gdBus.gain.value=1; gdBus.connect(musicBus||AC.destination); }
+    const src=AC.createBufferSource(), g=AC.createGain(); src.buffer=JING.buf[k]; src.connect(g).connect(gdBus); g.gain.value=musicGain(k); JING.src=src; JING.g=g;
+    src.onended=()=>{ if(JING.src!==src) return; JING.src=null; JING.timer=setTimeout(()=>{ if(JING.gen===gen&&document.getElementById('qxhost')) bgm(7); },2500); }; src.start(AC.currentTime+.05); }catch(e){} }
 function openRoom(){ ensure(); open=true; scr='lobby'; preload(); render(); requestAnimationFrame(()=>root.classList.add('on')); snd('pop'); holdBgm(true); bgm(4); }
 function closeRoom(){ if(!root||!open) return; if(paused) resumeGame(true); clearTimeout(timer); open=false; root.classList.remove('on'); jingleStop(); try{ stormEnd(true); }catch(e){} bgm(null); Object.values(BGM.tr||{}).forEach(t=>{ try{ t.pause(.8); }catch(e){} }); holdBgm(false); rdClosedHook&&rdClosedHook(); }
 function keyFlash(k,dn){ const m={' ':'pass','Enter':'play','h':'hint','H':'hint','s':'sort','S':'sort'}[k]; if(!m) return; const b=$g('[data-a='+m+']'); b&&b.classList.toggle('dn',dn); }
@@ -11415,7 +11424,7 @@ const XICO='<svg class="xi" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5
 let gdBus=null, BGM={cur:null,k:null,tr:{}};
 function bgmTrack(k){ if(BGM.tr[k]) return BGM.tr[k]; if(typeof Track==='undefined'||!AC) return null;
   if(!gdBus){ gdBus=AC.createGain(); gdBus.gain.value=1; gdBus.connect(musicBus||AC.destination); }
-  const t=new Track(VOX_URL(k===7?'qx-bgm':k===8?'qx-boss1':k===9?'qx-boss2':'gd-bgm'+k),k===4?0:k>=6?1.5:3); t.dest=gdBus; if(k===4) t.trim=function(){ this.ls=0; this.le=this.buf.duration; if(this.pos==null) this.pos=0; }; t.schedule=function(){ const c=this.cur, endAt=c.at+(this.le-c.offset), nextAt=endAt+this.gap, lead=Math.max(0,(nextAt-AC.currentTime-1)*1000); this.timer=setTimeout(()=>{ if(!this.playing) return; this.cur=this.seg(Math.max(AC.currentTime+.05,nextAt),this.ls,0); this.schedule(); },lead); }; const seg=t.seg.bind(t); t.seg=(at,off,fade)=>{ const sg=seg(at,off,fade); return sg; }; return BGM.tr[k]=t; }
+  const t=new Track(VOX_URL(k===7?'qx-bgm':k===8?'qx-boss1':k===9?'qx-boss2':k===10?'qx-council':'gd-bgm'+k),k===4?0:k>=6?1.5:3); t.dest=gdBus; if(k===4) t.trim=function(){ this.ls=0; this.le=this.buf.duration; if(this.pos==null) this.pos=0; }; t.schedule=function(){ const c=this.cur, endAt=c.at+(this.le-c.offset), nextAt=endAt+this.gap, lead=Math.max(0,(nextAt-AC.currentTime-1)*1000); this.timer=setTimeout(()=>{ if(!this.playing) return; this.cur=this.seg(Math.max(AC.currentTime+.05,nextAt),this.ls,0); this.schedule(); },lead); }; const seg=t.seg.bind(t); t.seg=(at,off,fade)=>{ const sg=seg(at,off,fade); return sg; }; return BGM.tr[k]=t; }
 // end of the match: a victory or defeat piece plays once, then after two seconds the lobby theme comes back and loops
 let JING={src:null,timer:0,buf:{}};
 // every stop bumps a generation number, so a jingle still loading, or a 'bring the theme back' timer, from an older ending can never start later
@@ -13851,7 +13860,7 @@ let AC=null, musicBus=null, sfxBus=null;
 const LOOP_XF=1.8, SWITCH_XF=1.4;
 // every piece of music on the site plays at one loudness: each file gets the gain that brings it to the shared target
 // (measured in LUFS: -16 for the site and battle music, -17.5 for lobbies, menus and deployment, -15 for the end pieces)
-const MUSIC_DB={'bgm':-3.8,'star':-3.8,'decode':-5.5,'gd-bgm1':-1.6,'gd-bgm2':-1.1,'gd-bgm3':-1.1,'gd-bgm4':.9,'gd-bgm5':2.5,'gd-bgm6':1.1,'qx-bgm':.8,'qx-boss1':-6.9,'qx-boss2':-7.5,'jq-deploy':-3.3,'jq-mood-a':3.4,'jq-mood-d':3.2,'jq-win':4.1,'jq-lose':2.9,'jq-draw':-2.2,'gd-win':.2,'gd-lose':.2};
+const MUSIC_DB={'bgm':-3.8,'star':-3.8,'decode':-5.5,'gd-bgm1':-1.6,'gd-bgm2':-1.1,'gd-bgm3':-1.1,'gd-bgm4':.9,'gd-bgm5':2.5,'gd-bgm6':1.1,'qx-bgm':.8,'qx-boss1':-6.9,'qx-boss2':-7.5,'qx-council':-3.8,'jq-deploy':-3.3,'jq-mood-a':3.4,'jq-mood-d':3.2,'jq-win':4.1,'jq-lose':2.9,'jq-draw':-2.2,'gd-win':.2,'gd-lose':.2};
 const musicGain=u=>{ const k=String(u||'').split('/').pop().replace(/\.\w+$/,''); return Math.pow(10,(MUSIC_DB[k]||0)/20); };
 class Track{
   constructor(url,gap){ this.url=url; this.gap=gap||0; this.buf=null; this.pos=null; this.playing=false; this.cur=null; this.next=null; this.timer=null; this.loading=null; }
