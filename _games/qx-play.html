@@ -4262,7 +4262,7 @@
   function* addDao(g, q, n, src) { if (q.dead || n <= 0) return; q.marks.dao = daoOf(q) + n; if (src) q.marks.daoFrom = src.seat; g.log('daoMark', { seat: q.seat, n, total: q.marks.dao }); }
   S.preach = {
     name: ['蛊心布教', 'PREACH'], type: 'normal',
-    desc: ['其他角色的回合开始时，你可以令其摸一张牌并获得 1 枚「道法」标记；其他角色每有 1 枚「道法」标记，其手牌上限便 −1。你的回合开始时，你可以弃置所有角色的「道法」标记并摸等量的牌，然后若你的手牌数大于其他每名角色的手牌数，你可以对其他角色各造成 1 点伤害。', 'At the start of another character\'s turn, you may have them draw 1 and gain 1 Doctrine token. Each Doctrine token a character has reduces their hand limit by 1. At the start of your turn, you may remove every Doctrine token from all characters and draw 1 for each token removed. Then, if you have more cards in hand than all other characters combined, you may deal 1 damage to each other character.'],
+    desc: ['其他角色的回合开始时，你可以令其摸一张牌并获得 1 枚「道法」标记；其他角色每有 1 枚「道法」标记，其手牌上限便 −1。你的回合开始时，你可以弃置所有角色的「道法」标记并摸等量的牌，然后若你的手牌数不小于其他所有角色的手牌数之和，你可以对其他角色各造成 1 点伤害。', 'At the start of another character\'s turn, you may have them draw 1 and gain 1 Doctrine token. Each Doctrine token a character has reduces their hand limit by 1. At the start of your turn, you may remove every Doctrine token from all characters and draw 1 for each token removed. Then, if you have at least as many cards in hand as all other characters combined, you may deal 1 damage to each other character.'],
     mods: { handLimit: (g, o, v, p) => p !== o && daoOf(p) ? Math.max(0, v - daoOf(p)) : v },
     triggers: { turnStart: {
       optional: false, silent: true,
@@ -4275,13 +4275,13 @@
           yield* g.draw(t, 1, 'preach'); yield* addDao(g, t, 1, o); return;
         }
         const n = g.players.reduce((a, q) => a + daoOf(q), 0); if (!n) return;
-        const others = () => Math.max(0, ...g.alive.filter(q => q !== o).map(q => q.hand.length));   // 其他每名角色中手牌最多的
-        const can = o.hand.length + n > others();
+        const others = () => g.alive.filter(q => q !== o).reduce((a, q) => a + q.hand.length, 0);   // 其他所有角色的手牌数之和
+        const can = o.hand.length + n >= others();
         if (!(yield* g.confirm(o, 'preach', { reason: can ? 'preachDraw' : 'preachDrawNo', n }))) return;
         g.log('skill', { seat: o.seat, skill: 'preach' });
         for (const q of g.players) if (daoOf(q)) { q.marks.dao = 0; g.log('daoMark', { seat: q.seat, n: 0, total: 0, clear: true }); }
         yield* g.draw(o, n, 'preach');
-        if (o.dead || o.hand.length <= others()) return;
+        if (o.dead || o.hand.length < others()) return;
         if (!(yield* g.confirm(o, 'preach', { reason: 'preachHit' }))) return;
         const ts = g.seatOrderFrom(g.nextAlive(o)).filter(q => q !== o && !q.dead);
         g.log('aim', { seat: o.seat, targets: ts.map(q => q.seat) });
@@ -4327,7 +4327,7 @@
   }
   S.thrice = {
     name: ['三劫天谴', 'THRICE'], type: 'locked', locked: true, fiend: true,
-    desc: ['当你连续使用三张类型各不相同的牌后，你令所有其他角色各获得 1 枚「道法」标记，然后你摸三张牌。', 'After you use three cards of three different types in a row, every other character gains 1 Doctrine token, then you draw 3.'],
+    desc: ['当你连续使用三张类型各不相同的牌后，你令所有其他角色各获得 1 枚「道法」标记，然后你摸三张牌并对所有其他角色各造成 1 点伤害。', 'After you use three cards of three different types in a row, every other character gains 1 Doctrine token, then you draw 3 and deal 1 damage to each other character.'],
     triggers: {
       cardUsed: {
         optional: false, silent: true,
@@ -4341,6 +4341,8 @@
             g.log('skill', { seat: o.seat, skill: 'thrice' });
             for (const q of g.seatOrderFrom(g.nextAlive(o))) if (q !== o && !q.dead) yield* addDao(g, q, 1, o);
             if (!o.dead) yield* g.draw(o, 3, 'thrice');
+            const ts = g.seatOrderFrom(g.nextAlive(o)).filter(q => q !== o && !q.dead);
+            if (!o.dead && ts.length) { g.log('aim', { seat: o.seat, targets: ts.map(q => q.seat) }); for (const q of ts) if (!q.dead && !o.dead) yield* g.damage({ from: o, to: q, amount: 1 }); }
           }
         },
       },
@@ -6559,7 +6561,7 @@ return { RandomAgent, SmartAgent, defaultAnswer, rel, tracker };
 #qx .qx-hpkorn{display:block;width:min(560px,92%);height:26px;margin:4px auto 2px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.8))}#qx .qx-hpkbody{display:flex;align-items:flex-start;justify-content:center;gap:22px;height:484px}
 #qx .qx-hpkgrid{display:grid;gap:14px 16px;justify-content:center}
 #qx .qx-hpkbody.qx-hpkbfd{padding-top:22px;box-sizing:border-box}   /* 魔将选将：别顶到装饰分隔线 */
-#qx .qx-hpkcell{display:flex;flex-direction:column;align-items:center;gap:8px}
+#qx .qx-hpkcell{display:flex;flex-direction:column;align-items:center;gap:8px}#qx .qx-box.qx-tdpk{width:auto;padding:22px 36px 22px}#qx .qx-tdpkbody{display:flex;align-items:stretch;justify-content:center;gap:28px;margin-top:16px}#qx .qx-tdpkcol{display:flex;flex-direction:column;align-items:center;gap:12px}#qx .qx-tdpklab{font:700 14px/1.2 'Noto Serif SC',Georgia,serif;letter-spacing:.12em;color:#cdb680}#qx .qx-tdpkrow{display:flex;gap:18px}#qx .qx-tdpkdiv{flex:none;width:2px;align-self:stretch;margin:6px 0;background:linear-gradient(180deg,transparent,#c9a032 18%,#f3d98a 50%,#c9a032 82%,transparent);box-shadow:0 0 8px rgba(240,200,100,.35)}#qx .qx-tdpkn{display:flex;flex-direction:column;align-items:center;gap:2px}#qx .qx-tdpkn b{font:900 15px/1.2 'Noto Serif SC',Georgia,serif;color:#f6dc8c;letter-spacing:.06em;text-shadow:0 1px 2px #000}#qx .qx-tdpkn em{font-style:normal;font-size:12px;color:#cdbb90}
 #qx .qx-hpkc{position:relative;top:0;width:150px;height:200px;border-radius:9px;cursor:pointer;transition:top .15s ease,box-shadow .15s ease;box-shadow:0 6px 16px rgba(0,0,0,.6)}
 #qx .qx-hpkc img{position:relative;z-index:1;display:block;width:100%;height:100%;border-radius:8px;pointer-events:none}
 #qx .qx-hpkc:hover{top:-4px;box-shadow:0 0 0 2px rgba(127,208,143,.85),0 10px 22px rgba(0,0,0,.65)}
@@ -7980,7 +7982,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     onAction(act) {
       const u = this.ui; const k = u.req.kind; const ids = () => u.sel.map(c => c.id);
       if (act === 'yes') return this.answer(true);
-      if (act === 'heroOk') { const k0 = this.heroSel; if (k0 && u.req.options.includes(k0)) { this.heroSel = null; if (this.hideHeroHover) this.hideHeroHover(); return this.answer({ pick: k0 }); } return; }
+      if (act === 'heroOk') { const k0 = this.heroSel || (u.req.reason === 'tendPick' ? u.req.player.hero : null); if (k0 && (u.req.options.includes(k0) || (u.req.reason === 'tendPick' && k0 === u.req.player.hero))) { this.heroSel = null; if (this.hideHeroHover) this.hideHeroHover(); return this.answer({ pick: k0 }); } return; }
       if (act === 'mulliganRedo') return this.answer('redo');
       if (act === 'noVetoRound') { const rt = this.vetoRoot(u.req); if (rt) this.noVetoUid = rt.uid; return this.answer(null); }
       if (act === 'skip') return this.answer(null);
@@ -10396,7 +10398,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       } else if (k === 'chooseHero') {
         title = t('chooseHero') + ' · ' + T.role(g.p(this.me).role);
         if (req.chancellorHero) sub = t('sovIs', { h: T.heroName(req.chancellorHero) });
-        if (req.reason === 'tendPick') title = T.prompt('tendPick') || title;
+        if (req.reason === 'tendPick') { this.showModal(this.tendPickHTML(req)); return; }   // 起死回生：和选将框同样的样式
         if (this.freePick && req.reason !== 'tendPick') {
           // 点将（测试用）：列出全部武将，按阵营分组，点谁就是谁
           title = t('freePickTitle');
@@ -10516,6 +10518,17 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
         <div class="qx-hpkbody${!sov && cols === 5 ? ' qx-hpkbfd' : ''}">${sovHTML}<div class="qx-hpkgrid" style="grid-template-columns:repeat(${cols},auto)">${req.options.map(card).join('')}</div></div>
         <div class="qx-hpkft"><button class="qx-dbt qx-primary" data-act="heroOk"${sel ? '' : ' disabled'}>${esc(t('confirm'))}</button></div>
         ${req.noRefresh ? '' : `<button class="qx-hpkfree" data-act="freePickOn">${esc(t('freePick'))}</button>`}</div>`;
+    }
+    // 起死回生：左边是当前武将，分隔线右边是三名可替换的武将；选中的有金色流光边框，点确认生效（选当前武将即保留）
+    tendPickHTML(req) {
+      const T = this.T, t = T.t, zh = this.lang === 'zh'; const cur = req.player.hero; const all = [cur, ...req.options];
+      const sel = this.heroSel && all.includes(this.heroSel) ? this.heroSel : cur;
+      const cell = k2 => `<div class="qx-hpkcell"><div class="qx-hpkc${sel === k2 ? ' qx-on' : ''}" data-hpk="${k2}" data-hpkhover="${k2}"><img src="${this.heroSrc(k2)}" alt="${esc(T.heroName(k2))}" draggable="false"></div><div class="qx-tdpkn"><b>${esc(T.heroName(k2))}</b><em>${esc(T.heroTitle(k2))}</em></div></div>`;
+      return `<div class="qx-box qx-uwin qx-hpk qx-tdpk"><i class="qx-optcn qx-optcn1"></i><i class="qx-optcn qx-optcn2"></i><i class="qx-optcn qx-optcn3"></i><i class="qx-optcn qx-optcn4"></i>
+        <div class="qx-opthd"><i></i><span>${esc(T.skillName('tend'))}</span><i></i></div>
+        <div class="qx-hpkrole">${esc(zh ? '保留当前武将，或从右侧选择一名武将替换。' : 'Keep your hero, or choose one on the right to replace it.')}</div>
+        <div class="qx-tdpkbody"><div class="qx-tdpkcol"><div class="qx-tdpklab">${esc(zh ? '当前武将' : 'Current Hero')}</div>${cell(cur)}</div><i class="qx-tdpkdiv"></i><div class="qx-tdpkcol"><div class="qx-tdpklab">${esc(zh ? '可替换的武将' : 'Replace With')}</div><div class="qx-tdpkrow">${req.options.map(cell).join('')}</div></div></div>
+        <div class="qx-hpkft"><button class="qx-dbt qx-primary" data-act="heroOk">${esc(sel === cur ? (zh ? '保留当前武将' : 'Keep My Hero') : t('confirm'))}</button></div></div>`;
     }
     // 执笔者已选的武将技能：窗口大小固定，字号自动缩小到全部写得下（不出现滚动条）
     fitHpkSkills() {
