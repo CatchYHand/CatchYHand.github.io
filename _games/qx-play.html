@@ -4033,7 +4033,7 @@
   H.nero_fiend = { faction: 'fiend', hp: 4, gender: 'male', hidden: true, fiend: 2, skills: ['intrigue', 'inferno', 'ashes'], name: ['尼禄', 'Nero'], title: ['焚城暴君', 'The Arsonist'], rating: 9 };
   S.intrigue = {
     name: ['魔策乱政', 'INTRIGUE'], type: 'normal',
-    desc: ['出牌阶段，你可以随机选择一名有黑桃牌的角色（可以是你），将其一张随机的黑桃手牌或军备区黑桃牌（你的军备区除外）当【釜底抽薪】使用；若这张牌不是你的，你摸一张牌。', 'During your Play phase, you may pick a random character who has a Spade (you included) and use one of their Spades at random as a {Sabotage}: a card in their hand, or in their arsenal area unless it is yours. If that card was not yours, draw 1.'],
+    desc: ['出牌阶段，你可以随机选择一名有黑桃牌的角色（可以是你），将其一张随机的黑桃手牌或军备区黑桃牌（你的军备区除外）当不能被【无懈可击】响应的【釜底抽薪】使用；若这张牌不是你的，你摸一张牌。', 'During your Play phase, you may pick a random character who has a Spade (you included) and use one of their Spades at random as a {Sabotage} that cannot be responded to with a {Veto}: a card in their hand, or in their arsenal area unless it is yours. If that card was not yours, draw 1.'],
     active: {
       cards: { min: 0, max: 0 },
       targets: { min: 1, max: 1, filter: (g, p, t) => g.canUseCard(p, V('sabotage', []), [t], {}) },
@@ -4043,7 +4043,7 @@
         const hs = g.alive.filter(q => spadesOf(q, p).length); if (!hs.length) return;
         const src = g.pick(hs), c = g.pick(spadesOf(src, p));
         g.log('intrigueSource', { seat: p.seat, from: src.seat, card: c.id });
-        yield* g.useCard(p, V('sabotage', [c], { viaSkill: 'intrigue' }), targets, {});
+        yield* g.useCard(p, V('sabotage', [c], { viaSkill: 'intrigue' }), targets, { noVeto: true });
         if (src !== p && !p.dead) yield* g.draw(p, 1, 'intrigue');
       },
     },
@@ -4068,16 +4068,16 @@
   };
   S.ashes = {
     name: ['烬灭无遗', 'ASHES'], type: 'normal', fiend: true,
-    desc: ['每回合对每名角色限一次，当一名其他角色失去所有手牌后，若其已受伤，你可以对其造成 X 点火焰伤害（X 为其体力值）。', 'Once per turn for each character, after another character loses the last card in their hand, if they are wounded, you may deal X fire damage to them (X = their health).'],
+    desc: ['每回合对每名角色限一次，当一名其他角色失去所有手牌后，你可以对其造成 X 点火焰伤害（X 为其体力值）。', 'Once per turn for each character, after another character loses the last card in their hand, you may deal X fire damage to them (X = their health).'],
     triggers: { afterMove: {
       optional: false, silent: true,
       can: (g, o, d) => !o.dead && d.moves.some(m => m.from && m.from.zone === 'hand' && m.from.seat !== o.seat),
       *on(g, o, d) {
-        const ts = [...new Set(d.moves.filter(m => m.from && m.from.zone === 'hand' && m.from.seat !== o.seat).map(m => m.from.seat))].map(s => g.p(s)).filter(q => !q.dead && !q.hand.length && q.wounded);
+        const ts = [...new Set(d.moves.filter(m => m.from && m.from.zone === 'hand' && m.from.seat !== o.seat).map(m => m.from.seat))].map(s => g.p(s)).filter(q => !q.dead && !q.hand.length);
         if (!ts.length) return;
         const ask = function* () { for (const t of ts) {
           const done = (o.marks.ashesT && o.marks.ashesT.t === g.turnSeq) ? o.marks.ashesT.s : []; if (o.dead) return; if (done.includes(t.seat)) continue;
-          if (t.dead || t.hand.length || !t.wounded || t.hp <= 0) continue;
+          if (t.dead || t.hand.length || t.hp <= 0) continue;
           if (!(yield* g.confirm(o, 'ashes', { target: t.seat, data: { target: t.seat } }))) continue;
           o.marks.ashesT = { t: g.turnSeq, s: done.concat(t.seat) }; g.log('skill', { seat: o.seat, skill: 'ashes' });
           yield* g.damage({ from: o, to: t, amount: t.hp, nature: 'fire' });
@@ -4145,27 +4145,27 @@
   H.vlad_fiend = { faction: 'fiend', hp: 4, gender: 'male', hidden: true, fiend: 2, skills: ['bloodmoon', 'marrow', 'doomsign'], name: ['弗拉德三世', 'Vlad III'], title: ['德古拉', 'Dracula'], rating: 9 };
   S.bloodmoon = {
     name: ['血月晦影', 'BLOODMOON'], type: 'locked', locked: true,
-    desc: ['你的手牌上限 +X（X 为存活的角色数）。每回合限一次，当你成为其他角色使用的普通【杀】或谋略牌的唯一目标时，你令随机一名体力上限最多的角色减 1 点体力上限，然后令此牌对你无效；若减少体力上限的角色是你，你摸一张牌。', 'Your hand limit is increased by X (X = the number of characters alive). Once per turn, when you become the only target of a plain {Strike} or a Stratagem used by another character, a random character with the highest max health loses 1 max health, and the card has no effect on you. If that character is you, draw 1.'],
+    desc: ['你的手牌上限 +X（X 为存活的角色数）。当你成为其他角色使用的普通【杀】或谋略牌的唯一目标时，你令随机一名体力上限最多的角色减 1 点体力上限，然后令此牌对你无效；若减少体力上限的角色是你，你摸两张牌。', 'Your hand limit is increased by X (X = the number of characters alive). When you become the only target of a plain {Strike} or a Stratagem used by another character, a random character with the highest max health loses 1 max health, and the card has no effect on you. If that character is you, draw 2.'],
     mods: { handLimit: (g, o, v, p) => p === o ? v + g.alive.length : v },
     triggers: { targeted: {
-      can: (g, o, d) => d.target === o && !o.dead && o.marks.bloodmoonT !== g.turnSeq && d.use.from && d.use.from !== o && d.use.targets.length === 1 && (d.use.card.name === 'strike' || (E.CARD_DEFS[d.use.card.name] || {}).type === 'stratagem'),
+      can: (g, o, d) => d.target === o && !o.dead && d.use.from && d.use.from !== o && d.use.targets.length === 1 && (d.use.card.name === 'strike' || (E.CARD_DEFS[d.use.card.name] || {}).type === 'stratagem'),
       *on(g, o, d) {
-        o.marks.bloodmoonT = g.turnSeq; const top = Math.max(...g.alive.map(q => q.maxHp)); const v = g.pick(g.alive.filter(q => q.maxHp === top));
+        const top = Math.max(...g.alive.map(q => q.maxHp)); const v = g.pick(g.alive.filter(q => q.maxHp === top));
         d.use.nullified.add(o); g.log('nullified', { seat: o.seat, card: d.use.card.name });
         yield* g.changeMaxHp(v, -1, 'bloodmoon');
-        if (v === o && !o.dead) yield* g.draw(o, 1, 'bloodmoon');
+        if (v === o && !o.dead) yield* g.draw(o, 2, 'bloodmoon');
       },
     } },
   };
   S.marrow = {
     name: ['吸髓炼魄', 'MARROW'], type: 'normal', fiend: true,
-    desc: ['出牌阶段限一次，你可以选择一名角色并选择一项：1. 其失去 1 点体力，加 1 点体力上限，然后你随机获得其一张红色牌；2. 其回复 1 点体力，减 1 点体力上限，然后你随机获得其一张黑色牌。', 'Once per Play phase, you may choose a character and one option: they lose 1 health and gain 1 max health, then you take a random red card of theirs; or they recover 1 health and lose 1 max health, then you take a random black card of theirs.'],
+    desc: ['出牌阶段每名角色限一次，你可以选择一名角色并选择一项：1. 其失去 1 点体力，加 1 点体力上限，然后你随机获得其一张红色牌；2. 其回复 1 点体力，减 1 点体力上限，然后你随机获得其一张黑色牌。', 'Once per Play phase for each character, you may choose a character and one option: 1. they lose 1 health and gain 1 max health, then you take a random red card of theirs; 2. they recover 1 health and lose 1 max health, then you take a random black card of theirs.'],
     active: {
-      cards: { min: 0, max: 0 }, targets: { min: 1, max: 1 },
-      can: (g, p) => !p.phaseState.marrowUsed,   // 出牌阶段限一次
-      valid: (g, p, cards, targets) => targets.length === 1,
+      cards: { min: 0, max: 0 }, targets: { min: 1, max: 1, filter: (g, p, t) => !(p.phaseState.marrowDone || []).includes(t.seat) },
+      can: (g, p) => g.alive.some(t => !(p.phaseState.marrowDone || []).includes(t.seat)),   // 出牌阶段每名角色限一次
+      valid: (g, p, cards, targets) => targets.length === 1 && !(p.phaseState.marrowDone || []).includes(targets[0].seat),
       *use(g, p, cards, targets) {
-        const t = targets[0]; p.phaseState.marrowUsed = true;
+        const t = targets[0]; (p.phaseState.marrowDone = p.phaseState.marrowDone || []).push(t.seat);
         const k = yield* g.chooseOption(p, ['marrowLose', 'marrowHeal'], 'marrow', { skill: 'marrow', target: t.seat });   // 由魔将选择
         yield* g.holdTriggers(function* () {   // 体力、体力上限、拿牌一口气结算完，之后才问其他技能（如终焉之兆）
           if (k === 0) { yield* g.loseHp(t, 1, 'marrow'); if (!t.dead) yield* g.changeMaxHp(t, 1, 'marrow'); }
@@ -4177,17 +4177,17 @@
       },
     },
     ai: {
-      play(g, me, inst, A) { let bt = null, bv = 0; for (const t of g.alive) { if (t === me) continue; const r = A.rel(g, me, t); if (r > -0.15) continue; const v = -r * (1.5 + Math.min(2, t.hand.length + t.equipList.length) * 0.3); if (v > bv) { bv = v; bt = t; } } return bt ? [{ score: bv + 0.6, ans: { action: 'skill', skill: inst.key, targets: [bt.seat] } }] : []; },
+      play(g, me, inst, A) { let bt = null, bv = 0; for (const t of g.alive) { if (t === me || (me.phaseState.marrowDone || []).includes(t.seat)) continue; const r = A.rel(g, me, t); if (r > -0.15) continue; const v = -r * (1.5 + Math.min(2, t.hand.length + t.equipList.length) * 0.3); if (v > bv) { bv = v; bt = t; } } return bt ? [{ score: bv + 0.6, ans: { action: 'skill', skill: inst.key, targets: [bt.seat] } }] : []; },
       option: (g, me, req) => { const t = g.p(req.target); return t && t.hp >= t.maxHp ? 1 : 0; },   // 对满体力的目标选第二项（回不了血，只减上限）
     },
   };
   S.doomsign = {
     name: ['终焉之兆', 'DOOMSIGN'], type: 'normal', fiend: true,
-    desc: ['每回合限一次，当一名角色的体力上限改变后，若所有其他角色的体力上限均相同，你可以令随机一名其他角色对随机一名其他角色造成 1 点伤害，重复此流程 X 次（X 为存活的其他角色数）。', 'Once per turn, after any character\'s max health changes, if every other character has the same max health, you may have a random other character deal 1 damage to a random other character, repeating this X times (X = the number of other characters alive).'],
+    desc: ['当一名角色的体力上限改变后，若所有其他角色的体力上限均相同，你可以令随机一名其他角色对随机一名其他角色造成 1 点伤害，重复此流程 X 次（X 为存活的其他角色数）。', 'After any character\'s max health changes, if every other character has the same max health, you may have a random other character deal 1 damage to a random other character, repeating this X times (X = the number of other characters alive).'],
     triggers: { maxHpChanged: {
-      can: (g, o) => { if (o.dead || o.marks.doomBusy || o.marks.doomT === g.turnSeq) return false; const os = g.alive.filter(q => q !== o); return os.length > 0 && os.every(q => q.maxHp === os[0].maxHp); },
+      can: (g, o) => { if (o.dead || o.marks.doomBusy) return false; const os = g.alive.filter(q => q !== o); return os.length > 0 && os.every(q => q.maxHp === os[0].maxHp); },
       *on(g, o) {
-        o.marks.doomBusy = true; o.marks.doomT = g.turnSeq;   // 每回合限一次
+        o.marks.doomBusy = true;   // 结算中不重复触发
         try {
           const n = g.alive.filter(q => q !== o).length;   // X 为存活的其他角色数
           for (let k = 0; k < n && !o.dead; k++) {
@@ -4207,7 +4207,7 @@
   const basicOrStrat = (card) => { const t = (E.CARD_DEFS[card.name] || {}).type; return t === 'basic' || t === 'stratagem' || E.family(card) === 'strike'; };
   S.havoc = {
     name: ['倾国祸世', 'HAVOC'], type: 'locked', locked: true,
-    desc: ['当其他角色使用基本牌或谋略牌指定目标时，你令随机一名不是此牌目标的角色也成为此牌的目标；若以此法成为目标的角色是你，你摸一张牌。', 'When another character uses a basic card or a Stratagem and chooses targets, a random character who is not a target of that card also becomes a target of it. If that character is you, draw 1.'],
+    desc: ['当其他角色使用基本牌或谋略牌指定目标时，你令随机一名不是此牌目标的角色也成为此牌的目标；若以此法成为目标的角色是你，你摸两张牌，且此牌对你无效。', 'When another character uses a basic card or a Stratagem and chooses targets, a random character who is not a target of that card also becomes a target of it. If that character is you, draw 2, and the card has no effect on you.'],
     triggers: { targeting: {
       // 随机目标就是随机：不看距离、不看这张牌能否指定此角色（使用者自己也可能被选中），只排除【驱虎吞狼】这种目标有先后之分的牌
       can: (g, o, d) => { const u = d.use; if (o.dead || !u.from || u.from === o || u.opts.response || u.data.aborted || !basicOrStrat(u.card) || (E.CARD_DEFS[u.card.name] || {}).orderedTargets) return false; return g.alive.some(t => !u.targets.includes(t)); },
@@ -4215,20 +4215,20 @@
         const u = d.use; const pool = g.alive.filter(t => !u.targets.includes(t)); if (!pool.length) return;
         const t = g.pick(pool); u.targets.push(t);
         if (t !== u.from) g.log('aim', { seat: u.from.seat, targets: [t.seat] }); g.log('havocAdd', { seat: t.seat, card: u.card.name });
-        if (t === o && !o.dead) yield* g.draw(o, 1, 'havoc');
+        if (t === o && !o.dead) { u.nullified.add(o); g.log('nullified', { seat: o.seat, card: u.card.name }); yield* g.draw(o, 2, 'havoc'); }
       },
     } },
   };
   S.indulge = {
     name: ['骄奢淫恣', 'INDULGE'], type: 'locked', locked: true, fiend: true,
-    desc: ['每回合每名角色限一次：1. 当其他角色于其回合外获得牌后，你回复 1 点体力；2. 当其他角色于其回合外回复体力后，你摸两张牌。', 'Once per turn for each character and each effect: 1. After another character gains cards outside their turn, you recover 1 health. 2. After another character recovers health outside their turn, you draw 2.'],
+    desc: ['每回合每名角色限两次：1. 当其他角色于其回合外获得牌后，你回复 1 点体力；2. 当其他角色于其回合外回复体力后，你摸两张牌。', 'Twice per turn for each character and each effect: 1. After another character gains cards outside their turn, you recover 1 health. 2. After another character recovers health outside their turn, you draw 2.'],
     triggers: {
       afterMove: {
         can: (g, o, d) => !o.dead && o.hp < o.maxHp && indulgeGainers(g, o, d).length > 0,
         *on(g, o, d) { const ws = indulgeGainers(g, o, d); const m = o.marks.indulgeA = o.marks.indulgeA && o.marks.indulgeA.k === g.turnSeq ? o.marks.indulgeA : { k: g.turnSeq, s: [] }; for (const w of ws) m.s.push(w.seat); yield* g.recover(o, 1, o); },
       },
       recovered: {
-        can: (g, o, d) => { if (o.dead || d.player === o || d.player === g.current || d.player.dead) return false; const m = o.marks.indulgeB; return !(m && m.k === g.turnSeq && m.s.includes(d.player.seat)); },
+        can: (g, o, d) => { if (o.dead || d.player === o || d.player === g.current || d.player.dead) return false; const m = o.marks.indulgeB; return !(m && m.k === g.turnSeq && m.s.filter(x => x === d.player.seat).length >= 2); },
         *on(g, o, d) { const m = o.marks.indulgeB = o.marks.indulgeB && o.marks.indulgeB.k === g.turnSeq ? o.marks.indulgeB : { k: g.turnSeq, s: [] }; m.s.push(d.player.seat); yield* g.draw(o, 2, 'indulge'); },
       },
     },
@@ -4238,7 +4238,7 @@
     const out = [];
     for (const r of d.moves || []) {
       if (r.to !== 'hand' || r.toSeat == null || r.toSeat === o.seat) continue;
-      const q = g.players[r.toSeat]; if (!q || q.dead || q === g.current || used.includes(q.seat) || out.includes(q)) continue;
+      const q = g.players[r.toSeat]; if (!q || q.dead || q === g.current || used.filter(x => x === q.seat).length >= 2 || out.includes(q)) continue;   // 每回合每名角色限两次
       if (r.from && r.from.seat === q.seat && (r.from.zone === 'hand' || r.from.zone === 'equip')) continue;   // 自己的牌换个位置不算获得
       out.push(q);
     }
@@ -4265,7 +4265,7 @@
   function* addDao(g, q, n, src) { if (q.dead || n <= 0) return; q.marks.dao = daoOf(q) + n; if (src) q.marks.daoFrom = src.seat; g.log('daoMark', { seat: q.seat, n, total: q.marks.dao }); }
   S.preach = {
     name: ['蛊心布教', 'PREACH'], type: 'normal',
-    desc: ['其他角色的回合开始时，你可以令其摸一张牌并获得 1 枚「道法」标记；其他角色每有 1 枚「道法」标记，其手牌上限便 −1。你的回合开始时，你可以弃置所有角色的「道法」标记并摸等量的牌，然后若你的手牌数不小于其他所有角色的手牌数之和，你可以对其他角色各造成 1 点伤害。', 'At the start of another character\'s turn, you may have them draw 1 and gain 1 Doctrine token. Each Doctrine token a character has reduces their hand limit by 1. At the start of your turn, you may remove every Doctrine token from all characters and draw 1 for each token removed. Then, if you have at least as many cards in hand as all other characters combined, you may deal 1 damage to each other character.'],
+    desc: ['其他角色的回合开始时，你可以令其摸一张牌并获得 1 枚「道法」标记；其他角色每有 1 枚「道法」标记，其手牌上限便 −1。你的回合开始时，你可以弃置所有角色的「道法」标记并摸等量的牌，然后若你的手牌数不小于其他所有角色的手牌数之和，你可以对以此法弃置了标记的其他角色各造成 X 点伤害（X 为其被弃置的「道法」标记数）。', 'At the start of another character\'s turn, you may have them draw 1 and gain 1 Doctrine token. Each Doctrine token a character has reduces their hand limit by 1. At the start of your turn, you may remove every Doctrine token from all characters and draw 1 for each token removed. Then, if you have at least as many cards in hand as all other characters combined, you may deal damage to each other character whose tokens were removed this way, equal to the number of their tokens removed.'],
     mods: { handLimit: (g, o, v, p) => p !== o && daoOf(p) ? Math.max(0, v - daoOf(p)) : v },
     triggers: { turnStart: {
       optional: false, silent: true,
@@ -4282,16 +4282,21 @@
         const can = o.hand.length + n >= others();
         if (!(yield* g.confirm(o, 'preach', { reason: can ? 'preachDraw' : 'preachDrawNo', n }))) return;
         g.log('skill', { seat: o.seat, skill: 'preach' });
-        for (const q of g.players) if (daoOf(q)) { q.marks.dao = 0; g.log('daoMark', { seat: q.seat, n: 0, total: 0, clear: true }); }
+        const had = {}; for (const q of g.players) if (daoOf(q)) { had[q.seat] = daoOf(q); q.marks.dao = 0; g.log('daoMark', { seat: q.seat, n: 0, total: 0, clear: true }); }
         yield* g.draw(o, n, 'preach');
         if (o.dead || o.hand.length < others()) return;
         if (!(yield* g.confirm(o, 'preach', { reason: 'preachHit' }))) return;
-        const ts = g.seatOrderFrom(g.nextAlive(o)).filter(q => q !== o && !q.dead);
+        const ts = g.seatOrderFrom(g.nextAlive(o)).filter(q => q !== o && !q.dead && had[q.seat] > 0); if (!ts.length) return;   // 只打被弃置了标记的角色，每人伤害 = 其标记数
         g.log('aim', { seat: o.seat, targets: ts.map(q => q.seat) });
-        for (const q of ts) if (!q.dead && !o.dead) yield* g.damage({ from: o, to: q, amount: 1 });
+        for (const q of ts) if (!q.dead && !o.dead) yield* g.damage({ from: o, to: q, amount: had[q.seat] });
       },
     } },
-    ai: { confirm: () => true },
+    ai: { confirm(g, me, req) {   // 攒够标记再一起清算：有人会被打倒、平均每人 2 枚以上、或自己危险时才发动
+      if (req.reason === 'preachGive' || req.reason === 'preachHit') return true;
+      const foes = g.alive.filter(q => q !== me); const tok = q => (q.marks && q.marks.dao) || 0;
+      if (req.reason === 'preachDraw') return foes.some(q => tok(q) > 0 && tok(q) >= q.hp) || (req.n || 0) >= 2 * foes.length || me.hp <= 3;
+      return (req.n || 0) >= 2 * foes.length + 2 || me.hand.length === 0;
+    } },
   };
   const stealable = (q) => q.skills.filter(id => { const d = S[id]; return d && !d.hidden; });
   S.beguile = {
@@ -4355,9 +4360,9 @@
   PROMPT_TEXT.beguile = ['妖言惑众：选择一项', 'Beguile: choose one'];
   PROMPT_TEXT.beguileCost = ['妖言惑众：弃置 {n} 张牌', 'Beguile: discard {n} cards'];
   PROMPT_TEXT.preachGive = ['是否对{t}发动【蛊心布教】，令其摸一张牌并获得 1 枚「道法」标记？', 'Use Preach on {t}: they draw a card and gain 1 Doctrine token?'];
-  PROMPT_TEXT.preachDraw = ['是否发动【蛊心布教】，摸 {n} 张牌？摸完后能对其他角色各造成 1 点伤害。', 'Use Preach to draw {n} cards? Afterwards you can deal 1 damage to each other character.'];
+  PROMPT_TEXT.preachDraw = ['是否发动【蛊心布教】，摸 {n} 张牌？摸完后能对有标记的角色造成伤害（每人伤害等于其标记数）。', 'Use Preach to draw {n} cards? Afterwards you can damage each character who had tokens, equal to their tokens.'];
   PROMPT_TEXT.preachDrawNo = ['是否发动【蛊心布教】，摸 {n} 张牌？摸完后不能造成伤害。', 'Use Preach to draw {n} cards? You will not be able to deal damage afterwards.'];
-  PROMPT_TEXT.preachHit = ['蛊心布教：是否对其他角色各造成 1 点伤害？', 'Preach: deal 1 damage to each other character?'];
+  PROMPT_TEXT.preachHit = ['蛊心布教：是否对被弃置了标记的角色造成伤害（每人伤害等于其被弃置的标记数）？', 'Preach: damage each character whose tokens were removed, equal to their tokens?'];
   // ── 魔将：伊凡四世 ──
   H.ivan = { faction: 'fiend', hp: 7, gender: 'male', hidden: true, fiend: 1, fiendNext: 'ivan_fiend', skills: ['coronation'], name: ['伊凡四世', 'Ivan IV'], title: ['全俄沙皇', 'Tsar of All Rus'], rating: 9 };
   H.ivan_fiend = { faction: 'fiend', hp: 4, gender: 'male', hidden: true, fiend: 2, skills: ['coronation', 'pursuit', 'wrath'], name: ['伊凡四世', 'Ivan IV'], title: ['雷帝', 'The Terrible'], rating: 9 };
@@ -4463,16 +4468,13 @@
     const r = yield* g.askRespond(q, { pattern: ['strike'], mode: 'play', reason: 'charge', source: o.seat });
     if (!r && !q.dead && !o.dead) yield* g.damage({ from: o, to: q, amount: 1 });
   }
-  const chargeMode = (o) => o.skillState.chargeMode || 1;   // 1：你对别人；2：别人对你（存在 skillState 里，魔化不会清掉）
   S.charge = {
     name: ['铁骑冲锋', 'CHARGE'], type: 'locked', locked: true,
-    desc: ['游戏开始时，你获得效果一；你的回合结束时，你切换为另一项效果。1. 当你使用谋略牌指定其他角色为目标后，除非其打出一张【杀】，否则你对其造成 1 点伤害；2. 当你成为其他角色使用的谋略牌的目标后，除非其打出一张【杀】，否则你对其造成 1 点伤害。', 'At the start of the game, you have effect 1. At the end of your turn, switch to the other effect. 1. After you use a Stratagem and choose other characters as targets, each of them takes 1 damage from you unless they play a {Strike}. 2. After you become a target of a Stratagem used by another character, they take 1 damage from you unless they play a {Strike}.'],
+    desc: ['当你使用谋略牌指定其他角色为目标后，除非其打出一张【杀】，否则你对其造成 1 点伤害；当你成为其他角色使用的谋略牌的目标后，除非其打出一张【杀】，否则你对其造成 1 点伤害。', 'After you use a Stratagem and choose other characters as targets, each of them takes 1 damage from you unless they play a {Strike}. After you become a target of a Stratagem used by another character, they take 1 damage from you unless they play a {Strike}.'],
     triggers: {
-      gameStart: { optional: false, silent: true, can: (g, o) => !o.dead, *on(g, o) { o.skillState.chargeMode = 1; g.log('chargeMode', { seat: o.seat, k: 1 }); } },
-      turnEnd: { optional: false, silent: true, can: (g, o, d) => d.player === o && !o.dead, *on(g, o) { const k = chargeMode(o) === 1 ? 2 : 1; o.skillState.chargeMode = k; g.log('chargeMode', { seat: o.seat, k }); } },
       targetConfirmed: {
         optional: false, silent: true,
-        can: (g, o, d) => { const u = d.use; if (o.dead || !u.from || u.data.aborted || !isStrat(u.card)) return false; return chargeMode(o) === 1 ? (u.from === o && u.targets.some(t => t !== o && !t.dead)) : (u.from !== o && u.targets.includes(o) && !u.from.dead); },
+        can: (g, o, d) => { const u = d.use; if (o.dead || !u.from || u.data.aborted || !isStrat(u.card)) return false; return (u.from === o && u.targets.some(t => t !== o && !t.dead)) || (u.from !== o && u.targets.includes(o) && !u.from.dead); },   // 两个效果同时生效
         *on(g, o, d) {
           const u = d.use;
           if (u.from === o) { for (const t of u.targets.filter(t => t !== o)) yield* chargeHit(g, o, t, u.card); }
@@ -4525,15 +4527,14 @@
   const STATS = ['strike', 'draw', 'maxHp'];
   S.centralize = {
     name: ['中央集权', 'CENTRALIZE'], type: 'normal',
-    desc: ['当你受到伤害后，你可以摸两张牌，然后若造成此伤害的渠道为实体的【杀】或谋略牌，你可以获得此牌和弃牌堆中至多 X 张与之同名的牌（X 为存活的其他角色数）。', 'After you take damage, you may draw 2. Then, if the damage came from a physical {Strike} or Stratagem, you may take that card and up to X cards with the same name from the discard pile (X = the number of other characters alive).'],
+    desc: ['当你受到伤害后，你可以摸三张牌，然后若造成此伤害的渠道为实体的【杀】或谋略牌，你可以获得此牌和弃牌堆中所有与之同名的牌。', 'After you take damage, you may draw 3. Then, if the damage came from a physical {Strike} or Stratagem, you may take that card and every card with the same name from the discard pile.'],
     triggers: { damaged: {
       can: (g, o, d) => d.to === o && !o.dead && d.done,
       *on(g, o, d) {
-        yield* g.draw(o, 2, 'centralize');
+        yield* g.draw(o, 3, 'centralize');
         const c = d.card; if (o.dead || !c || c.virtual || !(E.family(c) === 'strike' || isStrat(c))) return;
         const self = (c.subcards && c.subcards.length ? c.subcards : [c]).filter(x => !x.virtual && x.loc && (x.loc.zone === 'process' || x.loc.zone === 'discard'));
-        const X = g.alive.filter(q => q !== o).length;   // 至多 X 张同名牌，随机取
-        const same = g.shuffle(g.discardPile.filter(x => x.name === c.name && !self.includes(x))).slice(0, X);
+        const same = g.discardPile.filter(x => x.name === c.name && !self.includes(x));   // 弃牌堆中所有同名牌
         const all = self.concat(same); if (!all.length) return;
         if (!(yield* g.confirm(o, 'centralize', { reason: 'centralizeGain', n: all.length, card: c.id }))) return;
         yield* g.gainCards(o, all, 'centralize');
@@ -4545,15 +4546,15 @@
   // 【唯朕独尊】【千秋万代】都用同一个数值选择窗口（statPick）
   S.supremacy = {
     name: ['唯朕独尊', 'SUPREMACY'], type: 'locked', locked: true, fiend: true,
-    desc: ['每名角色限两次，其他角色的回合开始时，其须选择以下一项大于 0 的数值，令其此项永久 −1，然后你的此项永久 +1：1. 出牌阶段使用【杀】的次数上限；2. 摸牌阶段的摸牌数；3. 体力上限。', 'Twice per character: at the start of another character\'s turn, they must choose one of the following values of theirs that is above 0. It is permanently reduced by 1, and the same value of yours is permanently increased by 1: 1. your {Strike} limit in the Play phase; 2. the number of cards you draw in the Draw phase; 3. max health.'],
+    desc: ['每名角色限三次，其他角色的回合开始时，其须选择以下一项大于 0 的数值，令其此项永久 −1，然后你的此项永久 +1：1. 出牌阶段使用【杀】的次数上限；2. 摸牌阶段的摸牌数；3. 体力上限。', 'Three times per character: at the start of another character\'s turn, they must choose one of the following values of theirs that is above 0. It is permanently reduced by 1, and the same value of yours is permanently increased by 1: 1. your {Strike} limit in the Play phase; 2. the number of cards you draw in the Draw phase; 3. max health.'],
     triggers: { turnStart: {
       optional: false, silent: true,
-      can: (g, o, d) => { const t = d.player; if (o.dead || t === o || t.dead) return false; const n = (o.skillState.supremacy || {})[t.seat] || 0; return n < 2 && STATS.some(k => g.statVal(t, k) > 0); },
+      can: (g, o, d) => { const t = d.player; if (o.dead || t === o || t.dead) return false; const n = (o.skillState.supremacy || {})[t.seat] || 0; return n < 3 && STATS.some(k => g.statVal(t, k) > 0); },
       *on(g, o, d) {
         const t = d.player; const cnt = o.skillState.supremacy = o.skillState.supremacy || {}; cnt[t.seat] = (cnt[t.seat] || 0) + 1;
         g.log('skill', { seat: o.seat, skill: 'supremacy', targets: [t.seat] });
         const opts = STATS.filter(k => g.statVal(t, k) > 0);
-        const a = yield* g.ask(t, { kind: 'statPick', skill: 'supremacy', reason: 'supremacy', options: opts, count: 1, me: t.seat, other: o.seat, left: 2 - cnt[t.seat] });
+        const a = yield* g.ask(t, { kind: 'statPick', skill: 'supremacy', reason: 'supremacy', options: opts, count: 1, me: t.seat, other: o.seat, left: 3 - cnt[t.seat] });
         const k = opts.includes(Array.isArray(a) ? a[0] : a) ? (Array.isArray(a) ? a[0] : a) : opts[0];
         g.log('statPicked', { seat: t.seat, k, by: o.seat });
         if (k === 'maxHp') { yield* g.changeMaxHp(t, -1, 'supremacy', o); if (!o.dead) yield* g.changeMaxHp(o, 1, 'supremacy'); }
@@ -4651,15 +4652,11 @@
   };
   S.nightshade = {
     name: ['鸩毒扰梦', 'NIGHTSHADE'], type: 'locked', locked: true, fiend: true,
-    desc: ['其他角色的判定阶段开始时，若其天兆区里没有牌，你令其进行一次天意判定：若结果为黑色，其本回合的出牌阶段至多使用一张牌。', 'At the start of another character\'s Judge phase, if their omen area is empty, they invoke Fate: if it is black, they can use at most 1 card in their Play phase this turn.'],
-    mods: {
-      forbid: (g, o, v, p) => (p !== o && p.turnState.nightshade && g.current === p && g.phase === 'play' && (p.turnState.usedInPlay || 0) >= 1) ? true : v,
-      useAllowed: (g, o, v, p) => (p !== o && p.turnState.nightshade && g.current === p && g.phase === 'play' && (p.turnState.usedInPlay || 0) >= 1) ? false : v,
-    },
+    desc: ['其他角色的判定阶段开始时，若其天兆区里没有牌，你令其进行一次天意判定：若结果不为红桃，其跳过本回合的出牌阶段。', 'At the start of another character\'s Judge phase, if their omen area is empty, they invoke Fate: unless it is a Heart, they skip their Play phase this turn.'],
     triggers: { phaseStart: {
       optional: false,
       can: (g, o, d) => d.phase === 'judge' && d.player !== o && !d.player.dead && !d.player.judgeZone.length && !o.dead,
-      *on(g, o, d) { g.log('aim', { seat: o.seat, targets: [d.player.seat] }); const p = d.player; yield* g.judge(p, 'nightshade', function* (c) { if (c.color === 'black') { p.turnState.nightshade = true; g.log('nightshadeHit', { seat: p.seat }); } }); },
+      *on(g, o, d) { g.log('aim', { seat: o.seat, targets: [d.player.seat] }); const p = d.player; yield* g.judge(p, 'nightshade', function* (c) { if (c.suit !== 'heart') { g.skipPhase(p, 'play'); g.log('nightshadeHit', { seat: p.seat }); } }); },
     } },
   };
   // 出牌阶段会「使用牌」的主动技能：本阶段不能再使用牌时（如【鸩毒扰梦】），这些技能也不能发动
@@ -4702,15 +4699,13 @@
   H.mary_fiend = { faction: 'fiend', hp: 4, gender: 'female', hidden: true, fiend: 2, skills: ['heresy', 'pyre', 'barren'], name: ['玛丽一世', 'Mary I'], title: ['血腥玛丽', 'Bloody Mary'], rating: 9 };
   S.heresy = {
     name: ['异端噬心', 'HERESY'], type: 'locked', locked: true,
-    desc: ['每回合每名角色限两次，当其他角色于濒死状态外失去黑桃手牌后，你令其失去 1 点体力。', 'Twice per turn for each character, after another character who is not dying loses one or more Spades from their hand, they lose 1 health.'],
+    desc: ['当其他角色于濒死状态外失去黑桃手牌后，你令其失去 1 点体力。', 'After another character who is not dying loses one or more Spades from their hand, they lose 1 health.'],
     triggers: { afterMove: {
       optional: false, silent: true,
       can: (g, o, d) => !o.dead && heresyVictims(g, o, d).length > 0,
       *on(g, o, d) {
         for (const q of heresyVictims(g, o, d)) {   // 一次失去几张也只失去 1 点体力；同时有几名角色失去黑桃手牌时各结算一次
           if (q.dead || q.dying || o.dead) continue;
-          if (o.marks.heresyT !== g.turnSeq) { o.marks.heresyT = g.turnSeq; o.marks.heresyN = {}; }   // 每回合每名角色限两次
-          if ((o.marks.heresyN[q.seat] || 0) >= 2) continue; o.marks.heresyN[q.seat] = (o.marks.heresyN[q.seat] || 0) + 1;
           g.log('skill', { seat: o.seat, skill: 'heresy', targets: [q.seat] });
           yield* g.loseHp(q, 1, 'heresy', o);
         }
@@ -4722,7 +4717,6 @@
     for (const r of d.moves || []) {
       if (!r.from || r.from.zone !== 'hand' || r.card.suit !== 'spade') continue;
       const q = g.players[r.from.seat]; if (!q || q === o || q.dead || q.dying || out.includes(q)) continue;
-      if (o.marks.heresyT === g.turnSeq && (o.marks.heresyN[q.seat] || 0) >= 2) continue;
       if (r.to === 'hand' && r.toSeat === q.seat) continue;
       out.push(q);
     }
@@ -4730,7 +4724,7 @@
   }
   S.pyre = {
     name: ['火刑血宴', 'PYRE'], type: 'locked', locked: true, fiend: true,
-    desc: ['当其他角色于其出牌阶段使用牌后，你令其摸一张牌；若此牌为其本回合以此法获得的牌，其失去 1 点体力。', 'After another character uses a card during their Play phase, they draw 1. If it is a card they drew this way this turn, they lose 1 health.'],
+    desc: ['当其他角色于其出牌阶段使用牌后，你令其摸一张牌；若此牌为红色，你摸一张牌；若此牌为其本回合以此法获得的牌，其失去 1 点体力。', 'After another character uses a card during their Play phase, they draw 1. If the card is red, you draw 1. If it is a card they drew this way this turn, they lose 1 health.'],
     triggers: {
       cardUsed: {
         optional: false, silent: true,
@@ -4740,6 +4734,7 @@
           const marked = real.some(c => c.bloodMark === g.turnSeq);
           g.log('skill', { seat: o.seat, skill: 'pyre', targets: [q.seat] });
           const cs = yield* g.draw(q, 1, 'pyre'); for (const c of cs) c.bloodMark = g.turnSeq;   // 牌面左上角显示血滴：本回合因此获得
+          if (u.card.color === 'red' && !o.dead) yield* g.draw(o, 1, 'pyre');   // 此牌为红色：你摸一张牌
           if (marked && !q.dead) yield* g.loseHp(q, 1, 'pyre', o);
         },
       },
@@ -4748,10 +4743,10 @@
   };
   S.barren = {
     name: ['绝嗣之怨', 'BARREN'], type: 'locked', locked: true, fiend: true,
-    desc: ['其他角色的弃牌阶段开始时，若其手牌数大于其体力值，你获得其所有手牌，若其中有红桃牌，你回复 1 点体力；然后你随机交给其 X 张牌（X 为其体力值，且至多为你以此法获得的牌数）。', 'At the start of another character\'s Discard phase, if they have more cards in hand than their health, take every card in their hand; if any of them is a Heart, recover 1 health. Then give them X random cards (X = their health, up to the number of cards you took this way).'],
+    desc: ['其他角色的弃牌阶段开始时，若其有手牌，你获得其所有手牌，若其中有红桃牌，你回复 1 点体力；然后你随机交给其 X 张牌（X 为其体力值，且至多为你以此法获得的牌数）。', 'At the start of another character\'s Discard phase, if they have any cards in hand, take every card in their hand; if any of them is a Heart, recover 1 health. Then give them X random cards (X = their health, up to the number of cards you took this way).'],
     triggers: { phaseStart: {
       optional: false,
-      can: (g, o, d) => d.phase === 'discard' && d.player !== o && !d.player.dead && d.player.hand.length > Math.max(0, d.player.hp) && !o.dead,
+      can: (g, o, d) => d.phase === 'discard' && d.player !== o && !d.player.dead && d.player.hand.length > 0 && !o.dead,
       *on(g, o, d) {
         const q = d.player; const taken = q.hand.slice(); const heart = taken.some(c => c.suit === 'heart');
         yield* g.gainCards(o, taken, 'barren', q);
@@ -5092,7 +5087,7 @@
         case 'skill': return ['skill', zh ? `${S(e.seat)}发动【${skillName(e.skill)}】` : `${S(e.seat)} activates ${skillName(e.skill)}`];
         case 'damoclesMove': return ['', zh ? `【${N('damocles')}】移到${S(e.to)}` : `${N('damocles')} passes to ${S(e.to)}`];
         case 'codexOff': return ['', zh ? `${S(e.seat)}的【天马行空】本阶段无效` : `${S(e.seat)}'s Codex stops working this phase`];
-        case 'nightshadeHit': return ['', zh ? `${S(e.seat)}本回合的出牌阶段至多使用一张牌` : `${S(e.seat)} can use at most 1 card in their Play phase this turn`];
+        case 'nightshadeHit': return ['', zh ? `${S(e.seat)}跳过本回合的出牌阶段` : `${S(e.seat)} skips their Play phase this turn`];
         case 'omenHit': return ['', zh ? `${S(e.seat)}的【${N(e.card)}】生效` : `${N(e.card)} takes effect on ${S(e.seat)}`];
         case 'havocAdd': return ['', zh ? `${S(e.seat)}也成为了【${N(e.card)}】的目标` : `${S(e.seat)} also becomes a target of ${N(e.card)}`];
         case 'daoMark': return ['', e.clear ? (zh ? `${S(e.seat)}的「道法」标记被弃置` : `${S(e.seat)}'s Doctrine tokens are removed`) : (zh ? `${S(e.seat)}获得 ${e.n} 枚「道法」标记（共 ${e.total} 枚）` : `${S(e.seat)} gains ${e.n} Doctrine token${e.n > 1 ? 's' : ''} (${e.total} total)`)];
@@ -11424,7 +11419,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
     C('terms', x('名词解释', 'Terms'),
       sub(x('负面效果', 'Negative Effects'), p(x('以下八种统称负面效果：受到伤害、失去体力、减少体力上限、弃置牌（包括弃牌阶段和发动技能的代价）、横置、翻至背面、失去技能、技能无效。【雷霆之怒】【难逃一死】等技能会用到这个说法。', 'These eight are called negative effects: taking damage, losing health, losing max health, discarding cards (including in the Discard phase and as a skill\'s cost), being chained, being turned face down, losing skills, and having skills nullified. Skills such as Wrath and Inevitable refer to them.')))
       + sub(x('标记', 'Tokens'), p(x('有些技能会在武将牌旁放上圆形标记，所有人都能看到；鼠标悬停或右键可以查看它的说明和来源。', 'Some skills place round tokens beside a hero card for everyone to see. Hover over one, or right-click it, to read what it does and where it came from.'))
-        + `<div class="qx-rb3toks">${tok(TK.dao, x('道法标记', 'Doctrine token'), x('来自【蛊心布教】：每有 1 枚，手牌上限 −1。', 'From Preach: each one lowers the hand limit by 1.'))}${tok(TK.charge1, x('铁骑冲锋', 'Charge'), x('显示【铁骑冲锋】当前生效的是哪一项效果。', 'Shows which effect of Charge is active.'))}${tok(TK.fate1, x('难逃一死', 'Inevitable'), x('显示【难逃一死】当前生效的是哪一项效果。', 'Shows which effect of Inevitable is active.'))}${tok(TK.blood, x('血滴', 'Blood drop'), x('来自【火刑血宴】：牌面左上角有血滴的牌，是本回合以此法获得的牌。', 'From Pyre: a card with a drop of blood in its corner was gained that way this turn.'))}</div>`)
+        + `<div class="qx-rb3toks">${tok(TK.dao, x('道法标记', 'Doctrine token'), x('来自【蛊心布教】：每有 1 枚，手牌上限 −1。', 'From Preach: each one lowers the hand limit by 1.'))}${tok(TK.fate1, x('难逃一死', 'Inevitable'), x('显示【难逃一死】当前生效的是哪一项效果。', 'Shows which effect of Inevitable is active.'))}${tok(TK.blood, x('血滴', 'Blood drop'), x('来自【火刑血宴】：牌面左上角有血滴的牌，是本回合以此法获得的牌。', 'From Pyre: a card with a drop of blood in its corner was gained that way this turn.'))}</div>`)
       + sub(x('武将牌上的牌', 'Cards on a Hero'), p(x('【妄尊加冕】的「冠」放在武将牌上，不属于手牌，所有人都能点开查看。角色阵亡或撤退时，这些牌一起弃置。', 'Coronation\'s Crowns sit on the hero card. They are not in hand, and anyone can open them to look. They are discarded when the character falls or regroups.')))
       + sub(x('三项数值', 'The Three Values'), p(x('出牌阶段使用【杀】的次数上限、摸牌阶段的摸牌数、体力上限。【唯朕独尊】【千秋万代】会永久改变它们。', 'Your {Strike} limit in the Play phase, the number of cards you draw in the Draw phase, and your max health. Supremacy and Eternity change them for good.'))));
 
