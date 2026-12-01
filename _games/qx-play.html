@@ -11308,23 +11308,30 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
     // 座位示意：四个座位，魔将的下家依次是先锋、中坚、大将；圆圈里是起始手牌数
     const seatsFig = () => {
       const S = [['fiend', 8], ['vanguard', 3], ['mainstay', 4], ['general', 5]], cx = 170, cy = 120, R = 84;
-      const pos = i => { const a = (-90 + i * 90) * Math.PI / 180; return [cx + R * Math.cos(a), cy + R * Math.sin(a)]; };
+      const pos = i => { const a = (-90 - i * 90) * Math.PI / 180; return [cx + R * Math.cos(a), cy + R * Math.sin(a)]; };
       let s = `<svg viewBox="0 0 340 250"><circle class="qx-rb3tab" cx="${cx}" cy="${cy}" r="46"/><text class="qx-rb3tabt" x="${cx}" y="${cy + 5}">${esc(x('桌面', 'Table'))}</text>`;
-      s += `<path class="qx-rb3arc" d="M${cx + 60},${cy - 60} A85,85 0 0 1 ${cx + 60},${cy + 60}" marker-end="url(#qxRb3Ar)"/><defs><marker id="qxRb3Ar" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#c9a032"/></marker></defs>`;
+      s += `<path class="qx-rb3arc" d="M${cx - 60},${cy - 60} A85,85 0 0 0 ${cx - 60},${cy + 60}" marker-end="url(#qxRb3Ar)"/><defs><marker id="qxRb3Ar" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#c9a032"/></marker></defs>`;
       S.forEach(([r, n], i) => { const [px, py] = pos(i); const f = r === 'fiend';
         s += `<g class="qx-rb3seat${f ? ' qx-rb3f' : ''}"><circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="30"/><text x="${px.toFixed(1)}" y="${(py - 3).toFixed(1)}" class="qx-rb3sr">${ROLE1(r)}</text><text x="${px.toFixed(1)}" y="${(py + 14).toFixed(1)}" class="qx-rb3sn">${esc(x(`${n} 张`, `${n} cards`))}</text></g>`; });
-      return `<figure class="qx-rb3fig">${s}</svg><figcaption>${esc(x('魔将的下家起，依次是先锋、中坚、大将。圆圈里是起始手牌数。', 'Clockwise from the Fiend sit the Vanguard, the Mainstay and the General. Each circle shows the starting hand size.'))}</figcaption></figure>`;
+      return `<figure class="qx-rb3fig">${s}</svg><figcaption>${esc(x('魔将坐在上方：下家（左边）是先锋，对家（下边）是中坚，上家（右边）是大将。圆圈里是起始手牌数。', 'The Fiend sits at the top. The Vanguard sits on its left (next in turn), the Mainstay opposite and the General on its right. Each circle shows the starting hand size.'))}</figcaption></figure>`;
     };
     // 牌堆变化：被换掉的牌 → 换上的牌（花色点数不变）
     const deckFig = () => {
       const deck = E.Game.defaultDeck ? E.Game.defaultDeck() : []; const SW = { lotus: ['duel', 'arrowstorm', 'invasion'], gatling: ['ram', 'excalibur'] }, used = { lotus: 0, gatling: 0 };
-      const rows = deck.filter(c => SW[c[0]]).map(([n, su, rk]) => { const to = SW[n][used[n]++]; return `<div class="qx-rb3sw">${this.cardHTML({ name: n, suit: su, rank: rk }, 'qx-rbtcd')}<i>→</i>${this.cardHTML({ name: to, suit: su, rank: rk }, 'qx-rbtcd')}</div>`; }).join('');
+      const rows = deck.filter(c => SW[c[0]]).map(([n, su, rk]) => { const to = SW[n][used[n]++]; return `<div class="qx-rb3sw"><div><small>${esc(x('原牌', 'Removed'))}</small>${this.cardHTML({ name: n, suit: su, rank: rk }, 'qx-rbtcd')}</div><i>→</i><div><small>${esc(x('换成', 'Added'))}</small>${this.cardHTML({ name: to, suit: su, rank: rk }, 'qx-rbtcd')}</div></div>`; }).join('');
       return `<div class="qx-rb3swg">${rows}</div>`;
     };
     // 行动顺序：两行依次点亮
     const orderFig = () => {
-      const row = (seq, cls) => `<div class="qx-rb3ord ${cls}">${seq.map((r, i) => `<span class="${r === 'fiend' ? 'qx-rb3of' : ''}" style="--d:${i}">${ROLE(r)}</span>${i < seq.length - 1 ? '<i>›</i>' : ''}`).join('')}</div>`;
-      return `<figure class="qx-rb3fig qx-rb3ordw"><div class="qx-rb3ordh">${esc(x('第一阶段：每名盟军行动后，魔将都行动一次', 'Stage one: the Fiend acts after every Ally'))}</div>${row(['vanguard', 'fiend', 'mainstay', 'fiend', 'general', 'fiend'], 'qx-rb3o6')}<div class="qx-rb3ordh">${esc(x('第二阶段：魔将先行动，然后正常轮转', 'Stage two: the Fiend goes first, then the usual order'))}</div>${row(['fiend', 'vanguard', 'mainstay', 'general'], 'qx-rb3o4')}</figure>`;
+      // 座位：上 魔将、左 先锋、下 中坚、右 大将；按顺序依次点亮边框
+      const POS = { fiend: 'qx-rb3pt', vanguard: 'qx-rb3pl', mainstay: 'qx-rb3pb', general: 'qx-rb3pr' };
+      const tableFig = (seq, cls, head) => {
+        const seats = ['fiend', 'vanguard', 'mainstay', 'general'].map(r => {
+          const steps = seq.map((q, i) => q === r ? i : -1).filter(i => i >= 0);
+          return `<div class="qx-rb3ps ${POS[r]}${r === 'fiend' ? ' qx-rb3psf' : ''}">${steps.map(i => `<i style="--d:${i}"></i>`).join('')}<b>${ROLE1(r)}</b><small>${steps.map(i => i + 1).join(' · ')}</small></div>`; }).join('');
+        return `<div class="qx-rb3tw ${cls}"><div class="qx-rb3th">${esc(head)}</div><div class="qx-rb3tb"><div class="qx-rb3tt"></div>${seats}</div></div>`;
+      };
+      return `<figure class="qx-rb3fig qx-rb3ordw">${tableFig(['vanguard', 'fiend', 'mainstay', 'fiend', 'general', 'fiend'], 'qx-rb3o6', x('第一阶段：每名盟军行动后，魔将都行动一次', 'Stage one: the Fiend acts after every Ally'))}${tableFig(['fiend', 'vanguard', 'mainstay', 'general'], 'qx-rb3o4', x('第二阶段：魔将先行动，然后按座次轮转', 'Stage two: the Fiend goes first, then seat order'))}<figcaption>${esc(x('亮起的座位就是正在行动的角色；座位下的数字是一轮里的行动次序。', 'The lit seat is the one taking its turn; the numbers show its place in the round.'))}</figcaption></figure>`;
     };
     // 魔化：第一阶段武将牌 → 第二阶段武将牌
     const shiftFig = () => `<figure class="qx-rb3fig qx-rb3shift"><div><img src="${this.heroSrc('nero')}" alt=""><b>${esc(x('第一阶段', 'Stage one'))}</b></div><i class="qx-rb3sharr">${esc(x('体力 ≤ 4', 'Health ≤ 4'))}<b>⟶</b></i><div><img src="${this.heroSrc('nero_fiend')}" alt=""><b>${esc(x('第二阶段（魔化）', 'Stage two (transformed)'))}</b></div></figure>`;
@@ -11338,10 +11345,11 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
     const table = rows => `<table class="qx-rbtab qx-rbterm">${rows.map(r => `<tr><td><b>${r[0]}</b></td><td>${esc(r[1])}</td></tr>`).join('')}</table>`;
     // 魔将：两张武将牌（第一阶段 / 魔化后）+ 全部技能，魔化后才有的技能单独标出
     const fiendBlock = k => {
-      const h1 = E.HEROES[k], h2 = E.HEROES[h1.fiendNext] || h1; const s1 = h1.skills, s2 = h2.skills.filter(id => !s1.includes(id));
-      const sk = (id, later) => { const d = E.SKILLS[id]; if (!d || d.hidden) return ''; const tg = this.skTagText(d), tgk = this.skTagKey(d);
-        return `<div class="qx-rbsk${later ? ' qx-rb3later' : ''}"><div class="qx-hvskh">${this.hvPlaque('fiend', T.skillName(id))}<i class="qx-tg qx-tg-${tgk}">${esc(tg)}</i>${later ? `<em class="qx-rb3lt">${esc(x('魔化后获得', 'Gained on transforming'))}</em>` : ''}</div><p>${esc(T.skillDesc(id))}</p></div>`; };
-      return `<div class="qx-rbhero qx-rb3fd" id="qxrb-h-${k}"><div class="qx-rb3fimg"><img src="${this.heroSrc(k)}" alt="" loading="lazy"><img src="${this.heroSrc(h1.fiendNext)}" alt="" loading="lazy"></div><div class="qx-rbhtxt"><div class="qx-rbhh"><b>${esc(T.heroName(k))}</b><em>${esc(T.heroTitle(k))} · ${esc(T.heroTitle(h1.fiendNext))}</em><span class="qx-rbhp">${esc(x(`第一阶段体力 ${h1.hp}`, `Stage one: ${h1.hp} health`))}</span></div>${s1.map(id => sk(id, false)).join('')}${s2.map(id => sk(id, true)).join('')}</div></div>`;
+      const h1 = E.HEROES[k], k2 = h1.fiendNext, h2 = E.HEROES[k2] || h1; const s1 = h1.skills, s2 = h2.skills.filter(id => !s1.includes(id));
+      const sk = id => { const d = E.SKILLS[id]; if (!d || d.hidden) return ''; const tg = this.skTagText(d), tgk = this.skTagKey(d);
+        return `<div class="qx-rbsk"><div class="qx-hvskh">${this.hvPlaque('fiend', T.skillName(id))}<i class="qx-tg qx-tg-${tgk}">${esc(tg)}</i></div><p>${esc(T.skillDesc(id))}</p></div>`; };
+      const gy = (FA.yy || {}).gy1; const hp = Array.from({ length: h1.hp }, () => `<img src="${gy}" alt="">`).join('');
+      return `<div class="qx-rbhero qx-rb3fd" id="qxrb-h-${k}"><div class="qx-rb3flw"><div class="qx-rb3fl" data-rb3fl title="${esc(x('点击翻面', 'Click to flip'))}"><div class="qx-rb3fli"><img src="${this.heroSrc(k)}" alt="" loading="lazy"><img src="${this.heroSrc(k2)}" alt="" loading="lazy"></div></div><small>${esc(x('点击武将牌翻面', 'Click the card to flip'))}</small></div><div class="qx-rbhtxt"><div class="qx-rbhh"><b class="qx-rb3n1">${esc(T.heroName(k))}</b><b class="qx-rb3n2">${esc(T.heroName(k2))}</b><em class="qx-rb3n1">${esc(T.heroTitle(k))}</em><em class="qx-rb3n2">${esc(T.heroTitle(k2))}</em><span class="qx-rbhp qx-rb3hp" title="${esc(x(`第一阶段体力 ${h1.hp}`, `Stage one: ${h1.hp} health`))}">${hp}</span></div>${s1.map(sk).join('')}${s2.map(sk).join('')}</div></div>`;
     };
 
     C('intro', x('游戏简介', 'Introduction'),
@@ -11351,7 +11359,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
       + p(x('用牌、距离、攻击范围、伤害、濒死等基本规则都和议会模式相同，本书只写不同的地方。', 'Using cards, distance, attack range, damage, dying and the other basics work exactly as in Council Mode. This book covers only what is different.')));
 
     C('setup', x('准备开始', 'Getting Started'),
-      sub(x('身份与座位', 'Roles and Seats'), `<div class="qx-rbrow">${seatsFig()}<div>${p(x('开局时先随机决定魔将坐在哪个位置；从魔将的下家起，依次是先锋、中坚、大将。你会随机坐到其中一个位置上，所以每局可能扮演魔将，也可能扮演任何一名盟军。', 'First a seat is chosen at random for the Fiend; clockwise from it sit the Vanguard, the Mainstay and the General. You take one of the four seats at random, so you may be the Fiend or any of the Allies.'))}${p(x('魔将的目标是让三名盟军同时倒下；盟军的目标是一起击败魔将。', 'The Fiend wins by bringing all three Allies down at once; the Allies win by defeating the Fiend together.'))}</div></div>`)
+      sub(x('身份与座位', 'Roles and Seats'), `<div class="qx-rbrow">${seatsFig()}<div>${p(x('开局时先随机决定魔将坐在哪个位置；从魔将的下家起，依次是先锋、中坚、大将。你会随机坐到其中一个位置上，所以每局可能扮演魔将，也可能扮演任何一名盟军。', 'First a seat is chosen at random for the Fiend; then, in turn order from it, sit the Vanguard, the Mainstay and the General. You take one of the four seats at random, so you may be the Fiend or any of the Allies.'))}${p(x('魔将的目标是让三名盟军同时倒下；盟军的目标是一起击败魔将。', 'The Fiend wins by bringing all three Allies down at once; the Allies win by defeating the Fiend together.'))}</div></div>`)
       + sub(x('挑选武将', 'Choosing Heroes'), p(x('魔将先从所有魔将中挑选一名并亮出，挑选时能看到它两个阶段的全部技能。然后先锋、中坚、大将依次从 4 名候选武将中挑选，每名候选都可以「换一个」一次。', 'The Fiend picks first from all the Fiends, seeing both stages\' skills, and reveals the choice. Then the Vanguard, the Mainstay and the General each pick from 4 candidates; each candidate can be swapped once.')))
       + sub(x('起始手牌与体力', 'Starting Hands and Health'), p(x('所有人选好武将后才发起始手牌：先锋 3 张、中坚 4 张、大将 5 张、魔将 8 张。从先锋开始，每人可以把手牌放回牌堆洗匀后重摸，至多三次。', 'Starting hands are dealt only after everyone has chosen: the Vanguard 3 cards, the Mainstay 4, the General 5 and the Fiend 8. Starting with the Vanguard, each player may shuffle their hand back and redraw, up to three times.')) + p(x('魔将第一阶段的体力为 7 或 8（见魔将的武将牌）；盟军的体力按武将牌。本模式没有执笔者，也没有执笔技。', 'In stage one a Fiend has 7 or 8 health, as shown on its card; Allies have their hero\'s health. There is no Chancellor and no Chancellor skill in this mode.'))));
 
@@ -11378,6 +11386,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
     C('skills', x('技能的发动状态', 'Skill States'),
       table([
         [tag('limited', t('limitedTag')), x('每局只能发动一次。撤退修整后回到战场，已经发动过的限定技仍算已发动，不会重置。', 'Can be used once per game. An Ally who returns from regrouping does not get it back: a used Limited skill stays used.')],
+        [tag('fiendactive', t('fiendTag')), x('魔将魔化后才获得的技能。第一阶段没有这些技能，魔化时获得，并保留第一阶段的全部技能。', 'A Fiend gains these only when it transforms. It does not have them in stage one, and it keeps all its stage-one skills.')],
         [tag('awaken', t('awakenTag')), x('觉醒后的状态一直保留：撤退、回到战场、魔化都不会让它变回未觉醒。', 'Once awakened, it stays awakened: regrouping, returning and transforming never undo it.')],
         [esc(x('获得别人的技能', 'Gaining a skill')), x('通过【妖言惑众】【薪火相传】等获得别人的限定技或觉醒技时，原主已经发动过的，获得后仍算已发动。被偷走的技能归还时，发动状态一起归还。', 'When you gain someone else\'s Limited or Awakening skill (through Beguile, Tragedy and the like), it stays used if its owner had already used it. A stolen skill goes back to its owner together with its state.')],
         [esc(x('失去 / 无效', 'Lost / nullified')), x('写明时限的（例如「直到其下个回合开始」），到期后自动恢复。被【妖言惑众】偷走的技能，在失主的回合开始时或失主撤退时归还。', 'Effects with a time limit ("until the start of their next turn") wear off by themselves. Skills stolen by Beguile return when their owner\'s turn begins or when the owner regroups.')],
@@ -11394,7 +11403,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
     C('victory', x('胜负', 'Victory'),
       p(x('三名盟军同时处于撤退修整（或阵亡）时，魔将获胜。魔将在第二阶段被击败时，盟军获胜。胜负确定时，阵亡角色的死亡结算完成后游戏结束。', 'The Fiend wins when all three Allies are regrouping (or defeated) at the same time. The Allies win when they defeat the Fiend in stage two. The game ends as soon as the result is decided and the fallen character\'s death has been fully resolved.')));
 
-    C('fiends', x('魔将', 'Fiends'), p(x('每名魔将都有两张武将牌：第一阶段和魔化后的第二阶段。下面列出两个阶段的全部技能，标「魔化后获得」的技能在第二阶段才有。', 'Every Fiend has two hero cards: stage one and the transformed stage two. All skills from both stages are listed; those marked "Gained on transforming" arrive only in stage two.')) + FIENDS.map(fiendBlock).join(''));
+    C('fiends', x('魔将', 'Fiends'), p(x('每名魔将都有两张武将牌：第一阶段和魔化后的第二阶段。点击武将牌可以翻面查看；右边的勾玉是第一阶段的体力。', 'Every Fiend has two hero cards: stage one and the transformed stage two. Click a card to flip it. The magatama on the right show its stage-one health.')) + FIENDS.map(fiendBlock).join(''));
   };
 
   Table.prototype.openRules = function (after, mode) {
@@ -11402,12 +11411,13 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
     if (!mode) mode = this.g && this.g.colossus ? 'colossus' : 'council';   // 对局中打开：看当前模式的规则书
     const o = document.createElement('div'); o.className = 'qx-rb'; o.innerHTML = this.rbHTML(mode); this.root.appendChild(o);
     // 窗口按屏幕大小整体缩放：基准 1180×860，大屏放大，小屏缩小
-    { const dlg = o.querySelector('.qx-rbdlg'); const fit = () => { if (!o.isConnected) { window.removeEventListener('resize', fit); return; } const z = Math.max(.7, Math.min(1.8, innerWidth * .96 / 1180, innerHeight * .92 / 860)); dlg.style.zoom = z.toFixed(3); dlg.style.width = Math.min(1180, innerWidth * .96 / z).toFixed(0) + 'px'; dlg.style.height = Math.min(860, innerHeight * .92 / z).toFixed(0) + 'px'; }; fit(); window.addEventListener('resize', fit); }
+    { const dlg = o.querySelector('.qx-rbdlg'); const fit = () => { if (!o.isConnected) { window.removeEventListener('resize', fit); return; } const z = Math.max(.6, Math.min(1.3, innerWidth * .84 / 1180, innerHeight * .8 / 860)); dlg.style.zoom = z.toFixed(3); dlg.style.width = Math.min(1180, innerWidth * .9 / z).toFixed(0) + 'px'; dlg.style.height = Math.min(860, innerHeight * .86 / z).toFixed(0) + 'px'; }; fit(); window.addEventListener('resize', fit); }
     const sc = o.querySelector('.qx-rbscroll');
     const close = () => { o.remove(); if (after) after(); };
     const rbtFit = () => o.querySelectorAll('.qx-rbtb').forEach(b => { const pw = b.parentElement.parentElement.clientWidth || 600; b.style.zoom = Math.min(1, pw / 602); }); requestAnimationFrame(rbtFit); window.addEventListener('resize', rbtFit);
     o.addEventListener('click', e => {
       if (e.target === o || e.target.closest('[data-rbclose]')) { close(); return; }
+      const f3 = e.target.closest('[data-rb3fl]'); if (f3) { const on = f3.classList.toggle('qx-on'); f3.closest('.qx-rb3fd').classList.toggle('qx-on', on); return; }
       const fl = e.target.closest('[data-rbflip]'); if (fl) { fl.classList.toggle('qx-on'); return; }
       const fb = e.target.closest('[data-rbflipb]'); if (fb) { const f = fb.closest('.qx-rbfw').querySelector('[data-rbflip]'); f.classList.toggle('qx-on'); return; }
       const zb = e.target.closest('[data-rbzoom]'); if (zb) { const f0 = zb.closest('.qx-rbfw').querySelector('[data-rbflip]'); const z = document.createElement('div'); z.className = 'qx-rbz'; z.innerHTML = `<div class="qx-rbzin qx-rbfw">${zb.closest('.qx-rbfw').innerHTML}</div>`; const zf = z.querySelector('[data-rbflip]'); zf.classList.toggle('qx-on', f0.classList.contains('qx-on')); z.querySelector('.qx-rbfbtns').innerHTML = `<button data-rbflipb>${this.lang === 'en' ? 'Flip' : '翻面'}</button><button data-rbzx>${this.lang === 'en' ? 'Close' : '关闭'}</button>`; o.appendChild(z); return; }
@@ -11708,10 +11718,12 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
 #qx .qx-rb3sn{fill:#ffd36a;font:700 11.5px sans-serif;text-anchor:middle}
 #qx .qx-rb3f .qx-rb3sr{fill:#ecd8ff}
 #qx.qx-l-en .qx-rb3sr{font-size:12.5px}
-#qx .qx-rb3swg{display:flex;flex-wrap:wrap;gap:10px 22px;justify-content:center;margin:10px 0 12px}
-#qx .qx-rb3sw{display:flex;align-items:center;gap:8px}
-#qx .qx-rb3sw i{font-style:normal;font-size:22px;color:#ffd36a}
-#qx .qx-rb3sw .qx-rbtcd{zoom:.62}
+#qx .qx-rb3swg{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin:12px 0 14px}
+#qx .qx-rb3sw{display:flex;align-items:center;justify-content:center;gap:14px;padding:10px 8px;border-radius:10px;border:1px solid rgba(226,188,98,.3);background:rgba(0,0,0,.2)}
+#qx .qx-rb3sw>div{display:flex;flex-direction:column;align-items:center;gap:4px}
+#qx .qx-rb3sw small{font-size:12.5px;color:#b8a678}
+#qx .qx-rb3sw i{font-style:normal;font-size:28px;color:#ffd36a}
+#qx .qx-rb3sw .qx-rbtcd{zoom:1.35}
 #qx .qx-rb3ordw{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 10px;border:1px solid rgba(226,188,98,.3);border-radius:10px;background:rgba(0,0,0,.18)}
 #qx .qx-rb3ordh{font-size:13.5px;color:#d8c8a0;margin-top:4px}
 #qx .qx-rb3ord{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px}
@@ -11736,6 +11748,31 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
 #qx .qx-rb3tok{display:flex;align-items:center;gap:10px}
 #qx .qx-rb3tok img,#qx .qx-rb3tok>i{flex:none;width:46px;height:46px;border-radius:50%;object-fit:contain;background:radial-gradient(circle at 50% 40%,#4a3a22,#1a1209);border:2px solid #c9a032;box-sizing:border-box;padding:5px}
 #qx .qx-rb3tok b{display:block;font-size:14px;color:#ffe2a0}#qx .qx-rb3tok span{font-size:13px;color:#d8c8a0;line-height:1.5}
+#qx .qx-rb3ordw{flex-direction:row;flex-wrap:wrap;justify-content:center;gap:18px 26px}
+#qx .qx-rb3ordw figcaption{flex-basis:100%}
+#qx .qx-rb3tw{display:flex;flex-direction:column;align-items:center;gap:8px}
+#qx .qx-rb3th{font-size:13.5px;color:#d8c8a0}
+#qx .qx-rb3tb{position:relative;width:300px;height:230px}
+#qx .qx-rb3tt{position:absolute;left:70px;top:56px;width:160px;height:118px;border-radius:50%;background:radial-gradient(ellipse at 50% 40%,#6a4a26,#3a2814 70%,#2a1c0e);border:3px solid #8a6a30;box-shadow:inset 0 0 18px rgba(0,0,0,.6),0 6px 14px rgba(0,0,0,.5)}
+#qx .qx-rb3ps{position:absolute;width:84px;height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:8px;border:2px solid #7a6438;background:linear-gradient(#2e2418,#1c150d)}
+#qx .qx-rb3ps b{font:800 13.5px sans-serif;color:#f3e2bd;position:relative;z-index:1}
+#qx .qx-rb3ps small{font:700 11px sans-serif;color:#ffd36a;position:relative;z-index:1}
+#qx .qx-rb3psf{border-color:#8a5cb8;background:linear-gradient(#3a1f52,#1e1029)}#qx .qx-rb3psf b{color:#ecd8ff}
+#qx .qx-rb3pt{left:108px;top:0}#qx .qx-rb3pb{left:108px;bottom:0}#qx .qx-rb3pl{left:0;top:89px}#qx .qx-rb3pr{right:0;top:89px}
+#qx .qx-rb3ps>i{position:absolute;inset:-2px;border-radius:8px;border:2px solid #ffd36a;box-shadow:0 0 16px rgba(255,211,106,.75),inset 0 0 10px rgba(255,211,106,.35);opacity:0;animation:qxRb3T6 6s infinite;animation-delay:calc(var(--d) * 1s)}
+#qx .qx-rb3o4 .qx-rb3ps>i{animation-name:qxRb3T4;animation-duration:4s}
+@keyframes qxRb3T6{0%,15%{opacity:1}17%,100%{opacity:0}}
+@keyframes qxRb3T4{0%,23%{opacity:1}25%,100%{opacity:0}}
+#qx.qx-l-en .qx-rb3ps b{font-size:12px}
+#qx .qx-rb3flw{flex:none;display:flex;flex-direction:column;align-items:center;gap:6px}
+#qx .qx-rb3flw small{font-size:12px;color:#b8a678}
+#qx .qx-rb3fl{width:160px;perspective:1200px;cursor:pointer}
+#qx .qx-rb3fli{display:grid;transition:transform .6s cubic-bezier(.4,.1,.3,1);transform-style:preserve-3d}
+#qx .qx-rb3fli img{grid-area:1/1;width:100%;border-radius:8px;backface-visibility:hidden;-webkit-backface-visibility:hidden;box-shadow:0 6px 14px rgba(0,0,0,.6)}
+#qx .qx-rb3fli img+img{transform:rotateY(180deg)}
+#qx .qx-rb3fl.qx-on .qx-rb3fli{transform:rotateY(180deg)}
+#qx .qx-rb3fd .qx-rb3n2{display:none}#qx .qx-rb3fd.qx-on .qx-rb3n1{display:none}#qx .qx-rb3fd.qx-on .qx-rb3n2{display:inline}
+#qx [data-rb3fl]{cursor:pointer!important}
 #qx .qx-rb3fd .qx-rb3fimg{display:flex;gap:6px;flex:none}
 #qx .qx-rb3fd .qx-rb3fimg img{width:130px;border-radius:8px;box-shadow:0 6px 14px rgba(0,0,0,.6)}
 #qx .qx-rb3lt{font-style:normal;font-size:11.5px;padding:1px 7px;border-radius:4px;margin-left:6px;color:#ecd8ff;background:rgba(120,60,170,.35);border:1px solid rgba(185,138,230,.6)}
