@@ -4914,6 +4914,14 @@
   S.shatter.ai = aiPick(() => (a, b) => b.equipList.length - a.equipList.length);
   S.nether.ai = aiPick(() => (a, b) => (a.faceDown ? 1 : 0) - (b.faceDown ? 1 : 0) || b.hand.length - a.hand.length);
   S.tempest.ai = aiPick(() => (a, b) => (a.hp - b.hp) || ((a.equips.armor ? 1 : 0) - (b.equips.armor ? 1 : 0)));
+  PROMPT_TEXT.blaze = ['劫火：选择体力值最多的一名盟军角色，对其造成 1 点火焰伤害。', 'Blaze: choose the Ally with the most health to take 1 fire damage.'];
+  PROMPT_TEXT.thunderclap = ['惊雷：选择体力值最少的一名盟军角色，对其造成 1 点雷电伤害。', 'Thunderclap: choose the Ally with the least health to take 1 thunder damage.'];
+  PROMPT_TEXT.frost = ['玄冰：选择一名有手牌的盟军角色，令其弃置两张手牌。', 'Frost: choose an Ally with cards in hand to discard 2 cards from their hand.'];
+  PROMPT_TEXT.shatter = ['裂石：选择一名军备区里有牌的盟军角色，令其弃置军备区里的所有牌。', 'Shatter: choose an Ally to discard every card in their arsenal area.'];
+  PROMPT_TEXT.nether = ['幽冥：选择一名盟军角色进行天意判定，若结果为黑桃，其将武将牌翻面。', 'Nether: choose an Ally to invoke Fate; on a Spade, they flip their hero card.'];
+  PROMPT_TEXT.tempest = ['疾风：可以选择一名盟军角色，视为对其使用一张【杀】。', 'Tempest: you may choose an Ally to be treated as using a {Strike} on.'];
+  PROMPT_TEXT.frostDiscard = ['玄冰：弃置 {n} 张手牌。', 'Frost: discard {n} cards from your hand.'];
+  PROMPT_TEXT.cloudDiscard = ['云垂：弃置 {n} 张牌。', 'Cloud: discard {n} cards.'];
   E.FORMATIONS = ['serpent', 'falcon', 'tiger', 'dragon', 'cloud', 'gale', 'earth', 'heaven'];
   E.MENACES = ['blaze', 'frost', 'tempest', 'thunderclap', 'shatter', 'cleave', 'ether', 'purgatory', 'nether'];
   E.Game.FORMATIONS = E.FORMATIONS; E.Game.MENACES = E.MENACES;
@@ -5091,7 +5099,7 @@ formlockedTag: ['阵法技', 'Formation skill'], formactiveTag: ['阵法技', 'F
         us_berserker: ['狂战士斧：可以继续对 {t} 使用一张【杀】。', 'Berserker: you may use another {Strike} on {t}.'],
     us_generic: ['选择一张【杀】使用。', 'Choose a {Strike} to use.'],
     option: ['请选择：', 'Choose:'], order: ['选择先发动的效果：', 'Choose which effect resolves first:'],
-    targets: ['选择 {min}–{max} 名角色。', 'Choose {min}–{max} character(s).'],
+    targets: ['选择 {min}–{max} 名角色。', 'Choose {min}–{max} character(s).'], targetsN: ['选择 {n} 名角色。', 'Choose {n} character(s).'], chooseCardsN: ['请选择 {n} 张牌。', 'Choose {n} card(s).'],
   };
 
   // ───────── 规则书 ─────────
@@ -6753,7 +6761,7 @@ return { RandomAgent, SmartAgent, defaultAnswer, rel, tracker };
 #qx .qx-hpkc.qx-hpkbig{width:170px;height:227px;cursor:default}
 #qx .qx-hpkc.qx-hpkbig,#qx .qx-hpkc.qx-hpkbig:hover{top:0;transform:none;transition:none;box-shadow:0 6px 16px rgba(0,0,0,.6)}
 #qx .qx-hpksk{width:100%;box-sizing:border-box;flex:1;min-height:0;overflow:hidden;font-size:13px;line-height:1.55;color:#e8dcbc;background:rgba(14,10,6,.55);border:1px solid rgba(214,176,90,.35);border-radius:6px;padding:7px 12px}
-#qx .qx-hpksk p{margin:0 0 9px}#qx .qx-hpksk p:last-child{margin-bottom:0}#qx .qx-box.qx-hpk.qx-hpk2{width:1020px}#qx .qx-hpk2 .qx-hpkbody{height:auto;min-height:484px;align-items:stretch}#qx .qx-hpk2 .qx-hpksov{height:auto}#qx .qx-hpk2 .qx-hpksk{flex:none;overflow:visible}#qx .qx-hpk2 .qx-hpkgrid{align-self:center}
+#qx .qx-hpksk p{margin:0 0 9px}#qx .qx-hpksk p:last-child{margin-bottom:0}#qx .qx-box.qx-hpk.qx-hpk2{width:1100px}#qx .qx-hpk2 .qx-hpkbody{height:auto;min-height:484px;align-items:stretch;gap:34px}#qx .qx-hpk2 .qx-hpkgrid{gap:18px 30px;padding-right:8px}#qx .qx-hpk2 .qx-hpksov{height:auto}#qx .qx-hpk2 .qx-hpksk{flex:none;overflow:visible}#qx .qx-hpk2 .qx-hpkgrid{align-self:center}
 #qx .qx-hpksk b{color:#f6d98a;margin-right:4px}
 #qx .qx-hpksk .qx-tagi{margin-right:4px}
 #qx .qx-hpkvl{align-self:stretch;width:1px;background:linear-gradient(180deg,transparent,rgba(214,176,90,.75) 15%,rgba(214,176,90,.75) 85%,transparent);position:relative}
@@ -8682,7 +8690,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       const showC = showId != null && this.g.card(showId);
       return `<div class="qx-por qx-sw" style="width:${w}px;height:${h}px"${shown ? ` data-zoomhero="${p.hero}"` : ''}><div class="qx-sc${p.faction === 'fiend' && shown ? ' qx-sfiend' : ''}" style="zoom:${s}">
         <div class="qx-sart">${art}</div>${this.dSt(p, 'drunk') && !dead ? '<i class="qx-drunkfx"></i>' : ''}${this.dSt(p, 'faceDown') && !dead ? `<img class="qx-fdback" src="${this.asset('seatgen/art/ui-heroback.webp')}" alt="" draggable="false">` : ''}
-        <img class="qx-sfr" src="${this.asset(p.faction === 'fiend' || (this.fiendMarked && this.g.colossus && p.role === 'fiend') ? 'seatgen/frame-fiend.webp' : 'seatgen/frame.webp')}" alt="" draggable="false">
+        <img class="qx-sfr" src="${this.asset(p.faction === 'fiend' || (this.fiendMarked && this.g.colossus && p.role === 'fiend') ? 'seatgen/frame-fiend.webp' : 'seatgen/frame.webp')}"${this.fmkSeat === p.seat ? ' style="opacity:0"' : ''} alt="" draggable="false">
         ${cfg ? `<div class="qx-sstrip" style="background:${cfg.strip}"></div>${cfg.emblem ? `<img class="qx-semb" src="${this.asset(cfg.emblem)}" alt="" draggable="false">` : ''}${this.nameHTML(p, cfg)}` : ''}
         ${!this.g.players.every(q => q.hero) ? '' : (() => { const rn = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'][p.seat + 1] || String(p.seat + 1); const wide = { VII: 104, VIII: 104 }[rn]; return `<div class="qx-sno"><svg viewBox="0 0 112 104"><text x="56" y="82" text-anchor="middle"${wide ? ` textLength="${wide}" lengthAdjust="spacingAndGlyphs"` : ''}>${esc(rn)}</text></svg></div>`; })()}<div class="qx-shc" data-tip="${esc(t('hand'))}">${this.dHandN(p)}</div>
         <div class="qx-srail" data-hp="${hpv}" data-max="${p.maxHp}">${(dead && !this.regrouping(p)) || !shown ? '' : this.starsHTML(p, hpv, hpv)}</div>
@@ -10435,12 +10443,12 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
         else if (r === 'mirrorRetouch') text = T.prompt('mirrorRetouch', { t: this.who(req.judgeSeat), c: T.cardLabel(g.card(req.judgeCard)) });
         else if (r === 'lectureGive' || r === 'proofGive') text = T.prompt(r, { t: this.who(req.to) });
         else if (r === 'defianceDiscard' || r === 'vengeanceDiscard') text = T.prompt(r, { n: req.min });
-        else text = T.prompt(r, this.pvars(req)) || t('chooseCards', { min: req.min, max: req.max });
+        else text = T.prompt(r, this.pvars(req)) || (req.min === req.max ? t('chooseCardsN', { n: req.min }) : t('chooseCards', { min: req.min, max: req.max }));
         btns = btn('ok', t('confirm'), this.canConfirm(), 'qx-primary') + (req.min === 0 || req.optional ? btn('cancel', t('cancel')) : '');
       } else if (k === 'chooseTargets' && req.reason === 'schemeAssign' && this.schemeWin) {
         text = ''; btns = '';   // 权术在独立窗口里操作，下方不再重复提示
       } else if (k === 'chooseTargets') {
-        text = T.prompt(req.reason, this.pvars(req)) || t('targets', { min: req.min, max: req.max });
+        text = T.prompt(req.reason, this.pvars(req)) || (req.min === req.max ? t('targetsN', { n: req.min }) : t('targets', { min: req.min, max: req.max }));
         btns = btn('ok', t('confirm'), this.canConfirm(), 'qx-primary') + (req.optional || req.min === 0 ? btn('cancel', t('cancel')) : '');
       } else if (k === 'mulligan') {
         text = t('mulliganTip', { n: req.left });
@@ -10596,7 +10604,6 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
         else {
         body = `<div class="qx-heroes">${req.options.map((k2, i) => this.heroCardHTML(k2, i, req.refreshed[i])).join('')}</div>`;
         if (req.optional) foot = btn('skip', t('cancel'), true, 'qx-cancel');
-        if (req.reason !== 'tendPick') foot = (foot || '') + `<button class="qx-dbt" data-act="freePickOn">${esc(t('freePick'))}</button>`;
         cls = 'qx-mhero';
         }
       } else if (k === 'pickName') {   // 选择一张「视为使用」的牌：按基本牌 / 谋略牌分组，一次看全
@@ -10702,7 +10709,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
         <svg class="qx-hpkorn" viewBox="0 0 560 26" aria-hidden="true"><defs><linearGradient id="qxHpkOrnL" x1="0" x2="1"><stop offset="0" stop-color="#c9a032" stop-opacity="0"/><stop offset="1" stop-color="#e8c66a"/></linearGradient><linearGradient id="qxHpkOrnR" x1="1" x2="0"><stop offset="0" stop-color="#c9a032" stop-opacity="0"/><stop offset="1" stop-color="#e8c66a"/></linearGradient><linearGradient id="qxHpkOrnG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff0b8"/><stop offset=".5" stop-color="#e2b54a"/><stop offset="1" stop-color="#9a6d1c"/></linearGradient></defs><path d="M30,13 H218" stroke="url(#qxHpkOrnL)" stroke-width="1.4"/><path d="M342,13 H530" stroke="url(#qxHpkOrnR)" stroke-width="1.4"/><path d="M70,16 H214" stroke="url(#qxHpkOrnL)" stroke-width=".7" opacity=".7"/><path d="M346,16 H490" stroke="url(#qxHpkOrnR)" stroke-width=".7" opacity=".7"/><g fill="none" stroke="url(#qxHpkOrnG)" stroke-width="1.6" stroke-linecap="round"><path d="M218,13 C230,13 234,5 243,5 C251,5 253,13 247,15 C243,16 241,11 245,10"/><path d="M342,13 C330,13 326,5 317,5 C309,5 307,13 313,15 C317,16 319,11 315,10"/><path d="M226,13 C236,13 240,21 249,21 C254,21 256,17 253,16"/><path d="M334,13 C324,13 320,21 311,21 C306,21 304,17 307,16"/></g><g fill="url(#qxHpkOrnG)"><path d="M280,1 L293,13 L280,25 L267,13Z" stroke="#5a3d0e" stroke-width=".8"/><path d="M280,6 L287,13 L280,20 L273,13Z" fill="#2a1d0c"/><circle cx="280" cy="13" r="2.4"/><circle cx="259" cy="13" r="2.2"/><circle cx="301" cy="13" r="2.2"/><circle cx="210" cy="13" r="1.6"/><circle cx="350" cy="13" r="1.6"/></g></svg>
         <div class="qx-hpkbody${!sov && cols === 5 ? ' qx-hpkbfd' : ''}">${sovHTML}<div class="qx-hpkgrid" style="grid-template-columns:repeat(${cols},auto)">${req.options.map(card).join('')}</div></div>
         <div class="qx-hpkft"><button class="qx-dbt qx-primary" data-act="heroOk"${sel ? '' : ' disabled'}>${esc(t('confirm'))}</button></div>
-        ${req.noRefresh ? '' : `<button class="qx-hpkfree" data-act="freePickOn">${esc(t('freePick'))}</button>`}</div>`;
+        </div>`;
     }
     // 起死回生：左边是当前武将，分隔线右边是三名可替换的武将；选中的有金色流光边框，点确认生效（选当前武将即保留）
     tendPickHTML(req) {
@@ -11017,7 +11024,7 @@ window.QX_MODE_ART = {"cover": "data:image/webp;base64,UklGRnbLAQBXRUJQVlA4IGrLA
     // 火舌的出生点：边框上的不透明像素
     const pts = []; for (let k = 0; k < 9000 && pts.length < 2600; k++) { const x = (Math.random() * cw) | 0, y = (Math.random() * ch) | 0, i = y * cw + x; if (Math.max(Pd[i * 4 + 3], Fd[i * 4 + 3]) > 150) pts.push([x, y, fld[i]]); }
     const out = wx.createImageData(cw, ch); const O = out.data;
-    const parts = []; const img0 = el.querySelector('.qx-sfr'); if (img0) img0.style.opacity = '0';
+    const parts = []; this.fmkSeat = seat; const hideFr = () => { const e2 = seat === this.me ? this.$('.qx-dpor .qx-sfr') : this.$(`.qx-st[data-seat="${seat}"] .qx-sfr`); if (e2) e2.style.opacity = '0'; }; hideFr();   // 动画期间原边框只由画布绘制：烧到哪里换到哪里，不会和新边框叠在一起
     const D = Math.max(3400, 4200 * Math.min(1.25, Math.max(.8, mult))); const tBurn0 = D * .12, tBurn1 = D * .8;
     const band = .075, pre = .12; const t0 = performance.now(); let last = t0;
     const ease = u => u < 0 ? 0 : u > 1 ? 1 : u < .5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
@@ -11039,7 +11046,7 @@ window.QX_MODE_ART = {"cover": "data:image/webp;base64,UklGRnbLAQBXRUJQVlA4IGrLA
             const cr = e > .7 ? 255 : 190 + 65 * (e / .7), cg = e > .7 ? 225 : 70 + 120 * (e / .7) * (e / .7), cb = 255;
             O[j] = Fd[j] * (1 - ee) + cr * ee; O[j + 1] = Fd[j + 1] * (1 - ee) + cg * ee; O[j + 2] = Fd[j + 2] * (1 - ee) + cb * ee; O[j + 3] = Math.max(pa, fa); }
         }
-        wx.putImageData(out, 0, 0);
+        hideFr(); wx.putImageData(out, 0, 0);
         ctx.clearRect(0, 0, cv.width, cv.height);
         // 背后的紫色辉光：随火势变强，结束时一次爆闪后消退
         const burning = p > -.05 && p < 1.08; const flash = t > tBurn1 ? Math.max(0, 1 - (t - tBurn1) / (D * .22)) : 0;
@@ -11065,7 +11072,7 @@ window.QX_MODE_ART = {"cover": "data:image/webp;base64,UklGRnbLAQBXRUJQVlA4IGrLA
       };
       requestAnimationFrame(frame);
     });
-    cv.remove(); if (img0) img0.style.opacity = ''; setTimeout(() => el.classList.remove('qx-fmkhit'), 700);
+    this.fiendMarked = true; this.fmkSeat = null; this.render(); cv.remove(); setTimeout(() => el.classList.remove('qx-fmkhit'), 700);
   };
 
   if (!document.getElementById('qx-col-style')) {
@@ -11091,8 +11098,11 @@ window.QX_MODE_ART = {"cover": "data:image/webp;base64,UklGRnbLAQBXRUJQVlA4IGrLA
 #qx .qx-bsc.qx-on::before{content:'';position:absolute;inset:-5px;padding:4px;border-radius:14px;background:conic-gradient(from var(--qxa,0deg),transparent 0deg 60deg,#fff3c2 90deg,#ffc94a 120deg,transparent 150deg 240deg,#fff3c2 270deg,#ffc94a 300deg,transparent 330deg);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);animation:qxhpkspin 2.2s linear infinite;pointer-events:none;filter:drop-shadow(0 0 6px rgba(255,205,90,.9))}
 #qx .qx-bsc.qx-on::after{content:'';position:absolute;inset:-1px;border-radius:10px;box-shadow:0 0 0 2px #ffd877,0 0 22px 4px rgba(255,205,90,.5);pointer-events:none}
 #qx .qx-bscpq{display:flex;justify-content:center;zoom:1.45}
-#qx .qx-bsctg{display:flex;justify-content:center;gap:6px;margin:8px 0 6px}
-#qx .qx-bsc p,#qx .qx-bsrv p{margin:0;font-size:14.5px;line-height:1.65;color:#ecdfbf}
+#qx .qx-bsctg{display:flex;justify-content:center;gap:6px;margin:8px 0 8px}
+#qx .qx-bsctg i.qx-tg{display:inline-block;font:600 12.5px/20px 'Noto Serif SC','Songti SC',Georgia,serif;height:20px;padding:0 8px;border-radius:4px;white-space:nowrap;letter-spacing:.02em}
+#qx .qx-bsc p,#qx .qx-bsrv p{margin:0;font:400 14px/1.7 'Noto Serif SC','Songti SC',Georgia,serif;color:#ecdfbf;text-align:justify;letter-spacing:0}
+#qx.qx-l-en .qx-bsc p,#qx.qx-l-en .qx-bsrv p{font-family:inherit;font-size:15px;line-height:1.55;text-align:left}
+#qx.qx-l-en .qx-bsctg i.qx-tg{font-family:inherit;font-size:13px}
 #qx .qx-bsrv{position:absolute;left:50%;top:44%;z-index:70;width:380px;box-sizing:border-box;padding:16px 20px 18px;border-radius:12px;transform:translate(-50%,-50%) scale(.86);opacity:0;transition:transform .35s cubic-bezier(.2,.9,.3,1.2),opacity .3s ease;background:linear-gradient(180deg,rgba(34,26,16,.97),rgba(16,12,8,.97));border:1px solid rgba(226,188,98,.7);box-shadow:0 0 0 4px rgba(20,14,8,.9),0 0 40px rgba(255,200,90,.25),0 20px 50px rgba(0,0,0,.7);pointer-events:none;text-align:left}
 #qx .qx-bsrv-menace{border-color:rgba(255,120,80,.75);box-shadow:0 0 0 4px rgba(20,8,6,.9),0 0 46px rgba(255,80,40,.35),0 20px 50px rgba(0,0,0,.7)}
 #qx .qx-bsrv-formation{border-color:rgba(150,220,200,.7);box-shadow:0 0 0 4px rgba(8,18,16,.9),0 0 46px rgba(120,220,190,.28),0 20px 50px rgba(0,0,0,.7)}
