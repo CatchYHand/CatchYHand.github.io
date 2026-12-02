@@ -542,8 +542,10 @@
     // 静态修正：遍历所有存活角色的技能 mods[name](g, owner, value, ...args)
     q(name, value, ...args) {
       for (const owner of this.players) {
-        if (owner.dead) continue;
+        const rg = owner.dead && (owner.retreat > 0 || owner.rallyPending);   // 撤退修整中的盟军：只有阵法技继续生效
+        if (owner.dead && !rg) continue;
         for (const s of this.skillList(owner)) {
+          if (owner.dead && !s.def.formation) continue;
           const m = s.def.mods && s.def.mods[name];
           if (m) value = m(this, owner, value, ...args, s);
         }
@@ -802,7 +804,7 @@
           if (event === 'enterDying' && data.player && (data.player.dead || data.player.hp > 0)) return data;
           const cands = this.skillList(owner).filter(s => {
             const t = s.def.triggers && s.def.triggers[event]; if (!t || done.has(s.key)) return false;
-            if (owner.dead && !t.allowDead) return false;
+            if (owner.dead && !t.allowDead && !(s.def.formation && (owner.retreat > 0 || owner.rallyPending))) return false;   // 阵法技：修整中仍生效，真正阵亡（体力上限为 0）后失效
             let ok; try { ok = !!t.can(this, owner, data, s); } catch (e) { throw e; }
             // 濒死时求药优先：除了与濒死本身有关的时机（或技能写明可以），角色自己的技能要等脱离濒死后再检查是否满足条件
             if (ok && owner.dying && !t.allowDying && !DYING_OK.has(event)) { (owner._dyingQ = owner._dyingQ || []).push({ event, data, key: s.key }); done.add(s.key); return false; }
@@ -11748,7 +11750,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
       + `<ol class="qx-rb3ol"><li>${esc(x('魔将从随机三个威慑技中挑选一个。', 'The Fiend picks one of three random Menace skills.'))}</li><li>${esc(x('先锋、中坚、大将依次从随机三个阵法技中各挑选一个。已被盟友选走的阵法技不会再出现，三名盟军的阵法技互不相同。', 'The Vanguard, the Mainstay and the General each pick one of three random Formation skills. A Formation skill already taken by an ally will not be offered again, so the three Allies never share one.'))}</li><li>${esc(x('然后发起始手牌，游戏正式开始。', 'Then starting hands are dealt and the game begins.'))}</li></ol>`
       + sub(x('威慑技', 'Menace Skills'), p(x('魔将的威慑技针对所有盟军，魔化后仍然保留。需要选择目标的威慑技由魔将选择；没有符合条件的盟军角色时不发动。第一阶段魔将每轮行动三次，所以「回合开始时」「回合结束时」的威慑技每轮会触发三次。', 'The Fiend\'s Menace skill works against every Ally and is kept after transforming. When a Menace skill needs a target, the Fiend chooses; if no Ally qualifies, it does nothing. In stage one the Fiend takes three turns a round, so a Menace skill that triggers at the start or end of a turn fires three times a round.'))
         + (E.MENACES || []).map(id => boostRow(id, 'menace')).join(''))
-      + sub(x('阵法技', 'Formation Skills'), p(x('阵法技对所有盟军生效，不只对持有者本人。持有者撤退修整或阵亡期间，他的阵法技不生效，回到战场后恢复。', 'A Formation skill helps every Ally, not just its holder. While its holder is regrouping or defeated, it has no effect; it works again once they return.'))
+      + sub(x('阵法技', 'Formation Skills'), p(x('阵法技对所有盟军生效，不只对持有者本人。持有者撤退修整期间，他的阵法技仍然生效；只有持有者体力上限降到 0 而真正阵亡时，他的阵法技才失效。', 'A Formation skill helps every Ally, not just its holder. It keeps working while its holder is regrouping; it stops only when its holder is truly defeated because their max health dropped to 0.'))
         + (E.FORMATIONS || []).map(id => boostRow(id, 'formation')).join('')));
 
     C('deck', x('牌堆变化', 'Deck Changes'),
