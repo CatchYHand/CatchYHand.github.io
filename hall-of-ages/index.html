@@ -2446,7 +2446,22 @@
     } },
     ai: {
       confirm: (g, me, req, A) => A.rel(g, me, g.p(req.data.from)) < 0.3,
-      option: (g, me, req, A) => { const t = g.p(req.target); return t && t.hand.length >= 3 && t.hp >= 3 ? 0 : 1; },
+      // 让伤害来源「弃光手牌」还是「受 1~2 点伤害」：两边都折算成牌来比
+      option: (g, me, req, A) => {
+        const t = g.p(req.target); if (!t) return 1;
+        const col = g.opts && g.opts.mode === 'colossus';
+        const finalLife = !(t.role === 'fiend' && E.HEROES[t.hero] && E.HEROES[t.hero].fiendNext);   // 魔将第一阶段打到 0 只是魔化，不算击杀
+        let dmgV = 0;
+        for (const amt of [1, 2]) {
+          let v = Math.min(amt, t.hp) * 2;
+          if (amt >= t.hp && finalLife) v += col && t.role === 'fiend' ? 30 : 8;   // 有一半概率直接打死
+          dmgV += v / 2;
+        }
+        dmgV -= A.dmgFeed(g, t, null);   // 例如秦始皇受伤就摸三张
+        const mine = g.current === t;   // 正在自己回合里的伤害来源：手牌是接下来要用的，更值钱
+        const discV = t.hand.length * (mine ? 1.35 : 1.05);
+        return discV > dmgV ? 0 : 1;
+      },
     },
   };
 
@@ -3885,8 +3900,10 @@
       *use(g, p, cards, targets) { p.phaseState.coil = true; yield* g.damage({ from: p, to: targets[0], amount: 2, nature: 'thunder' }); },
     },
     ai: {
-      confirm: (g, me, req, A) => g.alive.filter(t => !t.chained && A.threat(g, me, t) > 0.3).length >= 2,
-      targets: (g, me, req, A) => req.options.filter(s => A.threat(g, me, g.p(s)) > 0.2).slice(0, req.max),
+      // 少摸一张换横置：场上只要已经或将要有可打的横置敌人（出牌阶段就能打 2 点雷电），就值得；三英模式里只有一个魔将也要横置它
+      confirm: (g, me, req, A) => { const foes = g.alive.filter(t => t !== me && A.threat(g, me, t) > 0.3); return foes.some(t => !t.chained) && !(me.phaseState.coil); },
+      // 先横置敌人（威胁大的优先）；有【交流】时把自己也横置，雷电传到自己身上就是回血
+      targets: (g, me, req, A) => { const os = req.options.map(s => g.p(s)); const foes = os.filter(t => t !== me && A.threat(g, me, t) > 0.2).sort((a, b) => A.threat(g, me, b) - A.threat(g, me, a)); const out = foes.slice(0, req.max); if (out.length < req.max && os.includes(me) && me.skills.includes('current') && me.hp < me.maxHp) out.push(me); return out.map(t => t.seat); },
       play(g, me, inst, A) {
         if (me.phaseState.coil || !g.alive.some(t => t.chained)) return [];
         let best = null, bv = 0;
@@ -4597,7 +4614,22 @@
         else { yield* g.setStat(t, k, g.statVal(t, k) - 1, 'supremacy', o); yield* g.setStat(o, k, g.statVal(o, k) + 1, 'supremacy'); }
       },
     } },
-    ai: { stat: (g, me, req) => { const o = req.options; for (const k of ['strike', 'draw', 'maxHp']) if (o.includes(k)) return [k]; return [o[0]]; } },   // 优先舍弃【杀】的次数，其次摸牌数，体力上限最后
+    // 被选的人：把每一项的代价折算成牌（自己少了多少 + 嬴政多了多少），选最便宜的。
+    // 出【杀】次数只剩 1 时绝不能丢（丢了出牌阶段就不能出【杀】），体力上限高时先丢体力上限
+    ai: { stat: (g, me, req) => {
+      const o = req.options, F = g.p(req.other);
+      const unl = me.equips.weapon && me.equips.weapon.name === 'gatling';
+      const cost = k => {
+        const v = g.statVal(me, k);
+        if (k === 'strike') return (v >= 3 ? 0.6 : v === 2 ? 1.2 : unl ? 1.5 : 5) + 0.9 * 0.6;
+        if (k === 'draw') return (v >= 3 ? 1.5 : v === 2 ? 2.6 : 4) + 1.1 * 0.6;
+        // 体力上限：扣到 0 就死了；满血时扣上限等于掉 1 点血
+        if (v <= 1) return 99;
+        return (v >= 5 ? 0.8 : v === 4 ? 1.1 : v === 3 ? 1.8 : 3.5) + (me.hp >= v ? 0.5 : 0) + 0.5 * 0.6;
+      };
+      const best = o.slice().sort((a, b) => cost(a) - cost(b))[0];
+      return [best];
+    } },
   };
   S.eternity = {
     name: ['千秋万代', 'ETERNITY'], type: 'normal', fiend: true,
@@ -5553,11 +5585,24 @@ class SmartAgent {
     if (armor && armor.name === 'nemean') dmg = 1;
     const hit = 1 - this.pParry(g, T, { ignore: !armor });
     let v = th * hit * (0.6 + 0.4 * dmg) * 1.6;
+    { const fd = this.dmgFeed(g, T, card); if (fd > 0 && T.hp > dmg) v -= Math.min(v * 0.5, fd * 0.06); }
     if (T.chained && card.name !== 'strike') v += g.alive.filter(p => p !== T && p.chained).reduce((s, p) => s + this.threat(g, me, p) * 0.5, 0);
     return v;
   }
 
   rel(g, me, t) { return rel(g, me, t); }
+  // T 每受到一次伤害，自己能白拿多少（折算成牌）：如【中央集权】摸三张、【血债血偿】反打等
+  dmgFeed(g, T, card) {
+    let v = 0;
+    for (const k of T.skills) {
+      if (k === 'centralize') { v += 3; if (card && !card.virtual) v += 0.8 + g.discardPile.filter(x => x.name === card.name).length * 0.8; }
+      else if (k === 'unchain') v += 2;
+      else if (k === 'divert' || k === 'ravage') v += 1.4;
+      else if (k === 'vengeance') v += 1.2;
+      else if (k === 'exile') v += 0.8;
+    }
+    return v;
+  }
   decide(g, req) {
     const me = req.player;
     try {
