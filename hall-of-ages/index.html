@@ -4956,8 +4956,8 @@
   };
   S.purgatory = {
     name: ['炼狱', 'PURGATORY'], type: 'locked', locked: true, menace: true,
-    desc: ['锁定技，你每轮的第一个回合开始时，所有其他角色各失去 1 点体力。', 'Compulsory skill. At the start of your first turn each round, every other character loses 1 health.'],
-    triggers: { turnStart: { optional: false, can: (g, o, d) => d.player === o && !o.dead && o.marks.purgR !== g.round, *on(g, o) { o.marks.purgR = g.round; for (const q of g.seatOrderFrom(g.nextAlive(o)).filter(q => q !== o && !q.dead)) if (!q.dead) yield* g.loseHp(q, 1, 'purgatory', o); } } },
+    desc: ['锁定技，你每轮的第一个回合开始时，所有角色各失去 1 点体力。', 'Compulsory skill. At the start of your first turn each round, every character loses 1 health.'],
+    triggers: { turnStart: { optional: false, can: (g, o, d) => d.player === o && !o.dead && o.marks.purgR !== g.round, *on(g, o) { o.marks.purgR = g.round; for (const q of g.seatOrderFrom(o).filter(q => !q.dead)) if (!q.dead && !g.over) yield* g.loseHp(q, 1, 'purgatory', o); } } },   // 从魔将自己开始，按座次所有角色各失去 1 点体力
   };
   S.nether = {
     name: ['幽冥', 'NETHER'], type: 'locked', locked: true, menace: true,
@@ -6553,8 +6553,8 @@ return { RandomAgent, SmartAgent, defaultAnswer, rel, tracker };
 #qx .qx-hslot{position:absolute;top:0}
 #qx .qx-hslot .qx-pic{width:100px;height:152px;transition:transform .12s,box-shadow .12s,filter .12s}
 #qx .qx-hslot .qx-pic.qx-sel{cursor:pointer}
-#qx .qx-hslot:hover{z-index:60!important}
-#qx .qx-hslot .qx-pic.qx-sel:hover{transform:translateY(-8px)}
+@media (hover:hover){#qx .qx-hslot:hover{z-index:60!important}}   /* 触屏没有悬停：点过的牌不能一直浮在最上面挡住右边那张 */
+@media (hover:hover){#qx .qx-hslot .qx-pic.qx-sel:hover{transform:translateY(-8px)}}
 #qx .qx-hslot .qx-pic.qx-picked{transform:translateY(-28px);box-shadow:0 0 0 2px #f6d873,0 0 16px 4px rgba(246,216,115,.85)}
 #qx .qx-hslot .qx-pic.qx-dim{opacity:1;filter:brightness(.42)}
 #qx .qx-dsk{position:absolute;left:844px;top:16px;width:110px;display:flex;flex-direction:column;gap:7px}
@@ -8166,6 +8166,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     seatSelectable(p) { const v = this.view(); return !!v && v.seats.has(p.seat); }
     onClick(e) {
       if (this.dragJust) return;
+      if (!e.synthetic && this.handTapT && Date.now() - this.handTapT < 800 && e.target.closest && e.target.closest('.qx-dash .qx-dhand')) return;   // 触屏点牌已在手指抬起时处理过
       const bm = e.target.closest('[data-bmark]');
       if (bm) { const [st, k] = bm.dataset.bmark.split('|'); this.marks = this.marks || {}; if (k === 'cancel') delete this.marks[+st]; else this.marks[+st] = k; this.closeBadgeMenu(); this.render(); return; }
       const bd = e.target.closest('[data-badge]');
@@ -9046,7 +9047,11 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     // 指向哪张牌按「没让开时」的位置算（不随让位变化），所以不会来回跳
     bindHandSpread() {
       const root = this.root;
+      // 触屏 / 触控笔：不做悬停让位（手指离开后不会有 pointerleave，让位会一直留着，下一次点就点偏一张）
+      const noHover = e => e.pointerType && e.pointerType !== 'mouse';
+      root.addEventListener('pointerdown', e => { if (noHover(e) && this.hHov != null) { this.hHov = null; this.handSpread(); } }, true);
       root.addEventListener('pointermove', e => {
+        if (noHover(e)) return;
         const h = e.target.closest && e.target.closest('.qx-dash .qx-dhand'); if (!h || this.dragging) { if (this.hHov != null && !(e.target.closest && e.target.closest('.qx-dash .qx-dhand'))) { this.hHov = null; this.handSpread(); } return; }
         const n = h.children.length; const { cw, step } = this.handLayout(n); if (!n) return;
         const r = h.getBoundingClientRect(); const zs = r.width / (h.offsetWidth || r.width) || 1; const x = (e.clientX - r.left) / zs;
@@ -9096,12 +9101,12 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       const root = this.root; let d = null;
       root.addEventListener('pointerdown', e => {
         const slot = e.target.closest('.qx-dash .qx-hslot'); if (!slot || e.button !== 0) return;
-        d = { slot, id: +slot.dataset.hid, x0: e.clientX, y0: e.clientY, on: false, pid: e.pointerId };
+        d = { slot, id: +slot.dataset.hid, x0: e.clientX, y0: e.clientY, on: false, pid: e.pointerId, th: e.pointerType === 'mouse' ? 8 : 18, touch: e.pointerType !== 'mouse' };   // 手指点牌时难免有一点滑动：触屏要滑得更远才算拖动排序
       });
       root.addEventListener('pointermove', e => {
         if (!d) return; const s = this.scale || 1;
         const dx = (e.clientX - d.x0) / s, dy = (e.clientY - d.y0) / s;
-        if (!d.on) { if (Math.abs(dx) < 8) return; d.on = true; this.dragging = true; this.hideTip(); d.slot.classList.add('qx-dragging'); try { d.slot.setPointerCapture(d.pid); } catch (er) {} d.left0 = parseFloat(d.slot.style.left) || 0; }
+        if (!d.on) { if (Math.abs(dx) < d.th) return; d.on = true; this.dragging = true; this.hideTip(); d.slot.classList.add('qx-dragging'); try { d.slot.setPointerCapture(d.pid); } catch (er) {} d.left0 = parseFloat(d.slot.style.left) || 0; }
         d.slot.style.left = (d.left0 + dx) + 'px'; d.slot.style.zIndex = 99; d.slot.style.transform = `translateY(${Math.min(0, dy * 0.3)}px)`;
         const me = this.g.p(this.me); const n = me.hand.length; const { step } = this.handLayout(n);
         const idx = Math.max(0, Math.min(n - 1, Math.round((d.left0 + dx) / (step || 1))));
@@ -9110,9 +9115,18 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
         this.$('.qx-dhand').querySelectorAll('.qx-hslot').forEach(el => { const id = +el.dataset.hid; if (id === d.id) return; const j = order.indexOf(id); el.style.left = Math.round(j * step) + 'px'; el.style.zIndex = j + 1; });
         d.order = order;
       });
-      const end = () => {
+      const end = e => {
         if (!d) return; const was = d;
         d = null;
+        // 触屏点牌：牌挤在一起时，浏览器会把「点击」送到旁边（刚选过、浮起来的）那张牌上。
+        // 所以手指抬起时直接按按下的那张牌处理，随后浏览器补发的 click 丢掉
+        if (!was.on && was.touch && e && e.type === 'pointerup') {
+          this.handTapT = Date.now();
+          if (this.lpFired || this.peek) return;   // 长按看牌，不算点选
+          const tg = was.slot.querySelector('[data-id]') || was.slot;
+          if (was.slot.isConnected) this.onClick({ target: tg, synthetic: true, stopPropagation() {}, preventDefault() {} });
+          return;
+        }
         if (!was.on) return;
         this.dragging = false; this.dragJust = true; setTimeout(() => { this.dragJust = false; }, 50);
         if (was.order) this.handOrder = was.order;
