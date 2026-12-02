@@ -2947,7 +2947,7 @@
   }
   S.freedom = {
     name: ['自由之呼', 'FREEDOM'], type: 'normal',
-    desc: ['当你受到伤害时，若你有手牌，你可以弃置所有手牌并防止此伤害；若你没有手牌，你可以翻面，然后将手牌数补至体力上限。', 'When you take damage, if you have cards in hand, you may discard your whole hand to prevent it. If you have none, you may flip your hero card, then draw until your hand equals your max health.'],
+    desc: ['当你受到伤害时，若你有手牌，你可以弃置所有手牌并防止此伤害；若你没有手牌，你可以翻面，然后将手牌数补至体力上限。当你失去最后的手牌后，你可以弃置一名角色的 X 张牌（X 为你的体力值，不足 X 张则全部弃置）。', 'When you take damage, if you have cards in hand, you may discard your whole hand to prevent it. If you have none, you may flip your hero card, then draw until your hand equals your max health. After you lose the last card in your hand, you may discard X cards from a character (X = your health; all of them if they have fewer).'],
     triggers: { damageTaking: {
       can: (g, o, d) => d.to === o && !o.dead && !d.prevented && d.amount > 0 && (o.hand.length > 0 || o.hand.length < o.maxHp),
       *on(g, o, d) {
@@ -2961,14 +2961,38 @@
         yield* g.setFaceDown(o, !o.faceDown);
         const n = o.maxHp - o.hand.length; if (n > 0 && !o.dead) yield* g.draw(o, n, 'freedom');
       },
+    },
+    // 失去最后的手牌后：可以弃置一名角色的 X 张牌（X 为体力值）
+    afterMove: {
+      optional: false, silent: true,
+      can: (g, o, d) => !o.dead && o.hp > 0 && d.moves.some(m => m.from && m.from.seat === o.seat && m.from.zone === 'hand') && (!o.hand.length || !!(d.handEmptied && d.handEmptied.has(o.seat))),
+      *on(g, o, d) {
+        const ask = function* () {
+          const X = o.hp; const cands = g.alive.filter(t => g.cardsIn(t, 'he').length > 0);
+          if (o.dead || X <= 0 || !cands.length) return;
+          if (!(yield* g.confirm(o, 'freedom', { reason: 'freedomLast', n: X }))) return;
+          const [t] = yield* g.chooseTargets(o, cands, 1, 1, 'freedomTarget', { skill: 'freedom', n: X });
+          if (!t || t.dead) return;
+          g.log('skill', { seat: o.seat, skill: 'freedom', targets: [t.seat] });
+          const cs = yield* g.chooseCardsOf(o, t, 'he', X, 'freedomDiscard', { skill: 'freedom', target: t.seat });
+          if (cs.length) { yield* g.moveCards({ cards: cs, to: 'discard', by: o.seat, reason: 'freedom' }); for (const c of cs) g.log('discardOf', { by: o.seat, seat: t.seat, card: c.id }); yield* g.trigger('discarded', { player: t, cards: cs, by: o, reason: 'freedom' }); }
+        };
+        if (g.useDepth > 0 && !g.responding) { g.afterUse = g.afterUse || []; g.afterUse.push(ask); } else yield* ask();   // 和【步兵方阵】一样：用牌途中失去最后的手牌，等这次用牌结算完再询问
+      },
     } },
-    ai: { confirm: (g, me, req) => {
+    ai: {
+    targets: (g, me, req, A) => { if (req.reason !== 'freedomTarget') return undefined; const c = req.options.map(s => g.p(s)).filter(t => A.rel(g, me, t) < -0.15).sort((a, b) => A.threat(g, me, b) - A.threat(g, me, a) || g.cardsIn(b, 'he').length - g.cardsIn(a, 'he').length); return c.length ? [c[0].seat] : [req.options[0]]; },
+    confirm: (g, me, req, A) => {
+      if (req.reason === 'freedomLast') return g.alive.some(t => t !== me && A.rel(g, me, t) < -0.15 && g.cardsIn(t, 'he').length > 0);
       if (req.reason === 'freedomBlock') return req.amount >= me.hp || me.hand.length <= 1 + req.amount || (me.hand.length <= 2 && me.hp <= 2);
       return me.faceDown || me.maxHp >= 3;
     } },
   };
   PROMPT_TEXT.freedomBlock = ['是否发动【自由之呼】，弃置所有手牌（{n} 张）防止此伤害？', 'Use Freedom: discard your whole hand ({n} cards) to prevent this damage?'];
   PROMPT_TEXT.freedomFlip = ['是否发动【自由之呼】，翻面并将手牌补至 {n} 张？', 'Use Freedom: flip your hero card and draw up to {n} cards?'];
+  PROMPT_TEXT.freedomLast = ['是否发动【自由之呼】，弃置一名角色的 {n} 张牌？', 'Use Freedom: discard {n} cards from a character?'];
+  PROMPT_TEXT.freedomTarget = ['自由之呼：选择一名角色，弃置其 {n} 张牌。', 'Freedom: choose a character to discard {n} cards from.'];
+  PROMPT_TEXT.freedomDiscard = ['自由之呼：选择{t}的牌弃置。', "Freedom: choose {t}'s cards to discard."];
   // ── 马可·波罗 ──
   H.marcopolo = { faction: 'medieval', hp: 3, gender: 'male', skills: ['journal', 'trade'], name: ['马可·波罗', 'Marco Polo'], title: ['东方行者', 'The Traveler'], rating: 7 };
   S.journal = {
@@ -7778,7 +7802,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     alliance: ['让你或对方的手牌数与另一方相同', 'match hand sizes with another character'],
     kingmaker: ['交给其手牌，其再把多余的手牌交给你', 'give them cards; they hand you their excess'],
     schiltron: ['获得对方的一张手牌', 'take a card from their hand'],
-    freedom: ['有手牌时弃光手牌防止伤害；没有手牌时翻面并补牌', 'with cards: discard your hand to prevent it; without: flip and refill'],
+    freedom: ['有手牌时弃光手牌防止伤害；没有手牌时翻面并补牌；失去最后的手牌后弃置一名角色的牌', 'with cards: discard your hand to prevent it; without: flip and refill; after losing your last card in hand: discard cards from a character'],
     redemption: ['为一名角色选一项（涤罪升天）', 'grant a character one blessing'],
     exile: q => [`令一名角色摸 ${q.n} 张牌并翻面`, `make a character draw ${q.n} and turn face down`],
     resurgence: ['令其先失去等量的体力', 'make them lose that much health first'],
@@ -11454,6 +11478,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
     ],
     wallace: [
       B('「对方」是指：当【闪】用时为【杀】的使用者，当【杀】用时为目标。', '"Your opponent" is the Strike\'s user when you use it as a Parry, or your target when you use it as a Strike.'),
+      B('用【自由之呼】弃置所有手牌防止伤害，也算失去最后的手牌，可以接着弃置一名角色的 X 张牌。', 'Discarding your whole hand with Freedom to prevent damage also counts as losing the last card in your hand, so you may then discard X cards from a character.'),
     ],
     marcopolo: [
       B('转化的【流连忘返】会在你的判定阶段照常判定。', 'The Lotus Eaters is checked in your Judge phase as usual.'),
