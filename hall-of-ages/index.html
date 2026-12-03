@@ -4866,7 +4866,7 @@
   }
   S.pyre = {
     name: ['火刑血宴', 'PYRE'], type: 'locked', locked: true, fiend: true,
-    desc: ['当其他角色于其出牌阶段使用牌后，你令其摸一张牌；若此牌为红色，你摸一张牌；若此牌为其本回合以此法获得的牌，其失去 1 点体力。', 'After another character uses a card during their Play phase, they draw 1. If the card is red, you draw 1. If it is a card they drew this way this turn, they lose 1 health.'],
+    desc: ['当其他角色于其出牌阶段使用牌后，你令其摸一张牌；若其使用的牌为红色，你摸一张牌；若其使用的牌是其本回合以此法摸到的牌，其失去 1 点体力。', 'After another character uses a card during their Play phase, they draw 1; if the card they used is red, you draw 1; if the card they used was drawn this way this turn, they lose 1 health.'],
     triggers: {
       cardUsed: {
         optional: false, silent: true,
@@ -5063,7 +5063,7 @@
   };
   S.rapine = {
     name: ['残掠无度', 'RAPINE'], type: 'normal', fiend: true,
-    desc: ['当你从其他角色处获得牌后，你可以对其造成 X 点伤害（X 为你以此法获得的牌数）。当其他角色获得你的牌后，你可以令其弃置 X 张牌（X 为其以此法获得的牌数）。', 'After you take cards from another character, you may deal X damage to them (X = the number of cards taken). After another character takes your cards, you may make them discard X cards (X = the number of cards taken).'],
+    desc: ['当你获得其他角色的牌后，你可以对其造成 X 点伤害；当其他角色获得你的牌后，你可以令其弃置 X 张牌（X 为此次获得的牌数）。', 'After you take cards from another character, you may deal X damage to them; after another character takes your cards, you may make them discard X cards (X = the number of cards taken).'],
     triggers: { afterMove: {
       optional: false, silent: true,
       can: (g, o, d) => !o.dead && d.moves.some(m => m.to === 'hand' && m.from && m.from.seat != null && ['hand', 'equip', 'judge'].includes(m.from.zone) && ((m.toSeat === o.seat && m.from.seat !== o.seat) || (m.from.seat === o.seat && m.toSeat != null && m.toSeat !== o.seat))),
@@ -7295,7 +7295,7 @@ return { RandomAgent, SmartAgent, defaultAnswer, rel, tracker };
 #qx .qx-tipbox.qx-tipimg{width:auto;padding:4px;background:none;border:none;box-shadow:none}
 #qx .qx-tipcard img{width:230px;display:block;border-radius:10px;box-shadow:0 8px 30px rgba(0,0,0,.85)}
 #qx i.qx-tg{font-style:normal;color:#fff!important;text-shadow:0 1px 1px rgba(0,0,0,.5)}
-#qx i.qx-tg-locked{background:#b04a0c!important}#qx i.qx-tg-fiend,#qx i.qx-tg-fiendlocked,#qx i.qx-tg-fiendactive,#qx i.qx-tg-fiendawaken,#qx i.qx-tg-fiendlimited{background:linear-gradient(180deg,#9b4de0,#5a1f9a)!important;color:#fbf2ff!important;border:1px solid #d6b0ff}
+#qx i.qx-tg-locked{background:#b04a0c!important}#qx i.qx-tg-fiend,#qx i.qx-tg-fiendlocked,#qx i.qx-tg-fiendactive,#qx i.qx-tg-fiendawaken,#qx i.qx-tg-fiendlimited{background:linear-gradient(180deg,#9b4de0,#5a1f9a)!important;color:#fbf2ff!important;border:0;box-shadow:inset 0 0 0 1px #d6b0ff}
 #qx i.qx-tg-limited{background:#a3141c!important}
 #qx i.qx-tg-awaken{background:#1c3a8a!important}
 #qx i.qx-tg-lord{background:#7a5a10!important}
@@ -11568,8 +11568,8 @@ window.QX_MODE_ART = {"cover": "data:image/webp;base64,UklGRnbLAQBXRUJQVlA4IGrLA
     st.textContent = `#qx .qx-skf-formation{--skpy:.6px;--skimg:url(${ART.formation.bt});--skcap:27.3px;--skc:#2c2212}
 /* 阵法技、威慑技按钮的字号和其他技能一样（不单独放大） */\n/* 每种边框的羊皮纸区域不同（实测）：小图标贴着羊皮纸左缘，技能名在图标右边到羊皮纸右缘之间居中，上下对准羊皮纸正中 */\n#qx .qx-skf.qx-skf-classical{--skpl:22.0px;--skpr:21.33px;--skpy:0.08px}#qx .qx-skf.qx-skf-medieval{--skpl:23.42px;--skpr:23.42px;--skpy:0.5px}#qx .qx-skf.qx-skf-renaissance{--skpl:22.83px;--skpr:22.83px;--skpy:0.5px}#qx .qx-skf.qx-skf-revolution{--skpl:23.17px;--skpr:23.58px;--skpy:0px}#qx .qx-skf.qx-skf-fiend{--skpl:24.5px;--skpr:24.5px;--skpy:-0.83px}#qx .qx-skf.qx-skf-formation{--skpl:29.58px;--skpr:30.92px;--skpy:0.42px}#qx .qx-skf.qx-skf-menace{--skpl:26.17px;--skpr:27.08px;--skpy:0.25px}\n#qx .qx-skf .qx-skic{left:calc(var(--skpl) + 2px)}#qx .qx-skf .qx-skn{left:calc(var(--skpl) + 24px);right:calc(var(--skpr) + 3px)}
 #qx .qx-skf-menace{--skpy:.5px;--skimg:url(${ART.menace.bt});--skcap:24.4px;--skc:#3a1008}
-#qx i.qx-tg-formlocked,#qx i.qx-tg-formactive{background:linear-gradient(180deg,#3f8a78,#1f5446)!important;color:#effff9!important;border:1px solid #9fd8c4}
-#qx i.qx-tg-menlocked,#qx i.qx-tg-menactive{background:linear-gradient(180deg,#b8321c,#5e1209)!important;color:#fff0e6!important;border:1px solid #ff9a6a}
+#qx i.qx-tg-formlocked,#qx i.qx-tg-formactive{background:linear-gradient(180deg,#3f8a78,#1f5446)!important;color:#effff9!important;border:0;box-shadow:inset 0 0 0 1px #9fd8c4}
+#qx i.qx-tg-menlocked,#qx i.qx-tg-menactive{background:linear-gradient(180deg,#b8321c,#5e1209)!important;color:#fff0e6!important;border:0;box-shadow:inset 0 0 0 1px #ff9a6a}
 #qx .qx-fmk{position:absolute;z-index:60;pointer-events:none}
 #qx .qx-idfiend .qx-inr img{box-shadow:0 0 0 2px rgba(200,140,255,.5),0 0 40px rgba(170,70,255,.55),0 14px 40px rgba(0,0,0,.85)}
 #qx .qx-imp{position:absolute;width:0;height:0;z-index:72;pointer-events:none}
