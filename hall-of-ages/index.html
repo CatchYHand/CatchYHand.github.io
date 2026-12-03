@@ -1797,7 +1797,7 @@
     windfall: ['天赐良机', 'Windfall'], catspaw: ['驱虎吞狼', "Cat's Paw"], invasion: ['铁蹄压境', 'Invasion'],
     arrowstorm: ['万箭齐发', 'Arrowstorm'], respite: ['休养生息', 'Respite'], feast: ['联军盛宴', 'Feast'],
     veto: ['无懈可击', 'Veto'], greekfire: ['火攻', 'Greek Fire'], chainshot: ['铁索连环', 'Chain Shot'],
-    damocles: ['悬顶之剑', 'Damocles'], lotus: ['流连忘返', 'Lotus Eaters'], blockade: ['粮尽援绝', 'Blockade'],
+    damocles: ['达摩克利斯之剑', 'Damocles'], lotus: ['流连忘返', 'Lotus Eaters'], blockade: ['粮尽援绝', 'Blockade'],
     gatling: ['加特林', 'Gatling'], excalibur: ['断钢圣剑', 'Excalibur'], gemini: ['双子剑', 'Gemini'],
     winter: ['冬将军', 'General Winter'], misericorde: ['慈悲短剑', 'Misericorde'], berserker: ['狂战士斧', 'Berserker'],
     sarissa: ['萨里沙长矛', 'Sarissa'], ram: ['攻城锤', 'Battering Ram'], trident: ['三叉戟', 'Trident'],
@@ -4749,11 +4749,11 @@
   };
   S.nightshade = {
     name: ['鸩毒扰梦', 'NIGHTSHADE'], type: 'locked', locked: true, fiend: true,
-    desc: ['其他角色的判定阶段开始时，若其天兆区里没有牌，你令其进行一次天意判定：若结果不为红桃，其跳过本回合的出牌阶段。', 'At the start of another character\'s Judge phase, if their omen area is empty, they invoke Fate: unless it is a Heart, they skip their Play phase this turn.'],
+    desc: ['其他角色的判定阶段开始时，若其天兆区里没有牌，你令其进行一次【流连忘返】的判定。', 'At the start of another character\'s Judge phase, if their omen area is empty, they make a {Lotus Eaters} judgment.'],
     triggers: { phaseStart: {
       optional: false,
       can: (g, o, d) => d.phase === 'judge' && d.player !== o && !d.player.dead && !d.player.judgeZone.length && !o.dead,
-      *on(g, o, d) { g.log('aim', { seat: o.seat, targets: [d.player.seat] }); const p = d.player; yield* g.judge(p, 'nightshade', function* (c) { if (c.suit !== 'heart') { g.skipPhase(p, 'play'); g.log('nightshadeHit', { seat: p.seat }); } }); },
+      *on(g, o, d) { g.log('aim', { seat: o.seat, targets: [d.player.seat] }); const p = d.player; yield* g.judge(p, 'lotus', function* (c) { if (c.suit !== 'heart') { g.skipPhase(p, 'play'); g.log('omenHit', { seat: p.seat, card: 'lotus' }); } }); },   // 就是一次【流连忘返】的判定
     } },
   };
   // 出牌阶段会「使用牌」的主动技能：本阶段不能再使用牌时（如【鸩毒扰梦】），这些技能也不能发动
@@ -4926,11 +4926,11 @@
       },
     } },
   };
-  // 【悬剑天下】其他角色额外判定一次【悬顶之剑】；结束阶段按「获得此技能后，悬顶之剑一共造成过几次伤害」回复或摸牌
+  // 【悬剑天下】其他角色额外判定一次【达摩克利斯之剑】；结束阶段按「获得此技能后，达摩克利斯之剑一共造成过几次伤害」回复或摸牌
   const isDamoclesDmg = d => !!d && (d.damocles || (d.card && ((d.card.omenAs || d.card.name) === 'damocles')));
   S.overhang = {
     name: ['悬剑天下', 'OVERHANG'], type: 'locked', locked: true, fiend: true,
-    desc: ['其他角色的判定阶段开始时，你令其额外按【悬顶之剑】进行一次天意判定：若为黑桃 2–9，其受到 3 点雷电伤害。结束阶段，若自你获得此技能后没有角色受到过【悬顶之剑】的伤害，你回复 1 点体力；否则你摸 X 张牌（X 为自你获得此技能后，所有角色受到【悬顶之剑】伤害的次数）。', 'At the start of another character\'s Judge phase, they invoke Fate once more as if for a {Damocles}: on ♠2–9, they take 3 thunder damage. In your End phase, if no character has taken {Damocles} damage since you gained this skill, recover 1 health; otherwise draw X (X = the number of times any character has taken {Damocles} damage since you gained this skill).'],
+    desc: ['其他角色的判定阶段开始时，你令其进行一次【达摩克利斯之剑】的判定。结束阶段，若自你获得此技能后没有角色受到过【达摩克利斯之剑】的伤害，你回复 1 点体力；否则你摸 X 张牌（X 为自你获得此技能后，所有角色受到【达摩克利斯之剑】伤害的次数）。', 'At the start of another character\'s Judge phase, they make a {Damocles} judgment. In your End phase, if no character has taken {Damocles} damage since you gained this skill, recover 1 health; otherwise draw X (X = the number of times any character has taken {Damocles} damage since you gained this skill).'],
     triggers: {
       phaseStart: { optional: false,
         can: (g, o, d) => !o.dead && !d.player.dead && ((d.phase === 'judge' && d.player !== o) || (d.phase === 'finish' && d.player === o)),
@@ -7331,8 +7331,8 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
 #qx .qx-hvpq>span{position:absolute;display:flex;align-items:center;justify-content:center;white-space:nowrap;line-height:1;color:#3a2410;font-weight:bold;font-size:12px;letter-spacing:.14em;padding-left:.14em;text-shadow:0 1px 0 rgba(255,240,210,.55);font-family:"Noto Serif SC","Songti SC",serif;transform:translateY(-.11em)}   /* 中文字形视觉重心偏下，略上移才在牌匾正中 */
 #qx.qx-l-en .qx-hvpq>span{transform:none;font-family:Cinzel,Georgia,serif;font-weight:700;font-size:11px;letter-spacing:.06em;padding-left:.06em;padding-top:.12em}
 /* 各种牌匾的羊皮纸位置不同：按实测把字移到羊皮纸上下正中（阵法技、威慑技中英文都调；中古只调中文） */
-#qx .qx-hvpq-formation>span{transform:translateY(1.2px)}#qx .qx-hvpq-menace>span{transform:translateY(.05px)}#qx .qx-hvpq-medieval>span{transform:translateY(-.3px)}
-#qx.qx-l-en .qx-hvpq-formation>span{transform:translateY(.4px)}#qx.qx-l-en .qx-hvpq-menace>span{transform:translateY(.25px)}#qx.qx-l-en .qx-hvpq-medieval>span{transform:none}
+#qx .qx-hvpq-formation>span{transform:translateY(0.44px)}#qx .qx-hvpq-menace>span{transform:translateY(-0.7px)}#qx .qx-hvpq-medieval>span{transform:translateY(-1.06px)}
+#qx.qx-l-en .qx-hvpq-formation>span{transform:translateY(0.64px)}#qx.qx-l-en .qx-hvpq-menace>span{transform:translateY(-0.54px)}#qx.qx-l-en .qx-hvpq-medieval>span{transform:none}
 #qx .qx-mkpkin{display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 14px;border-radius:8px;background:linear-gradient(#2e2416,#1a140c);border:1px solid #b08a3c;box-shadow:0 6px 18px rgba(0,0,0,.6);color:#f2e6c8;font-size:12px;white-space:nowrap}
 #qx .qx-mkpkin b{font-size:14px;color:#fff1cc;letter-spacing:.06em}
 #qx .qx-mk-limited span{color:#ff9a8a}#qx .qx-mk-awaken span{color:#9cc0ff}#qx .qx-mkdone span{color:#bdb3a0}
@@ -11368,7 +11368,7 @@ window.QX_MODE_ART = {"cover": "data:image/webp;base64,UklGRnbLAQBXRUJQVlA4IGrLA
   if (!document.getElementById('qx-col-style')) {
     const st = document.createElement('style'); st.id = 'qx-col-style';
     st.textContent = `#qx .qx-skf-formation{--skpy:.6px;--skimg:url(${ART.formation.bt});--skcap:27.3px;--skc:#2c2212}
-#qx.qx-l-en .qx-skf-menace .qx-skn,#qx.qx-l-en .qx-skf-formation .qx-skn{font-size:13.5px}
+/* 阵法技、威慑技按钮的字号和其他技能一样（不单独放大） */
 #qx .qx-skf-menace{--skpy:.5px;--skimg:url(${ART.menace.bt});--skcap:24.4px;--skc:#3a1008}
 #qx i.qx-tg-formlocked,#qx i.qx-tg-formactive{background:linear-gradient(180deg,#3f8a78,#1f5446)!important;color:#effff9!important;border:1px solid #9fd8c4}
 #qx i.qx-tg-menlocked,#qx i.qx-tg-menactive{background:linear-gradient(180deg,#b8321c,#5e1209)!important;color:#fff0e6!important;border:1px solid #ff9a6a}
@@ -11501,7 +11501,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
     veto: [
       B('它的对象是一张牌，而不是一名角色；只能响应正在结算的前一张牌。', 'It targets a card, not a character, and can only answer the card that is resolving right before it.'),
       B('有人用【无懈可击】抵消了一张谋略牌后，接下来只能针对这张【无懈可击】出牌；它被抵消，原来的谋略牌就照常生效，不会再回头询问。', 'Once a Stratagem has been vetoed, the next responses can only target that Veto. If the Veto is cancelled, the Stratagem goes through, and no one is asked about it again.'),
-      B('对天兆牌使用时，抵消的是这一次天意判定：【流连忘返】【粮尽援绝】照常弃置，【悬顶之剑】移到下家。', 'Against an Omen it cancels that Fate check: Lotus Eaters and Blockade are discarded as usual, and Damocles moves to the next player.'),
+      B('对天兆牌使用时，抵消的是这一次天意判定：【流连忘返】【粮尽援绝】照常弃置，【达摩克利斯之剑】移到下家。', 'Against an Omen it cancels that Fate check: Lotus Eaters and Blockade are discarded as usual, and Damocles moves to the next player.'),
     ],
     greekfire: [
       B('可以对自己使用；你不弃置同花色的牌就没有效果。', 'You may target yourself. If you do not discard a matching card, nothing happens.'),
@@ -11600,7 +11600,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
     ],
     boudica: [
       B('牌堆中已经没有某种战马时，就不装备那一种。', 'If the deck has no mount of a kind left, you skip that kind.'),
-      B('【血债血偿】需要有伤害来源，没有来源的伤害（如【悬顶之剑】）不能发动。', 'Vengeance needs a damage source, so sourceless damage such as Damocles does not trigger it.'),
+      B('【血债血偿】需要有伤害来源，没有来源的伤害（如【达摩克利斯之剑】）不能发动。', 'Vengeance needs a damage source, so sourceless damage such as Damocles does not trigger it.'),
     ],
     cleopatra: [
       B('这张【决斗】由第一名角色视为使用，伤害来源也是对应的角色，而不是你。', 'The first character is treated as using the Duel, so the damage source is one of them, not you.'),
@@ -11648,7 +11648,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
     ],
     elizabeth: [
       B('只能用手牌；军备区里的黑色牌不能当【无懈可击】。', 'Only cards in your hand work; black cards in your arsenal area cannot become a Veto.'),
-      B('「你的红桃牌」包括手牌、军备区和天兆区里的红桃牌，你使用或打出的红桃牌，以及你的红桃天意牌。例如你的天意牌是红桃 3，就按黑桃 3 结算，【悬顶之剑】会对你生效。', '"Your Hearts" means Hearts in your hand, arsenal area and omen area, Hearts you use or play, and your Heart Fate cards. A Heart 3 as your Fate card counts as a Spade 3, so Damocles hits you.'),
+      B('「你的红桃牌」包括手牌、军备区和天兆区里的红桃牌，你使用或打出的红桃牌，以及你的红桃天意牌。例如你的天意牌是红桃 3，就按黑桃 3 结算，【达摩克利斯之剑】会对你生效。', '"Your Hearts" means Hearts in your hand, arsenal area and omen area, Hearts you use or play, and your Heart Fate cards. A Heart 3 as your Fate card counts as a Spade 3, so Damocles hits you.'),
       B('因此你的红桃牌都算黑色：手牌中的红桃牌可以当【无懈可击】，展示时也按黑桃计。牌离开你之后恢复原来的花色。', 'So your Hearts are black: Hearts in your hand can become a Veto, and they count as Spades when shown. Once a card leaves you, it returns to its printed suit.'),
     ],
     davinci: [
@@ -11922,7 +11922,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
 
     // 游戏牌
     C('cards', x('游戏牌', 'Game Cards'), p(x('下面依次介绍每一张游戏牌。左边是大图和桌上显示的小卡，右边是效果和补充说明。', 'Each card is shown below with its full art and the small card you see on the table, followed by its effect and notes.')),
-      CARD_GROUPS.map(([id, title, keys]) => ({ id: 'c-' + id, title: title[L], body: (id === 'arsenal' ? p(x('军备牌使用后放进你的军备区，一直生效到被替换或失去。军备区里武器、防具、守御战马、进击战马各只能放一张；装备同类的新牌时，旧的置入弃牌堆。', 'An Arsenal card goes into your arsenal area when used and works until it is replaced or lost. You can hold one weapon, one armor, one Destrier and one Charger; equipping a new card of the same kind discards the old one.')) : id === 'omen' ? p(x('天兆牌使用后放进目标的天兆区，在其判定阶段进行天意判定决定是否生效，然后弃置（【悬顶之剑】除外）。判定前可以用【无懈可击】抵消。', 'An Omen goes into the target\'s omen area. In their Judge phase they invoke Fate to see whether it takes effect, and then it is discarded (except Damocles). It can be vetoed before the check.')) : '') + keys.map(cardBlock).join('') })));
+      CARD_GROUPS.map(([id, title, keys]) => ({ id: 'c-' + id, title: title[L], body: (id === 'arsenal' ? p(x('军备牌使用后放进你的军备区，一直生效到被替换或失去。军备区里武器、防具、守御战马、进击战马各只能放一张；装备同类的新牌时，旧的置入弃牌堆。', 'An Arsenal card goes into your arsenal area when used and works until it is replaced or lost. You can hold one weapon, one armor, one Destrier and one Charger; equipping a new card of the same kind discards the old one.')) : id === 'omen' ? p(x('天兆牌使用后放进目标的天兆区，在其判定阶段进行天意判定决定是否生效，然后弃置（【达摩克利斯之剑】除外）。判定前可以用【无懈可击】抵消。', 'An Omen goes into the target\'s omen area. In their Judge phase they invoke Fate to see whether it takes effect, and then it is discarded (except Damocles). It can be vetoed before the check.')) : '') + keys.map(cardBlock).join('') })));
 
     // 术语
     C('terms', x('技能与术语', 'Skills and Terms'),
