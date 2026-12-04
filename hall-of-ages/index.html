@@ -816,7 +816,9 @@
           // 「进入濒死状态时」：角色已经脱离濒死（被救回、被【起死回生】回满）后，剩下的此类效果都不再发动
           // 例如被【起死回生】替换成贞德后，贞德的【舍生取义】不能在没有濒死的情况下发动
           if (event === 'enterDying' && data.player && (data.player.dead || data.player.hp > 0)) return data;
+          const tv = this.trueVictim(event, data);   // 真实伤害：受伤角色的技能不在这些时机发动
           const cands = this.skillList(owner).filter(s => {
+            if (tv && owner === tv && s.src !== 'equip') return false;
             const t = s.def.triggers && s.def.triggers[event]; if (!t || done.has(s.key)) return false;
             if (owner.dead && !t.allowDead && !(s.def.formation && (owner.retreat > 0 || owner.rallyPending))) return false;   // 阵法技：修整中仍生效，真正阵亡（体力上限为 0）后失效
             let ok; try { ok = !!t.can(this, owner, data, s); } catch (e) { throw e; }
@@ -928,7 +930,7 @@
       d.baseAmount = d.amount; // 传导伤害以此为准（来源一侧的加减已计入，受伤者一侧不计）
       yield* this.trigger('damageTaking', d); // 受到伤害时
       if (d.prevented || d.amount <= 0 || to.dead) { this.log('damagePrevented', { to: to.seat }); return d; }
-      const chainedHit = to.chained && d.nature !== 'normal';
+      const chainedHit = to.chained && d.nature !== 'normal' && d.nature !== 'true';   // 真实伤害不传导
       if (chainedHit) { to.chained = false; this.log('chain', { seat: to.seat, on: false }); }
       to.hp -= d.amount; d.done = true; this.hpChanges++;
       if (d.use && d.to !== d.use.from) d.use.data.dealt = (d.use.data.dealt || 0) + d.amount;   // 「此牌造成伤害」只算对别人的伤害（如【万有引力】让使用者自己也成为目标时，打到自己不算）
@@ -946,11 +948,20 @@
       return d;
     }
 
+    // 真实伤害（如【红颜祸水】）：受伤角色因此伤害进入的「受到伤害时 / 受到伤害后 / 进入濒死状态时 / 处于濒死状态时 / 死亡时」，其技能都不发动
+    trueVictim(event, data) {
+      if (!data) return null;
+      if ((event === 'damageTaking' || event === 'damaged') && data.trueDmg) return data.to;
+      if (event === 'enterDying' && data.damage && data.damage.trueDmg) return data.player;
+      if (event === 'death' && data.info && data.info.damage && data.info.damage.trueDmg) return data.player;
+      for (const p of this.players) if (p.dying && p._trueDying) return p;   // 处于濒死状态时
+      return null;
+    }
     // ── 濒死与死亡 ──
     *dying(p, info) {
       if (p.dead || p.hp > 0 || p.dying) return;
       { const sk = this.q('skipDying', null, p); if (sk) { this.log('skill', { seat: sk.seat, skill: sk.skill, targets: [p.seat] }); yield* this.die(p, info ? info.source : null, info); return; } }   // 跳过濒死状态（如【斩草除根】）：不进入濒死，直接阵亡 / 撤退修整
-      p.dying = true; this.log('dying', { seat: p.seat });
+      p.dying = true; p._trueDying = !!(info && info.damage && info.damage.trueDmg); this.log('dying', { seat: p.seat });
       const data = Object.assign({ player: p }, info || {});
       yield* this.trigger('enterDying', data);
       if (!p.dead && p.hp <= 0 && !data.noSave) {
@@ -963,7 +974,7 @@
           if (p.dead || p.hp > 0) break;
         }
       }
-      p.dying = false;
+      p.dying = false; p._trueDying = false;
       if (p.dead) return;
       if (p.hp <= 0) { p._dyingQ = null; yield* this.die(p, info ? info.source : null, info); return; }
       yield* this.trigger('leaveDying', { player: p });
@@ -5218,29 +5229,31 @@
     } },
   };
   PROMPT_TEXT.charmPick = ['狐媚惑主：选择要交出的手牌，先选择一名男性角色，再选择至少一名其他角色，其将此时手牌中所有的【杀】和谋略牌以随机顺序对这些角色使用（这些牌造成的伤害 +1，每次你摸一张牌）。', 'Charm: choose cards to give, then a male character, then one or more other characters. He uses every {Strike} and Stratagem card in his hand on them, in random order (their damage is increased by 1, and you draw 1 each time).'];
+  // 未被无效的技能（阵法技、威慑技不算）
+  const liveSkills = t => t.skills.filter(id => { const s = E.SKILLS[id]; return s && !s.formation && !s.menace && !(t.nullSkills && t.nullSkills[id]); });
   S.glamour = {
     name: ['红颜祸水', 'GLAMOUR'], type: 'locked', locked: true, fiend: true,
-    desc: ['锁定技，当其他角色使用基本牌或谋略牌指定你为目标时，你令其也成为此牌的目标，然后若其因此牌受到伤害，你令其随机一个技能无效，直到其下个回合结束。', 'Compulsory skill. When another character uses a basic or Stratagem card that targets you, they also become a target of it; if they then take damage from that card, one of their skills chosen at random is nullified until the end of their next turn.'],
+    desc: ['锁定技，当其他角色使用基本牌或谋略牌指定你为目标时，你令其也成为此牌的目标，然后若其即将因此牌受到伤害，你将此伤害改为真实伤害并令其随机一个未被无效的技能无效，直到其下个回合结束。', 'Compulsory skill. When another character uses a basic or Stratagem card that targets you, they also become a target of it. Whenever they would take damage from that card, the damage becomes true damage and one of their skills that is not nullified, chosen at random, is nullified until the end of their next turn.'],
     triggers: {
       targeting: {
         optional: false,
         can: (g, o, d) => { const u = d.use; if (o.dead || !u.from || u.from === o || u.from.dead || u.opts.response || u.data.aborted || !basicOrStrat(u.card) || (E.CARD_DEFS[u.card.name] || {}).orderedTargets) return false; return u.targets.includes(o) && !u.targets.includes(u.from) && !(u.data.glamour || []).includes(u.from); },
         *on(g, o, d) { const u = d.use; (u.data.glamour = u.data.glamour || []).push(u.from); u.targets.push(u.from); g.log('aim', { seat: u.from.seat, targets: [u.from.seat] }); },
       },
-      damaged: {
+      damageCausing: {   // 即将因此牌受到伤害：改为真实伤害，并令其一个未被无效的技能无效
         optional: false,
-        can: (g, o, d) => { const u = d.use; return !o.dead && !!u && !!u.data.glamour && u.data.glamour.includes(d.to) && d.to === u.from && !d.to.dead && !(u.data.glamourHit || []).includes(d.to); },
+        can: (g, o, d) => { const u = d.use; return !o.dead && !!u && !!u.data.glamour && d.card === u.card && d.to === u.from && u.data.glamour.includes(d.to) && !d.to.dead && !d.trueDmg; },
         *on(g, o, d) {
-          const u = d.use, t = d.to; (u.data.glamourHit = u.data.glamourHit || []).push(t);
-          const ids = t.skills.filter(id => { const s = E.SKILLS[id]; return s && !s.formation && !s.menace && !(t.nullSkills && t.nullSkills[id]); });
-          if (ids.length) yield* g.nullifySkills(t, [g.pick(ids)], g.current === t ? 'ownTurnEndNext' : 'ownTurnEnd', o);   // 直到其下个回合结束
+          d.nature = 'true'; d.trueDmg = true;
+          const ids = liveSkills(d.to);
+          if (ids.length) yield* g.nullifySkills(d.to, [g.pick(ids)], g.current === d.to ? 'ownTurnEndNext' : 'ownTurnEnd', o);   // 直到其下个回合结束
         },
       },
     },
   };
   S.frenzy = {
     name: ['秽乱宫闱', 'FRENZY'], type: 'normal', fiend: true,
-    desc: ['当你受到伤害后，你可以获得所有其他角色的手牌，然后将一半（向下取整）的手牌随机分配给其他角色。', 'After you take damage, you may take every card in every other character\'s hand, then give half of your hand (rounded down) at random to the other characters.'],
+    desc: ['当你受到伤害后，你可以获得所有其他角色的手牌，然后随机将 X 张手牌分配给每名其他角色（X 为该角色未被无效的技能数，阵法技不计入）。', 'After you take damage, you may take every card in every other character\'s hand, then give each other character X random cards from your hand (X = the number of their skills that are not nullified, not counting Formation skills).'],
     triggers: { damaged: {
       can: (g, o, d) => d.to === o && !o.dead && g.alive.some(t => t !== o && t.hand.length > 0),
       *on(g, o) {
@@ -5250,11 +5263,15 @@
         yield* g.moveCards(take);   // 一次性收走所有人的手牌
         g.log('gain', { seat: o.seat, n: n0, from: null, reason: 'frenzy' });
         if (o.dead) return;
-        const k = Math.floor(o.hand.length / 2); if (!k) return;
-        const give = g.shuffle(o.hand.slice()).slice(0, k); const live = g.alive.filter(t => t !== o); if (!live.length) return;
-        const per = new Map(); for (const c of give) { const t = g.pick(live); if (!per.has(t)) per.set(t, []); per.get(t).push(c); }
-        yield* g.moveCards([...per].map(([t, cs]) => ({ cards: cs, to: 'hand', toPlayer: t, reason: 'frenzy', by: o.seat })));   // 一次性分出去（动画同时播放）
-        for (const [t, cs] of per) g.log('gain', { seat: t.seat, n: cs.length, from: o.seat, reason: 'frenzy' });
+        const pool = g.shuffle(o.hand.slice()); const moves = [];
+        for (const t of g.seatOrderFrom(g.nextAlive(o))) {   // 每名其他角色各 X 张（X 为其未被无效的技能数），牌不够时分完为止
+          if (t === o || t.dead || !pool.length) continue;
+          const x = liveSkills(t).length; if (!x) continue;
+          moves.push({ cards: pool.splice(0, x), to: 'hand', toPlayer: t, reason: 'frenzy', by: o.seat });
+        }
+        if (!moves.length) return;
+        yield* g.moveCards(moves);   // 一次性分出去（动画同时播放）
+        for (const m of moves) g.log('gain', { seat: m.toPlayer.seat, n: m.cards.length, from: o.seat, reason: 'frenzy' });
       },
     } },
     ai: { confirm: () => true },
@@ -5455,7 +5472,7 @@
   const PHASEL = { prepare: ['准备阶段', 'Prepare Phase'], judge: ['判定阶段', 'Judge Phase'], draw: ['摸牌阶段', 'Draw Phase'], play: ['出牌阶段', 'Play Phase'], discard: ['弃牌阶段', 'Discard Phase'], finish: ['结束阶段', 'Finish Phase'] };
   const SUIT = { spade: '♠', heart: '♥', club: '♣', diamond: '♦', none: '', black: '', red: '' };
   const SUITNAME = { spade: ['黑桃', 'Spade'], heart: ['红桃', 'Heart'], club: ['梅花', 'Club'], diamond: ['方块', 'Diamond'] };
-  const NATURE = { normal: ['', ''], fire: ['火焰', 'fire '], thunder: ['雷电', 'thunder '] };
+  const NATURE = { normal: ['', ''], fire: ['火焰', 'fire '], thunder: ['雷电', 'thunder '], true: ['真实', 'true '] };
   const RANK = r => ({ 1: 'A', 11: 'J', 12: 'Q', 13: 'K' }[r] || (r ? String(r) : ''));
 
   // 界面文字
@@ -12212,7 +12229,8 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
       ]));
 
     C('terms', x('名词解释', 'Terms'),
-      sub(x('负面效果', 'Negative Effects'), p(x('以下八种统称负面效果：受到伤害、失去体力、减少体力上限、弃置牌（包括弃牌阶段和发动技能的代价）、横置、翻至背面、失去技能、技能无效。【雷霆之怒】【难逃一死】等技能会用到这个说法。', 'These eight are called negative effects: taking damage, losing health, losing max health, discarding cards (including in the Discard phase and as a skill\'s cost), being chained, being turned face down, losing skills, and having skills nullified. Skills such as Wrath and Inevitable refer to them.')))
+      sub(x('真实伤害', 'True Damage'), p(x('伤害类型的一种（如【红颜祸水】造成的伤害）。真实伤害不会触发受伤角色因此伤害进入的以下时机的技能：受到伤害时、受到伤害后、进入濒死状态时、处于濒死状态时、死亡时。真实伤害不是属性伤害，横置的角色受到后不会传导。', 'A damage type (dealt by Glamour, for example). True damage does not trigger any skill of the damaged character at these timings caused by it: when taking damage, after taking damage, on entering the dying state, while dying, and on death. True damage is not elemental, so it does not conduct through chained characters.')))
+      + sub(x('负面效果', 'Negative Effects'), p(x('以下八种统称负面效果：受到伤害、失去体力、减少体力上限、弃置牌（包括弃牌阶段和发动技能的代价）、横置、翻至背面、失去技能、技能无效。【雷霆之怒】【难逃一死】等技能会用到这个说法。', 'These eight are called negative effects: taking damage, losing health, losing max health, discarding cards (including in the Discard phase and as a skill\'s cost), being chained, being turned face down, losing skills, and having skills nullified. Skills such as Wrath and Inevitable refer to them.')))
       + sub(x('标记', 'Tokens'), p(x('有些技能会在武将牌旁放上圆形标记，所有人都能看到；鼠标悬停或右键可以查看它的说明和来源。', 'Some skills place round tokens beside a hero card for everyone to see. Hover over one, or right-click it, to read what it does and where it came from.'))
         + `<div class="qx-rb3toks">${tok(TK.dao, x('道法标记', 'Doctrine token'), x('来自【蛊心布教】：每有 1 枚，手牌上限 −1。', 'From Preach: each one lowers the hand limit by 1.'))}${tok(TK.fate1, x('难逃一死', 'Inevitable'), x('显示【难逃一死】当前生效的是哪一项效果。', 'Shows which effect of Inevitable is active.'))}${tok(TK.nin, x('「忍」标记', 'Endurance token'), x('来自【隐忍待时】：每有 1 枚，手牌上限便 +1。【杜鹃齐鸣】会弃置所有「忍」标记。', 'From Forbear: each one raises your hand limit by 1. Cuckoo discards all Endurance tokens.'))}${tok(TK.blood, x('血滴', 'Blood drop'), x('来自【火刑血宴】：牌面左上角有血滴的牌，是本回合以此法获得的牌。', 'From Pyre: a card with a drop of blood in its corner was gained that way this turn.'))}</div>`)
       + sub(x('借来的技能', 'Borrowed Skills'), p(x('【兼收并蓄】每回合开始前借来的三个技能，放在技能栏左边单独的一栏，按钮和牌匾沿用它们原本时代（或魔将）的样式，直到下个回合开始前换成新的三个。借来的魔将技能不再算变身技。', 'The three skills Assimilate borrows before each turn sit in their own column to the left of the skill bar, in the style of their own era (or of the Fiends), until they are swapped for three new ones before the next turn. A borrowed Fiend skill no longer counts as a Transform skill.')))
