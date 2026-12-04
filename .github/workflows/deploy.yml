@@ -110,6 +110,8 @@ jobs:
               mkdir -p $G/image/qx && cp $G/qxa/identity/back-game.webp $G/image/qx/back-game.jpg
               if [ -d _games/seatart ]; then chmod -R u+w $G/qxa/seatgen/art && cp -f _games/seatart/*.webp $G/qxa/seatgen/art/; fi
               if [ -d _games/fiend ]; then mkdir -p $G/qxa/fiend && cp -f _games/fiend/*.webp $G/qxa/fiend/; fi
+              if [ -d _games/voice ]; then mkdir -p $G/qxa/voice && cp -f _games/voice/*.mp3 $G/qxa/voice/; fi
+              if [ -d _games/sfx ]; then mkdir -p $G/qxa/sfx && cp -f _games/sfx/*.mp3 $G/qxa/sfx/; fi
             fi
           fi
       - name: Deploy 🚀
