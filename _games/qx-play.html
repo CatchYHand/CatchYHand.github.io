@@ -6080,6 +6080,7 @@ class SmartAgent {
     let v = -r;
     if (T.hp <= 1) v *= 2.3; else if (T.hp === 2) v *= 1.4;
     if (T.role === 'chancellor' && me.role === 'insurgent') v *= 1.3;
+    if (g.opts.mode === 'colossus' && me.role !== 'fiend' && T.role === 'fiend') v *= 1.8;   // 三英模式：魔将是唯一的敌人，打它比什么都值
     return v;
   }
   pParry(g, T, use) {
@@ -6101,6 +6102,7 @@ class SmartAgent {
     let v = th * hit * (0.6 + 0.4 * dmg) * 1.6;
     { const fd = this.dmgFeed(g, T, card); if (fd > 0 && T.hp > dmg) v -= Math.min(v * 0.5, fd * 0.06); }
     if (T.chained && card.name !== 'strike') v += g.alive.filter(p => p !== T && p.chained).reduce((s, p) => s + this.threat(g, me, p) * 0.5, 0);
+    if (g.opts.mode === 'colossus' && me.role !== 'fiend' && T.role === 'fiend') v = Math.max(v, 0.4);   // 三英模式：就算多半被闪，也能逼魔将交出【闪】
     return v;
   }
 
@@ -6237,6 +6239,12 @@ class SmartAgent {
           if (v > 0.6) push(v * 1.5, { action: 'card', cardIds: ids }); break;
         }
         case 'invasion': case 'arrowstorm': {
+          // 三英模式的盟军：魔将是唯一的敌人；队友多半出得起【闪】/【杀】，被波及的代价小，只有残血队友才要顾忌
+          if (g.opts.mode === 'colossus' && me.role !== 'fiend') {
+            const v = others.reduce((s, p) => { const a = p.equips.armor; if (a && a.name === 'linothorax') return s; const miss = Math.pow(0.7, p.hand.length);
+              return s + (p.role === 'fiend' ? this.threat(g, me, p) * miss + 0.35 : -(p.hp <= 1 ? 2.5 : 0.35) * miss); }, 0);
+            if (v > 0.3) push(v * 1.3, { action: 'card', cardIds: ids }); break;
+          }
           const v = others.reduce((s, p) => {
             if (c.name === 'invasion' || c.name === 'arrowstorm') { const a = p.equips.armor; if (a && a.name === 'linothorax') return s; }
             const miss = Math.pow(0.7, p.hand.length);
