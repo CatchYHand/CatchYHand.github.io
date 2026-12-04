@@ -1662,6 +1662,7 @@
       if (!p.dead) yield* this.trigger('turnEnd', { player: p });
       for (const q of this.players) this.restoreSuspended(q, 'turnEnd');   // 无效到「本回合结束」的技能恢复
       this.restoreSuspended(p, 'ownTurnEnd');   // 无效到「其下个回合结束」的技能恢复
+      if (p.nullSkills) for (const id of Object.keys(p.nullSkills)) if (p.nullSkills[id] === 'ownTurnEndNext') p.nullSkills[id] = 'ownTurnEnd';   // 在自己回合内被无效的：撑过这个回合，到再下一个回合结束才恢复
       p.turnState.drunk = false;
       this.phase = null;
     }
@@ -5173,7 +5174,7 @@
   const charmUsable = c => { const d = E.CARD_DEFS[c.name] || {}; return !d.noActiveUse && (E.family(c) === 'strike' || d.type === 'stratagem'); };
   S.charm = {
     name: ['狐媚惑主', 'CHARM'], type: 'normal',
-    desc: ['出牌阶段限一次，你可以将至少一张手牌交给一名男性角色，然后选择除其以外的至少一名角色，令其将此时手牌中所有的【杀】和谋略牌以随机顺序对这些角色使用。', 'Once per Play phase, you may give at least one card from your hand to a male character, then choose one or more characters other than him. He uses every {Strike} and Stratagem card now in his hand on those characters, in random order.'],
+    desc: ['出牌阶段限一次，你可以将至少一张手牌交给一名男性角色，然后选择除其以外的至少一名角色，令其将此时手牌中所有的【杀】和谋略牌以随机顺序对这些角色使用，且每当这些牌造成伤害，令此伤害 +1 且你摸一张牌。', 'Once per Play phase, you may give at least one card from your hand to a male character, then choose one or more characters other than him. He uses every {Strike} and Stratagem card now in his hand on those characters, in random order. Whenever one of those cards deals damage, that damage is increased by 1 and you draw 1.'],
     active: {
       cards: { min: 1, max: 99, zones: 'h' },
       targets: { min: 2, max: 99, filter: (g, p, t, sel) => sel.length === 0 ? t !== p && t.gender === 'male' : t !== sel[0] },   // 先选男性角色，再选目标
@@ -5197,9 +5198,13 @@
             const mx = Math.max(1, g.maxTargets(m, c)); tg = g.shuffle(ok.slice()).slice(0, mx);
             if (!g.canUseCard(m, c, tg, { noCount: true, ignoreDistance: true })) tg = [tg[0]];
           }
-          yield* g.useCard(m, c, tg, { noCount: true, ignoreDistance: true });
+          yield* g.useCard(m, c, tg, { noCount: true, ignoreDistance: true, charmBy: p.seat });
         }
       },
+    },
+    triggers: {   // 被驱使使用的牌造成伤害：伤害 +1，你摸一张牌
+      damageCausing: { optional: false, can: (g, o, d) => !!(d.use && d.use.opts && d.use.opts.charmBy === o.seat && d.card === d.use.card) && !o.dead, *on(g, o, d) { d.amount += 1; } },
+      damageDone: { optional: false, silent: true, can: (g, o, d) => !!(d.use && d.use.opts && d.use.opts.charmBy === o.seat && d.card === d.use.card) && !o.dead, *on(g, o) { yield* g.draw(o, 1, 'charm'); } },
     },
     ai: { play(g, me, inst, A) {
       if (me.phaseState.charm || !me.hand.length) return [];
@@ -5212,10 +5217,10 @@
       return [{ score: 2.5 + m.hand.length * 0.3, ans: { action: 'skill', skill: inst.key, cardIds: give.map(c => c.id), targets: [m.seat, ...vs.map(t => t.seat)] } }];
     } },
   };
-  PROMPT_TEXT.charmPick = ['狐媚惑主：选择要交出的手牌，先选择一名男性角色，再选择至少一名其他角色，其将此时手牌中所有的【杀】和谋略牌以随机顺序对这些角色使用。', 'Charm: choose cards to give, then a male character, then one or more other characters. He uses every {Strike} and Stratagem card in his hand on them, in random order.'];
+  PROMPT_TEXT.charmPick = ['狐媚惑主：选择要交出的手牌，先选择一名男性角色，再选择至少一名其他角色，其将此时手牌中所有的【杀】和谋略牌以随机顺序对这些角色使用（这些牌造成的伤害 +1，每次你摸一张牌）。', 'Charm: choose cards to give, then a male character, then one or more other characters. He uses every {Strike} and Stratagem card in his hand on them, in random order (their damage is increased by 1, and you draw 1 each time).'];
   S.glamour = {
     name: ['红颜祸水', 'GLAMOUR'], type: 'locked', locked: true, fiend: true,
-    desc: ['锁定技，当其他角色使用基本牌或谋略牌指定你为目标时，你令其也成为此牌的目标，然后若其因此牌受到伤害，你令其随机一个技能无效，直到其下个回合开始。', 'Compulsory skill. When another character uses a basic or Stratagem card that targets you, they also become a target of it; if they then take damage from that card, one of their skills chosen at random is nullified until the start of their next turn.'],
+    desc: ['锁定技，当其他角色使用基本牌或谋略牌指定你为目标时，你令其也成为此牌的目标，然后若其因此牌受到伤害，你令其随机一个技能无效，直到其下个回合结束。', 'Compulsory skill. When another character uses a basic or Stratagem card that targets you, they also become a target of it; if they then take damage from that card, one of their skills chosen at random is nullified until the end of their next turn.'],
     triggers: {
       targeting: {
         optional: false,
@@ -5228,7 +5233,7 @@
         *on(g, o, d) {
           const u = d.use, t = d.to; (u.data.glamourHit = u.data.glamourHit || []).push(t);
           const ids = t.skills.filter(id => { const s = E.SKILLS[id]; return s && !s.formation && !s.menace && !(t.nullSkills && t.nullSkills[id]); });
-          if (ids.length) yield* g.nullifySkills(t, [g.pick(ids)], 'nextTurn', o);
+          if (ids.length) yield* g.nullifySkills(t, [g.pick(ids)], g.current === t ? 'ownTurnEndNext' : 'ownTurnEnd', o);   // 直到其下个回合结束
         },
       },
     },
@@ -5726,7 +5731,7 @@ formlockedTag: ['阵法技', 'Formation skill'], formactiveTag: ['阵法技', 'F
         case 'skillReturn': return ['', zh ? `${S(e.seat)}的${e.skills.map(k => '【' + skillName(k) + '】').join('')}归还了` : `${S(e.seat)} gets ${e.skills.map(skillName).join(', ')} back`];
         case 'pileIn': return ['', zh ? `${S(e.seat)}将${S(e.from)}的${C(e.card)}置于武将牌上（${pileName(e.pile)}）` : `${S(e.seat)} puts ${S(e.from)}'s ${C(e.card)} on their hero card (${pileName(e.pile)})`];
         case 'skillsLost': return ['', zh ? `${S(e.seat)}失去了${e.skills.map(k => '【' + skillName(k) + '】').join('')}${e.until === 'nextTurn' ? '（直到其下个回合开始）' : e.until === 'turnEnd' ? '（直到本回合结束）' : ''}` : `${S(e.seat)} loses ${e.skills.map(skillName).join(', ')}${e.until === 'nextTurn' ? ' until their next turn' : e.until === 'turnEnd' ? ' until the end of this turn' : ''}`];
-        case 'skillsNullified': return ['', zh ? `${S(e.seat)}的${e.skills.map(k => '【' + skillName(k) + '】').join('')}无效${e.until === 'nextTurn' ? '（直到其下个回合开始）' : e.until === 'ownTurnEnd' ? '（直到其下个回合结束）' : '（直到本回合结束）'}` : `${S(e.seat)}'s ${e.skills.map(skillName).join(', ')} ${e.skills.length > 1 ? 'are' : 'is'} nullified${e.until === 'nextTurn' ? ' until their next turn' : e.until === 'ownTurnEnd' ? ' until the end of their next turn' : ' until the end of this turn'}`];
+        case 'skillsNullified': return ['', zh ? `${S(e.seat)}的${e.skills.map(k => '【' + skillName(k) + '】').join('')}无效${e.until === 'nextTurn' ? '（直到其下个回合开始）' : (e.until === 'ownTurnEnd' || e.until === 'ownTurnEndNext') ? '（直到其下个回合结束）' : '（直到本回合结束）'}` : `${S(e.seat)}'s ${e.skills.map(skillName).join(', ')} ${e.skills.length > 1 ? 'are' : 'is'} nullified${e.until === 'nextTurn' ? ' until their next turn' : (e.until === 'ownTurnEnd' || e.until === 'ownTurnEndNext') ? ' until the end of their next turn' : ' until the end of this turn'}`];
         case 'skillsBack': return ['', zh ? `${S(e.seat)}的${e.skills.map(k => '【' + skillName(k) + '】').join('')}恢复了` : `${S(e.seat)} regains ${e.skills.map(skillName).join(', ')}`];
         case 'fate': return ['', zh ? `${S(e.seat)}获得效果${['', '一（伤害后令其弃牌并翻面）', '二（其他角色的非锁定技和装备技能无效）', '三（防止其他角色施加的非属性负面效果）'][e.k]}，第 ${e.n} 次` : `${S(e.seat)} gains effect ${e.k} (${['', 'discard and flip after damage', 'others\' non-compulsory and equipment skills nullified', 'immune to non-elemental negative effects from others'][e.k]}), time ${e.n}`];
         case 'negBlocked': return ['', zh ? `${S(e.seat)}防止了${S(e.by)}施加的负面效果` : `${S(e.seat)} prevents a negative effect from ${S(e.by)}`];
