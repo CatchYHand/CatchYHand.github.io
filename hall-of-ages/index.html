@@ -10163,6 +10163,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
           const glow = l.card === 'veto' ? [] : tg.slice();
           const isEq = D[l.card] && ['equip', 'omen'].includes(D[l.card].type) && ty === 'use' && mv.some(m => /^(e|j):/.test(m.k1));
           beats.push(async () => {
+            if (mult && this.voCard) this.voCard(l);   // 念牌名 / 回血、上装备音效
             if (l.top) { this.evOpen = true; this.evAt = Date.now(); this.evLi = base + logs.indexOf(l) + 1; }
             if (isEq) { tg.forEach(s => this.drawLine(this.seatPt(l.seat), this.seatPt(s), mult)); const ids = [...new Set(mv.map(m => m.id))]; for (const id of ids) await this.equipFly(mv.filter(m => m.id === id), mult); return; }
             tg.forEach(s => this.drawLine(this.seatPt(l.seat), this.seatPt(s), mult));
@@ -10293,13 +10294,13 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
         else if (ty === 'fiendMark') beats.push(async () => { if (mult && this.fiendMarkFx && !this.fiendMarked) await this.fiendMarkFx(l.seat, mult); this.fiendMarked = true; this.render(); });   // 开场动画里已经播过就不再重复   // 开场：魔将的边框被紫火吞没
         else if (ty === 'heroChosen' && g.colossus) beats.push(async () => { this.render(); if (mult && this.seatRevealFx) await this.seatRevealFx(l.seat, mult); });   // 三英模式：每选完一名武将就亮出
         else if (ty === 'boostPicked') beats.push(async () => { if (mult && this.boostRevealFx) await this.boostRevealFx(l, mult); this.render(); });   // 威慑技 / 阵法技：选完亮出给所有人看
-        else if (ty === 'fiendShift') beats.push(() => { this.fiendRelease(); this.hostBgm('boss2'); this.render(); return sleep(Math.max(300, 600 * mult)); });   // 魔将变身：一阶段音乐直接停，二阶段开始循环
+        else if (ty === 'fiendShift') beats.push(() => { if (mult && this.voShift) this.voShift(l.seat); this.fiendRelease(); this.hostBgm('boss2'); this.render(); return sleep(Math.max(300, 600 * mult)); });   // 魔将变身：一阶段音乐直接停，二阶段开始循环
         else if (ty === 'battleStart') beats.push(async () => { this.clearThinkBars(); this.hostBgm(this.g.colossus ? 'boss1' : 'std'); if (mult) await this.banner('start', this.T.t('battleStart'), Math.max(2000, 2400 * mult)); });   // 开战：之后才结算「游戏开始时」的效果
         else if (ty === 'equipFx') beats.push(() => { this.eqHot = this.eqHot || new Set(); this.eqHot.add(l.key); this.renderTable(); this.renderMe(); return sleep(Math.max(200, 350 * mult)); });   // 装备效果发动：装备条弹出发光
         else if (ty === 'equipVfx') beats.push(() => { if (mult) this.vfx(l.seat, l.key); });   // 加特林（超出出杀次数）、三叉戟（额外目标）
         else if (ty === 'equipFxEnd') beats.push(() => { if (this.eqHot) { this.eqHot.delete(l.key); this.renderTable(); this.renderMe(); } });
         else if (ty === 'turn') { const at = base + logs.indexOf(l) + 1; beats.push(async () => { this.setAimed(null, false); this.evOpen = false; { const dfr = this.evDefer ? [...this.evDefer] : []; this.evDefer = null; if (dfr.length) this.retire(dfr, mult); } await this.clearCenter(mult, at, true); { const old = (this.center || []).filter(e => (e.li || 0) < at).map(e => e.id); if (old.length) this.forceRetire(old, mult); } this.shownCards = null; /* 一名角色的回合结束：桌面上属于这一回合的牌强制清空 */ this.setPhaseShown(null, null); }); }
-        else if (ty === 'damage' || ty === 'loseHp') { const seat = l.to != null ? l.to : l.seat; beats.push(() => this.hitFx(seat, '−' + l.n, ty === 'damage' ? (l.nature || 'normal') : 'lose', mult, l.hp, ty === 'damage' ? l.from : null)); }
+        else if (ty === 'damage' || ty === 'loseHp') { const seat = l.to != null ? l.to : l.seat; beats.push(() => (mult && ty === 'damage' && this.voHurt && this.voHurt(l), this.hitFx(seat, '−' + l.n, ty === 'damage' ? (l.nature || 'normal') : 'lose', mult, l.hp, ty === 'damage' ? l.from : null))); }
         else if (ty === 'recover') {
           // 失去装备时回血（涅墨亚狮皮被拆 / 被顺走）：先播放这张装备离开的动画，再回血
           const pi = logs.indexOf(l) - 1; const pl = logs[pi];
@@ -10317,7 +10318,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
           }
           if (['limited', 'awaken'].includes((E.SKILLS[l.skill] || {}).type)) beats.push(() => { const k = l.seat + ':' + l.skill; if (this.skMarkHold) this.skMarkHold.delete(k); this.skMarkNow = this.skMarkNow || new Set(); this.skMarkNow.add(k); this.renderTable(); this.renderMe(); setTimeout(() => { if (this.skMarkNow) { this.skMarkNow.delete(k); } }, 1200); });
           if (l.seat === this.me && (E.SKILLS[l.skill] || {}).type === 'awaken') beats.push(() => { this.skFlash = this.skFlash || new Set(); this.skFlash.add(l.skill); this.renderMe(); setTimeout(() => { if (this.skFlash) { this.skFlash.delete(l.skill); this.renderMe(); } }, 1700); });   // 觉醒技发动：按钮亮起
-          beats.push(() => { if (l.active && l.top) { this.evOpen = true; this.evAt = Date.now(); } if (l.active && tg.length) this.setAimed(tg, true); /* 主动技能的目标框保持到这次结算结束（例如交完牌之后） */ tg.forEach(s => this.drawLine(this.seatPt(l.seat), this.seatPt(s), mult)); if (mult && D[l.skill]) this.vfx(l.seat, l.skill === 'linothorax' && l.event === 'damageTaking' ? 'linothorax_fire' : l.skill); /* 军备效果发动：在装备者的武将牌上播特效 */ return this.skillFx(l.seat, l.skill, mult); });
+          beats.push(() => { if (mult && this.voSkill) this.voSkill(l); if (l.active && l.top) { this.evOpen = true; this.evAt = Date.now(); } if (l.active && tg.length) this.setAimed(tg, true); /* 主动技能的目标框保持到这次结算结束（例如交完牌之后） */ tg.forEach(s => this.drawLine(this.seatPt(l.seat), this.seatPt(s), mult)); if (mult && D[l.skill]) this.vfx(l.seat, l.skill === 'linothorax' && l.event === 'damageTaking' ? 'linothorax_fire' : l.skill); /* 军备效果发动：在装备者的武将牌上播特效 */ return this.skillFx(l.seat, l.skill, mult); });
         }
         else if (ty === 'viewRole' && l.seat === this.me) beats.push(async () => {   // 观看身份：身份牌在桌面中央渐显，然后像拿牌一样飞到那名角色的武将牌上消失，身份标签随之更新
           const role = g.p(l.target).role; if (mult) await this.introCard(this.idSrc(role, true), null, l.target, 0, this.token);
@@ -10352,7 +10353,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
         else if (['assimGain', 'skillsLost', 'skillChanged'].includes(ty)) beats.push(async () => { const a = this.skHold && this.skHold[l.seat]; if (a) { if (ty === 'assimGain') { for (const id of l.skills) if (!a.includes(id)) a.push(id); } else if (ty === 'skillChanged') { const i = a.indexOf(l.from); if (i >= 0) a[i] = l.to; } else if (!l.until) { for (const id of l.skills) { const i = a.indexOf(id); if (i >= 0) a.splice(i, 1); } } this.renderTable(); this.renderMe(); } await sleep(Math.max(150, 300 * mult)); });
         else if (ty === 'skillGained' || ty === 'skillLost') beats.push(async () => { const a = this.skHold && this.skHold[l.seat]; if (a) { if (ty === 'skillGained') { if (!a.includes(l.skill)) a.push(l.skill); } else { const i = a.indexOf(l.skill); if (i >= 0) a.splice(i, 1); } this.renderTable(); this.renderMe(); } await sleep(Math.max(150, 300 * mult)); });   // 技能按钮在这一拍才变（觉醒动画之后）
         else if (ty === 'dying') beats.push(() => { this.stSet(l.seat, 'dying', true); return sleep(500 * mult); });
-        else if (ty === 'death') beats.push(() => this.deathFx(l.seat, mult));
+        else if (ty === 'death') beats.push(() => { if (mult && this.voDeath) this.voDeath(l.seat); return this.deathFx(l.seat, mult); });
       }
       for (const bb of beats) if (!bb.ty) bb.ty = prevTy;
       for (const bb of beats) if (bb.li == null) bb.li = recLi;
@@ -13011,6 +13012,56 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
     };
     fit(); if (window.ResizeObserver) new ResizeObserver(fit).observe(stage); else window.addEventListener('resize', fit);
   };
+})();
+
+</script>
+<script>
+/* 群星议会 — 配音：武将技能台词 / 阵亡 / 魔将变身、出牌念牌名（男女两套）、回血 / 上装备 / 受伤 / 阵法技 / 威慑技音效
+   音频文件放在 <assetBase>voice/ 与 <assetBase>sfx/；只用英文配音（中英文界面都一样） */
+(function () {
+  const QX = window.QXUI; if (!QX || !QX.Table) return; const P = QX.Table.prototype; const E = window.QXEngine;
+  const VO = {"sk": {"campaign": ["alexander", 2], "gordian": ["alexander", 2], "rubicon": ["caesar", 2], "vici": ["caesar", 2], "alps": ["hannibal", 2], "cannae": ["hannibal", 2], "divert": ["scipio", 2], "zama": ["scipio", 2], "narrows": ["leonidas", 2], "defiance": ["leonidas", 2], "unchain": ["spartacus", 2], "comrades": ["spartacus", 2], "chariot": ["boudica", 2], "vengeance": ["boudica", 2], "allure": ["cleopatra", 2], "pearl": ["cleopatra", 2], "lever": ["archimedes", 2], "mirror": ["archimedes", 2], "lecture": ["hypatia", 2], "proof": ["hypatia", 2], "anoint": ["charlemagne", 2], "paladins": ["charlemagne", 2], "calling": ["joan", 2], "martyr": ["joan", 2], "valiant": ["richard", 2], "ransom": ["richard", 2], "triumph": ["elcid", 2], "undying": ["elcid", 2], "retreat": ["william", 2], "domesday": ["william", 2], "alliance": ["eleanor", 2], "kingmaker": ["eleanor", 2], "schiltron": ["wallace", 2], "freedom": ["wallace", 2], "journal": ["marcopolo", 2], "trade": ["marcopolo", 2], "redemption": ["dante", 2], "exile": ["dante", 2], "knights": ["barbarossa", 2], "slumber": ["barbarossa", 2], "resurgence": ["barbarossa", 2], "seapower": ["elizabeth", 2], "mantle": ["elizabeth", 2], "codex": ["davinci", 2], "invert": ["davinci", 2], "scheme": ["machiavelli", 2], "sophist": ["machiavelli", 2], "soliloquy": ["shakespeare", 2], "tragedy": ["shakespeare", 2], "telescope": ["galileo", 2], "eppur": ["galileo", 2], "chisel": ["michelangelo", 2], "david": ["michelangelo", 2], "plunder": ["drake", 2], "fireship": ["drake", 2], "volley": ["gustavus", 2], "reform": ["gustavus", 2], "gravity": ["newton", 2], "laws": ["newton", 2], "enlighten": ["catherine", 2], "favor": ["catherine", 2], "austerlitz": ["napoleon", 2], "returnx": ["napoleon", 2], "square": ["wellington", 2], "nemesis": ["wellington", 2], "emancipate": ["lincoln", 2], "address": ["lincoln", 2], "founder": ["bolivar", 2], "andes": ["bolivar", 2], "lamp": ["nightingale", 2], "tend": ["nightingale", 2], "radiate": ["curie", 2], "laurel": ["curie", 2], "current": ["tesla", 2], "coil": ["tesla", 2], "destiny": ["beethoven", 2], "joy": ["beethoven", 2], "evolve": ["darwin", 2], "fittest": ["darwin", 2], "railroad": ["tubman", 2], "neverlost": ["tubman", 2], "intrigue": ["nero", 2], "inferno": ["nero", 2], "ashes": ["nero", 2], "revel": ["attila", 2], "cruelty": ["attila", 2], "tyranny": ["attila", 2], "ravage": ["attila", 2], "bloodmoon": ["vlad", 2], "marrow": ["vlad", 2], "doomsign": ["vlad", 2], "havoc": ["matahari", 2], "indulge": ["matahari", 2], "veils": ["matahari", 2], "preach": ["rasputin", 2], "beguile": ["rasputin", 2], "thrice": ["rasputin", 2], "coronation": ["ivan", 2], "pursuit": ["ivan", 2], "wrath": ["ivan", 2], "charge": ["timur", 2], "inevitable": ["timur", 2], "centralize": ["qinshihuang", 2], "supremacy": ["qinshihuang", 2], "eternity": ["qinshihuang", 2], "dominion": ["cesare", 2], "nightshade": ["cesare", 2], "vendetta": ["cesare", 2], "heresy": ["mary", 2], "pyre": ["mary", 2], "barren": ["mary", 2], "assimilate": ["tokugawa", 2], "forbear": ["tokugawa", 2], "cuckoo": ["tokugawa", 2], "overhang": ["tokugawa", 2], "slander": ["anlushan", 2], "chaos": ["anlushan", 2], "treason": ["anlushan", 2], "rapine": ["anlushan", 2], "venom": ["olympias", 2], "purge": ["olympias", 2], "eradicate": ["olympias", 2], "charm": ["messalina", 2], "glamour": ["messalina", 2], "frenzy": ["messalina", 2], "pillage": ["pizarro", 2], "ambition": ["pizarro", 2]}, "death": ["alexander", "caesar", "hannibal", "scipio", "leonidas", "spartacus", "boudica", "cleopatra", "archimedes", "hypatia", "charlemagne", "joan", "richard", "elcid", "william", "eleanor", "wallace", "marcopolo", "dante", "barbarossa", "elizabeth", "davinci", "machiavelli", "shakespeare", "galileo", "michelangelo", "drake", "gustavus", "newton", "catherine", "napoleon", "wellington", "lincoln", "bolivar", "nightingale", "curie", "tesla", "beethoven", "darwin", "tubman", "nero", "attila", "vlad", "matahari", "rasputin", "ivan", "timur", "qinshihuang", "cesare", "mary", "tokugawa", "anlushan", "olympias", "messalina", "pizarro"], "tr": ["nero", "attila", "vlad", "matahari", "rasputin", "ivan", "timur", "qinshihuang", "cesare", "mary", "tokugawa", "anlushan", "olympias", "messalina", "pizarro"]};
+  const CARDS = new Set(['strike', 'fire_strike', 'thunder_strike', 'parry', 'grog', 'veto', 'windfall', 'duel', 'sabotage', 'pilfer', 'catspaw', 'invasion', 'arrowstorm', 'respite', 'feast', 'greekfire', 'chainshot', 'lotus', 'blockade', 'damocles']);
+  const VOL = { voice: 1, card: .85, sfx: .55 };
+  const heroKey = h => (h || '').replace(/_fiend$/, '');
+  P.voOn = function () { return !!(this.sfx && this.sfx.on); };
+  P.voPlay = function (file, kind, seat) {
+    if (!this.voOn() || typeof Audio === 'undefined') return null;
+    this._vo = this._vo || { live: new Set(), seat: {} };
+    if (seat != null && kind !== 'sfx') { const cur = this._vo.seat[seat]; if (cur && !cur.ended && !cur.paused) { if (kind === 'card') return null; try { cur.pause(); } catch (e) {} this._vo.live.delete(cur); } }   // 同一名角色同时只说一句：技能台词会打断上一句；念牌名时还在说话就不念
+    const a = new Audio(this.asset(file)); a.volume = VOL[kind] || 1; a.preload = 'auto';
+    const V = this._vo; V.live.add(a); if (seat != null && kind !== 'sfx') V.seat[seat] = a;
+    a.addEventListener('ended', () => V.live.delete(a));
+    if (this._voPaused) { a._voHold = true; return a; }
+    const p = a.play(); if (p && p.catch) p.catch(() => V.live.delete(a));
+    return a;
+  };
+  P.voStop = function () { const V = this._vo; if (!V) return; for (const a of V.live) { try { a.pause(); } catch (e) {} } V.live.clear(); V.seat = {}; };
+  P.voPause = function (on) { const V = this._vo; this._voPaused = on; if (!V) return; for (const a of V.live) { try { if (on) { if (!a.paused) { a.pause(); a._voHold = true; } } else if (a._voHold) { a._voHold = false; a.play().catch(() => {}); } } catch (e) {} } };
+  // 技能：随机播这个技能两句台词中的一句（借来的技能用原主人的声音）；阵法技 / 威慑技播通用音效
+  P.voSkill = function (l) {
+    const d = E.SKILLS[l.skill] || {};
+    if ((E.FORMATIONS || []).includes(l.skill) || d.formation) return this.voPlay('sfx/formation.mp3', 'sfx');
+    if ((E.MENACES || []).includes(l.skill) || d.menace) return this.voPlay('sfx/menace.mp3', 'sfx');
+    const v = VO.sk[l.skill]; if (!v) return;
+    const now = Date.now(); this._voLast = this._voLast || {}; const k = l.seat + ':' + l.skill; if (this._voLast[k] && now - this._voLast[k] < 1200) return; this._voLast[k] = now;   // 同一次结算里连着触发好几次：只说一句
+    return this.voPlay(`voice/${v[0]}_${l.skill}${1 + Math.floor(Math.random() * v[1])}.mp3`, 'voice', l.seat);
+  };
+  P.voDeath = function (seat) { const p = this.g && this.g.p(seat); const h = p && heroKey(p.hero); if (h && VO.death.includes(h)) this.voPlay(`voice/${h}_death.mp3`, 'voice', seat); };
+  P.voShift = function (seat) { const p = this.g && this.g.p(seat); const h = p && heroKey(p.hero); if (h && VO.tr.includes(h)) this.voPlay(`voice/${h}_transform.mp3`, 'voice', seat); };
+  // 用牌 / 打出：念牌名（按武将性别），药是回血音效，军备按种类（武器 / 防具 / 防御马 / 进攻马）
+  P.voCard = function (l) {
+    const D = E.CARD_DEFS[l.card] || {}; const p = this.g && this.g.p(l.seat);
+    if (l.card === 'remedy') return this.voPlay('sfx/remedy.mp3', 'sfx');
+    if (D.type === 'equip') { const s = D.sub || D.slot; const f = s === 'weapon' ? 'equip_weapon' : s === 'armor' ? 'equip_armor' : s === 'plus' ? 'equip_plus' : s === 'minus' ? 'equip_minus' : null; return f && this.voPlay(`sfx/${f}.mp3`, 'sfx'); }
+    if (!CARDS.has(l.card)) return;
+    const h = p && E.HEROES[p.hero]; const fem = h && h.gender === 'female';
+    return this.voPlay(`voice/narrator_${fem ? 'f' : 'm'}_${l.card}.mp3`, 'card', l.seat);
+  };
+  P.voHurt = function (l) { const n = l.nature === 'fire' ? 'hurt_fire' : l.nature === 'thunder' ? 'hurt_thunder' : 'hurt_normal'; this.voPlay(`sfx/${n}.mp3`, 'sfx'); };
+  // 暂停（规则书、确认框等遮住牌桌时）一起停；新开一局时全部停掉
+  const opc = P.pauseCheck; P.pauseCheck = function () { const r = opc.apply(this, arguments); try { const want = !!(this.g && this.root.querySelector(this.g.over ? '.qx-rb,.qx-md,.qx-cfm' : '.qx-rb,.qx-md,.qx-wl,.qx-cfm')); if (want !== !!this._voPaused) this.voPause(want); } catch (e) {} return r; };
+  const ong = P.newGame; P.newGame = function () { this.voStop(); return ong.apply(this, arguments); };
 })();
 
 </script>
