@@ -5282,7 +5282,7 @@
   H.pizarro_fiend = { faction: 'fiend', hp: 4, gender: 'male', hidden: true, fiend: 2, skills: ['pillage', 'ambition'], name: ['皮萨罗', 'Pizarro'], title: ['黄金侯爵', 'The Golden Marquis'], rating: 9 };
   S.pillage = {
     name: ['巧取豪夺', 'PILLAGE'], type: 'normal',
-    desc: ['每回合每项限一次：1. 当你即将摸牌时，你可以改为随机获得其他角色等量的牌；2. 当你即将受到伤害时，你可以改为随机偷取其他角色等量的体力。', 'Each once per turn: 1. When you would draw cards, you may instead take that many cards at random from other characters. 2. When you would take damage, you may instead steal that much health at random from other characters.'],
+    desc: ['1. 每回合限一次，当你即将摸牌时，你可以改为随机获得其他角色等量的牌；2. 每轮限一次，当你受到伤害后，你可以随机偷取其他角色等量的体力。', '1. Once per turn, when you would draw cards, you may instead take that many cards at random from other characters. 2. Once per round, after you take damage, you may steal that much health at random from other characters.'],
     triggers: {
       beforeDraw: {
         optional: false, silent: true,
@@ -5299,13 +5299,13 @@
           d.got = pick;
         },
       },
-      damageTaking: {
+      damaged: {   // 每轮限一次：受到伤害后，随机偷取其他角色等量的体力
         optional: false, silent: true,
-        can: (g, o, d) => d.to === o && !o.dead && !d.prevented && d.amount > 0 && o.marks.pillH !== (g.turnSeq || 0) && g.alive.some(t => t !== o && t.hp > 0),
+        can: (g, o, d) => d.to === o && !o.dead && d.amount > 0 && o.marks.pillR !== g.round && g.alive.some(t => t !== o && t.hp > 0),
         *on(g, o, d) {
           const n = d.amount;
           if (!(yield* g.confirm(o, 'pillage', { reason: 'pillageHurt', n }))) return;
-          o.marks.pillH = g.turnSeq || 0; d.prevented = true; g.log('skill', { seat: o.seat, skill: 'pillage' });
+          o.marks.pillR = g.round; g.log('skill', { seat: o.seat, skill: 'pillage' });
           // 每 1 点体力随机落在一名其他角色身上：他失去体力，你回复（满体力时只偷不回）
           const cnt = new Map(); for (let k = 0; k < n; k++) { const live = g.alive.filter(t => t !== o && t.hp - (cnt.get(t) || 0) > 0); if (!live.length) break; const t = g.pick(live); cnt.set(t, (cnt.get(t) || 0) + 1); }
           let got = 0;
@@ -5317,7 +5317,7 @@
     ai: { confirm: () => true },
   };
   PROMPT_TEXT.pillageDraw = ['是否发动【巧取豪夺】，不摸这 {n} 张牌，改为随机获得其他角色的 {n} 张牌？', 'Use Pillage: instead of drawing {n} cards, take {n} cards at random from other characters?'];
-  PROMPT_TEXT.pillageHurt = ['是否发动【巧取豪夺】，防止这 {n} 点伤害，改为随机偷取其他角色共 {n} 点体力？', 'Use Pillage: prevent this {n} damage and steal {n} health at random from other characters instead?'];
+  PROMPT_TEXT.pillageHurt = ['是否发动【巧取豪夺】，随机偷取其他角色共 {n} 点体力？', 'Use Pillage: steal {n} health at random from other characters?'];
   S.ambition = {
     name: ['野心勃勃', 'AMBITION'], type: 'locked', locked: true, fiend: true,
     desc: ['锁定技，回合开始时，你令你的体力值、体力上限、摸牌阶段的摸牌数、使用【杀】的次数上限中最小的一项 +2（若有多项并列最小，随机选择其中一项）。', 'Compulsory skill. At the start of your turn, increase the lowest of your health, max health, number of cards drawn in your Draw phase, and {Strike} limit by 2 (if several are tied for lowest, choose one of them at random).'],
