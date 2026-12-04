@@ -1421,7 +1421,8 @@
     // 替换武将（体力与上限保持不变）
     replaceHero(p, key) {
       const h = HEROES[key]; if (!h) return;
-      p.hero = key; p.gender = h.gender || 'male'; p.faction = h.faction; p.skills = (h.skills || []).slice();
+      const keep = p.skills.filter(id => SKILLS[id] && (SKILLS[id].formation || SKILLS[id].menace));   // 三英模式：换武将时保留阵法技 / 威慑技
+      p.hero = key; p.gender = h.gender || 'male'; p.faction = h.faction; p.skills = (h.skills || []).slice().concat(keep.filter(id => !(h.skills || []).includes(id)));
       if (p.role === 'chancellor') { const lord = this.opts.noLord ? null : Game.lordSkills[h.faction]; if (lord) p.skills.push(lord); }
       this.log('heroReplaced', { seat: p.seat, hero: key });
     }
@@ -3407,7 +3408,7 @@
         const t = d.player; const cs = [...t.hand, ...t.equipList, ...t.judgeZone];
         if (cs.length && (yield* g.confirm(o, 'tragedy', { reason: 'tragedyCards', target: t.seat }))) { cs.forEach(c => delete c.omenAs); yield* g.gainCards(o, cs, 'tragedy', t); }
         // 至多选两个技能（执笔技不能拿）；每次选一个，可以不再选
-        let pool = t.skills.filter(id => S[id] && S[id].type !== 'lord' && !S[id].hidden && !o.skills.includes(id));
+        let pool = t.skills.filter(id => S[id] && S[id].type !== 'lord' && !S[id].hidden && !S[id].formation && !S[id].menace && !o.skills.includes(id));   // 阵法技、威慑技不能被获得
         for (let k = 0; k < 2 && pool.length && !o.dead; k++) {
           const i = yield* g.chooseOption(o, [...pool.map(id => 'sk:' + id), 'tragedyStop'], 'tragedySkill', { skill: 'tragedy', target: t.seat, k: k + 1 });
           if (i == null || i >= pool.length) break;
@@ -8978,7 +8979,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     // 【兼收并蓄】借来的技能：id 列表、原本所属的时代（或魔将）、去掉「变身技」标签后的定义
     // 有遮住牌桌的窗口（规则书、新开一局的确认、选对局、开始界面）时，游戏暂停：动画停住，结算也停在下一次等待处
     pauseCheck() {
-      const want = !!(this.g && !this.g.over && this.root.querySelector('.qx-rb,.qx-md,.qx-wl,.qx-cfm'));
+      const want = !!(this.g && this.root.querySelector(this.g.over ? '.qx-rb,.qx-md,.qx-cfm' : '.qx-rb,.qx-md,.qx-wl,.qx-cfm'));   // 对局结束后点「新开一局」：确认框、选模式窗口打开时，背景的结算动画也要停
       if (want && PAUSE.on) {   // 暂停期间新开始的动画（如刚好在暂停前排上的特效）也一并暂停
         const keep = this.root.querySelectorAll('.qx-rb,.qx-md,.qx-wl,.qx-cfm');
         for (const an of document.getAnimations()) { const t = an.effect && an.effect.target; if (an.playState === 'running' && t && this.root.contains(t) && ![...keep].some(k => k.contains(t))) { try { an.pause(); } catch (e) {} (this._pausedAn = this._pausedAn || []).push(an); } }
@@ -12282,7 +12283,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
         [tag('limited', t('limitedTag')), x('每局只能发动一次。撤退修整后回到战场，已经发动过的限定技仍算已发动，不会重置。', 'Can be used once per game. An Ally who returns from regrouping does not get it back: a used Limited skill stays used.')],
         [tag('fiendactive', t('fiendTag')), x('魔将魔化后才获得的技能。第一阶段没有这些技能，魔化时获得，并保留第一阶段的全部技能。', 'A Fiend gains these only when it transforms. It does not have them in stage one, and it keeps all its stage-one skills.')],
         [tag('awaken', t('awakenTag')), x('觉醒后的状态一直保留：撤退、回到战场、魔化都不会让它变回未觉醒。', 'Once awakened, it stays awakened: regrouping, returning and transforming never undo it.')],
-        [esc(x('获得别人的技能', 'Gaining a skill')), x('限定技和觉醒技是否发动过，按角色各自计算。通过【妖言惑众】【悲剧重演】【兼收并蓄】等获得别人的限定技或觉醒技时，就算原主已经发动过，你获得后也算未发动，条件满足就可以发动；技能归还给原主时，原主的发动状态不变。每个限定技、觉醒技都有自己的圆形标记，获得技能时出现，失去时消失，发动了哪个就熄灭哪个。', 'Whether a Limited or Awakening skill has been used is tracked per character. When you gain someone else\'s Limited or Awakening skill (through Beguile, Tragedy, Assimilate and the like), it counts as unused for you even if its owner had used it, so you may use it when its condition is met. When a skill returns to its owner, the owner\'s own state is unchanged. Each Limited or Awakening skill has its own round marker: it appears when you gain the skill, disappears when you lose it, and goes dark when that skill is used.')],
+        [esc(x('获得别人的技能', 'Gaining a skill')), x('限定技和觉醒技是否发动过，按角色各自计算。通过【妖言惑众】【悲剧重演】【兼收并蓄】等获得别人的限定技或觉醒技时，就算原主已经发动过，你获得后也算未发动，条件满足就可以发动；技能归还给原主时，原主的发动状态不变。每个限定技、觉醒技都有自己的圆形标记，获得技能时出现，失去时消失，发动了哪个就熄灭哪个。阵法技和威慑技不属于武将技能，不能被获得或偷走；被【起死回生】换武将时，阵法技和威慑技保留。', 'Whether a Limited or Awakening skill has been used is tracked per character. When you gain someone else\'s Limited or Awakening skill (through Beguile, Tragedy, Assimilate and the like), it counts as unused for you even if its owner had used it, so you may use it when its condition is met. When a skill returns to its owner, the owner\'s own state is unchanged. Each Limited or Awakening skill has its own round marker: it appears when you gain the skill, disappears when you lose it, and goes dark when that skill is used. Formation and Menace skills are not hero skills: they cannot be gained or stolen, and they are kept when Tend switches a hero.')],
         [esc(x('失去 / 无效', 'Lost / nullified')), x('写明时限的（例如「直到其下个回合开始」），到期后自动恢复。被【妖言惑众】偷走的技能，在失主的回合开始时或失主撤退时归还。', 'Effects with a time limit ("until the start of their next turn") wear off by themselves. Skills stolen by Beguile return when their owner\'s turn begins or when the owner regroups.')],
         [esc(x('换武将', 'Changing heroes')), x('被【起死回生】换上的新武将，其限定技和觉醒技都是未发动的。', 'A hero swapped in by Tend starts with its Limited and Awakening skills unused.')],
       ]));
