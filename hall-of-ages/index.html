@@ -5117,7 +5117,7 @@
   PROMPT_TEXT.venomAsk = ['是否发动【灵蛇噬骨】，令{t}不弃置这 {n} 张牌，改为失去 {n} 点体力？', 'Use Venom: {t} keeps these {n} cards and loses {n} health instead?'];
   const cardType = c => (E.CARD_DEFS[c.name] || {}).type;
   function* purgeRun(g, o) {
-    const cs = yield* g.draw(o, 2, 'purge'); const mine = cs.filter(c => o.hand.includes(c)); if (!mine.length || o.dead) return;
+    const cs = yield* g.draw(o, 3, 'purge'); const mine = cs.filter(c => o.hand.includes(c)); if (!mine.length || o.dead) return;
     const [k] = yield* g.chooseOwnCards(o, 1, 1, 'h', 'purgePick', c => mine.includes(c), { skill: 'purge' });
     if (!k) return;
     const ty = cardType(k), rk = k.rank;
@@ -5140,7 +5140,7 @@
     return best != null ? [best] : undefined; };
   S.purge = {
     name: ['肃清异己', 'PURGE'], type: 'normal', fiend: true,
-    desc: ['出牌阶段限一次，或当你受到伤害后，你可以摸两张牌并弃置其中一张，然后令所有其他角色弃置所有与你弃置的牌类型相同且点数更小的手牌，然后你从弃牌堆中随机获得每名角色以此法弃置的牌各一张。', 'Once per Play phase, or after you take damage, you may draw 2 and discard one of them. Then every other character discards every card in their hand of the same type as the card you discarded and with a lower rank; then, for each of them, take one random card they discarded this way from the discard pile.'],
+    desc: ['出牌阶段限一次，或当你受到伤害后，你可以摸三张牌并弃置其中一张，然后令所有其他角色弃置所有与你弃置的牌类型相同且点数更小的手牌，然后你从弃牌堆中随机获得每名角色以此法弃置的牌各一张。', 'Once per Play phase, or after you take damage, you may draw 3 and discard one of them. Then every other character discards every card in their hand of the same type as the card you discarded and with a lower rank; then, for each of them, take one random card they discarded this way from the discard pile.'],
     active: {
       cards: { min: 0, max: 0 }, targets: { min: 0, max: 0 },
       can: (g, p) => !p.phaseState.purge,
@@ -8165,7 +8165,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     veils: q => { const ss = [...new Set([q.d.user, ...(q.d.targets || [])].filter(s => s != null))]; return [`令${ss.map(q.w).join('、')}各摸一张牌，然后此${q.c(q.d.card, 'zh')}额外结算一次`, `${ss.map(q.w).join(', ')} each draw 1, then this ${q.c(q.d.card, 'en')} resolves once more`]; },
     ashes: q => { const t = q.g.p(q.d.target); const x = t ? t.hp : 0; return [`对${q.w(q.d.target)}造成 ${x} 点火焰伤害`, `deal ${x} fire damage to ${q.w(q.d.target)}`]; },
     centralize: ['摸三张牌', 'draw 3'],
-    purge: ['摸两张牌并弃置其中一张，然后所有其他角色弃置与之类型相同且点数更小的所有手牌', 'draw 2 and discard one of them; then every other character discards every card in hand of the same type with a lower rank'],
+    purge: ['摸三张牌并弃置其中一张，然后所有其他角色弃置与之类型相同且点数更小的所有手牌', 'draw 3 and discard one of them; then every other character discards every card in hand of the same type with a lower rank'],
     // 军备
     gemini: q => { const ts = (q.d.targets || []).filter(s => { const p = q.g.p(s); return p && p.gender !== q.me.gender; }); const zh = ts.length ? ts.map(q.w).join('、') : '其', en = ts.length ? ts.map(q.w).join(', ') : 'they'; return [`令${zh}弃置一张手牌，或令你摸一张牌`, `${en} must discard a card from hand or let you draw 1`]; },
     winter: q => [`防止此伤害，改为弃置${q.w(q.d.to)}的两张牌`, `prevent the damage and discard 2 of ${q.w(q.d.to)}'s cards instead`],
