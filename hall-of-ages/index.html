@@ -7020,6 +7020,23 @@ return { RandomAgent, SmartAgent, defaultAnswer, rel, tracker };
 @keyframes qxshake{0%,100%{transform:translate(0,0)}12%{transform:translate(-7px,2px)}26%{transform:translate(6px,-2px)}40%{transform:translate(-5px,1px)}55%{transform:translate(4px,0)}70%{transform:translate(-2px,0)}}
 @keyframes qxflash{0%{opacity:0}15%{opacity:1}100%{opacity:0}}
 #qx .qx-fxl{position:absolute;left:50%;top:42%;width:0;height:0;pointer-events:none;z-index:6}
+#qx .qx-slash{z-index:6;overflow:visible}
+#qx .qx-slash svg{width:100%;height:100%;display:block;overflow:visible;filter:drop-shadow(0 0 10px var(--slg)) drop-shadow(0 0 3px var(--slg))}
+#qx .qx-hpbst{position:absolute;pointer-events:none;z-index:7}
+#qx .qx-hpbst img{position:absolute;inset:0;width:100%;height:100%;animation:qxhpbst .73s ease-in both}
+#qx .qx-hpbst i{position:absolute;left:50%;top:50%;width:calc(var(--u) * 5);height:calc(var(--u) * 2.2);margin:calc(var(--u) * -1.1) 0 0 calc(var(--u) * -2.5);border-radius:2px;background:linear-gradient(90deg,#fff1b0,#ff3a10);box-shadow:0 0 calc(var(--u) * 2) #ff2a00;opacity:0;animation:qxhpshard .4s .38s ease-out both}
+#qx .qx-hpbst b{position:absolute;inset:-90%;border-radius:50%;background:radial-gradient(circle,rgba(255,240,200,.95),rgba(255,60,20,.75) 30%,transparent 66%);opacity:0;animation:qxhpflash .38s .36s ease-out both}
+@keyframes qxhpbst{0%{transform:scale(1);filter:none;opacity:1}46%{transform:scale(1.35);filter:sepia(1) saturate(7) hue-rotate(-30deg) brightness(1.2) drop-shadow(0 0 8px #ff2a10);opacity:1}52%{transform:scale(1.4);filter:sepia(1) saturate(9) hue-rotate(-35deg) brightness(1.5) drop-shadow(0 0 12px #ff2a10);opacity:1}60%{transform:scale(1.9);opacity:0}100%{transform:scale(1.9);opacity:0}}
+@keyframes qxhpshard{0%{opacity:1;transform:translate(0,0) rotate(var(--r))}100%{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(var(--r)) scale(.4)}}
+@keyframes qxhpflash{0%{opacity:0;transform:scale(.3)}30%{opacity:1}100%{opacity:0;transform:scale(1.1)}}
+#qx .qx-healup{z-index:6;overflow:hidden}
+#qx .qx-healup i{position:absolute;bottom:3%;width:var(--sz);height:var(--sz);margin-left:calc(var(--sz) / -2);opacity:0;animation:qxhealup .85s var(--d) ease-out both}
+#qx .qx-huorb{border-radius:50%;background:radial-gradient(circle,rgba(235,255,225,.95),rgba(110,255,140,.65) 40%,rgba(40,200,90,0) 72%)}
+#qx .qx-hustar{background:radial-gradient(circle,#f4fff0 0,#9dffb0 32%,rgba(60,220,110,0) 72%);clip-path:polygon(50% 0,58% 42%,100% 50%,58% 58%,50% 100%,42% 58%,0 50%,42% 42%);filter:drop-shadow(0 0 4px #7dff9a)}
+@keyframes qxhealup{0%{opacity:0;transform:translate(0,0) scale(.6)}20%{opacity:1}100%{opacity:0;transform:translate(var(--sw),calc(var(--rise) * -1)) scale(1)}}
+#qx .qx-sc .qx-dyingtx{position:absolute;left:600px;top:700px;transform:translate(-50%,-50%);z-index:5;pointer-events:none;white-space:nowrap;font:400 150px/1 "Ma Shan Zheng","Noto Serif SC",serif;color:#fff6ee;-webkit-text-stroke:6px #2a0000;paint-order:stroke fill;text-shadow:0 0 18px #ff1a1a,0 0 46px #ff0000,0 0 90px rgba(255,0,0,.75),0 8px 14px rgba(0,0,0,.9);animation:qxdying 1.6s ease-in-out infinite}   /* 濒死：立绘中间「救我……」，白字黑描边加猩红光晕，在各时代的底色上都醒目；脱离濒死或死亡才消失 */
+#qx.qx-l-en .qx-sc .qx-dyingtx{font:700 120px/1 Cinzel,Georgia,serif;letter-spacing:.02em}
+@keyframes qxdying{0%,100%{transform:translate(-50%,-50%) scale(.9);opacity:.88}50%{transform:translate(-50%,-50%) scale(1.08);opacity:1}}
 #qx .qx-fnum{position:absolute;left:0;top:0;font:bold 32px Georgia,serif;color:#ff4a3a;text-shadow:0 0 5px #000,0 0 2px #000;white-space:nowrap}
 #qx .qx-fnum.qx-fheal{color:#7dff9a}
 #qx .qx-por.qx-skfx{animation:qxskfx .9s ease-out}
@@ -7090,6 +7107,15 @@ return { RandomAgent, SmartAgent, defaultAnswer, rel, tracker };
 #qx .qx-sc .qx-drunkfx::after{content:'';position:absolute;inset:0;background:rgba(255,60,40,.22);mix-blend-mode:screen}
 #qx .qx-sc .qx-drunkfx{position:absolute;left:151px;top:11px;width:922px;height:1424px;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,rgba(255,40,30,.28),rgba(200,0,0,.55));mix-blend-mode:multiply;box-shadow:inset 0 0 160px rgba(255,30,20,.7);animation:qxdrunkin .35s ease-out}   /* 酒：立绘上一层红色滤镜（不盖边框） */
 @keyframes qxdrunkin{from{opacity:0}to{opacity:1}}
+#qx .qx-sc .qx-grogbd{position:absolute;left:612px;top:640px;width:260px;height:260px;margin:-130px 0 0 -130px;pointer-events:none;z-index:3}   /* 酒：两道火焰旋入，合成一枚发光的「酒」字圆章（英文为带泡沫的酒杯） */
+#qx .qx-sc .qx-grogsw{position:absolute;inset:-18%;border-radius:50%;border:46px solid transparent;border-top-color:#ffb02a;border-left-color:rgba(255,70,15,.9);filter:blur(5px) drop-shadow(0 0 26px #ff5a10) drop-shadow(0 0 10px #ffd27a);opacity:0;animation:qxgrogsw1 .62s cubic-bezier(.3,.6,.4,1) forwards}
+#qx .qx-sc .qx-grogsw.qx-grogsw2{border-top-color:transparent;border-left-color:transparent;border-bottom-color:#ffb02a;border-right-color:rgba(255,70,15,.85);animation-name:qxgrogsw2}
+#qx .qx-sc .qx-grogc{position:absolute;inset:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 40%,#ffe9a0 0,#ffa23a 26%,#ff4a12 60%,#b30f05 100%);border:13px solid #ffc455;box-shadow:0 0 0 5px #7a1a04,0 0 46px 16px rgba(255,80,20,.9),inset 0 0 34px rgba(110,0,0,.55);font:400 168px/1 "Ma Shan Zheng","Noto Serif SC",serif;color:#3d0700;text-shadow:0 0 8px rgba(255,230,160,.85);animation:qxgrogpop .42s .5s cubic-bezier(.3,1.6,.5,1) both,qxgrogglow 1.8s 1s ease-in-out infinite}
+#qx .qx-sc .qx-grogc svg{width:178px;height:178px;display:block;filter:drop-shadow(0 0 6px rgba(255,230,160,.85))}
+@keyframes qxgrogsw1{0%{opacity:0;transform:translate(-300px,60px) rotate(0) scale(1.3)}20%{opacity:1}85%{opacity:1;transform:translate(0,0) rotate(560deg) scale(.75)}100%{opacity:0;transform:translate(0,0) rotate(620deg) scale(.6)}}
+@keyframes qxgrogsw2{0%{opacity:0;transform:translate(300px,-60px) rotate(0) scale(1.3)}20%{opacity:1}85%{opacity:1;transform:translate(0,0) rotate(560deg) scale(.75)}100%{opacity:0;transform:translate(0,0) rotate(620deg) scale(.6)}}
+@keyframes qxgrogpop{0%{opacity:0;transform:scale(.3)}100%{opacity:1;transform:scale(1)}}
+@keyframes qxgrogglow{0%,100%{box-shadow:0 0 0 5px #7a1a04,0 0 46px 16px rgba(255,80,20,.9),inset 0 0 34px rgba(110,0,0,.55)}50%{box-shadow:0 0 0 5px #7a1a04,0 0 64px 24px rgba(255,120,30,1),inset 0 0 34px rgba(110,0,0,.55)}}
 #qx .qx-sblank{width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:360px;color:#5a4a30;background:repeating-linear-gradient(45deg,#231d14 0 60px,#1d1811 60px 120px)}
 #qx .qx-sc .qx-sfr{position:absolute;left:0;top:0;width:1086px;height:1448px;pointer-events:none}
 #qx .qx-sstrip{position:absolute;left:24px;top:182px;width:112px;height:1248px;pointer-events:none}
@@ -8437,7 +8463,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       // 手机、平板和 Safari：精简特效（去掉投影滤镜、毛玻璃、不预载大图），动画更流畅、图片内存也更省
       this.lite = (() => { try { const ua = navigator.userAgent || ''; const ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); const safari = /^((?!chrome|chromium|crios|fxios|android|edg).)*safari/i.test(ua); return ios || safari || (window.matchMedia && matchMedia('(pointer: coarse)').matches); } catch (e) { return false; } })();
       this.root.classList.toggle('qx-lite', !!this.lite); if (this.lite) { this.liteStrip(); setTimeout(() => this.liteStrip(), 0); setTimeout(() => this.liteStrip(), 1500); }
-      this.root.addEventListener('pointerdown', () => { if (this.sfx && !this.sfx.ctx) this.sfx.ensure(); });   // 浏览器要求先有一次点击才能出声
+      this.root.addEventListener('pointerdown', () => { if (this.sfx && !this.sfx.ctx) this.sfx.ensure(); if (this.sfxPreload) this.sfxPreload(); });   // 浏览器要求先有一次点击才能出声
       { const SEQ = ['arrowup', 'arrowup', 'arrowdown', 'arrowdown', 'arrowleft', 'arrowright', 'arrowleft', 'arrowright', 'b', 'a', 'b', 'a']; let pos = 0;   // 秘籍：选将时呼出「点将」
         document.addEventListener('keydown', e => { if (!this.ui || this.ui.req.kind !== 'chooseHero' || !document.contains(this.root)) { pos = 0; return; } const tg = e.target; if (tg && /INPUT|TEXTAREA|SELECT/.test(tg.tagName)) return;
           const kk = (e.key || '').toLowerCase(); pos = kk === SEQ[pos] ? pos + 1 : kk === 'arrowup' ? (pos >= 2 ? 2 : 1) : 0; if (kk.startsWith('arrow')) e.preventDefault();
@@ -9361,7 +9387,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       const showId = this.shownCards && this.shownCards[p.seat];
       const showC = showId != null && this.g.card(showId);
       return `<div class="qx-por qx-sw" style="width:${w}px;height:${h}px"${shown ? ` data-zoomhero="${p.hero}"` : ''}><div class="qx-sc${p.faction === 'fiend' && shown ? ' qx-sfiend' : ''}" style="zoom:${s}">
-        <div class="qx-sart">${art}</div>${this.dSt(p, 'drunk') && !dead ? '<i class="qx-drunkfx"></i>' : ''}${this.dSt(p, 'faceDown') && !dead ? `<img class="qx-fdback" src="${this.asset('seatgen/art/ui-heroback.webp')}" alt="" draggable="false">` : ''}
+        <div class="qx-sart">${art}</div>${this.dSt(p, 'drunk') && !dead ? '<i class="qx-drunkfx"></i>' + this.grogBadge() : ''}${this.dSt(p, 'dying') && !dead ? `<i class="qx-dyingtx">${this.lang === 'zh' ? '救我……' : 'Save Me...'}</i>` : ''}${this.dSt(p, 'faceDown') && !dead ? `<img class="qx-fdback" src="${this.asset('seatgen/art/ui-heroback.webp')}" alt="" draggable="false">` : ''}
         <img class="qx-sfr" src="${this.asset(p.faction === 'fiend' || (this.fiendMarked && this.g.colossus && p.role === 'fiend') ? 'seatgen/frame-fiend.webp' : 'seatgen/frame.webp')}"${this.fmkSeat === p.seat ? ' style="opacity:0"' : ''} alt="" draggable="false">
         ${cfg ? `<div class="qx-sstrip" style="background:${cfg.strip}"></div>${cfg.emblem ? `<img class="qx-semb" src="${this.asset(cfg.emblem)}" alt="" draggable="false">` : ''}${this.nameHTML(p, cfg)}` : ''}
         ${!this.g.players.every(q => q.hero) ? '' : (() => { const rn = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'][p.seat + 1] || String(p.seat + 1); const wide = { VII: 104, VIII: 104 }[rn]; return `<div class="qx-sno"><svg viewBox="0 0 112 104"><text x="56" y="82" text-anchor="middle"${wide ? ` textLength="${wide}" lengthAdjust="spacingAndGlyphs"` : ''}>${esc(rn)}</text></svg></div>`; })()}${this.idDealt === false ? '' : `<div class="qx-shc" data-tip="${esc(t('hand'))}">${this.dHandN(p)}</div>`}
@@ -10007,6 +10033,9 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       for (const c of p.judgeZone.concat(judging)) if (!out.includes(c) && this.disp.get(c.id) === k) out.push(c);
       return out;
     }
+    grogBadge() {   // 酒的状态标记：中文是「酒」字，英文是一杯冒泡沫的啤酒（大小和字一样）
+      const mug = '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M14 22h28v30a6 6 0 0 1-6 6H20a6 6 0 0 1-6-6z" fill="#3d0700"/><path d="M42 27h6a7 7 0 0 1 7 7v6a7 7 0 0 1-7 7h-6v-6h5a2 2 0 0 0 2-2v-4a2 2 0 0 0-2-2h-5z" fill="#3d0700"/><path d="M12 22c-3-1-4-5-1-8 2-2 5-2 7-1 1-4 6-6 10-4 3-3 9-3 12 1 4-1 8 2 7 7 2 1 2 4 0 5H12z" fill="#fff4dc" stroke="#3d0700" stroke-width="2.5"/><circle cx="22" cy="30" r="2.6" fill="#ffd27a" opacity=".55"/><circle cx="30" cy="40" r="2" fill="#ffd27a" opacity=".45"/><circle cx="35" cy="31" r="1.6" fill="#ffd27a" opacity=".5"/><rect x="19" y="34" width="4" height="16" rx="2" fill="#ff8a3a" opacity=".35"/></svg>';
+      return `<i class="qx-grogbd"><i class="qx-grogsw"></i><i class="qx-grogsw qx-grogsw2"></i><i class="qx-grogc">${this.lang === 'zh' ? '酒' : mug}</i></i>`; }
     dSt(p, key) { const S = this.stShown && this.stShown[p.seat]; if (S && key in S) return S[key]; return key === 'drunk' ? !!(p.turnState && p.turnState.drunk) : !!p[key]; }
     stOf(p) { return { chained: !!p.chained, faceDown: !!p.faceDown, drunk: !!(p.turnState && p.turnState.drunk), dying: !!p.dying }; }
     dispSet(id, key, now) {
@@ -10301,7 +10330,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
         else if (ty === 'phase') { const at = base + logs.indexOf(l) + 1; beats.push(async () => { if (l.phase === 'prepare' && l.seat !== this.me) this.turnShine(l.seat, mult); this.setPhaseShown(l.seat, l.phase); /* 一进入这个阶段就播放标签动画，不等桌面 */ if (!(g.processing && g.processing.length && this.center.some(e => g.processing.some(c => c.id === e.id) && e.li < at))) await this.clearCenter(mult, at); await sleep(Math.max(320, 520 * mult)); }); }
         else if (ty === 'chain') beats.push(() => { this.stSet(l.seat, 'chained', !!l.on); if (l.on) this.chainIn(l.seat); else this.chainOut(l.seat); return sleep(Math.max(200, (l.on ? 450 : 320) * mult)); });
         else if (ty === 'flip') beats.push(() => { this.stSet(l.seat, 'faceDown', !!l.faceDown); return sleep(Math.max(150, 300 * mult)); });
-        else if (ty === 'drunk') beats.push(() => { this.stSet(l.seat, 'drunk', !l.off); return sleep(Math.max(120, 250 * mult)); });
+        else if (ty === 'drunk') beats.push(() => { if (mult && !l.off && this.voPlay) this.voPlay('sfx/card_grog.mp3', 'csfx');   /* 酒：音效和「酒」标记的动画同时 */ this.stSet(l.seat, 'drunk', !l.off); return sleep(Math.max(120, 250 * mult)); });
         else if (ty === 'move' && rvDone.has(l)) continue;
         else if (ty === 'move') { const f = async () => { const mv = moves.filter(m => m.logRef === l && !claimed.has(m)); mv.forEach(m => claimed.add(m)); if (mv.length) await this.flyMany(mv, mult); this.landedDiscards(l.ids || [], mult); }; f.isMove = true; beats.push(f); }
         else if (ty === 'tableClear') { const at = base + logs.indexOf(l) + 1; beats.push(async () => { this.setAimed(null, false); this.evOpen = false; this.evAt = 0; const dfr = this.evDefer ? [...this.evDefer] : []; this.evDefer = null; await this.clearCenter(mult, at, true); if (dfr.length) this.retire(dfr, mult); if (this.shownCards) { this.shownCards = null; this.renderTable(); this.renderMe(); } }); }   // 展示的牌只在这次结算期间显示
@@ -10315,12 +10344,12 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
         else if (ty === 'equipVfx') beats.push(() => { if (mult) this.vfx(l.seat, l.key); });   // 加特林（超出出杀次数）、三叉戟（额外目标）
         else if (ty === 'equipFxEnd') beats.push(() => { if (this.eqHot) { this.eqHot.delete(l.key); this.renderTable(); this.renderMe(); } });
         else if (ty === 'turn') { const at = base + logs.indexOf(l) + 1; beats.push(async () => { this.setAimed(null, false); this.evOpen = false; { const dfr = this.evDefer ? [...this.evDefer] : []; this.evDefer = null; if (dfr.length) this.retire(dfr, mult); } await this.clearCenter(mult, at, true); { const old = (this.center || []).filter(e => (e.li || 0) < at).map(e => e.id); if (old.length) this.forceRetire(old, mult); } this.shownCards = null; /* 一名角色的回合结束：桌面上属于这一回合的牌强制清空 */ this.setPhaseShown(null, null); }); }
-        else if (ty === 'damage' || ty === 'loseHp') { const seat = l.to != null ? l.to : l.seat; beats.push(() => (mult && ty === 'damage' && this.voHurt && this.voHurt(l), this.hitFx(seat, '−' + l.n, ty === 'damage' ? (l.nature || 'normal') : 'lose', mult, l.hp, ty === 'damage' ? l.from : null))); }
+        else if (ty === 'damage' || ty === 'loseHp') { const seat = l.to != null ? l.to : l.seat; beats.push(() => (mult && this.voHurt && this.voHurt(ty === 'damage' ? l : { nature: 'normal' }), this.hitFx(seat, '−' + l.n, ty === 'damage' && l.card !== 'damocles' ? (l.nature || 'normal') : 'lose', mult, l.hp, ty === 'damage' && l.card !== 'damocles' ? l.from : null))); }
         else if (ty === 'recover') {
           // 失去装备时回血（涅墨亚狮皮被拆 / 被顺走）：先播放这张装备离开的动画，再回血
           const pi = logs.indexOf(l) - 1; const pl = logs[pi];
           if (pl && pl.type === 'move') { const mv = claim(m => m.logRef === pl && m.k0 === 'e:' + l.seat); if (mv.length) beats.push(() => this.flyMany(mv, mult)); }
-          beats.push(() => { if (l.hp > 0) this.stSet(l.seat, 'dying', false); return this.hitFx(l.seat, '+' + l.n, 'heal', mult, l.hp); }); }
+          beats.push(() => { if (l.hp > 0) this.stSet(l.seat, 'dying', false); if (mult && this.voRecover) this.voRecover(l); return this.hitFx(l.seat, '+' + l.n, 'heal', mult, l.hp); }); }   // 药 / 酒回血：音效和回血动画同时
         else if (ty === 'hpSet' || ty === 'maxHp') beats.push(async () => { this.setHpShown(l.seat, g.p(l.seat).hp); });
         else if (ty === 'voCue') beats.push(() => { if (!mult || !E.SKILLS[l.skill] || l.skill === 'anoint') return; const i1 = logs.indexOf(l); if (logs.slice(Math.max(0, l.at), i1).some(x => x.type === 'skill' && x.seat === l.seat && x.skill === l.skill)) return; return this.skillFx(l.seat, l.skill, mult); });   // 不显示「发动」的技能真正生效（如【狮心无畏】改变摸牌数）：也弹出技能名横幅
         else if (ty === 'skill') {
@@ -10788,21 +10817,51 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
         if (newHp != null) this.setHpShown(seat, newHp);
         if (!el) return res();
         // 受伤震动（参照无名杀 $damage）：有来源时朝远离来源的方向推开 20px 再回位；无来源时轻微缩小
-        if (kind !== 'heal') {
+        if (kind !== 'heal' && kind !== 'lose') {
           const D = Math.max(260, 500 * mult);
           let tf = 'scale(.95)';
           if (from != null && from !== seat) { const a = this.seatPt(from), b = this.seatPt(seat); const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy) || 1; tf = `translate(${(20 * dx / L).toFixed(1)}px,${(20 * dy / L).toFixed(1)}px)`; }
           el.animate([{ transform: 'none' }, { transform: tf, offset: .3 }, { transform: 'none' }], { duration: D, easing: 'ease-out' });
         }
-        const cls = kind === 'heal' ? 'qx-healfx' : kind === 'lose' ? 'qx-losefx' : 'qx-hitfx' + (kind === 'fire' ? ' qx-hfire' : kind === 'thunder' ? ' qx-hthunder' : '');
+        const cls = kind === 'heal' ? 'qx-healfx' : kind === 'lose' ? '' : 'qx-hitfx' + (kind === 'fire' ? ' qx-hfire' : kind === 'thunder' ? ' qx-hthunder' : '');
         el.classList.remove('qx-hitfx', 'qx-healfx', 'qx-losefx', 'qx-hfire', 'qx-hthunder'); void el.offsetWidth;
         el.style.setProperty('--qx-d', Math.max(300, 720 * mult) + 'ms');
-        cls.split(' ').forEach(c => el.classList.add(c));
-        const n = document.createElement('div'); n.className = 'qx-fnum' + (kind === 'heal' ? ' qx-fheal' : ''); n.textContent = text;
-        const fl = el.querySelector('.qx-fxl') || el; fl.appendChild(n);
-        n.animate([{ transform: 'translate(-50%,0) scale(.5)', opacity: 0 }, { transform: 'translate(-50%,-12px) scale(1.2)', opacity: 1, offset: .2 }, { transform: 'translate(-50%,-20px) scale(1)', opacity: 1, offset: .6 }, { transform: 'translate(-50%,-40px) scale(1)', opacity: 0 }], { duration: Math.max(500, 1200 * mult), easing: 'ease-out', fill: 'both' }).onfinish = () => n.remove();
+        cls.split(' ').filter(Boolean).forEach(c => el.classList.add(c));
+        // 不再飘数字：受伤 —— 立绘上一道从右上砍向左下的伤口；失去体力（以及【达摩克利斯之剑】的伤害） —— 体力星变大、变红后爆裂；回复 —— 立绘下方缓缓升起带四芒星的绿光（时长都和对应音效一致）
+        if (kind === 'heal') this.healRise(el); else if (kind === 'lose') this.hpBurst(seat); else this.slashFx(el, kind);
         setTimeout(() => { el.classList.remove('qx-hitfx', 'qx-healfx', 'qx-losefx', 'qx-hfire', 'qx-hthunder'); res(); }, Math.max(320, 760 * mult));
       });
+    }
+    // 特效层上覆盖在某个座位立绘上的一块区域（不随武将牌重绘而消失）
+    artBox(el) { const fx = this.$('.qx-fx'); const a = el.querySelector('.qx-sart') || el; if (!fx) return null; const r = this.rel(a); const w = document.createElement('div'); w.style.cssText = `position:absolute;left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px;pointer-events:none`; fx.appendChild(w); return w; }
+    // 受伤：一道从右上砍向左下的伤口（两头尖、中间宽、边缘参差），一刀划开，停留后淡出；时长和受伤音效一样（普通 0.73 秒，火焰 / 雷电 1.04 秒）
+    slashFx(el, kind) {
+      const w = this.artBox(el); if (!w) return; const D = kind === 'fire' || kind === 'thunder' ? 1040 : 730; w.className = 'qx-slash';
+      const C = kind === 'fire' ? ['#fff0b0', '#ff8a1a', '#7a1800', '#ff6a10'] : kind === 'thunder' ? ['#ffffff', '#8fe8ff', '#123a7a', '#5fd0ff'] : ['#ffb0a0', '#d01010', '#3a0000', '#ff2a1a'];
+      const x0 = 84, y0 = 12, x1 = 16, y1 = 122, N = 22; const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy), nx = -dy / L, ny = dx / L;
+      const edge = (k, jag) => { const A = [], B = []; for (let i = 0; i <= N; i++) { const t = i / N; const bend = Math.sin(t * Math.PI) * 4; const cx = x0 + dx * t + nx * bend, cy = y0 + dy * t + ny * bend; const hw = k * Math.pow(Math.sin(t * Math.PI), .75) * (1 + (jag ? (Math.random() - .5) * .55 : 0)); A.push([cx + nx * hw, cy + ny * hw]); B.push([cx - nx * hw * (1 + (jag ? (Math.random() - .5) * .4 : 0)), cy - ny * hw]); } return 'M' + A.concat(B.reverse()).map(q => q[0].toFixed(2) + ' ' + q[1].toFixed(2)).join(' L') + 'Z'; };
+      const id = 'qxsl' + Math.random().toString(36).slice(2, 7);
+      w.innerHTML = `<svg viewBox="0 0 100 133" preserveAspectRatio="none"><defs><mask id="${id}"><path d="M${x0} ${y0} L${x1} ${y1}" stroke="#fff" stroke-width="14" fill="none" stroke-linecap="round" class="qx-slm"/></mask></defs><g mask="url(#${id})"><path d="${edge(5.2, true)}" fill="${C[2]}" opacity=".9"/><path d="${edge(3.4, true)}" fill="${C[1]}"/><path d="${edge(1.1, false)}" fill="${C[0]}"/></g></svg>`;
+      w.style.setProperty('--slg', C[3]);
+      const m = w.querySelector('.qx-slm'); const ML = Math.hypot(dx, dy) + 8; m.style.strokeDasharray = ML; m.animate([{ strokeDashoffset: ML }, { strokeDashoffset: 0 }], { duration: 130, easing: 'cubic-bezier(.6,0,.2,1)', fill: 'both' });
+      w.animate([{ opacity: 1, transform: 'scale(1)' }, { opacity: 1, offset: .5, transform: 'scale(1.01)' }, { opacity: 0, transform: 'scale(1.02)' }], { duration: D, easing: 'ease-in', fill: 'both' }).onfinish = () => w.remove();
+    }
+    // 失去体力：刚失去的那颗体力星先变大、变红，然后爆裂（时长同受伤音效 0.73 秒）
+    hpBurst(seat) {
+      const rail = seat === this.me ? this.$('.qx-dpor .qx-srail') : this.$(`.qx-st[data-seat="${seat}"] .qx-srail`); const fx = this.$('.qx-fx'); if (!rail || !fx) return;
+      const stars = [...rail.querySelectorAll('.qx-star.qx-glose')]; const on = this.asset('seatgen/star-on.png');
+      for (const st of stars) {
+        st.classList.remove('qx-glose'); const r = this.rel(st); const b = document.createElement('div'); b.className = 'qx-hpbst'; b.style.cssText = `left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px;--u:${(r.w / 20).toFixed(2)}px`;
+        let sh = ''; for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283 + Math.random() * .4, d = 1.6 + Math.random() * 1.4; sh += `<i style="--dx:${(Math.cos(a) * d * r.w).toFixed(0)}px;--dy:${(Math.sin(a) * d * r.w).toFixed(0)}px;--r:${Math.round(a * 57.3)}deg"></i>`; }
+        b.innerHTML = `<b></b><img src="${on}" alt="">${sh}`; fx.appendChild(b); setTimeout(() => b.remove(), 800);
+      }
+    }
+    // 回复体力：立绘下方升起一缕缕绿光和四芒星，缓缓上飘后消失（不画法阵；时长同药的音效约 1 秒）
+    healRise(el) {
+      const w = this.artBox(el); if (!w) return; w.className = 'qx-healup'; const H = parseFloat(w.style.height) || 200, Wd = parseFloat(w.style.width) || 150;
+      let h = ''; for (let i = 0; i < 20; i++) { const star = i % 3 === 0; const x = 8 + Math.random() * 84, d = Math.random() * 380, rise = H * (.35 + Math.random() * .45), sz = Wd * (star ? .09 + Math.random() * .06 : .04 + Math.random() * .05), sway = (Math.random() - .5) * Wd * .12;
+        h += `<i class="${star ? 'qx-hustar' : 'qx-huorb'}" style="left:${x.toFixed(1)}%;--d:${Math.round(d)}ms;--rise:${Math.round(rise)}px;--sz:${sz.toFixed(1)}px;--sw:${Math.round(sway)}px"></i>`; }
+      w.innerHTML = h; setTimeout(() => w.remove(), 1150);
     }
     // 出杀 / 闪 / 药 / 酒：在使用者的武将牌上播 1 秒的图像特效 + 音效（位置同三国杀：用牌者的武将牌中央）
     stampFx(seat, name, mult) {
@@ -13087,6 +13146,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
       if (skill && cur.some(x => x._sk === skill)) return null;   // 同一技能的上一句还没说完：让它说完，这次不再开口
       for (const x of cur) if (kind === 'card' || !skill || !x._sk) { try { x.pause(); } catch (e) {} this._vo.live.delete(x); } }
     if (this.lang === 'zh' && file.startsWith('voice/')) file = 'voice_zh/' + file.slice(6);   // 中文界面：中文配音
+    if ((kind === 'sfx' || kind === 'csfx') && file.startsWith('sfx/') && !this._voPaused) { const r = this.sfxBuf(file, VOL[kind] || 1); if (r) return r; }   // 音效：预先解码好，立即播放（和动画同步，没有加载延迟）
     const a = new Audio(this.asset(file)); a.volume = VOL[kind] || 1; a.preload = 'auto'; a._sk = skill || null;
     const V = this._vo; V.live.add(a); if (seat != null && kind !== 'sfx') { V.seat[seat] = (V.seat[seat] || []).filter(x => (!x.ended && !x.paused) || x._voHold); V.seat[seat].push(a); }
     a.addEventListener('ended', () => V.live.delete(a));
@@ -13094,7 +13154,14 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
     const p = a.play(); if (p && p.catch) p.catch(() => V.live.delete(a));
     return a;
   };
-  P.voStop = function () { const V = this._vo; if (!V) return; for (const a of V.live) { try { a.pause(); } catch (e) {} } V.live.clear(); V.seat = {}; };
+  // 音效预载：开局前把所有音效下载并解码进 AudioContext，之后播放没有延迟
+  const SFX_FILES = ['card_strike', 'card_fire_strike', 'card_thunder_strike', 'card_parry', 'card_grog', 'card_invasion', 'card_arrowstorm', 'remedy', 'cheer', 'equip_weapon', 'equip_armor', 'equip_plus', 'equip_minus', 'hurt_normal', 'hurt_fire', 'hurt_thunder'];
+  P.sfxPreload = function () { if (this._sfxB) return; const c = this.sfx && this.sfx.ensure && this.sfx.ensure(); if (!c) return; this._sfxB = {}; this._sfxSrc = new Set();
+    for (const n of SFX_FILES) fetch(this.asset('sfx/' + n + '.mp3')).then(r => r.arrayBuffer()).then(ab => new Promise((ok, no) => c.decodeAudioData(ab, ok, no))).then(buf => { this._sfxB['sfx/' + n + '.mp3'] = buf; }).catch(() => {}); };
+  P.sfxBuf = function (file, vol) { if (!this._sfxB) this.sfxPreload(); const B = this._sfxB && this._sfxB[file]; const c = this.sfx && this.sfx.ctx; if (!B || !c) return null;
+    if (c.state === 'suspended') c.resume().catch(() => {}); const src = c.createBufferSource(); src.buffer = B; const g = c.createGain(); g.gain.value = vol; src.connect(g); g.connect(c.destination); src.start();
+    this._sfxSrc.add(src); src.onended = () => this._sfxSrc.delete(src); return src; };
+  P.voStop = function () { if (this._sfxSrc) { for (const x of this._sfxSrc) try { x.stop(); } catch (e) {} this._sfxSrc.clear(); } const V = this._vo; if (!V) return; for (const a of V.live) { try { a.pause(); } catch (e) {} } V.live.clear(); V.seat = {}; };
   P.voPause = function (on) { const V = this._vo; this._voPaused = on; if (!V) return; for (const a of V.live) { try { if (on) { if (!a.paused) { a.pause(); a._voHold = true; } } else if (a._voHold) { a._voHold = false; a.play().catch(() => {}); } } catch (e) {} } };
   // 技能：随机播这个技能两句台词中的一句（借来的技能用原主人的声音）；阵法技 / 威慑技播通用音效
   P.voSkill = function (l, srcLog) {
@@ -13146,14 +13213,16 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
     const D = E.CARD_DEFS[l.card] || {}; const p = this.g && this.g.p(l.seat);
     if (l.skill && hasLines(l.skill)) this.voSkill({ seat: l.seat, skill: l.skill }, l);   // 转化 / 视为使用的牌：先说这个技能的台词（说话时不再念牌名）
     else this.voPassive(l);
-    if (l.card === 'remedy') return this.voPlay('sfx/remedy.mp3', 'csfx');   // 药：回血音效（和其他出牌音效同样响度）
-    if (CSFX.has(l.card)) this.voPlay(`sfx/card_${l.card}.mp3`, 'csfx');
+    if (l.card === 'remedy') return;   // 药：回血音效在回血动画出现时播放（见 voRecover）
+    if (CSFX.has(l.card) && l.card !== 'grog') this.voPlay(`sfx/card_${l.card}.mp3`, 'csfx');   // 酒：音效在「酒」标记 / 回血动画出现时播放
     if (D.type === 'equip') return;   // 装备音效在真正装上时（equip）播放，开局技能装上的坐骑也有
     this.voEmpty(l.seat);
     if (!CARDS.has(l.card)) return;
     const h = p && E.HEROES[p.hero]; const fem = h && h.gender === 'female';
     return this.voPlay(`voice/narrator_${fem ? 'f' : 'm'}_${l.card}.mp3`, 'card', l.seat);
   };
+  // 回血：如果是这次结算里用的【药】或【酒】带来的，就在回血动画出现时播放对应音效
+  P.voRecover = function (l) { const L = this.g && this.g.logs; if (!L) return; for (let i = L.lastIndexOf(l) - 1; i >= 0 && i > L.length - 400; i--) { const x = L[i]; if (x.type === 'tableClear' || x.type === 'turn' || x.type === 'recover') return; if ((x.type === 'use' || x.type === 'play') && (x.card === 'remedy' || x.card === 'grog')) return this.voPlay(x.card === 'remedy' ? 'sfx/remedy.mp3' : 'sfx/card_grog.mp3', 'csfx'); } };
   P.voEquip = function (l) { const D = E.CARD_DEFS[l.card] || {}; const s = D.sub || D.slot; const f = s === 'weapon' ? 'equip_weapon' : s === 'armor' ? 'equip_armor' : s === 'plus' ? 'equip_plus' : s === 'minus' ? 'equip_minus' : null; if (f) this.voPlay(`sfx/${f}.mp3`, 'sfx'); };
   P.voHurt = function (l) { const n = l.nature === 'fire' ? 'hurt_fire' : l.nature === 'thunder' ? 'hurt_thunder' : 'hurt_normal'; this.voPlay(`sfx/${n}.mp3`, 'sfx'); };
   // 暂停（规则书、确认框等遮住牌桌时）一起停；新开一局时全部停掉
