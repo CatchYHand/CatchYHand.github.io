@@ -5343,14 +5343,14 @@
   const alliesAlive = g => g.seatOrderFrom(g.current || g.players[0]).filter(q => isAllyP(g, q) && !q.dead);
   S.serpent = {
     name: ['蛇蟠', 'SERPENT'], type: 'locked', locked: true, formation: true,
-    desc: ['锁定技，当魔将使用的【杀】指定盟军角色为目标后，你令其中每名盟军角色各摸一张牌。', 'Compulsory skill. After a {Strike} used by the Fiend chooses Allies as targets, each of those Allies draws 1.'],
-    triggers: { targetConfirmed: { optional: false, can: (g, o, d) => { const u = d.use; return !u.data.serpent && !u.data.aborted && u.from && u.from.role === 'fiend' && isStrike(u.card) && u.targets.some(t => isAllyP(g, t) && !t.dead); },
-      *on(g, o, d) { d.use.data.serpent = true; for (const q of d.use.targets.slice()) if (isAllyP(g, q) && !q.dead) yield* g.draw(q, 1, 'serpent'); } } },
+    desc: ['锁定技，每回合限四次，当魔将使用的【杀】指定盟军角色为目标后，你令其中每名盟军角色各摸一张牌。', 'Compulsory skill. Four times per turn, after a {Strike} used by the Fiend chooses Allies as targets, each of those Allies draws 1.'],
+    triggers: { targetConfirmed: { optional: false, can: (g, o, d) => { const u = d.use; return !u.data.serpent && !u.data.aborted && (!g.current || (g.current.turnState.serpentN || 0) < 4) && u.from && u.from.role === 'fiend' && isStrike(u.card) && u.targets.some(t => isAllyP(g, t) && !t.dead); },
+      *on(g, o, d) { d.use.data.serpent = true; if (g.current) g.current.turnState.serpentN = (g.current.turnState.serpentN || 0) + 1; for (const q of d.use.targets.slice()) if (isAllyP(g, q) && !q.dead) yield* g.draw(q, 1, 'serpent'); } } },
   };
   S.falcon = {
     name: ['鸟翔', 'FALCON'], type: 'locked', locked: true, formation: true,
-    desc: ['锁定技，盟军角色计算与魔将的距离 −1，魔将计算与盟军角色的距离 +1。', 'Compulsory skill. Allies count their distance to the Fiend as 1 less, and the Fiend counts its distance to Allies as 1 more.'],
-    mods: { distance: (g, o, v, a, b) => (isAllyP(g, a) && b.role === 'fiend') ? v - 1 : (a.role === 'fiend' && isAllyP(g, b)) ? v + 1 : v },
+    desc: ['锁定技，盟军角色计算与魔将的距离 −2，魔将计算与盟军角色的距离 +2。', 'Compulsory skill. Allies count their distance to the Fiend as 2 less, and the Fiend counts its distance to Allies as 2 more.'],
+    mods: { distance: (g, o, v, a, b) => (isAllyP(g, a) && b.role === 'fiend') ? v - 2 : (a.role === 'fiend' && isAllyP(g, b)) ? v + 2 : v },
   };
   S.tiger = {
     name: ['虎翼', 'TIGER'], type: 'locked', locked: true, formation: true,
@@ -5365,15 +5365,15 @@
   };
   S.cloud = {
     name: ['云垂', 'CLOUD'], type: 'locked', locked: true, formation: true,
-    desc: ['锁定技，当魔将使用【杀】时，你令其弃置两张牌（不足两张则全部弃置）。', 'Compulsory skill. When the Fiend uses a {Strike}, it discards 2 cards (all of them if it has fewer).'],
-    triggers: { targetConfirmed: { optional: false, can: (g, o, d) => { const u = d.use; return !u.data.cloud && isStrike(u.card) && u.from && u.from.role === 'fiend' && !u.from.dead && u.from.cardCount > 0; },
-      *on(g, o, d) { d.use.data.cloud = true; const f = d.use.from; const k = Math.min(2, f.cardCount); const cs = yield* g.chooseOwnCards(f, k, k, 'he', 'cloudDiscard', null, { skill: 'cloud', discard: true, n: k }); if (cs.length) yield* g.discard(f, cs, 'cloud'); } } },
+    desc: ['锁定技，每回合限三次，当魔将使用【杀】时，你令其弃置两张牌（不足两张则全部弃置）。', 'Compulsory skill. Three times per turn, when the Fiend uses a {Strike}, it discards 2 cards (all of them if it has fewer).'],
+    triggers: { targetConfirmed: { optional: false, can: (g, o, d) => { const u = d.use; return !u.data.cloud && (!g.current || (g.current.turnState.cloudN || 0) < 3) && isStrike(u.card) && u.from && u.from.role === 'fiend' && !u.from.dead && u.from.cardCount > 0; },
+      *on(g, o, d) { d.use.data.cloud = true; if (g.current) g.current.turnState.cloudN = (g.current.turnState.cloudN || 0) + 1; const f = d.use.from; const k = Math.min(2, f.cardCount); const cs = yield* g.chooseOwnCards(f, k, k, 'he', 'cloudDiscard', null, { skill: 'cloud', discard: true, n: k }); if (cs.length) yield* g.discard(f, cs, 'cloud'); } } },
   };
   S.gale = {
     name: ['风扬', 'GALE'], type: 'locked', locked: true, formation: true,
-    desc: ['锁定技，当盟军角色成为魔将使用的谋略牌的目标后，你令其摸一张牌。', 'Compulsory skill. After an Ally becomes a target of a Stratagem used by the Fiend, they draw 1.'],
-    triggers: { targetConfirmed: { optional: false, can: (g, o, d) => { const u = d.use; return !u.data.gale && !u.data.aborted && u.from && u.from.role === 'fiend' && (E.CARD_DEFS[u.card.name] || {}).type === 'stratagem' && u.targets.some(t => isAllyP(g, t) && !t.dead); },
-      *on(g, o, d) { d.use.data.gale = true; for (const t of d.use.targets.slice()) if (isAllyP(g, t) && !t.dead) yield* g.draw(t, 1, 'gale'); } } },
+    desc: ['锁定技，每回合限三次，当盟军角色成为魔将使用的谋略牌的目标后，你令其摸一张牌。', 'Compulsory skill. Three times per turn, after an Ally becomes a target of a Stratagem used by the Fiend, they draw 1.'],
+    triggers: { targetConfirmed: { optional: false, can: (g, o, d) => { const u = d.use; return !u.data.gale && !u.data.aborted && (!g.current || (g.current.turnState.galeN || 0) < 3) && u.from && u.from.role === 'fiend' && (E.CARD_DEFS[u.card.name] || {}).type === 'stratagem' && u.targets.some(t => isAllyP(g, t) && !t.dead); },
+      *on(g, o, d) { d.use.data.gale = true; if (g.current) g.current.turnState.galeN = (g.current.turnState.galeN || 0) + 1; for (const t of d.use.targets.slice()) if (isAllyP(g, t) && !t.dead) yield* g.draw(t, 1, 'gale'); } } },
   };
   S.earth = {
     name: ['地载', 'EARTH'], type: 'locked', locked: true, formation: true,
@@ -8241,7 +8241,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     ensure() {
       if (!this.on || typeof window === 'undefined') return null;
       const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
-      if (!this.ctx) { try { this.ctx = new AC(); } catch (e) { return null; } this.master = this.ctx.createGain(); this.master.gain.value = .16; this.master.connect(this.ctx.destination); /* 音效只做辅助（之后还有报牌名的语音），整体音量压低 */ }
+      if (!this.ctx) { try { this.ctx = new AC(); } catch (e) { return null; } this.master = this.ctx.createGain(); this.master.gain.value = 1.2; const cp = this.ctx.createDynamicsCompressor(); cp.threshold.value = -10; cp.knee.value = 4; cp.ratio.value = 12; cp.attack.value = .002; cp.release.value = .12; this.master.connect(cp); cp.connect(this.ctx.destination); /* 军备特效音和语音、受伤音效响度一致（约 -21 dB），压缩器防止削波 */ }
       if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
       return this.ctx;
     }
@@ -13022,7 +13022,8 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
   const QX = window.QXUI; if (!QX || !QX.Table) return; const P = QX.Table.prototype; const E = window.QXEngine;
   const VO = {"sk": {"campaign": ["alexander", 2], "gordian": ["alexander", 2], "rubicon": ["caesar", 2], "vici": ["caesar", 2], "alps": ["hannibal", 2], "cannae": ["hannibal", 2], "divert": ["scipio", 2], "zama": ["scipio", 2], "narrows": ["leonidas", 2], "defiance": ["leonidas", 2], "unchain": ["spartacus", 2], "comrades": ["spartacus", 2], "chariot": ["boudica", 2], "vengeance": ["boudica", 2], "allure": ["cleopatra", 2], "pearl": ["cleopatra", 2], "lever": ["archimedes", 2], "mirror": ["archimedes", 2], "lecture": ["hypatia", 2], "proof": ["hypatia", 2], "anoint": ["charlemagne", 2], "paladins": ["charlemagne", 2], "calling": ["joan", 2], "martyr": ["joan", 2], "valiant": ["richard", 2], "ransom": ["richard", 2], "triumph": ["elcid", 2], "undying": ["elcid", 2], "retreat": ["william", 2], "domesday": ["william", 2], "alliance": ["eleanor", 2], "kingmaker": ["eleanor", 2], "schiltron": ["wallace", 2], "freedom": ["wallace", 2], "journal": ["marcopolo", 2], "trade": ["marcopolo", 2], "redemption": ["dante", 2], "exile": ["dante", 2], "knights": ["barbarossa", 2], "slumber": ["barbarossa", 2], "resurgence": ["barbarossa", 2], "seapower": ["elizabeth", 2], "mantle": ["elizabeth", 2], "codex": ["davinci", 2], "invert": ["davinci", 2], "scheme": ["machiavelli", 2], "sophist": ["machiavelli", 2], "soliloquy": ["shakespeare", 2], "tragedy": ["shakespeare", 2], "telescope": ["galileo", 2], "eppur": ["galileo", 2], "chisel": ["michelangelo", 2], "david": ["michelangelo", 2], "plunder": ["drake", 2], "fireship": ["drake", 2], "volley": ["gustavus", 2], "reform": ["gustavus", 2], "gravity": ["newton", 2], "laws": ["newton", 2], "enlighten": ["catherine", 2], "favor": ["catherine", 2], "austerlitz": ["napoleon", 2], "returnx": ["napoleon", 2], "square": ["wellington", 2], "nemesis": ["wellington", 2], "emancipate": ["lincoln", 2], "address": ["lincoln", 2], "founder": ["bolivar", 2], "andes": ["bolivar", 2], "lamp": ["nightingale", 2], "tend": ["nightingale", 2], "radiate": ["curie", 2], "laurel": ["curie", 2], "current": ["tesla", 2], "coil": ["tesla", 2], "destiny": ["beethoven", 2], "joy": ["beethoven", 2], "evolve": ["darwin", 2], "fittest": ["darwin", 2], "railroad": ["tubman", 2], "neverlost": ["tubman", 2], "intrigue": ["nero", 2], "inferno": ["nero", 2], "ashes": ["nero", 2], "revel": ["attila", 2], "cruelty": ["attila", 2], "tyranny": ["attila", 2], "ravage": ["attila", 2], "bloodmoon": ["vlad", 2], "marrow": ["vlad", 2], "doomsign": ["vlad", 2], "havoc": ["matahari", 2], "indulge": ["matahari", 2], "veils": ["matahari", 2], "preach": ["rasputin", 2], "beguile": ["rasputin", 2], "thrice": ["rasputin", 2], "coronation": ["ivan", 2], "pursuit": ["ivan", 2], "wrath": ["ivan", 2], "charge": ["timur", 2], "inevitable": ["timur", 2], "centralize": ["qinshihuang", 2], "supremacy": ["qinshihuang", 2], "eternity": ["qinshihuang", 2], "dominion": ["cesare", 2], "nightshade": ["cesare", 2], "vendetta": ["cesare", 2], "heresy": ["mary", 2], "pyre": ["mary", 2], "barren": ["mary", 2], "assimilate": ["tokugawa", 2], "forbear": ["tokugawa", 2], "cuckoo": ["tokugawa", 2], "overhang": ["tokugawa", 2], "slander": ["anlushan", 2], "chaos": ["anlushan", 2], "treason": ["anlushan", 2], "rapine": ["anlushan", 2], "venom": ["olympias", 2], "purge": ["olympias", 2], "eradicate": ["olympias", 2], "charm": ["messalina", 2], "glamour": ["messalina", 2], "frenzy": ["messalina", 2], "pillage": ["pizarro", 2], "ambition": ["pizarro", 2]}, "death": ["alexander", "caesar", "hannibal", "scipio", "leonidas", "spartacus", "boudica", "cleopatra", "archimedes", "hypatia", "charlemagne", "joan", "richard", "elcid", "william", "eleanor", "wallace", "marcopolo", "dante", "barbarossa", "elizabeth", "davinci", "machiavelli", "shakespeare", "galileo", "michelangelo", "drake", "gustavus", "newton", "catherine", "napoleon", "wellington", "lincoln", "bolivar", "nightingale", "curie", "tesla", "beethoven", "darwin", "tubman", "nero", "attila", "vlad", "matahari", "rasputin", "ivan", "timur", "qinshihuang", "cesare", "mary", "tokugawa", "anlushan", "olympias", "messalina", "pizarro"], "tr": ["nero", "attila", "vlad", "matahari", "rasputin", "ivan", "timur", "qinshihuang", "cesare", "mary", "tokugawa", "anlushan", "olympias", "messalina", "pizarro"]};
   const CARDS = new Set(['strike', 'fire_strike', 'thunder_strike', 'parry', 'grog', 'veto', 'windfall', 'duel', 'sabotage', 'pilfer', 'catspaw', 'invasion', 'arrowstorm', 'respite', 'feast', 'greekfire', 'chainshot', 'lotus', 'blockade', 'damocles']);
-  const VOL = { voice: 1, card: .9, sfx: .5 };
+  const VOL = { voice: 1, card: .9, sfx: .5, csfx: 1 };
+  const CSFX = new Set(['strike', 'fire_strike', 'thunder_strike', 'parry', 'grog', 'invasion', 'arrowstorm']);   // 用牌 / 打出牌的音效（比报牌名小约 6 dB，和牌名同时播放）
   const heroKey = h => (h || '').replace(/_fiend$/, '');
   P.voOn = function () { return !!(this.sfx && this.sfx.on); };
   P.voPlay = function (file, kind, seat, skill) {
@@ -13086,6 +13087,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
     if (l.skill && hasLines(l.skill)) this.voSkill({ seat: l.seat, skill: l.skill }, l);   // 转化 / 视为使用的牌：先说这个技能的台词（说话时不再念牌名）
     else this.voPassive(l);
     if (l.card === 'remedy') return this.voPlay('sfx/remedy.mp3', 'sfx');
+    if (CSFX.has(l.card)) this.voPlay(`sfx/card_${l.card}.mp3`, 'csfx');
     if (D.type === 'equip') return;   // 装备音效在真正装上时（equip）播放，开局技能装上的坐骑也有
     this.voEmpty(l.seat);
     if (!CARDS.has(l.card)) return;
