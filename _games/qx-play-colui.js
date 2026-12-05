@@ -92,7 +92,10 @@
     const who = p.seat === this.me ? (zh ? '你' : 'You') : `${Tx.heroName(p.hero)}`;
     const el = document.createElement('div'); el.className = 'qx-bsrv qx-bsrv-' + l.cat;
     el.innerHTML = `<div class="qx-bsrvh"><b>${esc(who)}</b><span>${esc(l.cat === 'menace' ? (zh ? '选择了威慑技' : 'chose a Menace skill') : (zh ? '选择了阵法技' : 'chose a Formation skill'))}</span></div><div class="qx-bscpq">${this.hvPlaque(l.cat, Tx.skillName(l.skill))}</div><div class="qx-bsctg"><i class="qx-tg qx-tg-${tk}">${esc(this.skTagText(d))}</i>${this.skTag2(tk, 'qx-tg ')}</div><p>${esc(Tx.skillDesc(l.skill))}</p>`;
-    st.appendChild(el); requestAnimationFrame(() => el.classList.add('qx-in'));
+    st.appendChild(el);
+    // 位置：牌桌左边缘到对战记录栏左边缘的正中（不算右边对战记录栏的宽度）
+    { const sr = st.getBoundingClientRect(), rec = this.$('.qx-rec'), rr = rec ? rec.getBoundingClientRect() : null; const right = rr && rr.width ? rr.left : sr.right; if (sr.width) el.style.left = (((sr.left + right) / 2 - sr.left) / sr.width * 100).toFixed(3) + '%'; }
+    requestAnimationFrame(() => el.classList.add('qx-in'));
     await sleep(Math.max(1500, 2300 * mult)); el.classList.add('qx-out'); await sleep(380); el.remove();
   };
   // 三英模式：选完武将立刻亮出（座位上金光一闪）
