@@ -139,7 +139,7 @@
     const out = wx.createImageData(cw, ch); const O = out.data;
     const parts = []; this.fmkSeat = seat; const hideFr = () => { const e2 = seat === this.me ? this.$('.qx-dpor .qx-sfr') : this.$(`.qx-st[data-seat="${seat}"] .qx-sfr`); if (e2) e2.style.opacity = '0'; }; hideFr();   // 动画期间原边框只由画布绘制：烧到哪里换到哪里，不会和新边框叠在一起
     const D = Math.max(3400, 4200 * Math.min(1.25, Math.max(.8, mult))); const tBurn0 = D * .05, tBurn1 = D * .8;
-    const band = .075, pre = .12; const t0 = performance.now(); let last = t0;
+    const band = .075, pre = .12; const t0 = performance.now(); let last = t0, paused = 0; const tok0 = this.token;
     const ease = u => u < 0 ? 0 : u > 1 ? 1 : u < .5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
     const spawn = (kind, x, y) => { const s = K * scale; const R = Math.random;
       if (kind === 'f') parts.push({ k: 'f', x, y, vx: (R() - .5) * 14 * s, vy: -(40 + R() * 70) * s, life: .35 + R() * .45, age: 0, sz: (2.2 + R() * 3.6) * s, hue: 262 + R() * 26, ph: R() * 6 });
@@ -147,8 +147,9 @@
       else parts.push({ k: 's', x, y, vx: (R() - .5) * 10 * s, vy: -(14 + R() * 20) * s, life: 1.4 + R() * 1, age: 0, sz: (5 + R() * 7) * s }); };
     await new Promise(done => {
       const frame = now => {
-        if (!cv.isConnected) return done();
-        const t = now - t0, dt = Math.min(.05, (now - last) / 1000); last = now;
+        if (!cv.isConnected || tok0 !== this.token) { cv.remove(); return done(); }   // 新开一局：立即停掉
+        if (window.QX_PAUSE && window.QX_PAUSE.on) { paused += now - last; last = now; return requestAnimationFrame(frame); }   // 暂停（确认框、选模式窗口等）：画面停住，时间不走
+        const t = now - t0 - paused, dt = Math.min(.05, (now - last) / 1000); last = now;
         const p = -.1 + 1.25 * ease((t - tBurn0) / (tBurn1 - tBurn0)); const fl = .85 + .15 * Math.sin(t / 37) * Math.sin(t / 91);
         for (let i = 0, n = cw * ch; i < n; i++) {
           const j = i * 4, pa = Pd[j + 3], fa = Fd[j + 3]; if (!pa && !fa) { O[j + 3] = 0; continue; }
@@ -185,7 +186,8 @@
       };
       requestAnimationFrame(frame);
     });
-    this.fiendMarked = true; this.fmkSeat = null; this.render(); cv.remove(); setTimeout(() => el.classList.remove('qx-fmkhit'), 700);
+    cv.remove(); if (tok0 !== this.token) return;   // 已经新开一局：不再改动新牌桌
+    this.fiendMarked = true; this.fmkSeat = null; this.render(); setTimeout(() => el.classList.remove('qx-fmkhit'), 700);
   };
 
   if (!document.getElementById('qx-col-style')) {
