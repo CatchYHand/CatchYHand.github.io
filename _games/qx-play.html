@@ -5566,10 +5566,12 @@
     if (sp && typeof sp === 'object') { try { return !!sp.filter(g, o, t, [], vc, {}) && g.targetAllowed(o, t, vc); } catch (e) { return false; } }
     return false;
   };
+  // 牌堆和弃牌堆里没有被记录为「狼」的谋略牌
+  const lupaPool = (g, o) => [...g.deck, ...g.discardPile].filter(c => (E.CARD_DEFS[c.name] || {}).type === 'stratagem' && !wolvesOf(o).includes(c.name));
   S.lupa = {
     name: ['苍狼敕令', 'LUPA'], type: 'normal',
-    desc: ['每种牌名限一次，游戏开始时，你可以将任意一种谋略牌的牌名标记为「狼」；当你使用手牌里的谋略牌时，你可以将此牌的牌名标记为「狼」。当你使用手牌里的谋略牌后，你可以对其中任意个目标依次视为使用所有「狼」。',
-      'Each card name only once: at the start of the game, you may mark the name of any Stratagem as a Wolf; when you use a Stratagem from your hand, you may mark its name as a Wolf. After you use a Stratagem from your hand, you may choose any of its targets; you are treated as using every Wolf on them, one after another.'],
+    desc: ['每种牌名限一次，游戏开始时，你可以将任意一种谋略牌的牌名标记为「狼」；当你使用手牌里的谋略牌时，你可以将此牌的牌名标记为「狼」。回合开始时，你可以从牌堆和弃牌堆中随机获得两张未被记录为「狼」的谋略牌。当你使用手牌里的谋略牌后，你可以对其中任意个目标依次视为使用所有「狼」。',
+      'Each card name only once: at the start of the game, you may mark the name of any Stratagem as a Wolf; when you use a Stratagem from your hand, you may mark its name as a Wolf. At the start of your turn, you may gain 2 random Stratagems not recorded as Wolves from the deck and the discard pile. After you use a Stratagem from your hand, you may choose any of its targets; you are treated as using every Wolf on them, one after another.'],
     mods: { ignoreDistance: (g, o, v, p, t, card) => (p === o && card && card.viaSkill === 'lupa') ? true : v },
     triggers: {
       gameStart: { optional: false, silent: true, can: (g, o) => !o.dead, *on(g, o) {
@@ -5578,6 +5580,14 @@
         if (!names.includes(a)) return;
         g.log('skill', { seat: o.seat, skill: 'lupa' }); wolvesOf(o).push(a); g.log('wolfMark', { seat: o.seat, card: a });
       } },
+      turnStart: { optional: false, silent: true,
+        can: (g, o, d) => d.player === o && !o.dead && lupaPool(g, o).length > 0,
+        *on(g, o) {
+          if (!(yield* g.confirm(o, 'lupa', { reason: 'lupaDraw' }))) return;
+          const pool = lupaPool(g, o); const got = [];
+          for (let i = 0; i < 2 && pool.length; i++) got.push(pool.splice(Math.floor(g.rand() * pool.length), 1)[0]);
+          g.log('skill', { seat: o.seat, skill: 'lupa' }); yield* g.gainCards(o, got, 'lupa');
+        } },
       cardUsing: { optional: false, silent: true,
         can: (g, o, d) => d.use.from === o && !o.dead && d.use.fromHand && (E.CARD_DEFS[d.use.card.name] || {}).type === 'stratagem' && !LUPA_NO.includes(d.use.card.name) && !wolvesOf(o).includes(d.use.card.name),
         *on(g, o, d) {
@@ -5601,10 +5611,11 @@
     },
     ai: {
       pickName: (g, me, req) => { if (req.reason !== 'lupaStart') return undefined; const pref = ['sabotage', 'duel', 'pilfer', 'greekfire', 'arrowstorm', 'invasion', 'windfall']; return pref.find(n => req.options.includes(n)) || req.options[0]; },
-      confirm: (g, me, req) => req.reason === 'lupaMark' ? !['respite', 'feast'].includes(req.cardName) : undefined,
+      confirm: (g, me, req) => req.reason === 'lupaDraw' ? true : req.reason === 'lupaMark' ? !['respite', 'feast'].includes(req.cardName) : undefined,
       targets: (g, me, req, A) => { if (req.reason !== 'lupaTargets') return undefined; return req.options.filter(s => A.rel(g, me, g.p(s)) < -0.1); },
     },
   };
+  PROMPT_TEXT.lupaDraw = ['是否发动【苍狼敕令】，从牌堆和弃牌堆中随机获得两张未被记录为「狼」的谋略牌？', 'Use Lupa: gain 2 random Stratagems not recorded as Wolves from the deck and the discard pile?'];
   PROMPT_TEXT.lupaStart = ['苍狼敕令：你可以选择一种谋略牌的牌名，标记为「狼」。', 'Lupa: you may name a Stratagem to mark as a Wolf.'];
   PROMPT_TEXT.lupaMark = ['是否发动【苍狼敕令】，将【{c}】标记为「狼」？', 'Use Lupa: mark {c} as a Wolf?'];
   PROMPT_TEXT.lupaTargets = ['苍狼敕令：选择任意名目标，依次对其视为使用所有「狼」（{n} 张）。', 'Lupa: choose any of the targets to be treated as using every Wolf ({n}) on them.'];
