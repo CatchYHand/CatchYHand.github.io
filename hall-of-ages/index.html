@@ -10466,7 +10466,11 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
             else { const G = { li, reason: l.reason, mv: mv.slice() }; lastGain = G; beats.push(async () => {
               // 刚被弃置、又被拿回手里的牌（如「鹰」）：先照常在桌上排开、变暗、淡出，再从桌面飞回手里
               const back = G.mv.filter(m => m.k0 === 'center' && discIds.has(m.id)).map(m => m.id);
-              if (back.length) await this.waitCenterGone(back, mult);
+              if (back.length) { await this.waitCenterGone(back, mult);
+                // 还没淡完的直接撤掉（不再在桌上暗着出现），这些牌从桌面上方的虚空中浮现，飞回手里
+                if ((this.center || []).some(e => back.includes(e.id))) { this.center = this.center.filter(e => !back.includes(e.id)); this.centerIds = new Set(this.center.filter(e => e.kind !== 'equip' && e.kind !== 'show').map(e => e.id)); this.centerN = this.center.length; const ctr = this.$('.qx-ctr'); if (ctr) morph(ctr, this.centerHTML()); }
+                back.forEach(id => { if (this.dimmed) this.dimmed.delete(id); }); for (const m of G.mv) if (back.includes(m.id)) m.fromVoid = true; }
+              for (const m of G.mv) if (m.k0 === 'discard' || m.k0 === 'pile') m.fromVoid = true;   // 从弃牌堆拿回的牌（桌上已经没有它）：同样从虚空中浮现
               return this.giveFly(G.mv, mult); }); }
           }
         }
@@ -10881,7 +10885,8 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
         const s1 = toBar ? 0.4 : 1;
         const fadeEnd = !mv.keep && (toBar || !(toEl || mv.toRect));
         fx.appendChild(el); if (prevGhost) prevGhost.remove();
-        if (leaveDim) el.animate([{ filter: 'brightness(.45) saturate(.6)' }, { filter: 'brightness(.45) saturate(.6)', offset: .5 }, { filter: 'none' }], { duration: Math.max(420, 600 * mult), fill: 'both' });   // 从桌上拿回手里：到手时由暗变亮
+        if (mv.fromVoid) el.animate([{ opacity: 0 }, { opacity: 1, offset: .45 }, { opacity: 1 }], { duration: Math.max(420, 600 * mult), fill: 'both' });   // 从虚空中浮现
+        if (leaveDim && !mv.fromVoid) el.animate([{ filter: 'brightness(.45) saturate(.6)' }, { filter: 'brightness(.45) saturate(.6)', offset: .5 }, { filter: 'none' }], { duration: Math.max(420, 600 * mult), fill: 'both' });   // 从桌上拿回手里：到手时由暗变亮
         const dur = Math.max(420, (slideIn ? 640 : 560) * mult);
         // 飞向桌面中央某张牌的位置时，中央那一排可能正在重新排开（前面的牌淡出、别的牌加入）：每一帧都去读目标的当前位置，落点永远和它重合，不会落下后再瞬移
         const self = this; const trackEl = mv.track || (toEl && toEl.closest && toEl.closest('.qx-ctr, .qx-dhand') ? toEl : null) || (toMyHand ? { isConnected: false } : null);
