@@ -6907,7 +6907,7 @@ return { RandomAgent, SmartAgent, defaultAnswer, rel, tracker };
         }
         // 锁定的转化（如演化：闪一律视为酒）：不用点技能，直接点这张牌就按转化后的牌用
         if (!u.skill && !u.autoAs && !u.sel.length && t.viewAsList) {
-          for (const va of t.viewAsList()) { const inst = t.g.skillList(t.g.p(t.me)).find(s => s.key === va.key); if (!inst || !inst.def.viewAs || !inst.def.viewAs.locked) continue;
+          for (const va of t.viewAsList()) { const inst = t.g.skillList(t.g.p(t.me)).find(s => s.key === va.key); if (!inst || !inst.def.viewAs || !(inst.def.viewAs.locked || inst.pile)) continue;   // 武将牌上的军备（锦龙锐甲）没有装备条可点：和锁定转化一样，直接点牌即可
             u.skill = va.key; u.asName = va.asName || null; u.autoAs = true; const m2 = modeOf(t); u.skill = null; u.asName = null; u.autoAs = false; if (!m2) continue;
             const c2 = rng(m2.cards); for (const c of c2.pool()) if (!v.cards.has(c.id) && c2.filter(c, [])) { v.cards.add(c.id); (v.autoAs = v.autoAs || {})[c.id] = va; } }
         }
@@ -6940,7 +6940,16 @@ return { RandomAgent, SmartAgent, defaultAnswer, rel, tracker };
 
   // ── 点击：只改「已选」，再统一重算
   function clickCard(t, c) {
-    const u = t.ui; let v = refresh(t); let m = v.mode; if (!m || !v.cards.has(c.id)) return false;
+    const u = t.ui;
+    // 已选一张牌、再点另一张：若武将牌上的军备能把这两张一起转化（如萨里沙长矛：两张手牌当【杀】），直接切换成转化
+    if (!u.skill && u.sel.length === 1 && !u.sel.includes(c) && t.viewAsList) {
+      const me = t.g.p(t.me), first = u.sel[0];
+      for (const va of t.viewAsList()) { const inst = t.g.skillList(me).find(s => s.key === va.key); if (!inst || !inst.pile || !inst.def.viewAs || E.vaCount(inst.def.viewAs, t.g, me) !== 2) continue;
+        u.skill = va.key; u.asName = va.asName || null; u.auto = true; u.sel = []; const v2 = refresh(t);
+        if (v2.mode && v2.cards.has(first.id) && v2.cards.has(c.id)) { u.sel = [first, c]; if (!(v2.mode.targets && v2.mode.targets.keep)) u.targets = []; refresh(t); return true; }
+        u.skill = null; u.asName = null; u.auto = false; u.sel = [first]; refresh(t); }
+    }
+    let v = refresh(t); let m = v.mode; if (!m || !v.cards.has(c.id)) return false;
     if (v.autoAs && v.autoAs[c.id] && !u.skill) { const va = v.autoAs[c.id]; u.skill = va.key; u.asName = va.asName || null; u.auto = true; v = refresh(t); m = v.mode; if (!m || !v.cards.has(c.id)) { u.skill = null; u.asName = null; u.auto = false; return false; } }
     const cr = rng(m.cards);
     if (u.sel.includes(c)) { u.sel = u.sel.filter(x => x !== c); if (u.auto && !u.sel.length) { u.skill = null; u.asName = null; u.auto = false; } }
@@ -10046,7 +10055,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       if (c.omenJudging != null) return 'j:' + c.omenJudging;
       const l = c.loc;
       // 已经进了某人手里 / 装备区 / 判定区的牌，不再因为桌上还留着它的记录就算在桌上（否则会多出一段「从手里飞回桌面」的动画，如阿基米德拿到判定牌之后）
-      if (this.centerIds && this.centerIds.has(c.id) && !(l && ['hand', 'equip', 'judge'].includes(l.zone))) return 'center';
+      if (this.centerIds && this.centerIds.has(c.id) && !(l && ['hand', 'equip', 'judge', 'pile'].includes(l.zone))) return 'center';   // 已经放到武将牌上的牌（如锦龙锐甲）也一样
       if (!l) return 'none';
       if (l.zone === 'hand') return 'h:' + l.seat;
       if (l.zone === 'equip') return 'e:' + l.seat;
@@ -10603,6 +10612,16 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
         else if (ty === 'flip') beats.push(() => { this.stSet(l.seat, 'faceDown', !!l.faceDown); return sleep(Math.max(150, 300 * mult)); });
         else if (ty === 'drunk') beats.push(() => { if (mult && !l.off && this.voPlay) this.voPlay('sfx/card_grog.mp3', 'csfx');   /* 酒：音效和「酒」标记的动画同时 */ this.stSet(l.seat, 'drunk', !l.off); return sleep(Math.max(120, 250 * mult)); });
         else if (ty === 'move' && rvDone.has(l)) continue;
+        else if (ty === 'move' && l.to === 'pile' && l.reason === 'armory') {   // 【锦龙锐甲】：在桌上的牌（判定牌、弃牌）先照常结算、变暗，快淡出时再飞上武将牌
+          const f = async () => { const mv = moves.filter(m => m.logRef === l && !claimed.has(m)); mv.forEach(m => claimed.add(m)); if (!mv.length) return;
+            const onT = mv.filter(m => (this.center || []).some(e => e.id === m.id)), rest = mv.filter(m => !onT.includes(m));
+            for (const m of rest) if (m.k0 === 'pile') m.fromVoid = true;   // 早已进了弃牌堆、桌上已经没有的牌：从桌面上方浮现
+            const jobs = [rest.length ? this.flyMany(rest, mult) : null];
+            if (onT.length) { this.retire(onT.map(m => m.id), mult, true); const lim = Math.max(1500, 3600 * mult);
+              for (const m of onT) jobs.push((async () => { const t0 = Date.now(); while (Date.now() - t0 < lim && (this.center || []).some(e => e.id === m.id) && !(this.fading && this.fading.has(m.id))) await sleep(40);
+                if (!(this.center || []).some(e => e.id === m.id)) m.fromVoid = true; m.k0 = 'center'; if (this.fading) this.fading.delete(m.id); await this.flyMany([m], mult); })()); }
+            await Promise.all(jobs.filter(Boolean)); };
+          f.isMove = true; beats.push(f); }
         else if (ty === 'move') { const f = async () => { const mv = moves.filter(m => m.logRef === l && !claimed.has(m)); mv.forEach(m => claimed.add(m)); if (mv.length) await this.flyMany(mv, mult); this.landedDiscards(l.ids || [], mult); }; f.isMove = true; beats.push(f); }
         else if (ty === 'tableClear') { const at = base + logs.indexOf(l) + 1; beats.push(async () => { this.setAimed(null, false); this.evOpen = false; this.evAt = 0; const dfr = this.evDefer ? [...this.evDefer] : []; this.evDefer = null; await this.clearCenter(mult, at, true); if (dfr.length) this.retire(dfr, mult); if (this.shownCards) { this.shownCards = null; this.renderTable(); this.renderMe(); } }); }   // 展示的牌只在这次结算期间显示
         else if (ty === 'judgeClear') beats.push(() => this.retire(l.cards || [], mult));
@@ -11459,7 +11478,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
         const wpn = rc && (D[u.sel[0].name] || {}).sub === 'weapon';   // 武器：既可以装备，也可以重铸
         btns = rc ? (wpn ? btn('ok', t('playBtn'), this.canConfirm(), 'qx-primary') : '') + btn('recast', t('recast'), true, wpn ? '' : 'qx-primary') : btn('ok', t(u.skill || u.active ? 'confirm' : 'playBtn'), this.canConfirm(), 'qx-primary');   // 选了技能：按钮写「确定」
         { const sp2 = u.active ? this.activeSpec() : null; if (sp2 && sp2.a.skipBtn) { const none = !(u.targets || []).length; btns = btn('ok', t('confirm'), this.canConfirm() && !none, 'qx-primary') + btn('skipTg', this.lang === 'zh' ? '不指定目标' : 'No Target', this.canConfirm() && none); } }   // 「确定」要选了角色才能按；「不指定目标」直接发动
-        if (u.skill) { const c2 = this.curCard(); if (c2 && !g.autoTargets(me, c2) && D[c2.name].targets) text = this.tgText({ c: T.cardName(c2.name), min: D[c2.name].targets.min == null ? 1 : D[c2.name].targets.min, max: g.maxTargets(me, c2) }); }
+        if (u.skill) { const c2 = this.curCard(); if (c2 && !g.autoTargets(me, c2) && D[c2.name].targets) text = this.tgText({ c: T.cardName(c2.name), min: D[c2.name].targets.min == null ? 1 : D[c2.name].targets.min, max: g.maxTargets(me, c2) }); { const ins = g.skillList(me).find(x => x.key === u.skill); if (ins && ins.pile && ins.def.viewAs && c2) { const n2 = E.vaCount(ins.def.viewAs, g, me); text = (this.lang === 'zh' ? `将 ${n2} 张手牌当【${T.cardName(c2.name)}】使用或打出。` : `Use or play ${n2} cards from your hand as a ${T.cardName(c2.name)}. `) + (text || ''); } } }   // 武将牌上的军备转化（如萨里沙长矛）：先说明在做什么
         // 选了牌、技能或目标：第二个按钮是「取消」（取消选择）；什么都没选时才是「结束出牌」，避免误触直接结束回合
         if (u.sel.length || u.skill || u.active || (u.targets || []).length) btns += btn('cancel', t('cancel'));
         else btns += btn('end', u.req.forceUse ? T.prompt('codexGiveUp') : t('endPlay'));
