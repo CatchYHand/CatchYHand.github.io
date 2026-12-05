@@ -5644,7 +5644,7 @@
       if (req.reason === 'apoUpdate') { const r = me.marks.apoRec; return !r || me.hp + me.hand.length * 0.3 >= r.hp || me.maxHp > r.maxHp || (me.marks.wolves || []).length > r.wolves.length; }
       return undefined; } },
   };
-  PROMPT_TEXT.apoUpdate = ['是否发动【神威永存】，将记录更新为当前状态（体力 {a}/{b}），并获得 1 枚「神格」标记？', 'Use Apotheosis: update the record to your current state ({a}/{b} health) and gain 1 Divinity token?'];
+  PROMPT_TEXT.apoUpdate = ['是否发动【神威永存】，获得 1 枚「神格」标记并记录以上窗口中的所有信息？', 'Use Apotheosis: gain 1 Divinity token and record everything shown in this window?'];
   PROMPT_TEXT.apoRestore = ['是否发动【神威永存】，弃置所有「神格」标记（{n} 枚），恢复至记录的状态（体力 {a}），并摸 {k} 张牌？', 'Use Apotheosis: discard every Divinity token ({n}) to return to the recorded state ({a} health) and draw {k}?'];
   E.FORMATIONS = ['serpent', 'falcon', 'tiger', 'dragon', 'cloud', 'gale', 'earth', 'heaven'];
   E.MENACES = ['blaze', 'frost', 'tempest', 'thunderclap', 'shatter', 'cleave', 'ether', 'purgatory', 'nether'];
@@ -11973,12 +11973,52 @@ window.QX_GOD_ART = {"tok": {"eagle": "data:image/webp;base64,UklGRlJMAABXRUJQVl
     this.root.appendChild(el); this.wolfView = el;
     if (this.modalToTable) { this.modalToTable(el); setTimeout(() => { if (el.isConnected) this.modalToTable(el); }, 450); }   // 牌桌区域的正中，不算右边的对战记录栏
   };
+
+  // 【神威永存】回合开始时询问是否更新记录：窗口列出将被记录的全部信息（体力值、体力上限、技能、「鹰」、「狼」）
+  P.apoWinSync = function () {
+    const u = this.ui; const req = u && u.req; const want = !!(req && req.kind === 'confirm' && req.reason === 'apoUpdate' && req.player && req.player.seat === this.me);
+    if (!want) { if (this._apoWin) { this._apoWin.remove(); this._apoWin = null; this._apoReq = null; } return; }
+    if (this._apoWin && this._apoWin.isConnected && this._apoReq === req) return;
+    if (this._apoWin) this._apoWin.remove();
+    const g = this.g, T = this.T, p = g.p(this.me), zh = this.lang === 'zh', E = window.QXEngine;
+    const eagles = Object.values(g.cards).filter(c => c && c.eagle && c.loc && c.loc.zone !== 'process').sort((a, b) => (a.loc.zone === 'hand' ? 0 : 1) - (b.loc.zone === 'hand' ? 0 : 1));
+    const wolves = (p.marks && p.marks.wolves) || [];
+    const stars = Array.from({ length: p.maxHp }, (_, i) => `<img src="${i < p.hp ? A.starOn : A.starOff}" alt="">`).join('');
+    const sk = p.skills.filter(id => E.SKILLS[id] && !E.SKILLS[id].hidden).map(id => { const d = E.SKILLS[id]; return `<div class="qx-apsk">${this.hvPlaque(this.skFac(d, p.faction), T.skillName(id))}<i class="qx-tg qx-tg-${this.skTagKey(d)}">${esc(this.skTagText(d))}</i></div>`; }).join('');
+    const row = (lab, inner, n) => `<div class="qx-crow qx-aprow"><div class="qx-clab">${esc(lab)}</div><div class="qx-cards qx-nowrap">${inner || `<span class="qx-cnone">—</span>`}</div>${n != null ? `<b class="qx-apn">${n}</b>` : ''}</div>`;
+    const el = document.createElement('div'); el.className = 'qx-modal qx-apmodal';
+    el.innerHTML = `<div class="qx-box qx-mwide qx-apbox"><div class="qx-mtitle"><i></i><span>${esc(zh ? '神威永存 · 记录当前状态' : 'Apotheosis · Record Your State')}</span><i></i></div>
+      <div class="qx-aphp"><div class="qx-aphpk">${esc(zh ? '体力值' : 'Health')}</div><div class="qx-aphpv"><b>${p.hp}</b></div><div class="qx-aphpk">${esc(zh ? '体力上限' : 'Max health')}</div><div class="qx-aphpv"><b>${p.maxHp}</b></div><div class="qx-apst">${stars}</div></div>
+      <div class="qx-apsks"><div class="qx-apskl">${esc(zh ? '技能' : 'Skills')}</div><div class="qx-apskw">${sk || '—'}</div></div>
+      ${row(zh ? '「鹰」' : 'Eagles', eagles.map(c => this.cardHTML(c, 'qx-mcard')).join(''), eagles.length)}
+      ${row(zh ? '「狼」' : 'Wolves', wolves.map(n => this.cardHTML({ name: n, suit: '', rank: 0 }, 'qx-mcard')).join(''), wolves.length)}
+      <div class="qx-apq">${esc(T.prompt('apoUpdate', {}) || '')}</div>
+      <div class="qx-mfoot"><button class="qx-dbt qx-primary" data-apyes="1">${esc(zh ? '发动' : 'Use')}</button><button class="qx-dbt qx-cancel" data-apno="1">${esc(zh ? '不发动' : 'Skip')}</button></div></div>`;
+    el.addEventListener('click', e => { const y = e.target.closest('[data-apyes]'), n = e.target.closest('[data-apno]'); if (!y && !n) return; e.stopPropagation(); if (this.ui && this.ui.req === req) { el.remove(); this._apoWin = null; this.answer(!!y); } });
+    this.root.appendChild(el); this._apoWin = el; this._apoReq = req;
+    if (this.modalToTable) { this.modalToTable(el); setTimeout(() => { if (el.isConnected) this.modalToTable(el); }, 450); }
+  };
+  const orend = P.render; P.render = function () { const r = orend.apply(this, arguments); try { this.apoWinSync(); } catch (e) { console.error(e); } return r; };
   if (!document.getElementById('qx-god-style')) {
     const st = document.createElement('style'); st.id = 'qx-god-style';
     st.textContent = `#qx .qx-skf-god{--skimg:url(${A.skbtn});--skcap:25px;--skc:#3b2a12}
 #qx .qx-skf.qx-skf-god{--skpl:25px;--skpr:25px;--skpy:0.9px}
 #qx .qx-card .qx-eaglemk{position:absolute;left:5%;top:26%;width:24%;aspect-ratio:1;background:center/contain no-repeat;z-index:3;pointer-events:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.85)) drop-shadow(0 0 3px rgba(120,200,255,.55))}
 #qx .qx-sc.qx-sgod .qx-snm,#qx .qx-sc.qx-sgod .qx-snm.qx-sndk{color:#14264a!important;-webkit-text-stroke:5px rgba(0,0,0,.9)!important;paint-order:stroke fill;text-shadow:0 0 10px rgba(0,0,0,.35)!important}   /* 神将的名字：与体力栏同色的深蓝，不描黑边 */
+#qx .qx-apbox{width:min(94vw,900px)}
+#qx .qx-aphp{display:flex;align-items:center;gap:10px;margin:2px 0 10px;padding:8px 14px;background:linear-gradient(180deg,rgba(236,222,182,.12),rgba(186,148,78,.08));border:1px solid #6a5630;border-radius:8px}
+#qx .qx-aphpk{color:#d8b868;font-size:15px;font-weight:bold;letter-spacing:.08em}#qx.qx-l-en .qx-aphpk{font-family:Cinzel,Georgia,serif;letter-spacing:.02em}
+#qx .qx-aphpv{min-width:34px;height:34px;border-radius:8px;display:flex;align-items:center;justify-content:center;background:#16284e;border:1px solid #c9a85a;margin-right:10px}
+#qx .qx-aphpv b{font:700 22px/1 'Libre Baskerville',Georgia,serif;color:#f6e3b0}
+#qx .qx-apst{margin-left:auto;display:flex;gap:4px}#qx .qx-apst img{width:30px;height:30px;filter:drop-shadow(0 1px 2px #000)}
+#qx .qx-apsks{display:flex;align-items:center;gap:10px;margin:0 0 10px;padding:6px 10px;background:rgba(0,0,0,.32);border:1px solid #4a3a20;border-radius:6px}
+#qx .qx-apskl{writing-mode:vertical-rl;letter-spacing:6px;color:#d8b868;font-size:15px;font-weight:bold;padding:2px 4px;border-right:1px solid #4a3a20}
+#qx .qx-apskw{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center}
+#qx .qx-apsk{display:flex;align-items:center;gap:6px;zoom:1.25}
+#qx .qx-apsk i.qx-tg{font-size:9.5px;line-height:15px;height:15px;padding:0 5px;border-radius:3px;font-style:normal}
+#qx .qx-aprow{position:relative;margin-bottom:10px;min-height:150px}
+#qx .qx-apn{position:absolute;right:8px;top:6px;font:700 13px/1 Georgia,serif;color:#d8b868}
+#qx .qx-apq{text-align:center;color:#f0e2bd;font-size:15px;margin:4px 0 2px}
 #qx .qx-pilebox .qx-msub{text-align:center;color:var(--qx-dim);font-size:13px;margin:-4px 0 10px}`;
     document.head.appendChild(st);
   }
