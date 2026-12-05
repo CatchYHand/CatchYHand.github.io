@@ -786,6 +786,7 @@
     *chooseOwnCards(p, min, max, zones, reason, filter, extra) {
       let opts = this.cardsIn(p, zones); if (filter) opts = opts.filter(filter);
       if (!opts.length || max <= 0) return [];
+      { const oc = this._optCtx; if (min > 0 && opts.length <= min && !(extra && (extra.canBack || extra.optional)) && !(oc && oc.first && oc.owner === p)) return opts.slice(); }   // 要选的张数不少于（含等于）可选的牌：不用询问，全部选中
       min = Math.min(min, opts.length); max = Math.min(max, opts.length);
       const a = yield* this.ask(p, Object.assign({ kind: 'chooseCards', options: opts.map(c => c.id), min, max, reason }, extra || {}));
       if (a && a.back) return Game.BACK;
@@ -797,6 +798,19 @@
     *askDiscard(p, min, max, zones, reason, filter, extra) {
       { let opts = this.cardsIn(p, zones || 'h'); if (filter) opts = opts.filter(filter); const oc = this._optCtx;
         if (min > 0 && opts.length && opts.length <= min && !(extra && extra.canBack) && !(oc && oc.first && oc.owner === p)) { yield* this.discard(p, opts.slice(), reason || 'discard'); return opts; } }   // 必须弃的张数不少于可弃的牌：不用询问，全部弃掉（可以反悔的技能代价除外）
+      // 要弃固定的多张（如弃牌阶段弃 8 张）：可以分几次弃——先选几张点确定就先弃掉这些，提示里的张数随之减少，直到弃够
+      if (min > 1 && min === max && !(extra && extra.canBack) && !(this._optCtx && this._optCtx.first && this._optCtx.owner === p)) {
+        let left = min; const all = [];
+        while (left > 0 && !p.dead) {
+          let opts = this.cardsIn(p, zones || 'h'); if (filter) opts = opts.filter(filter); if (!opts.length) break;
+          if (opts.length <= left) { yield* this.discard(p, opts.slice(), reason); all.push(...opts); break; }
+          const a = yield* this.ask(p, Object.assign({ kind: 'chooseCards', options: opts.map(c => c.id), min: left, max: left, reason: reason || 'discard', discard: true, partial: true, total: min }, extra || {}));
+          let sel = Array.isArray(a) ? [...new Set(a)].map(id => this.cards[id]).filter(c => c && opts.includes(c)).slice(0, left) : [];
+          if (!sel.length) for (const c of opts) { if (sel.length >= left) break; sel.push(c); }
+          yield* this.discard(p, sel, reason); all.push(...sel); left -= sel.length;
+        }
+        return all;
+      }
       const cs = yield* this.chooseOwnCards(p, min, max, zones || 'h', reason || 'discard', filter, Object.assign({ discard: true }, extra || {}));
       if (cs === Game.BACK) return cs;
       if (cs.length) yield* this.discard(p, cs, reason);
@@ -6577,10 +6591,10 @@ return { RandomAgent, SmartAgent, defaultAnswer, rel, tracker };
       }, strikeTargets(t));
       case 'chooseCards': return {
         kind: 'chooseCards',
-        cards: { pool: byIds(req.options), filter: () => true, min: req.min, max: req.max },
+        cards: { pool: byIds(req.options), filter: () => true, min: req.partial ? 1 : req.min, max: req.max },   // 分次弃牌：选一张以上就能确定
         targets: NONE,
         // 可以不选（min 为 0）时，不选就点「取消」；「确定」只在选了牌之后才能点
-        ok: () => u.sel.length >= Math.max(1, req.min) && u.sel.length <= req.max && (req.reason !== 'tyrannyGive' || (u.sel.length === 2 && u.sel.some(c => (E.CARD_DEFS[c.name] || {}).type === 'stratagem'))),   // 暴政苛敛：两张，至少一张谋略牌
+        ok: () => u.sel.length >= (req.partial ? 1 : Math.max(1, req.min)) && u.sel.length <= req.max && (req.reason !== 'tyrannyGive' || (u.sel.length === 2 && u.sel.some(c => (E.CARD_DEFS[c.name] || {}).type === 'stratagem'))),   // 暴政苛敛：两张，至少一张谋略牌
         answer: () => u.sel.map(c => c.id),
       };
       case 'chooseTargets': return {
