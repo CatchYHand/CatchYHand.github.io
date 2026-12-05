@@ -9623,6 +9623,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       const seen = new Set();
       let skL = g.skillList(me); const skH = this.skHold && this.skHold[me.seat];
       if (me.nullSkills) for (const id of Object.keys(me.nullSkills)) if (me.skills.includes(id) && E.SKILLS[id] && !skL.some(x => x.id === id)) skL.push({ key: 's:' + id, id, def: E.SKILLS[id], src: 'hero', nulled: true });   // 被无效的技能：照样显示，但变灰
+      if (me.nullSkills) { const oi = s => { const i = me.skills.indexOf(s.id); return s.src === 'equip' ? 1e4 : i < 0 ? 5e3 : i; }; skL = skL.map((s, k) => [s, k]).sort((x, y) => (oi(x[0]) - oi(y[0])) || (x[1] - y[1])).map(x => x[0]); }   // 被无效的技能留在原位，不重新排序
       if (skH) { skL = skL.filter(s => s.src === 'equip' || skH.includes(s.id)); for (const id of skH) if (!skL.some(s => s.id === id) && E.SKILLS[id]) skL.push({ key: id, id, def: E.SKILLS[id], src: 'hero' }); const ix = s => s.src === 'equip' ? 999 : skH.indexOf(s.id); skL.sort((a, b) => ix(a) - ix(b)); }   // 技能变动的动画（觉醒 / 获得 / 失去）播到之前，按钮保持原样
       const skills = skL.filter(s => { if (seen.has(s.key)) return false; seen.add(s.key); return s.src !== 'equip' && s.def && (!s.def.hidden || acts.some(x => x.key === s.key) || vas.some(x => x.key === s.key)); });   // 他人赋予的隐藏技能（如号召）可用时也要有按钮
       const fac = ['classical', 'medieval', 'renaissance', 'revolution', 'fiend'].includes(me.faction) ? me.faction : 'classical';
