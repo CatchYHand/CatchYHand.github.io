@@ -726,11 +726,14 @@
       req.player = p; if (this._eqActive && this._eqActive.seat === p.seat && !req.eqActive) req.eqActive = this._eqActive.key;
       // 可选技能确认发动后的第一个选择（选牌 / 选目标 / 选项）：允许取消 = 反悔不发动
       const oc = this._optCtx; let back = false;
+      if (oc && oc.pending && p !== oc.owner) this.flushOpt();   // 技能发动后要问别人（替你出闪、令你摸牌……）：发动的那一刻就记下，语音和特效不等别人回应
       if (oc && oc.first && p === oc.owner && ['chooseCards', 'chooseTargets', 'chooseOption'].includes(req.kind)) { oc.first = false; if (!req.optional) { req.optional = true; req.backOut = true; back = true; } }
       const ans = yield req;
       if (back && (ans == null || (Array.isArray(ans) && !ans.length))) throw OPT_CANCEL;
       return ans;
     }
+    // 可选技能的「发动」记录平时等到第一个实际效果时才写（期间反悔就不算发动）；需要别人响应的技能（如【勤王护驾】）一发动就要说话、播特效，先把记录写出来
+    flushOpt() { const oc = this._optCtx; if (oc && oc.pending) { const pe = oc.pending; oc.pending = null; this.logs.push(pe); if (this.onLog) this.onLog(pe, this); } }
     *confirm(p, skill, extra) { if (p.dead) return false; const a = yield* this.ask(p, Object.assign({ kind: 'confirm', skill }, extra || {})); return !!a; }
     *chooseOption(p, options, reason, extra) {
       if (options.length === 1) return 0;
@@ -3235,6 +3238,7 @@
       can: (g, o, d) => d.player === o && d.req.pattern.includes('parry') && !d.result && d.req.reason !== 'escort' && o.marks.escortTurn !== (g.turnSeq || 0) && others(g, o).some(q => !q.dead),
       *on(g, o, d) {
         o.marks.escortTurn = g.turnSeq || 0;
+        g.flushOpt();   // 发动的那一刻就说话、播特效，不等有没有人响应
         for (const q of others(g, o)) {
           if (q.dead) continue;
           const atk = d.req.source != null ? d.req.source : (d.req.use && d.req.use.from ? d.req.use.from.seat : null); const r = yield* g.askRespond(q, { pattern: ['parry'], mode: 'play', reason: 'escort', source: atk, lord: o.seat });   /* source = 真正出杀的人（枪阵等「获得对方的牌」以它为准），lord = 被保护的执笔者 */
@@ -9568,7 +9572,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       const dead = this.isDeadShown(p); const hpv = this.hpOf(p);
       const showId = this.shownCards && this.shownCards[p.seat];
       const showC = showId != null && this.g.card(showId);
-      return `<div class="qx-por qx-sw" style="width:${w}px;height:${h}px"${shown ? ` data-zoomhero="${p.hero}"` : ''}><div class="qx-sc${p.faction === 'fiend' && shown ? ' qx-sfiend' : ''}" style="zoom:${s}">
+      return `<div class="qx-por qx-sw" style="width:${w}px;height:${h}px"${shown ? ` data-zoomhero="${p.hero}"` : ''}><div class="qx-sc${p.faction === 'fiend' && shown ? ' qx-sfiend' : ''}${p.faction === 'god' && shown ? ' qx-sgod' : ''}" style="zoom:${s}">
         <div class="qx-sart">${art}</div>${this.dSt(p, 'drunk') && !dead ? '<i class="qx-drunkfx"></i>' + this.grogBadge() : ''}${this.dSt(p, 'dying') && !dead ? `<i class="qx-dyingtx">${this.lang === 'zh' ? '救我……' : 'Save Me...'}</i>` : ''}${this.dSt(p, 'faceDown') && !dead ? `<img class="qx-fdback" src="${this.asset('seatgen/art/ui-heroback.webp')}" alt="" draggable="false">` : ''}
         <img class="qx-sfr" src="${this.asset(p.faction === 'fiend' || (this.fiendMarked && this.g.colossus && p.role === 'fiend') ? 'seatgen/frame-fiend.webp' : p.faction === 'god' && shown ? 'seatgen/frame-god.webp' : 'seatgen/frame.webp')}"${this.fmkSeat === p.seat ? ' style="opacity:0"' : ''} alt="" draggable="false">
         ${cfg ? `<div class="qx-sstrip" style="background:${cfg.strip}"></div>${cfg.emblem ? `<img class="qx-semb" src="${this.asset(cfg.emblem)}" alt="" draggable="false">` : ''}${this.nameHTML(p, cfg)}` : ''}
@@ -9594,6 +9598,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       el.innerHTML = `<div class="qx-box qx-pilebox"><div class="qx-mtitle"><i></i><span>${esc(t('pileTitle', { k: t('pile_' + k), s: this.who(seat) }))}</span><i></i></div><div class="qx-mcards">${cs.map(c => this.cardHTML(c, 'qx-mcard')).join('')}</div><div class="qx-mfoot"><button class="qx-dbt qx-primary" data-pileclose="1">${esc(t('close'))}</button></div></div>`;
       el.addEventListener('click', e => { if (e.target.closest('[data-pileclose]') || e.target === el) this.closePileView(); });
       this.root.appendChild(el); this.pileView = { el, seat, k };
+      this.modalToTable(el); setTimeout(() => { if (el.isConnected) this.modalToTable(el); }, 450);   // 窗口放在牌桌区域的正中（不算右边的对战记录栏）
     }
     closePileView() { if (this.pileView) { this.pileView.el.remove(); this.pileView = null; } }
     // 限定技 / 觉醒技标记（按武将原本的技能算：觉醒后技能会被换掉，但标记要留着并变成彩色）
@@ -10373,7 +10378,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       }
       const claimed = new Set(); const rvDone = new Set();
       const claim = (pred, max) => { const out = []; for (const mv of moves) { if (claimed.has(mv) || !pred(mv)) continue; if (max != null && out.length >= max) break; claimed.add(mv); out.push(mv); } return out; };
-      const byIds = ids => { const s = new Set([].concat(ids || []).filter(x => x != null)); return claim(mv => s.has(mv.id)); };
+      const byIds = ids => { const s = new Set([].concat(ids || []).filter(x => x != null)); const got = new Set(); return claim(mv => { if (!s.has(mv.id) || got.has(mv.id)) return false; got.add(mv.id); return true; }); };   // 每张牌只认领它最早的一次移动：同一步里先弃掉又拿回来（如「鹰」）时，扔牌和拿牌是两段先后的动画
       const beats = []; let vetoOf = this.lastVetoOf || null; let prevTy = ''; let lastDisc = null; let lastGain = null;
       // 没有被具体事件（使用 / 弃置 / 获得……）认领的牌，在它实际移动（move 日志）的那一刻再飞，保证动画顺序与结算顺序一致
       const omenHit = new Set(logs.filter(l => l.type === 'omenHit').map(l => l.seat));
@@ -11506,8 +11511,8 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       const b = m.querySelector('.qx-box'); const o = this._modalOff; if (b && o && (o.dx || o.dy)) b.style.translate = `${o.dx}px ${o.dy}px`;
     }
     // 窗口对准牌桌区域（不含右侧对战记录栏）的中心：调整弹窗层的内边距，让居中落在这块区域
-    modalToTable() {
-      const m = this.$('.qx-modal'), st = this.$('.qx-stage'), rec = this.$('.qx-rec'); if (!m || !st) return; const box = m.querySelector('.qx-box'); if (!box) return;
+    modalToTable(m0) {
+      const m = m0 || this.$('.qx-modal'), st = this.$('.qx-stage'), rec = this.$('.qx-rec'); if (!m || !st) return; const box = m.querySelector('.qx-box'); if (!box) return;
       m.dataset.tbl = '1'; box.style.left = '0px'; box.style.top = '0px';
       const sr = st.getBoundingClientRect(), rr = rec ? rec.getBoundingClientRect() : null;
       const right = rr && rr.width ? rr.left : sr.right; const cx = (sr.left + right) / 2, cy = sr.top + sr.height / 2;   // 牌桌左边缘到对战记录栏左边缘的正中
@@ -11958,12 +11963,14 @@ window.QX_GOD_ART = {"tok": {"eagle": "data:image/webp;base64,UklGRlJMAABXRUJQVl
     el.innerHTML = `<div class="qx-box qx-pilebox"><div class="qx-mtitle"><i></i><span>${esc(zh ? `${this.who(p.seat)}的「狼」` : `${this.who(p.seat) === 'You' ? 'Your' : this.who(p.seat) + "'s"} Wolves`)}</span><i></i></div><div class="qx-msub">${esc(zh ? '按记录的顺序依次使用' : 'Used in the order they were recorded')}</div><div class="qx-mcards">${ws.map(n => this.cardHTML({ name: n, suit: '', rank: 0 }, 'qx-mcard')).join('')}</div><div class="qx-mfoot"><button class="qx-dbt qx-primary" data-pileclose="1">${esc(t('close'))}</button></div></div>`;
     el.addEventListener('click', e => { if (e.target.closest('[data-pileclose]') || e.target === el) { el.remove(); if (this.wolfView === el) this.wolfView = null; } });
     this.root.appendChild(el); this.wolfView = el;
+    if (this.modalToTable) { this.modalToTable(el); setTimeout(() => { if (el.isConnected) this.modalToTable(el); }, 450); }   // 牌桌区域的正中，不算右边的对战记录栏
   };
   if (!document.getElementById('qx-god-style')) {
     const st = document.createElement('style'); st.id = 'qx-god-style';
     st.textContent = `#qx .qx-skf-god{--skimg:url(${A.skbtn});--skcap:25px;--skc:#3b2a12}
-#qx .qx-skf.qx-skf-god{--skpl:25px;--skpr:25px;--skpy:0px}
+#qx .qx-skf.qx-skf-god{--skpl:25px;--skpr:25px;--skpy:0.9px}
 #qx .qx-card .qx-eaglemk{position:absolute;left:5%;top:26%;width:24%;aspect-ratio:1;background:center/contain no-repeat;z-index:3;pointer-events:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.85)) drop-shadow(0 0 3px rgba(120,200,255,.55))}
+#qx .qx-sc.qx-sgod .qx-snm,#qx .qx-sc.qx-sgod .qx-snm.qx-sndk{color:#14264a!important;-webkit-text-stroke:0!important;text-shadow:0 2px 0 rgba(255,250,232,.55),0 0 12px rgba(255,248,225,.45)!important}   /* 神将的名字：与体力栏同色的深蓝，不描黑边 */
 #qx .qx-pilebox .qx-msub{text-align:center;color:var(--qx-dim);font-size:13px;margin:-4px 0 10px}`;
     document.head.appendChild(st);
   }
