@@ -604,7 +604,7 @@
       else throw new Error('bad zone ' + zone);
     }
     // moves: [{cards, to, toPlayer, slot, reason, by}]
-    *moveCards(moves) {
+    *moveCards(moves, opts) {
       moves = [].concat(moves);
       const record = [];
       for (const m of moves) {
@@ -629,9 +629,11 @@
           if (d && d.onUnequip && !owner.dead) yield* d.onUnequip(this, owner, r.card);
         }
       }
+      if (opts && opts.defer) { opts.record = record; return record; }   // 调用者先写完自己的日志（获得 / 摸牌 / 装备），再结算「移动后」的时机，界面动画顺序才对
       yield* this.trigger('afterMove', { moves: record });
       return record;
     }
+    *afterMoveOf(opts) { if (opts && opts.record && opts.record.length) yield* this.trigger('afterMove', { moves: opts.record }); }
     // 交换两名角色装备区里的所有牌（同一栏位互换；先全部拿下再装上，避免栏位冲突）
     *swapEquips(a, b, reason) {
       const A = a.equipList.slice(), B = b.equipList.slice(); if (!A.length && !B.length) return;
@@ -676,14 +678,16 @@
       if (this.q('noDraw', false, p)) return [];
       { const dd = { player: p, n, reason, replaced: false, got: [] }; yield* this.trigger('beforeDraw', dd); if (dd.replaced) return dd.got; }   // 即将摸牌：可被技能替换（如【巧取豪夺】）   // 技能可令某角色无法摸牌（通用接口）
       const cs = this.takeTop(n);
-      yield* this.moveCards({ cards: cs, to: 'hand', toPlayer: p, reason: reason || 'draw' });
+      const mo = { defer: true }; yield* this.moveCards({ cards: cs, to: 'hand', toPlayer: p, reason: reason || 'draw' }, mo);
       this.log('draw', { seat: p.seat, n, reason: reason || 'draw' });
+      yield* this.afterMoveOf(mo);
       return cs;
     }
     *gainCards(p, cards, reason, from) {
       if (!cards.length || p.dead) return;
-      yield* this.moveCards({ cards, to: 'hand', toPlayer: p, reason: reason || 'gain', by: from ? from.seat : null });
+      const mo = { defer: true }; yield* this.moveCards({ cards, to: 'hand', toPlayer: p, reason: reason || 'gain', by: from ? from.seat : null }, mo);
       this.log('gain', { seat: p.seat, n: cards.length, from: from ? from.seat : null, reason: reason || 'gain' });
+      yield* this.afterMoveOf(mo);
     }
     // 弃置牌之前：可以被技能整体替换（如【灵蛇噬骨】改为失去体力）；被替换时牌留在原处，返回 true
     *discardReplaced(owner, cards, by, reason) {
@@ -1386,8 +1390,9 @@
       const old = p.equips[slot];
       if (old) yield* this.moveCards({ cards: [old], to: 'discard', reason: 'replaceEquip' });
       if (p.dead) return;
-      yield* this.moveCards({ cards: [card], to: 'equip', toPlayer: p, slot, reason: 'equip' });
+      const mo = { defer: true }; yield* this.moveCards({ cards: [card], to: 'equip', toPlayer: p, slot, reason: 'equip' }, mo);
       this.log('equip', { seat: p.seat, card: card.name, id: card.id });
+      yield* this.afterMoveOf(mo);
     }
 
     // 询问 p 是否对 targets 之一使用一张杀（驱虎吞狼、狂战士斧等）
@@ -9820,7 +9825,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       const f = this.feast; if (!f || f.hidden) return '';
       const g = this.g, t = this.T.t; const u = this.ui; const myPick = u && u.req.kind === 'pick' && u.req.reason === 'feast';
       const cards = f.ids.map(id => { const c = g.card(id); if (!c) return '';
-        const taken = c.loc && c.loc.zone === 'hand' ? c.loc.seat : null;
+        const taken = c.loc && ['hand', 'equip', 'pile'].includes(c.loc.zone) && c.loc.seat != null ? c.loc.seat : null;   // 被拿走后又放到武将牌上（锦龙锐甲）或直接装备的，也算被这名角色拿走
         const can = myPick && u.req.options.includes(id);
         // 拿走这张牌的人：写在牌面下部的小框里（框的大小、字号固定，最长的名字也放得下），窗口尺寸不因此变化
         return `<div class="qx-fcell${taken != null ? ' qx-ftaken' : ''}${can ? ' qx-fcan' : ''}" data-mk="f${id}"><div class="qx-fwrap"${can ? ` data-opt="${id}"` : ''}>${this.cardHTML(c, 'qx-wcard').replace(/ data-id="\d+"/, ` data-cid="${id}"`)}${taken != null ? `<div class="qx-ftag" style="font-size:${this.feastTagFs()}px">${esc(this.who(taken))}</div>` : ''}</div></div>`; }).join('');
@@ -10461,7 +10466,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       }
       const claimed = new Set(); const rvDone = new Set();
       const claim = (pred, max) => { const out = []; for (const mv of moves) { if (claimed.has(mv) || !pred(mv)) continue; if (max != null && out.length >= max) break; claimed.add(mv); out.push(mv); } return out; };
-      const byIds = ids => { const s = new Set([].concat(ids || []).filter(x => x != null)); return claim(mv => s.has(mv.id)); };
+      const byIds = ids => { const s = new Set([].concat(ids || []).filter(x => x != null)); return claim(mv => s.has(mv.id) && !(mv.logRef && mv.logRef.reason === 'armory')); };   // 放上武将牌（锦龙锐甲）的那一跳只由它自己的动画处理，不并进用牌 / 装备的飞行
       const byIds1 = ids => { const s = new Set([].concat(ids || []).filter(x => x != null)); const got = new Set(); return claim(mv => { if (!s.has(mv.id) || got.has(mv.id)) return false; got.add(mv.id); return true; }); };   // 弃牌只认领每张牌最早的一次移动：同一步里先弃掉又拿回来（如「鹰」）时，扔牌和拿牌是两段先后的动画
       const beats = []; let vetoOf = this.lastVetoOf || null; let prevTy = ''; let lastDisc = null; let lastGain = null; const discIds = new Set();
       // 没有被具体事件（使用 / 弃置 / 获得……）认领的牌，在它实际移动（move 日志）的那一刻再飞，保证动画顺序与结算顺序一致
@@ -10614,6 +10619,9 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
         else if (ty === 'move' && rvDone.has(l)) continue;
         else if (ty === 'move' && l.to === 'pile' && l.reason === 'armory') {   // 【锦龙锐甲】：在桌上的牌（判定牌、弃牌）先照常结算、变暗，快淡出时再飞上武将牌
           const f = async () => { const mv = moves.filter(m => m.logRef === l && !claimed.has(m)); mv.forEach(m => claimed.add(m)); if (!mv.length) return;
+            // 这张牌在这一步里更早的移动（被弃置、被拿走、被摸到……）还没播：先按原样播完，再放上武将牌（不会先飞上武将牌、再从原处飞一次）
+            { const ids = new Set(mv.map(m => m.id)); const first = Math.min(...mv.map(m => moves.indexOf(m))); const prev = moves.filter((m, i) => i < first && ids.has(m.id) && !claimed.has(m)); prev.forEach(m => claimed.add(m));
+              if (prev.length) { await this.flyMany(prev, mult); const dIds = prev.filter(m => m.k1 === 'center' || m.k1 === 'pile').map(m => m.id); if (dIds.length) this.landedDiscards(dIds, mult); } }
             const onT = mv.filter(m => (this.center || []).some(e => e.id === m.id)), rest = mv.filter(m => !onT.includes(m));
             for (const m of rest) if (m.k0 === 'pile') m.fromVoid = true;   // 早已进了弃牌堆、桌上已经没有的牌：从桌面上方浮现
             const jobs = [rest.length ? this.flyMany(rest, mult) : null];
