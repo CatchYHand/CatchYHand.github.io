@@ -849,7 +849,7 @@
           const eqPrev = this._eqActive; const isEq = inst.src === 'equip' && optional;
           if (isEq) { this._eqActive = { seat: owner.seat, key: inst.key }; this.log('equipFx', { seat: owner.seat, key: inst.key, card: inst.card ? inst.card.id : null }); }
           try {
-          if (!optional) { if (!t.silent) this.log('skill', { seat: owner.seat, skill: inst.id, event }); yield* t.on(this, owner, data, inst); }
+          if (!optional) { if (!t.silent) this.log('skill', { seat: owner.seat, skill: inst.id, event }); const cue = t.silent && inst.src !== 'equip' ? this.cueSnap(data) : null; yield* t.on(this, owner, data, inst); if (cue) this.cueCheck(cue, data, owner, inst.id, event); }
           else {
             const prev = this._optCtx; const oc = this._optCtx = { owner, first: true, pending: t.silent ? null : { type: 'skill', seat: owner.seat, skill: inst.id, event } };
             try { yield* t.on(this, owner, data, inst); }
@@ -862,6 +862,10 @@
       }
       return data;
     }
+    // 不显示「发动」的技能（silent）：真的改变了结算（数值变了或产生了记录）才记一条 voCue，界面据此播这个技能的台词
+    cueSnap(data) { const o = { n: this.logs.length }; if (data && typeof data === 'object') for (const k of Object.keys(data)) { const v = data[k]; if (v == null || typeof v !== 'object') o['d.' + k] = v; } return o; }
+    cueCheck(c, data, owner, skill, event) { let ch = this.logs.length !== c.n; if (!ch && data && typeof data === 'object') for (const k of new Set([...Object.keys(c).filter(x => x.startsWith('d.')).map(x => x.slice(2)), ...Object.keys(data)])) { const v = data[k]; if ((v == null || typeof v !== 'object') && v !== c['d.' + k]) { ch = true; break; } }
+      if (ch) this.log('voCue', { seat: owner.seat, skill, event, at: c.n }); }
     describe(data) { // 给请求方的简要信息（避免把整个对象图交出去）
       const o = {};
       for (const k of ['amount', 'nature']) if (data[k] != null) o[k] = data[k];
@@ -988,7 +992,9 @@
         const optional = t.optional != null ? t.optional : !(s.def.locked);
         if (optional && !(yield* this.confirm(p, s.id, { event: it.event, data: this.describe(it.data) }))) continue;
         if (!t.silent) this.log('skill', { seat: p.seat, skill: s.id, event: it.event });
+        const cue = t.silent && s.src !== 'equip' ? this.cueSnap(it.data) : null;
         yield* t.on(this, p, it.data, s);
+        if (cue) this.cueCheck(cue, it.data, p, s.id, it.event);
       }
     }
     *die(p, killer, info) {
@@ -1464,7 +1470,7 @@
         if (fiends.length > 10) fiends = this.shuffle(fiends.slice()).slice(0, 10);   // 选将框最多展示 10 名魔将
         this.log('fiendMark', { seat: f.seat });   // 开场：魔将的边框被紫火吞没，之后才开始选将
         let fk = this.opts.fiendHero && HEROES[this.opts.fiendHero] ? this.opts.fiendHero : null;
-        if (!fk) { const a = yield* this.ask(f, { kind: 'chooseHero', options: fiends.slice(), refreshed: fiends.map(() => true), noRefresh: true, chancellorHero: null }); fk = a && fiends.includes(a.pick) ? a.pick : this.pick(fiends); }
+        if (!fk) { const a = yield* this.ask(f, { kind: 'chooseHero', options: fiends.slice(), refreshed: fiends.map(() => true), noRefresh: true, chancellorHero: null }); fk = a && (fiends.includes(a.pick) || (a.free && HEROES[a.pick] && HEROES[a.pick].fiend === 1)) ? a.pick : this.pick(fiends); }   // 点将（测试用）：魔将也可以选任意一名
         this.assignHero(f, fk); picked.add(f.hero); this.log('heroChosen', { seat: f.seat, hero: f.hero });
         for (const r of ALLIES) {
           const p = this.players.find(q => q.role === r); if (!p) continue;
@@ -1772,6 +1778,7 @@
     }
     *discardPhase(p) {
       const limit = this.handLimit(p); const over = p.hand.length - limit;
+      if (p.hand.length > Math.max(0, p.hp) && limit > Math.max(0, p.hp) && this.skillList(p).some(x => x.id === 'valiant')) this.log('voCue', { seat: p.seat, skill: 'valiant', event: 'handLimit' });   // 【狮心无畏】手牌上限生效：少弃了牌
       if (over > 0) yield* this.askDiscard(p, over, over, 'h', 'phaseDiscard');
     }
 
@@ -7319,6 +7326,20 @@ return { RandomAgent, SmartAgent, defaultAnswer, rel, tracker };
 #qx .qx-hpkgrid{display:grid;gap:14px 16px;justify-content:center}
 #qx .qx-hpkbody.qx-hpkbfd{padding-top:22px;box-sizing:border-box}   /* 魔将选将：别顶到装饰分隔线 */
 #qx .qx-hpkcell{display:flex;flex-direction:column;align-items:center;gap:8px}#qx .qx-box.qx-tdpk{width:auto;padding:22px 36px 22px}#qx .qx-tdpkbody{display:flex;align-items:stretch;justify-content:center;gap:28px;margin-top:16px}#qx .qx-tdpkcol{display:flex;flex-direction:column;align-items:center;gap:12px}#qx .qx-tdpklab{font:700 14px/1.2 'Noto Serif SC',Georgia,serif;letter-spacing:.12em;color:#cdb680}#qx .qx-tdpkrow{display:flex;gap:18px}#qx .qx-tdpkdiv{flex:none;width:2px;align-self:stretch;margin:6px 0;background:linear-gradient(180deg,transparent,#c9a032 18%,#f3d98a 50%,#c9a032 82%,transparent);box-shadow:0 0 8px rgba(240,200,100,.35)}#qx .qx-tdpkn{display:flex;flex-direction:column;align-items:center;gap:2px}#qx .qx-tdpkn b{font:900 15px/1.2 'Noto Serif SC',Georgia,serif;color:#f6dc8c;letter-spacing:.06em;text-shadow:0 1px 2px #000}#qx .qx-tdpkn em{font-style:normal;font-size:12px;color:#cdbb90}
+#qx .qx-kmbtn{position:fixed;right:18px;bottom:18px;z-index:130;width:auto;white-space:nowrap;padding:9px 18px;font:700 15px/1.2 'Noto Serif SC',Georgia,serif;letter-spacing:.06em;color:#2a1a06;background:linear-gradient(#ffe7a3,#d9a83c);border:1px solid #fff0c0;border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.6),0 0 14px rgba(255,205,90,.55);cursor:pointer}
+#qx .qx-kmbtn:hover{filter:brightness(1.08)}
+#qx .qx-box.qx-fpkw{width:auto;max-width:none;box-sizing:border-box;padding:18px 22px 16px;display:flex;flex-direction:column}
+#qx .qx-fpkgrid{display:grid;gap:var(--fpg,10px);justify-content:center;overflow:auto;padding:8px 6px 4px}
+#qx .qx-fpkcell{display:flex;flex-direction:column;align-items:center;gap:4px;width:var(--fpw,96px)}
+#qx .qx-fpkc{position:relative;width:var(--fpw,96px);height:calc(var(--fpw,96px) * 4 / 3);border-radius:7px;cursor:pointer;box-shadow:0 4px 10px rgba(0,0,0,.6);transition:transform .15s ease}
+#qx .qx-fpkc img{position:relative;z-index:1;display:block;width:100%;height:100%;border-radius:6px;pointer-events:none}
+#qx .qx-fpkc:hover{transform:translateY(-3px)}
+#qx .qx-fpkc.qx-fpkon::before{content:'';position:absolute;inset:-3px;border-radius:9px;background:conic-gradient(from var(--qxa,0deg),transparent 0deg 60deg,#fff3c2 90deg,#ffc94a 120deg,transparent 150deg 240deg,#fff3c2 270deg,#ffc94a 300deg,transparent 330deg);animation:qxhpkspin 2.2s linear infinite;z-index:0}
+#qx .qx-fpkc.qx-fpkon::after{content:'';position:absolute;inset:-1px;border-radius:7px;box-shadow:0 0 0 2px #ffd877,0 0 16px 3px rgba(255,205,90,.55);z-index:2;pointer-events:none}
+#qx .qx-fpkc.qx-fpkoff{opacity:.3;filter:grayscale(1);cursor:default;transform:none}
+#qx .qx-fpkn{max-width:100%;font:600 var(--fpf,12px)/1.2 'Noto Serif SC',Georgia,serif;color:#f1e4c2;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#qx .qx-fpkft{display:flex;justify-content:center;gap:14px;margin-top:12px}
+#qx .qx-fpkft .qx-dbt{min-width:150px}
 #qx .qx-hpkc{position:relative;top:0;width:150px;height:200px;border-radius:9px;cursor:pointer;transition:top .15s ease,box-shadow .15s ease;box-shadow:0 6px 16px rgba(0,0,0,.6)}
 #qx .qx-hpkc img{position:relative;z-index:1;display:block;width:100%;height:100%;border-radius:8px;pointer-events:none}
 #qx .qx-hpkc:hover{top:-4px;box-shadow:0 0 0 2px rgba(127,208,143,.85),0 10px 22px rgba(0,0,0,.65)}
@@ -8083,12 +8104,6 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
 @keyframes qxskbreath{0%,100%{opacity:.15}50%{opacity:.9}}
 #qx .qx-skic,#qx .qx-skn{z-index:1}
 /* 点将 */
-#qx .qx-fpgrid{display:flex;flex-direction:column;gap:10px;max-height:60vh;overflow:auto;padding:4px 8px}
-#qx .qx-fprow{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-#qx .qx-fprow>b{width:100%;font-size:13px;color:#d9b45a;letter-spacing:2px}
-#qx .qx-fpk{font:inherit;font-size:14px;padding:5px 10px;border-radius:5px;border:1px solid #6b5a33;background:#2a2318;color:#f1e4c2;cursor:pointer}
-#qx .qx-fpk:hover{border-color:#e0b850;background:#3a2f1c}
-#qx .qx-fpk:disabled{opacity:.35;cursor:default}
 #qx .qx-skmk-limited{--skico:url(data:image/png;base64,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)}
 #qx .qx-skmk-awaken{--skico:url(data:image/png;base64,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)}
 
@@ -8429,6 +8444,11 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       this.lite = (() => { try { const ua = navigator.userAgent || ''; const ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); const safari = /^((?!chrome|chromium|crios|fxios|android|edg).)*safari/i.test(ua); return ios || safari || (window.matchMedia && matchMedia('(pointer: coarse)').matches); } catch (e) { return false; } })();
       this.root.classList.toggle('qx-lite', !!this.lite); if (this.lite) { this.liteStrip(); setTimeout(() => this.liteStrip(), 0); setTimeout(() => this.liteStrip(), 1500); }
       this.root.addEventListener('pointerdown', () => { if (this.sfx && !this.sfx.ctx) this.sfx.ensure(); });   // 浏览器要求先有一次点击才能出声
+      { const SEQ = ['arrowup', 'arrowup', 'arrowdown', 'arrowdown', 'arrowleft', 'arrowright', 'arrowleft', 'arrowright', 'b', 'a', 'b', 'a']; let pos = 0;   // 秘籍：选将时呼出「点将」
+        document.addEventListener('keydown', e => { if (!this.ui || this.ui.req.kind !== 'chooseHero' || !document.contains(this.root)) { pos = 0; return; } const tg = e.target; if (tg && /INPUT|TEXTAREA|SELECT/.test(tg.tagName)) return;
+          const kk = (e.key || '').toLowerCase(); pos = kk === SEQ[pos] ? pos + 1 : kk === 'arrowup' ? (pos >= 2 ? 2 : 1) : 0; if (kk.startsWith('arrow')) e.preventDefault();
+          if (pos === SEQ.length) { pos = 0; this.kmOn = true; this.kmSync(); } });
+        addEventListener('resize', () => { if (this.freePick) this.fitFreePick(); }); }
       document.addEventListener('pointerdown', e => { if (this.logOpen && !e.target.closest('.qx-logdd') && !e.target.closest('[data-act="log"]')) { this.logOpen = false; this.render(); } });
       this.bindHandDrag(); this.bindHandSpread(); this.bindWinDrag(); this.bindHeroHover(); this.bindArrangeDrag(); this.bindRevealDrag();
       // 右键（手机长按）：在鼠标处弹出大卡，跟随鼠标；离开该区域或左键单击即消失
@@ -8634,7 +8654,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       setTimeout(() => ta.focus(), 0);
     }
     feedbackJSON() { return JSON.stringify({ v: 1, ua: typeof navigator !== 'undefined' ? navigator.userAgent : '', games: (this.recs || []).filter(r => r.answers.length || r.notes.length) }); }
-    answer(a) { const u = this.ui; if (!u) return; this.ui = null; if (!(u.req && u.req.kind === 'chooseHero' && a && a.refresh != null && this.$('.qx-modal .qx-hpk'))) this.closeModal();   // 选将「换一个」：窗口保留，只换那一格
+    answer(a) { const u = this.ui; if (!u) return; this.ui = null; this.kmSync(); if (!(u.req && u.req.kind === 'chooseHero' && a && a.refresh != null && this.$('.qx-modal .qx-hpk'))) this.closeModal();   // 选将「换一个」：窗口保留，只换那一格
       if (u.req && u.req.kind === 'mulligan' && a !== 'redo') this.clearThinkBars();   // 确认起始手牌：所有人的读条一起消失
       // 选择发动某个技能（或在这个技能的结算里继续操作）：结算期间这个技能按钮保持流光 + 呼吸灯
       if (u.req && u.req.skill && a !== false && a != null && !(u.req.kind === 'confirm' && !a)) { this.skHot = u.req.skill; try { this.renderMe(); } catch (e) {} }
@@ -8708,8 +8728,9 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       const bd = e.target.closest('[data-badge]');
       if (bd) { e.stopPropagation(); e.preventDefault(); if (this.bmenu && this.bmenu.dataset.for === bd.dataset.badge) { this.closeBadgeMenu(); return; } this.openBadgeMenu(+bd.dataset.badge, bd); return; }
       if (this.bmenu) this.closeBadgeMenu();
-      { const fp = e.target.closest('[data-fpick]'); if (fp && this.ui && this.ui.req.kind === 'chooseHero') { this.freePick = false; this.answer({ pick: fp.dataset.fpick, free: true }); return; } }
-      { const fa = e.target.closest('[data-act="freePickOn"],[data-act="freePickOff"]'); if (fa && this.ui) { this.freePick = fa.dataset.act === 'freePickOn'; this.openChoiceModal(); return; } }
+      { const fs = e.target.closest('[data-fpsel]'); if (fs && this.ui && this.ui.req.kind === 'chooseHero' && this.freePick) { this.fpSel = fs.dataset.fpsel; for (const c of this.root.querySelectorAll('.qx-fpkc.qx-fpkon')) c.classList.remove('qx-fpkon'); fs.classList.add('qx-fpkon'); const ok = this.$('.qx-modal [data-act="freePickOk"]'); if (ok) ok.disabled = false; return; } }
+      { const fo = e.target.closest('[data-act="freePickOk"]'); if (fo && this.ui && this.ui.req.kind === 'chooseHero' && this.fpSel) { const k0 = this.fpSel; this.fpSel = null; this.freePick = false; if (this.hideHeroHover) this.hideHeroHover(); this.answer({ pick: k0, free: true }); this.kmSync(); return; } }
+      { const fa = e.target.closest('[data-act="freePickOn"],[data-act="freePickOff"]'); if (fa && this.ui) { this.freePick = fa.dataset.act === 'freePickOn'; this.fpSel = null; this.openChoiceModal(); this.kmSync(); return; } }
       { const sp = e.target.closest('[data-skpk]'); if (sp && this.ui && this.ui.req.kind === 'chooseSkill') { this.skSel = sp.dataset.skpk; this.openChoiceModal(); return; } }
       { const so = e.target.closest('[data-act="skillOk"]'); if (so && this.ui && this.ui.req.kind === 'chooseSkill') { const k0 = this.skSel; if (k0 && this.ui.req.options.includes(k0)) { this.skSel = null; if (this.hideHeroHover) this.hideHeroHover(); this.answer({ pick: k0 }); } return; } }
       const el = e.target.closest('[data-recf],[data-id],[data-seat],[data-act],[data-opt],[data-skill],[data-active],[data-actopts],[data-actopt],[data-hero],[data-refresh],[data-ord],[data-mul],[data-hpk]'); if (!el || !this.root.contains(el)) return;
@@ -10414,7 +10435,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     // 拖动窗口：按住窗口里不是牌、不是按钮的地方拖（牌桌上的拼点 / 五谷丰登 / 雕琢等窗口，以及弹出的选牌窗口）
     bindWinDrag() {
       const root = this.root; let d = null;
-      const NO = 'button,select,input,textarea,a,[data-cid],[data-id],[data-rv],[data-opt],[data-arr],[data-mul],[data-ord],[data-hero],[data-hpk],[data-refresh],[data-act],[data-fpick],[data-zoom],[data-zoomid],[data-zoomhero],[data-skmk],[data-seat],.qx-pic,.qx-mback,.qx-mcard,.qx-cc,.qx-hpkc,.qx-aslot,.qx-optc,.qx-fcell,.qx-pdslot,.qx-schslot';   // 只有按在不能交互的地方（标题、空白、说明文字）才能拖动窗口
+      const NO = 'button,select,input,textarea,a,[data-cid],[data-id],[data-rv],[data-opt],[data-arr],[data-mul],[data-ord],[data-hero],[data-hpk],[data-refresh],[data-act],[data-fpsel],[data-zoom],[data-zoomid],[data-zoomhero],[data-skmk],[data-seat],.qx-pic,.qx-mback,.qx-mcard,.qx-cc,.qx-hpkc,.qx-aslot,.qx-optc,.qx-fcell,.qx-pdslot,.qx-schslot';   // 只有按在不能交互的地方（标题、空白、说明文字）才能拖动窗口
       root.addEventListener('pointerdown', e => {
         if (e.button !== 0) return; const w = e.target.closest('.qx-wins > .qx-win, .qx-modal .qx-box'); if (!w || e.target.closest(NO)) return;
         const isWin = w.classList.contains('qx-win'); let st;
@@ -11249,6 +11270,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     }
     openChoiceModal() {
       const u = this.ui, T = this.T, t = T.t, g = this.g, req = u.req, k = req.kind;
+      this.kmSync();
       let title = '', sub = '', body = '', foot = '', cls = '';
       const card = (c, attr, extra) => this.cardHTML(c, 'qx-mcard' + (extra || ''), { as: c.omenAs || c.name }).replace(/data-id="\d+"/, attr);
       const btn = (act, label, on, c2) => `<button class="qx-dbt${c2 ? ' ' + c2 : ''}" data-act="${act}"${on === false ? ' disabled' : ''}>${esc(label)}</button>`;
@@ -11292,14 +11314,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
         title = t('chooseHero') + ' · ' + T.role(g.p(this.me).role);
         if (req.chancellorHero) sub = t('sovIs', { h: T.heroName(req.chancellorHero) });
         if (req.reason === 'tendPick') { this.showModal(this.tendPickHTML(req)); return; }   // 起死回生：和选将框同样的样式
-        if (this.freePick && req.reason !== 'tendPick') {
-          // 点将（测试用）：列出全部武将，按阵营分组，点谁就是谁
-          title = t('freePickTitle');
-          const taken = new Set(g.players.map(p => p.hero).filter(Boolean));
-          const fac = ['classical', 'medieval', 'renaissance', 'revolution'];
-          body = `<div class="qx-fpgrid">${fac.map(f => `<div class="qx-fprow"><b>${esc(T.faction(f))}</b>${Object.keys(E.HEROES).filter(k2 => !E.HEROES[k2].hidden && E.HEROES[k2].faction === f).map(k2 => `<button class="qx-fpk" data-fpick="${k2}"${taken.has(k2) ? ' disabled' : ''}>${esc(T.heroName(k2))}</button>`).join('')}</div>`).join('')}</div>`;
-          foot = `<button class="qx-dbt" data-act="freePickOff">${esc(t('freePickBack'))}</button>`;
-          cls = 'qx-mhero';
+        if (this.freePick && req.reason !== 'tendPick') { this.showModal(this.freePickHTML(req)); this.fitFreePick(); return;   // 点将（测试用，秘籍呼出）：全部武将牌一次排开
         } else if (req.reason !== 'tendPick') { this.showModal(this.heroPickHTML(req)); this.fitHpkSkills(); if (this._hpkFx && this._hpkFx.ta) { const f = this._hpkFx; clearTimeout(this._hpkFxT); this._hpkFxT = setTimeout(() => { if (this._hpkFx !== f) return; this._hpkFx = null; if (this.ui && this.ui.req.kind === 'chooseHero' && this.$('.qx-modal .qx-hpk')) this.showModal(this.heroPickHTML(this.ui.req)); }, Math.max(0, Math.max(f.t0 + HPK_BURN_MS, f.ta) + HPK_FLIP_MS - Date.now()) + 40); } return; }
         else {
         body = `<div class="qx-heroes">${req.options.map((k2, i) => this.heroCardHTML(k2, i, req.refreshed[i])).join('')}</div>`;
@@ -11393,6 +11408,34 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       root.addEventListener('pointerup', end); root.addEventListener('pointercancel', end);
     }
     // 选将窗口：顶部写身份和游戏目标；不是执笔者时左边先亮出执笔者选的武将（带技能），右边是自己的候选（只有武将牌，悬停看技能）
+    // 点将（测试用）：全部武将牌排成网格，大小按窗口自动缩放，整个窗口不超出屏幕
+    freePickPool(req) { const g = this.g; const taken = new Set(g.players.map(p => p.hero).filter(Boolean)); const fiendPick = req.options.length && req.options.every(k => (E.HEROES[k] || {}).fiend === 1);
+      const FO = ['classical', 'medieval', 'renaissance', 'revolution'];
+      const keys = Object.keys(E.HEROES).filter(k => fiendPick ? E.HEROES[k].fiend === 1 : (!E.HEROES[k].hidden && FO.includes(E.HEROES[k].faction)));
+      if (!fiendPick) keys.sort((x, y) => FO.indexOf(E.HEROES[x].faction) - FO.indexOf(E.HEROES[y].faction));
+      return { keys, taken }; }
+    freePickHTML(req) {
+      const T = this.T, t = T.t; const { keys, taken } = this.freePickPool(req); const sel = this.fpSel && keys.includes(this.fpSel) && !taken.has(this.fpSel) ? this.fpSel : null;
+      const cell = k2 => `<div class="qx-fpkcell"><div class="qx-fpkc${sel === k2 ? ' qx-fpkon' : ''}${taken.has(k2) ? ' qx-fpkoff' : ''}" ${taken.has(k2) ? '' : `data-fpsel="${k2}" `}data-hpkhover="${k2}"><img src="${this.heroSrc(k2)}" alt="${esc(T.heroName(k2))}" draggable="false"></div><div class="qx-fpkn" style="color:${T.factionColor(E.HEROES[k2].faction)}">${esc(T.heroName(k2))}</div></div>`;
+      return `<div class="qx-box qx-uwin qx-fpkw"><i class="qx-optcn qx-optcn1"></i><i class="qx-optcn qx-optcn2"></i><i class="qx-optcn qx-optcn3"></i><i class="qx-optcn qx-optcn4"></i>
+        <div class="qx-opthd"><i></i><span>${esc(t('freePickTitle'))}</span><i></i></div>
+        <div class="qx-fpkgrid">${keys.map(cell).join('')}</div>
+        <div class="qx-fpkft"><button class="qx-dbt" data-act="freePickOff">${esc(t('freePickBack'))}</button><button class="qx-dbt qx-primary" data-act="freePickOk"${sel ? '' : ' disabled'}>${esc(t('confirm'))}</button></div></div>`;
+    }
+    fitFreePick() {
+      const box = this.$('.qx-modal .qx-fpkw'); if (!box) return; const grid = box.querySelector('.qx-fpkgrid'); const n = grid.children.length;
+      const z = parseFloat(getComputedStyle(box).zoom) || 1; const W = (innerWidth - 32) / z, H = (innerHeight - 32) / z;
+      const chrome = box.getBoundingClientRect().height / z - grid.getBoundingClientRect().height / z;   // 标题、按钮、内边距
+      const availW = W - 44 - 12, availH = H - chrome - 12; let best = null;
+      for (let cols = 4; cols <= 16; cols++) { const rows = Math.ceil(n / cols); const gap = 10; const fw = Math.min(150, (availW - gap * (cols - 1)) / cols, ((availH - gap * (rows - 1)) / rows - 20) * 3 / 4); if (!best || fw > best.fw) best = { cols, fw, gap }; }
+      const fw = Math.max(58, Math.floor(best.fw)); grid.style.gridTemplateColumns = `repeat(${best.cols},auto)`;
+      grid.style.setProperty('--fpw', fw + 'px'); grid.style.setProperty('--fpf', Math.max(10, Math.min(14, fw / 8)).toFixed(1) + 'px');
+      box.style.maxHeight = H + 'px'; box.style.maxWidth = W + 'px'; grid.style.minHeight = '0';
+    }
+    // 选将时输入 ↑↑↓↓←→←→BABA：右下角出现「点将」按钮
+    kmSync() { const on = !!(this.kmOn && this.ui && this.ui.req && this.ui.req.kind === 'chooseHero' && this.ui.req.reason !== 'tendPick' && !this.freePick); let b = this.root.querySelector('.qx-kmbtn');
+      if (on && !b) { b = document.createElement('button'); b.className = 'qx-kmbtn'; b.dataset.act = 'freePickOn'; this.root.appendChild(b); }
+      if (b) { if (on) b.textContent = this.T.t('freePick'); else b.remove(); } }
     heroPickHTML(req) {
       const T = this.T, t = T.t, g = this.g, me = g.p(this.me); const sel = this.heroSel && req.options.includes(this.heroSel) ? this.heroSel : null;
       const role = me.role; const sov = req.chancellorHero;
@@ -13017,22 +13060,25 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
 </script>
 <script>
 /* 群星议会 — 配音：武将技能台词 / 阵亡 / 魔将变身、出牌念牌名（男女两套）、回血 / 上装备 / 受伤音效（阵法技、威慑技不播）
-   音频文件放在 <assetBase>voice/ 与 <assetBase>sfx/；只用英文配音（中英文界面都一样） */
+   音频文件放在 <assetBase>voice/（英文配音）、<assetBase>voice_zh/（中文配音，文件名相同）与 <assetBase>sfx/；中文界面播中文配音，英文界面播英文配音 */
 (function () {
   const QX = window.QXUI; if (!QX || !QX.Table) return; const P = QX.Table.prototype; const E = window.QXEngine;
   const VO = {"sk": {"campaign": ["alexander", 2], "gordian": ["alexander", 2], "rubicon": ["caesar", 2], "vici": ["caesar", 2], "alps": ["hannibal", 2], "cannae": ["hannibal", 2], "divert": ["scipio", 2], "zama": ["scipio", 2], "narrows": ["leonidas", 2], "defiance": ["leonidas", 2], "unchain": ["spartacus", 2], "comrades": ["spartacus", 2], "chariot": ["boudica", 2], "vengeance": ["boudica", 2], "allure": ["cleopatra", 2], "pearl": ["cleopatra", 2], "lever": ["archimedes", 2], "mirror": ["archimedes", 2], "lecture": ["hypatia", 2], "proof": ["hypatia", 2], "anoint": ["charlemagne", 2], "paladins": ["charlemagne", 2], "calling": ["joan", 2], "martyr": ["joan", 2], "valiant": ["richard", 2], "ransom": ["richard", 2], "triumph": ["elcid", 2], "undying": ["elcid", 2], "retreat": ["william", 2], "domesday": ["william", 2], "alliance": ["eleanor", 2], "kingmaker": ["eleanor", 2], "schiltron": ["wallace", 2], "freedom": ["wallace", 2], "journal": ["marcopolo", 2], "trade": ["marcopolo", 2], "redemption": ["dante", 2], "exile": ["dante", 2], "knights": ["barbarossa", 2], "slumber": ["barbarossa", 2], "resurgence": ["barbarossa", 2], "seapower": ["elizabeth", 2], "mantle": ["elizabeth", 2], "codex": ["davinci", 2], "invert": ["davinci", 2], "scheme": ["machiavelli", 2], "sophist": ["machiavelli", 2], "soliloquy": ["shakespeare", 2], "tragedy": ["shakespeare", 2], "telescope": ["galileo", 2], "eppur": ["galileo", 2], "chisel": ["michelangelo", 2], "david": ["michelangelo", 2], "plunder": ["drake", 2], "fireship": ["drake", 2], "volley": ["gustavus", 2], "reform": ["gustavus", 2], "gravity": ["newton", 2], "laws": ["newton", 2], "enlighten": ["catherine", 2], "favor": ["catherine", 2], "austerlitz": ["napoleon", 2], "returnx": ["napoleon", 2], "square": ["wellington", 2], "nemesis": ["wellington", 2], "emancipate": ["lincoln", 2], "address": ["lincoln", 2], "founder": ["bolivar", 2], "andes": ["bolivar", 2], "lamp": ["nightingale", 2], "tend": ["nightingale", 2], "radiate": ["curie", 2], "laurel": ["curie", 2], "current": ["tesla", 2], "coil": ["tesla", 2], "destiny": ["beethoven", 2], "joy": ["beethoven", 2], "evolve": ["darwin", 2], "fittest": ["darwin", 2], "railroad": ["tubman", 2], "neverlost": ["tubman", 2], "intrigue": ["nero", 2], "inferno": ["nero", 2], "ashes": ["nero", 2], "revel": ["attila", 2], "cruelty": ["attila", 2], "tyranny": ["attila", 2], "ravage": ["attila", 2], "bloodmoon": ["vlad", 2], "marrow": ["vlad", 2], "doomsign": ["vlad", 2], "havoc": ["matahari", 2], "indulge": ["matahari", 2], "veils": ["matahari", 2], "preach": ["rasputin", 2], "beguile": ["rasputin", 2], "thrice": ["rasputin", 2], "coronation": ["ivan", 2], "pursuit": ["ivan", 2], "wrath": ["ivan", 2], "charge": ["timur", 2], "inevitable": ["timur", 2], "centralize": ["qinshihuang", 2], "supremacy": ["qinshihuang", 2], "eternity": ["qinshihuang", 2], "dominion": ["cesare", 2], "nightshade": ["cesare", 2], "vendetta": ["cesare", 2], "heresy": ["mary", 2], "pyre": ["mary", 2], "barren": ["mary", 2], "assimilate": ["tokugawa", 2], "forbear": ["tokugawa", 2], "cuckoo": ["tokugawa", 2], "overhang": ["tokugawa", 2], "slander": ["anlushan", 2], "chaos": ["anlushan", 2], "treason": ["anlushan", 2], "rapine": ["anlushan", 2], "venom": ["olympias", 2], "purge": ["olympias", 2], "eradicate": ["olympias", 2], "charm": ["messalina", 2], "glamour": ["messalina", 2], "frenzy": ["messalina", 2], "pillage": ["pizarro", 2], "ambition": ["pizarro", 2]}, "death": ["alexander", "caesar", "hannibal", "scipio", "leonidas", "spartacus", "boudica", "cleopatra", "archimedes", "hypatia", "charlemagne", "joan", "richard", "elcid", "william", "eleanor", "wallace", "marcopolo", "dante", "barbarossa", "elizabeth", "davinci", "machiavelli", "shakespeare", "galileo", "michelangelo", "drake", "gustavus", "newton", "catherine", "napoleon", "wellington", "lincoln", "bolivar", "nightingale", "curie", "tesla", "beethoven", "darwin", "tubman", "nero", "attila", "vlad", "matahari", "rasputin", "ivan", "timur", "qinshihuang", "cesare", "mary", "tokugawa", "anlushan", "olympias", "messalina", "pizarro"], "tr": ["nero", "attila", "vlad", "matahari", "rasputin", "ivan", "timur", "qinshihuang", "cesare", "mary", "tokugawa", "anlushan", "olympias", "messalina", "pizarro"]};
   const CARDS = new Set(['strike', 'fire_strike', 'thunder_strike', 'parry', 'grog', 'veto', 'windfall', 'duel', 'sabotage', 'pilfer', 'catspaw', 'invasion', 'arrowstorm', 'respite', 'feast', 'greekfire', 'chainshot', 'lotus', 'blockade', 'damocles']);
   const VOL = { voice: 1, card: .9, sfx: .5, csfx: 1 };
   const CSFX = new Set(['strike', 'fire_strike', 'thunder_strike', 'parry', 'grog', 'invasion', 'arrowstorm']);   // 用牌 / 打出牌的音效（比报牌名小约 6 dB，和牌名同时播放）
+  const FREQ = new Set(['seapower', 'mantle']);
   const heroKey = h => (h || '').replace(/_fiend$/, '');
   P.voOn = function () { return !!(this.sfx && this.sfx.on); };
   P.voPlay = function (file, kind, seat, skill) {
     if (!this.voOn() || typeof Audio === 'undefined') return null;
     this._vo = this._vo || { live: new Set(), seat: {} };
-    // 同一名角色：念牌名时还在说话就不念；技能台词只打断同一技能（或阵亡 / 变身打断一切），两个不同技能的台词可以稍有重叠；不同角色之间互不影响
+    // 同一名角色：念牌名时还在说话就不念；同一技能的上一句没说完就不再说（不打断）；两个不同技能的台词可以稍有重叠；阵亡 / 变身打断一切；不同角色之间互不影响
     if (seat != null && kind !== 'sfx') { const cur = (this._vo.seat[seat] || []).filter(x => !x.ended && !x.paused); this._vo.seat[seat] = cur;
       if (kind === 'card' && cur.length) return null;
-      for (const x of cur) if (kind === 'card' || !skill || x._sk === skill || !x._sk) { try { x.pause(); } catch (e) {} this._vo.live.delete(x); } }
+      if (skill && cur.some(x => x._sk === skill)) return null;   // 同一技能的上一句还没说完：让它说完，这次不再开口
+      for (const x of cur) if (kind === 'card' || !skill || !x._sk) { try { x.pause(); } catch (e) {} this._vo.live.delete(x); } }
+    if (this.lang === 'zh' && file.startsWith('voice/')) file = 'voice_zh/' + file.slice(6);   // 中文界面：中文配音
     const a = new Audio(this.asset(file)); a.volume = VOL[kind] || 1; a.preload = 'auto'; a._sk = skill || null;
     const V = this._vo; V.live.add(a); if (seat != null && kind !== 'sfx') { V.seat[seat] = (V.seat[seat] || []).filter(x => (!x.ended && !x.paused) || x._voHold); V.seat[seat].push(a); }
     a.addEventListener('ended', () => V.live.delete(a));
@@ -13053,8 +13099,8 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
     if (g && g.logs) { let i = g.logs.lastIndexOf(src); if (i < 0) i = g.logs.length - 1; while (i >= 0 && !['tableClear', 'phase', 'turn'].includes(g.logs[i].type)) i--; win = i; }
     this._voWin = this._voWin || new Set(); const k = l.seat + ':' + l.skill + ':' + win;
     if (this._voWin.has(k)) return; this._voWin.add(k); if (this._voWin.size > 400) this._voWin = new Set([k]);
-    // 锁定技、转化技这类会频繁生效的技能（如伊丽莎白一世【海上霸权】【女王披风】）：同一角色每回合只说一次，避免一直重复
-    if (d.locked || d.type === 'locked' || d.viewAs || (srcLog && srcLog.type !== 'skill')) { let t = g && g.logs ? g.logs.lastIndexOf(src) : -1; if (t < 0 && g) t = g.logs.length - 1; while (g && t >= 0 && g.logs[t].type !== 'turn') t--; const kt = 'T' + l.seat + ':' + l.skill + ':' + t; if (this._voWin.has(kt)) return; this._voWin.add(kt); }
+    // 伊丽莎白一世【海上霸权】【解袍铺路】两个技能联动非常频繁：同一角色每回合只说一次；其他技能每次发动都说
+    if (FREQ.has(l.skill)) { let t = g && g.logs ? g.logs.lastIndexOf(src) : -1; if (t < 0 && g) t = g.logs.length - 1; while (g && t >= 0 && g.logs[t].type !== 'turn') t--; const kt = 'T' + l.seat + ':' + l.skill + ':' + t; if (this._voWin.has(kt)) return; this._voWin.add(kt); }
     const n = 1 + Math.floor(Math.random() * 2);
     if (lord) { const p = this.g && this.g.p(l.seat); const h = p && E.HEROES[p.hero]; return this.voPlay(`voice/lord_${h && h.gender === 'female' ? 'f' : 'm'}_${l.skill}${n}.mp3`, 'voice', l.seat, l.skill); }
     return this.voPlay(`voice/${v[0]}_${l.skill}${1 + Math.floor(Math.random() * v[1])}.mp3`, 'voice', l.seat, l.skill);
@@ -13065,10 +13111,13 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
   // 没有单独「发动」记录、但效果确实发生了的技能（锁定技、转化技、补牌等），在效果发生时补播台词
   const hasLines = (sk) => !!VO.sk[sk] || (E.SKILLS[sk] || {}).type === 'lord';
   const owns = (p, sk) => p && (p.skills || []).includes(sk);
-  // 每条结算记录：带着技能名（reason）的摸牌、获得、移动、失去体力等，只要这个技能属于相关角色，就补播它的台词（同一技能 1.2 秒内只说一次）
+  // 每条结算记录：带着技能名（reason）的摸牌、获得、移动、失去体力等，只要这个技能属于相关角色，就补播它的台词（同一次结算只说一次）
   P.voLog = function (l) {
     const g = this.g; if (!g || !l) return;
-    if (l.type === 'draw' && l.reason === 'phase') { const p = g.p(l.seat); if (p) for (const sk of ['valiant', 'coronation']) if (owns(p, sk)) return this.voSkill({ seat: l.seat, skill: sk }, l); return; }   // 摸牌阶段摸牌数由技能决定：【狮心无畏】【加冕称帝】
+    // 不显示「发动」的技能（silent）真正生效时引擎记一条 voCue（at = 生效开始的位置）：在这段效果的第一条记录播放时就开口，而不是等效果全部演完
+    { const L = g.logs, i0 = L.lastIndexOf(l); this._voCued = this._voCued || new WeakSet();
+      if (i0 >= 0) for (let j = i0; j < L.length && j < i0 + 80; j++) { const c = L[j]; if (c.type !== 'voCue' || c.at > i0 || this._voCued.has(c)) continue; this._voCued.add(c); if (hasLines(c.skill) && owns(g.p(c.seat), c.skill)) this.voSkill({ seat: c.seat, skill: c.skill }, c); } }
+    if (l.type === 'voCue') return;   // 不显示「发动」的技能真正生效了（如【狮心无畏】使摸牌数变化、手牌上限让你少弃牌）
     if (l.type === 'skill' || l.type === 'use' || l.type === 'play' || l.type === 'skillGained' || l.type === 'skillLost') return;   // 这些另有处理（或不是发动）
     const sk = typeof l.reason === 'string' ? l.reason : null; if (!sk || !hasLines(sk)) return;
     for (const s of [l.seat, l.by, l.from]) { if (s == null) continue; const p = g.p(s); if (owns(p, sk)) return this.voSkill({ seat: s, skill: sk }, l); }
