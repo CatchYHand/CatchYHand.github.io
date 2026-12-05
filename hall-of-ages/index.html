@@ -5506,7 +5506,7 @@
   const isEagleUse = card => !!card && card.subcards.some(c => !c.virtual && c.eagle);
   const AQUILA_NAMES = ['strike', 'fire_strike', 'thunder_strike', 'parry', 'remedy', 'grog'];
   S.aquila = {
-    name: ['鹰旗', 'AQUILA'], type: 'locked', locked: true,
+    name: ['鹰旗归来', 'AQUILA'], type: 'locked', locked: true,
     desc: ['锁定技，游戏开始时，你选择一种基本牌的牌名并随机获得一张，然后将手牌里的所有基本牌标记为「鹰」。每回合每名角色限一次，当你获得其他角色的牌后，若这些牌均为基本牌，你将这些牌标记为「鹰」。任意角色的回合结束时，你从所有区域获得所有「鹰」。你使用「鹰」无距离和次数限制。当你使用「鹰」后，你摸一张牌。',
       'Compulsory skill. At the start of the game, name a basic card and gain a random card with that name, then mark every basic card in your hand as an Eagle. Once per turn for each character, after you gain cards from another character, if they are all basic cards, mark them as Eagles. At the end of every turn, gain every Eagle from every area. Eagles you use have no distance or usage limit. After you use an Eagle, draw 1.'],
     mods: {
@@ -5548,7 +5548,7 @@
     },
     ai: { pickName: () => 'strike' },
   };
-  PROMPT_TEXT.aquilaName = ['鹰旗：选择一种基本牌的牌名，随机获得一张。', 'Aquila: name a basic card to gain a random card with that name.'];
+  PROMPT_TEXT.aquilaName = ['鹰旗归来：选择一种基本牌的牌名，随机获得一张。', 'Aquila: name a basic card to gain a random card with that name.'];
 
   // 母狼：记录谋略牌的牌名（每种一次）；使用手牌里的谋略牌后，可以对其中任意个目标依次视为使用所有记录的牌
   const LUPA_NO = ['veto', 'catspaw'];
@@ -5563,7 +5563,7 @@
     return false;
   };
   S.lupa = {
-    name: ['母狼', 'LUPA'], type: 'normal',
+    name: ['母狼哺育', 'LUPA'], type: 'normal',
     desc: ['每种牌名限一次，游戏开始时，你可以将任意一种谋略牌的牌名标记为「狼」；当你使用手牌里的谋略牌时，你可以将此牌的牌名标记为「狼」。当你使用手牌里的谋略牌后，你可以对其中任意个目标依次视为使用所有「狼」。',
       'Each card name only once: at the start of the game, you may mark the name of any Stratagem as a Wolf; when you use a Stratagem from your hand, you may mark its name as a Wolf. After you use a Stratagem from your hand, you may choose any of its targets; you are treated as using every Wolf on them, one after another.'],
     mods: { ignoreDistance: (g, o, v, p, t, card) => (p === o && card && card.viaSkill === 'lupa') ? true : v },
@@ -5601,9 +5601,9 @@
       targets: (g, me, req, A) => { if (req.reason !== 'lupaTargets') return undefined; return req.options.filter(s => A.rel(g, me, g.p(s)) < -0.1); },
     },
   };
-  PROMPT_TEXT.lupaStart = ['母狼：你可以选择一种谋略牌的牌名，标记为「狼」。', 'Lupa: you may name a Stratagem to mark as a Wolf.'];
-  PROMPT_TEXT.lupaMark = ['是否发动【母狼】，将【{c}】标记为「狼」？', 'Use Lupa: mark {c} as a Wolf?'];
-  PROMPT_TEXT.lupaTargets = ['母狼：选择任意名目标，依次对其视为使用所有「狼」（{n} 张）。', 'Lupa: choose any of the targets to be treated as using every Wolf ({n}) on them.'];
+  PROMPT_TEXT.lupaStart = ['母狼哺育：你可以选择一种谋略牌的牌名，标记为「狼」。', 'Lupa: you may name a Stratagem to mark as a Wolf.'];
+  PROMPT_TEXT.lupaMark = ['是否发动【母狼哺育】，将【{c}】标记为「狼」？', 'Use Lupa: mark {c} as a Wolf?'];
+  PROMPT_TEXT.lupaTargets = ['母狼哺育：选择任意名目标，依次对其视为使用所有「狼」（{n} 张）。', 'Lupa: choose any of the targets to be treated as using every Wolf ({n}) on them.'];
 
   // 封神：记录当前状态；濒死或失去此技能后，可以弃置所有「神格」恢复到记录的状态（直接设定，不视为回复或受到伤害）
   const apoSnap = (g, o) => { o.marks.apoRec = { hp: o.hp, maxHp: o.maxHp, skills: o.skills.slice(), eagles: Object.values(g.cards).filter(c => c && c.eagle).map(c => c.id), wolves: wolvesOf(o).slice() }; };
@@ -5622,7 +5622,7 @@
     return true;
   };
   S.apotheosis = {
-    name: ['封神', 'APOTHEOSIS'], type: 'locked', locked: true,
+    name: ['封神不朽', 'APOTHEOSIS'], type: 'locked', locked: true,
     desc: ['锁定技，游戏开始时，你获得 1 枚「神格」标记，然后记录你当前的体力值、体力上限、技能、「鹰」和「狼」。回合开始时，若你有「神格」标记，你可以将记录更新为当前状态，然后获得 1 枚「神格」标记。当你进入濒死状态时，或失去此技能后，你可以弃置所有「神格」标记，恢复至记录的状态，然后摸两倍于弃置标记数的牌。当你杀死其他角色后，你获得 1 枚「神格」标记。',
       'Compulsory skill. At the start of the game, gain 1 Divinity token, then record your current health, max health, skills, Eagles and Wolves. At the start of your turn, if you have a Divinity token, you may update the record to your current state, then gain 1 Divinity token. When you enter the dying state, or after you lose this skill, you may discard every Divinity token to return to the recorded state, then draw twice as many cards as tokens discarded. After you kill another character, gain 1 Divinity token.'],
     triggers: {
@@ -5640,8 +5640,8 @@
       if (req.reason === 'apoUpdate') { const r = me.marks.apoRec; return !r || me.hp + me.hand.length * 0.3 >= r.hp || me.maxHp > r.maxHp || (me.marks.wolves || []).length > r.wolves.length; }
       return undefined; } },
   };
-  PROMPT_TEXT.apoUpdate = ['是否发动【封神】，将记录更新为当前状态（体力 {a}/{b}），并获得 1 枚「神格」标记？', 'Use Apotheosis: update the record to your current state ({a}/{b} health) and gain 1 Divinity token?'];
-  PROMPT_TEXT.apoRestore = ['是否发动【封神】，弃置所有「神格」标记（{n} 枚），恢复至记录的状态（体力 {a}），并摸 {k} 张牌？', 'Use Apotheosis: discard every Divinity token ({n}) to return to the recorded state ({a} health) and draw {k}?'];
+  PROMPT_TEXT.apoUpdate = ['是否发动【封神不朽】，将记录更新为当前状态（体力 {a}/{b}），并获得 1 枚「神格」标记？', 'Use Apotheosis: update the record to your current state ({a}/{b} health) and gain 1 Divinity token?'];
+  PROMPT_TEXT.apoRestore = ['是否发动【封神不朽】，弃置所有「神格」标记（{n} 枚），恢复至记录的状态（体力 {a}），并摸 {k} 张牌？', 'Use Apotheosis: discard every Divinity token ({n}) to return to the recorded state ({a} health) and draw {k}?'];
   E.FORMATIONS = ['serpent', 'falcon', 'tiger', 'dragon', 'cloud', 'gale', 'earth', 'heaven'];
   E.MENACES = ['blaze', 'frost', 'tempest', 'thunderclap', 'shatter', 'cleave', 'ether', 'purgatory', 'nether'];
   E.Game.FORMATIONS = E.FORMATIONS; E.Game.MENACES = E.MENACES;
