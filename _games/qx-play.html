@@ -11984,14 +11984,16 @@ window.QX_GOD_ART = {"tok": {"eagle": "data:image/webp;base64,UklGRlJMAABXRUJQVl
     const eagles = Object.values(g.cards).filter(c => c && c.eagle && c.loc && c.loc.zone !== 'process').sort((a, b) => (a.loc.zone === 'hand' ? 0 : 1) - (b.loc.zone === 'hand' ? 0 : 1));
     const wolves = (p.marks && p.marks.wolves) || [];
     const stars = Array.from({ length: p.maxHp }, (_, i) => `<img src="${i < p.hp ? A.starOn : A.starOff}" alt="">`).join('');
-    const sk = p.skills.filter(id => E.SKILLS[id] && !E.SKILLS[id].hidden).map(id => { const d = E.SKILLS[id]; return `<div class="qx-apsk">${this.hvPlaque(this.skFac(d, p.faction), T.skillName(id))}<i class="qx-tg qx-tg-${this.skTagKey(d)}">${esc(this.skTagText(d))}</i></div>`; }).join('');
-    const row = (lab, inner, n) => `<div class="qx-crow qx-aprow"><div class="qx-clab">${esc(lab)}</div><div class="qx-cards qx-nowrap">${inner || `<span class="qx-cnone">—</span>`}</div>${n != null ? `<b class="qx-apn">${n}</b>` : ''}</div>`;
+    const sk = p.skills.filter(id => E.SKILLS[id] && !E.SKILLS[id].hidden).map(id => { const d = E.SKILLS[id]; return `<div class="qx-apsk">${this.hvPlaque(d.formation || d.menace ? this.skFac(d, 'god') : 'god', T.skillName(id))}</div>`; }).join('');   // 神将记录的技能（包括新获得的）一律用神将的牌匾
+    // 一排放不下时和选牌窗口一样叠起来（可用宽度约 760px，牌宽 108px）
+    const ovOf = n => n > 1 ? Math.min(10, Math.max(-80, Math.floor((640 - 108) / (n - 1)) - 108)) : 0;
+    const row = (lab, inner, n, mk) => `<div class="qx-crow qx-aprow"><div class="qx-aplab"><div class="qx-clab">${esc(lab)}</div><b class="qx-apn">${n}</b></div><div class="qx-cards qx-nowrap" style="--ov:${ovOf(n)}px">${inner || `<span class="qx-cnone">—</span>`}</div><i class="qx-apmark" style="background-image:url(&quot;${mk}&quot;)"></i></div>`;
     const el = document.createElement('div'); el.className = 'qx-modal qx-apmodal';
     el.innerHTML = `<div class="qx-box qx-mwide qx-apbox"><div class="qx-mtitle"><i></i><span>${esc(zh ? '神威永存 · 记录当前状态' : 'Apotheosis · Record Your State')}</span><i></i></div>
       <div class="qx-aphp"><div class="qx-aphpk">${esc(zh ? '体力值' : 'Health')}</div><div class="qx-aphpv"><b>${p.hp}</b></div><div class="qx-aphpk">${esc(zh ? '体力上限' : 'Max health')}</div><div class="qx-aphpv"><b>${p.maxHp}</b></div><div class="qx-apst">${stars}</div></div>
       <div class="qx-apsks"><div class="qx-apskl">${esc(zh ? '技能' : 'Skills')}</div><div class="qx-apskw">${sk || '—'}</div></div>
-      ${row(zh ? '「鹰」' : 'Eagles', eagles.map(c => this.cardHTML(c, 'qx-mcard')).join(''), eagles.length)}
-      ${row(zh ? '「狼」' : 'Wolves', wolves.map(n => this.cardHTML({ name: n, suit: '', rank: 0 }, 'qx-mcard')).join(''), wolves.length)}
+      ${row(zh ? '「鹰」' : 'Eagles', eagles.map(c => this.cardHTML(c, 'qx-mcard')).join(''), eagles.length, A.tok.eagle)}
+      ${row(zh ? '「狼」' : 'Wolves', wolves.map(n => this.cardHTML({ name: n, suit: '', rank: 0 }, 'qx-mcard')).join(''), wolves.length, A.tok.wolf)}
       <div class="qx-apq">${esc(T.prompt('apoUpdate', {}) || '')}</div>
       <div class="qx-mfoot"><button class="qx-dbt qx-primary" data-apyes="1">${esc(zh ? '发动' : 'Use')}</button><button class="qx-dbt qx-cancel" data-apno="1">${esc(zh ? '不发动' : 'Skip')}</button></div></div>`;
     el.addEventListener('click', e => { const y = e.target.closest('[data-apyes]'), n = e.target.closest('[data-apno]'); if (!y && !n) return; e.stopPropagation(); if (this.ui && this.ui.req === req) { el.remove(); this._apoWin = null; this.answer(!!y); } });
@@ -12009,15 +12011,18 @@ window.QX_GOD_ART = {"tok": {"eagle": "data:image/webp;base64,UklGRlJMAABXRUJQVl
 #qx .qx-aphp{display:flex;align-items:center;gap:10px;margin:2px 0 10px;padding:8px 14px;background:linear-gradient(180deg,rgba(236,222,182,.12),rgba(186,148,78,.08));border:1px solid #6a5630;border-radius:8px}
 #qx .qx-aphpk{color:#d8b868;font-size:15px;font-weight:bold;letter-spacing:.08em}#qx.qx-l-en .qx-aphpk{font-family:Cinzel,Georgia,serif;letter-spacing:.02em}
 #qx .qx-aphpv{min-width:34px;height:34px;border-radius:8px;display:flex;align-items:center;justify-content:center;background:#16284e;border:1px solid #c9a85a;margin-right:10px}
-#qx .qx-aphpv b{font:700 22px/1 'Libre Baskerville',Georgia,serif;color:#f6e3b0}
+#qx .qx-aphpv b{font:700 22px/1 Cinzel,Georgia,serif;color:#f6e3b0;display:block}
 #qx .qx-apst{margin-left:auto;display:flex;gap:4px}#qx .qx-apst img{width:30px;height:30px;filter:drop-shadow(0 1px 2px #000)}
 #qx .qx-apsks{display:flex;align-items:center;gap:10px;margin:0 0 10px;padding:6px 10px;background:rgba(0,0,0,.32);border:1px solid #4a3a20;border-radius:6px}
 #qx .qx-apskl{writing-mode:vertical-rl;letter-spacing:6px;color:#d8b868;font-size:15px;font-weight:bold;padding:2px 4px;border-right:1px solid #4a3a20}
-#qx .qx-apskw{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center}
+#qx .qx-apskw{display:grid;grid-template-columns:repeat(3,max-content);gap:8px 22px;align-items:center;align-content:center;min-height:100px}
 #qx .qx-apsk{display:flex;align-items:center;gap:6px;zoom:1.25}
 #qx .qx-apsk i.qx-tg{font-size:9.5px;line-height:15px;height:15px;padding:0 5px;border-radius:3px;font-style:normal}
 #qx .qx-aprow{position:relative;margin-bottom:10px;min-height:150px}
-#qx .qx-apn{position:absolute;right:8px;top:6px;font:700 13px/1 Georgia,serif;color:#d8b868}
+#qx .qx-aplab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;border-right:1px solid #4a3a20;padding-right:4px}#qx .qx-aplab .qx-clab{border-right:0}
+#qx .qx-apn{min-width:26px;height:28px;padding:0 3px;box-sizing:border-box;border-radius:5px;background:rgba(26,20,14,.94);border:2px solid #deb464;display:flex;align-items:center;justify-content:center;font:700 16px/1 Cinzel,Georgia,serif;color:#faecc8}
+#qx .qx-aprow{padding-right:150px}#qx .qx-aprow .qx-cards{position:relative;z-index:1;flex:1;min-width:0}
+#qx .qx-apmark{position:absolute;right:18px;top:50%;width:118px;height:118px;margin-top:-59px;background:center/contain no-repeat;filter:grayscale(1) brightness(.55) contrast(1.4) drop-shadow(0 -1px 0 rgba(255,235,190,.18)) drop-shadow(0 2px 1px rgba(0,0,0,.9));opacity:.5;pointer-events:none}
 #qx .qx-apq{text-align:center;color:#f0e2bd;font-size:15px;margin:4px 0 2px}
 #qx .qx-pilebox .qx-msub{text-align:center;color:var(--qx-dim);font-size:13px;margin:-4px 0 10px}`;
     document.head.appendChild(st);
