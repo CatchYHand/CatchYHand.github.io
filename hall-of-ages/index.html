@@ -440,7 +440,7 @@
   // ───────────────────────── 牌 ─────────────────────────
   class Card {
     constructor(id, name, suit, rank) { this.id = id; this.name = name; this.rawSuit = suit; this.rank = rank; this.loc = null; this.g = null; this.procOwner = null; }
-    // 花色：一般就是印在牌上的花色；但可以被技能改变（如伊丽莎白一世：你的红桃牌均视为黑桃牌）
+    // 花色：一般就是印在牌上的花色；技能可以通过 suitOverride 改变
     get suit() { const g = this.g; if (g && g.suitOverride) { const s = g.suitOverride(this, this.rawSuit); if (s) return s; } return this.rawSuit; }
     set suit(v) { this.rawSuit = v; }
     // 这张牌现在「属于」谁：手牌、军备区、天兆区的主人；处理区里的牌属于使用 / 打出它的人，或进行判定的人
@@ -533,12 +533,8 @@
       return out;
     }
     hasSkill(p, id) { return this.skillList(p).some(s => s.id === id); }
-    // 技能改变花色：伊丽莎白一世【海上霸权】——她的红桃牌均视为黑桃牌（手牌、军备、天兆、她使用或打出的牌、她的判定牌）
-    suitOverride(card, raw) {
-      if (raw !== 'heart') return null; const seat = card.ownerSeat; if (seat == null) return null;
-      const p = this.players[seat]; if (!p || p.dead || !p.skills || !p.skills.includes('seapower')) return null;
-      return 'spade';
-    }
+    // 技能改变花色：目前没有武将改变花色（保留接口，返回 null 即用牌面花色）
+    suitOverride(card, raw) { return null; }
     // 静态修正：遍历所有存活角色的技能 mods[name](g, owner, value, ...args)
     q(name, value, ...args) {
       for (const owner of this.players) {
@@ -1845,7 +1841,7 @@
     windfall: ['天赐良机', 'Windfall'], catspaw: ['驱虎吞狼', "Cat's Paw"], invasion: ['铁蹄压境', 'Invasion'],
     arrowstorm: ['万箭齐发', 'Arrowstorm'], respite: ['休养生息', 'Respite'], feast: ['联军盛宴', 'Feast'],
     veto: ['无懈可击', 'Veto'], greekfire: ['火攻', 'Greek Fire'], chainshot: ['铁索连环', 'Chain Shot'],
-    damocles: ['达摩克利斯之剑', 'Damocles'], lotus: ['流连忘返', 'Lotus Eaters'], blockade: ['粮尽援绝', 'Blockade'],
+    damocles: ['达摩克利斯之剑', 'Damocles'], lotus: ['流连忘返', 'Lotus Eaters'], blockade: ['弹尽粮绝', 'Blockade'],
     gatling: ['加特林', 'Gatling'], excalibur: ['断钢圣剑', 'Excalibur'], gemini: ['双子剑', 'Gemini'],
     winter: ['冬将军', 'General Winter'], misericorde: ['慈悲短剑', 'Misericorde'], berserker: ['狂战士斧', 'Berserker'],
     sarissa: ['萨里沙长矛', 'Sarissa'], ram: ['攻城锤', 'Battering Ram'], trident: ['三叉戟', 'Trident'],
@@ -3240,7 +3236,7 @@
   H.elizabeth = { faction: 'renaissance', hp: 3, gender: 'female', skills: ['seapower', 'mantle'], name: ['伊丽莎白一世', 'Elizabeth I'], title: ['荣光女王', 'Gloriana'], rating: 7 };
   S.seapower = {
     name: ['海上霸权', 'SEAPOWER'], type: 'locked', locked: true,
-    desc: ['锁定技，每当你使用一张谋略牌后，你摸一张牌。你使用谋略牌无距离限制。你的红桃牌均视为黑桃牌。', 'Compulsory skill. After you use a Stratagem, draw 1. Your Stratagems have no distance limit. Your Hearts count as Spades.'],
+    desc: ['锁定技，每当你使用一张谋略牌后，你摸一张牌。你使用谋略牌无距离限制。', 'Compulsory skill. After you use a Stratagem, draw 1. Your Stratagems have no distance limit.'],
     triggers: { cardUsed: { can: (g, o, d) => d.use.from === o && (E.CARD_DEFS[d.use.card.name] || {}).type === 'stratagem' && !o.dead, *on(g, o) { yield* g.draw(o, 1, 'seapower'); } } },
     mods: { ignoreDistance: (g, o, v, p, t, card) => (p === o && card && (E.CARD_DEFS[card.name] || {}).type === 'stratagem') ? true : v },
   };
@@ -11760,7 +11756,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
     veto: [
       B('它的对象是一张牌，而不是一名角色；只能响应正在结算的前一张牌。', 'It targets a card, not a character, and can only answer the card that is resolving right before it.'),
       B('有人用【无懈可击】抵消了一张谋略牌后，接下来只能针对这张【无懈可击】出牌；它被抵消，原来的谋略牌就照常生效，不会再回头询问。', 'Once a Stratagem has been vetoed, the next responses can only target that Veto. If the Veto is cancelled, the Stratagem goes through, and no one is asked about it again.'),
-      B('对天兆牌使用时，抵消的是这一次天意判定：【流连忘返】【粮尽援绝】照常弃置，【达摩克利斯之剑】移到下家。', 'Against an Omen it cancels that Fate check: Lotus Eaters and Blockade are discarded as usual, and Damocles moves to the next player.'),
+      B('对天兆牌使用时，抵消的是这一次天意判定：【流连忘返】【弹尽粮绝】照常弃置，【达摩克利斯之剑】移到下家。', 'Against an Omen it cancels that Fate check: Lotus Eaters and Blockade are discarded as usual, and Damocles moves to the next player.'),
     ],
     greekfire: [
       B('可以对自己使用；你不弃置同花色的牌就没有效果。', 'You may target yourself. If you do not discard a matching card, nothing happens.'),
@@ -11908,8 +11904,6 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
     ],
     elizabeth: [
       B('只能用手牌；军备区里的黑色牌不能当【无懈可击】。', 'Only cards in your hand work; black cards in your arsenal area cannot become a Veto.'),
-      B('「你的红桃牌」包括手牌、军备区和天兆区里的红桃牌，你使用或打出的红桃牌，以及你的红桃天意牌。例如你的天意牌是红桃 3，就按黑桃 3 结算，【达摩克利斯之剑】会对你生效。', '"Your Hearts" means Hearts in your hand, arsenal area and omen area, Hearts you use or play, and your Heart Fate cards. A Heart 3 as your Fate card counts as a Spade 3, so Damocles hits you.'),
-      B('因此你的红桃牌都算黑色：手牌中的红桃牌可以当【无懈可击】，展示时也按黑桃计。牌离开你之后恢复原来的花色。', 'So your Hearts are black: Hearts in your hand can become a Veto, and they count as Spades when shown. Once a card leaves you, it returns to its printed suit.'),
     ],
     davinci: [
       B('每发动一次摸一张牌，并须立即使用一张牌；取消或没有能使用的牌时，本阶段不能再发动。', 'Each use draws 1 and you must use a card right away. If you cancel or have nothing usable, the skill stops for the rest of the phase.'),
@@ -13068,6 +13062,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
   const VOL = { voice: 1, card: .9, sfx: .5, csfx: 1 };
   const CSFX = new Set(['strike', 'fire_strike', 'thunder_strike', 'parry', 'grog', 'invasion', 'arrowstorm']);   // 用牌 / 打出牌的音效（比报牌名小约 6 dB，和牌名同时播放）
   const FREQ = new Set(['seapower', 'mantle']);
+  const FOLLOW = new Set(['anoint']);   // 一次发动、稍后才结算完的技能（如查理曼【四方来朝】阶段结束时交还牌）：后续结算不再说话，只在发动时说
   const heroKey = h => (h || '').replace(/_fiend$/, '');
   P.voOn = function () { return !!(this.sfx && this.sfx.on); };
   P.voPlay = function (file, kind, seat, skill) {
@@ -13096,14 +13091,17 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
     const v = lord ? null : VO.sk[l.skill]; if (!v && !lord) return;
     // 一次发动 = 一整段结算：从发动到这段结算结束（桌面清理 / 换阶段 / 换回合），同一角色的同一技能只说一次；之后结算里因它摸牌、获得牌等都不再重复
     const src = srcLog || l; const g = this.g; let win = null;
+    if (FOLLOW.has(l.skill) && src.type !== 'skill' && !(src.type === 'use' || src.type === 'play')) return;
     if (g && g.logs) { let i = g.logs.lastIndexOf(src); if (i < 0) i = g.logs.length - 1; while (i >= 0 && !['tableClear', 'phase', 'turn'].includes(g.logs[i].type)) i--; win = i; }
     this._voWin = this._voWin || new Set(); const k = l.seat + ':' + l.skill + ':' + win;
     if (this._voWin.has(k)) return; this._voWin.add(k); if (this._voWin.size > 400) this._voWin = new Set([k]);
     // 伊丽莎白一世【海上霸权】【解袍铺路】两个技能联动非常频繁：同一角色每回合只说一次；其他技能每次发动都说
     if (FREQ.has(l.skill)) { let t = g && g.logs ? g.logs.lastIndexOf(src) : -1; if (t < 0 && g) t = g.logs.length - 1; while (g && t >= 0 && g.logs[t].type !== 'turn') t--; const kt = 'T' + l.seat + ':' + l.skill + ':' + t; if (this._voWin.has(kt)) return; this._voWin.add(kt); }
-    const n = 1 + Math.floor(Math.random() * 2);
+    // 伪随机：同一个技能（同一套声音）连续两次说了同一句，下一次必定换另一句
+    const pick = (key, cnt) => { this._voLast = this._voLast || {}; const h = this._voLast[key] || []; let k = 1 + Math.floor(Math.random() * cnt); if (cnt > 1 && h.length >= 2 && h[h.length - 1] === h[h.length - 2] && k === h[h.length - 1]) k = k % cnt + 1; h.push(k); if (h.length > 2) h.shift(); this._voLast[key] = h; return k; };
+    const n = lord ? pick('lord:' + l.skill, 2) : 0;
     if (lord) { const p = this.g && this.g.p(l.seat); const h = p && E.HEROES[p.hero]; return this.voPlay(`voice/lord_${h && h.gender === 'female' ? 'f' : 'm'}_${l.skill}${n}.mp3`, 'voice', l.seat, l.skill); }
-    return this.voPlay(`voice/${v[0]}_${l.skill}${1 + Math.floor(Math.random() * v[1])}.mp3`, 'voice', l.seat, l.skill);
+    return this.voPlay(`voice/${v[0]}_${l.skill}${pick(v[0] + ':' + l.skill, v[1])}.mp3`, 'voice', l.seat, l.skill);
   };
   P.voDeath = function (seat) { const p = this.g && this.g.p(seat); const h = p && heroKey(p.hero); if (h && VO.death.includes(h)) this.voPlay(`voice/${h}_death.mp3`, 'voice', seat); };
   P.voShift = function (seat) { const p = this.g && this.g.p(seat); const h = p && heroKey(p.hero); if (h && VO.tr.includes(h)) this.voPlay(`voice/${h}_transform.mp3`, 'voice', seat); };
@@ -13135,7 +13133,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
     const D = E.CARD_DEFS[l.card] || {}; const p = this.g && this.g.p(l.seat);
     if (l.skill && hasLines(l.skill)) this.voSkill({ seat: l.seat, skill: l.skill }, l);   // 转化 / 视为使用的牌：先说这个技能的台词（说话时不再念牌名）
     else this.voPassive(l);
-    if (l.card === 'remedy') return this.voPlay('sfx/remedy.mp3', 'sfx');
+    if (l.card === 'remedy') return this.voPlay('sfx/remedy.mp3', 'csfx');   // 药：回血音效（和其他出牌音效同样响度）
     if (CSFX.has(l.card)) this.voPlay(`sfx/card_${l.card}.mp3`, 'csfx');
     if (D.type === 'equip') return;   // 装备音效在真正装上时（equip）播放，开局技能装上的坐骑也有
     this.voEmpty(l.seat);
