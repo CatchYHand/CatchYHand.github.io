@@ -9726,7 +9726,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
         const c = g.card(e.id); if (!c) return '';
         const tag = e.as && e.as !== c.name ? `<div class="qx-astag">${esc(T.t('asCard', { c: T.cardName(e.as) }))}</div>` : '';
         const st = this.fading && this.fading.has(c.id) ? ' qx-ccfade' : D0.has(c.id) ? ' qx-ccspent' : e.judge === 'open' ? ' qx-cchi' : live.length > 1 && e.li === maxLi ? ' qx-cchi' : '';   // 结算中的牌都保持明亮，最新的一张带高光   // 天意牌在判定结果出来前一直亮着
-        const eq = e.kind === 'equip', sh = e.kind === 'show'; const hid = e.pend || (eq || sh ? e.hold : this.hideSet && this.hideSet.has(c.id) && !(this.landedC && this.landedC.has(c.id)));   // 藏牌名单按牌记：同一张牌稍后还要飞进手里时，已经落到桌上的这一张照常显示
+        const eq = e.kind === 'equip', sh = e.kind === 'show'; const hid = e.pend || (eq || sh ? e.hold : (this.hideSet && this.hideSet.has(c.id) || this.flyingC && this.flyingC.has(c.id)) && !(this.landedC && this.landedC.has(c.id)));   // 藏牌名单按牌记：同一张牌稍后还要飞进手里时，已经落到桌上的这一张照常显示
         const jm = e.verdict ? this.brushMark(e.verdict, e.id) : '';
         return `<div class="qx-cc${st}" ${eq ? `data-mk="g${c.id}" data-gid` : sh ? `data-mk="${e.sk || 's' + c.id}" data-sk="${e.sk || ''}" data-sid` : 'data-cid'}="${c.id}" style="left:${Math.round(slotOf.has(e) ? x0 + slotOf.get(e) * step : this.bw() / 2 - cw / 2)}px;z-index:${i + 1}${hid ? ';visibility:hidden' : ''}">${this.cardHTML(c, 'qx-cpic').replace(/ data-id="\d+"/, '')}${tag}${jm}<div class="qx-ccap">${esc(e.cap || '')}</div></div>`;
       }).join('');
@@ -9977,7 +9977,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       return { x: (r.left - b.left) / s, y: (r.top - b.top) / s, w: r.width / s, h: r.height / s };
     }
     // 渲染会重写 style，飞行中尚未落位的牌需重新隐藏
-    reHide() { if (!this.hideSet || !this.hideSet.size) return; for (const id of this.hideSet) { const e = this.cardEl(id); if (e) e.style.visibility = 'hidden'; } }
+    reHide() { if (!this.hideSet || !this.hideSet.size) return; for (const id of this.hideSet) { const e = this.landedC && this.landedC.has(id) ? this.$(`.qx-stage .qx-dash [data-id="${id}"]`) : this.cardEl(id); if (e) e.style.visibility = 'hidden'; } }   // 已经落到桌上、稍后还要飞回手里的牌：只藏手里的位置，桌上那张照常显示
     unHide(id, el) { if (this.hideSet) this.hideSet.delete(id); const e = this.cardEl(id); if (e) e.style.visibility = ''; if (el && el !== e) el.style.visibility = ''; if (this.landedC && this.landedC.has(id)) { const ce = this.$(`.qx-ctr [data-cid="${id}"]`); if (ce) ce.style.visibility = ''; } return e || el; }   // 落到桌面中央的牌：桌上那一张一定要显示出来（重排后节点可能已换）
     cardEl(id) { return this.$('.qx-stage').querySelector(`.qx-board [data-cid="${id}"],.qx-dash [data-id="${id}"],.qx-board [data-id="${id}"]`); }
     locKey(c) {
@@ -10628,7 +10628,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       this.disp = null; this.stShown = null; this.skHold = null; this.asmClear(); this.recordLast(); this.render();
       for (const mv of moves) if (mv.el) this.unHide(mv.id, mv.el);
       if (this.hideSet) for (const id of [...this.hideSet]) this.unHide(id);   // 这一步结束：任何还被藏着的牌都必须显示出来
-      this.hideSet = null;
+      this.hideSet = null; this.flyingC = null;
       this.fiendRelease(); this.hpShown = null; this.deadHold = null;
       for (const p of g.players) this.setHpShown(p.seat, p.hp, true);
       if (this.groupDone && !(this.center || []).length && this.aimed && this.aimed.size) this.setAimed(null, false);
@@ -10841,7 +10841,8 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       return new Promise(res => {
         const fx = this.$('.qx-fx'); const c = this.g.card(mv.id); if (!c) return res();
         const CW = 100, CH = 152;
-        const landed = () => { if (!mv.keep && !mv.copyOnly) this.dispSet(mv.id, mv.k1); if (mv.k1 === 'center' && !mv.copyOnly) (this.landedC = this.landedC || new Set()).add(mv.id); };   // copyOnly：只是一张影子（如展示），真牌不动
+        const toCtr = !mv.copyOnly && (mv.k1 === 'center' || mv.k1 === 'pile') && mv.k0 !== 'center'; if (toCtr) (this.flyingC = this.flyingC || new Set()).add(mv.id);   // 正在飞向桌面的牌：桌上那张先不显示，落地再显示
+        const landed = () => { if (toCtr && this.flyingC) { this.flyingC.delete(mv.id); const ce = this.$(`.qx-ctr [data-cid="${mv.id}"]`); if (ce) ce.style.visibility = ''; } if (!mv.keep && !mv.copyOnly) this.dispSet(mv.id, mv.k1); if ((mv.k1 === 'center' || (mv.k1 === 'pile' && (this.center || []).some(e => e.id === mv.id))) && !mv.copyOnly) (this.landedC = this.landedC || new Set()).add(mv.id); };   // 弃牌落到桌上（之后还要飞回手里的牌也一样）：落地就显示，和同一批其他弃牌同步   // copyOnly：只是一张影子（如展示），真牌不动
         // 飞进我手里的牌：先在手里留出（隐藏的）位置，牌飞到那个位置再显示；其余的牌飞走时立刻从原处消失
         const toMyHand = mv.k1 === 'h:' + this.me && !mv.keep && !mv.toRect && !!this.disp;
         const goAir = () => { if (mv.copyOnly) return; if (toMyHand) { this.hideSet = this.hideSet || new Set(); this.hideSet.add(mv.id); this.dispSet(mv.id, mv.k1, true); } else this.dispSet(mv.id, 'air'); };
