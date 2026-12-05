@@ -10871,7 +10871,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     // 失去体力：刚失去的那颗体力星先变大、变红，然后爆裂（时长同受伤音效 0.73 秒）
     hpBurst(seat) {
       const rail = seat === this.me ? this.$('.qx-dpor .qx-srail') : this.$(`.qx-st[data-seat="${seat}"] .qx-srail`); const fx = this.$('.qx-fx'); if (!rail || !fx) return;
-      const stars = [...rail.querySelectorAll('.qx-star.qx-glose')]; const pl = this.g && this.g.p(seat), FA = window.QX_FIEND_ART; const on = pl && pl.faction === 'fiend' && FA && FA.yy ? FA.yy.gy1 : this.asset('seatgen/star-on.png');   // 魔将：勾玉同样变大变红后爆裂
+      const stars = [...rail.querySelectorAll('.qx-star.qx-glose')]; const pl = this.g && this.g.p(seat), FA = window.QX_FIEND_ART; const on = pl && pl.faction === 'fiend' && FA && FA.yy ? (pl.maxHp > 4 ? FA.yy.gy1 : FA.yy.yy11) : this.asset('seatgen/star-on.png');   // 魔将：勾玉同样变大变红后爆裂
       for (const st of stars) {
         st.classList.remove('qx-glose'); const r = this.rel(st); const b = document.createElement('div'); b.className = 'qx-hpbst'; b.style.cssText = `left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px;--u:${(r.w / 20).toFixed(2)}px`;
         let sh = ''; for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283 + Math.random() * .4, d = 1.6 + Math.random() * 1.4; sh += `<i style="--dx:${(Math.cos(a) * d * r.w).toFixed(0)}px;--dy:${(Math.sin(a) * d * r.w).toFixed(0)}px;--r:${Math.round(a * 57.3)}deg"></i>`; }
@@ -11705,7 +11705,7 @@ window.QX_FIEND_ART = {"hero": {"nero-zh": "fiend/nero-zh.webp", "nero-en": "fie
     const hp = Math.max(0, hpv != null ? hpv : this.hpOf(p)), prev = Math.max(0, prevv != null ? prevv : hp);
     if (p.maxHp > 4) { const anim = hp < prev ? ' qx-glose' : hp > prev ? ' qx-ggain' : ''; return `<div class="qx-hpgrp"><img class="qx-star qx-star1${anim}" src="${A.yy[hp > 0 ? 'gy1' : 'gy0']}" alt=""><div class="qx-hptxt"><b>${hp}</b><i>/</i><span>${p.maxHp}</span></div></div>`; }
     const RH = 626, slot = RH / 5, S = 106; let s = '';
-    for (let i = 0; i < p.maxHp; i++) s += `<img class="qx-star${i >= hp && i < prev ? ' qx-glose' : i < hp && i >= prev ? ' qx-ggain' : ''}" src="${A.yy[i < hp ? 'gy1' : 'gy0']}" style="top:${Math.round(RH - slot * (i + 1) + (slot - S) / 2)}px" alt="">`;
+    for (let i = 0; i < p.maxHp; i++) s += `<img class="qx-star${i >= hp && i < prev ? ' qx-glose' : i < hp && i >= prev ? ' qx-ggain' : ''}"  src="${A.yy[i < hp ? 'yy11' : 'yy00']}" style="top:${Math.round(RH - slot * (i + 1) + (slot - S) / 2)}px" alt="">`;
     return s;
   };
   const oid = P.idSrc; P.idSrc = function (role, big) { if (role === 'fiend') return A.emblem; if (['vanguard', 'mainstay', 'general'].includes(role)) role = 'keeper'; return oid.call(this, role, big); };
@@ -11717,7 +11717,7 @@ window.QX_FIEND_ART = {"hero": {"nero-zh": "fiend/nero-zh.webp", "nero-en": "fie
     let html; if (h0 && h0.fiend === 1 && h0.fiendNext && this.ui && this.ui.req && this.ui.req.kind === 'chooseHero' && this.ui.req.noRefresh) { const sk = h0.skills; h0.skills = HS[h0.fiendNext].skills; try { html = ohv.call(this, key, ...a); } finally { h0.skills = sk; } } else html = ohv.call(this, key, ...a);
     const h = h0;
     if (!h || h.faction !== 'fiend') return html;
-    const imgs = Array.from({ length: h.hp }, () => A.yy.gy1);   // 武将信息里：每点体力一枚半边勾玉，排在一起
+    const imgs = Array.from({ length: h.hp }, () => h.fiend === 1 ? A.yy.gy1 : A.yy.yy11);   /* 魔化后：每点体力一枚完整的阴阳鱼 */   // 武将信息里：每点体力一枚半边勾玉，排在一起
     return html.replace(/(<span class="qx-hvhp"[^>]*>)[\s\S]*?(<\/span>)/, (m0, a1, a2) => a1 + imgs.map(src => `<img src="${src}" alt="">`).join('') + a2);
   };
   if (!document.getElementById('qx-fiend-style')) {
@@ -12375,7 +12375,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
       const h1 = E.HEROES[k], k2 = h1.fiendNext, h2 = E.HEROES[k2] || h1; const s1 = h1.skills, s2 = h2.skills.filter(id => !s1.includes(id));
       const sk = id => { const d = E.SKILLS[id]; if (!d || d.hidden) return ''; const tg = this.skTagText(d), tgk = this.skTagKey(d);
         return `<div class="qx-rbsk"><div class="qx-hvskh">${this.hvPlaque('fiend', T.skillName(id))}<i class="qx-tg qx-tg-${tgk}">${esc(tg)}</i>${this.skTag2(tgk, 'qx-tg ')}${this.rbVo ? this.rbVo('sk', id) : ''}</div><p>${esc(T.skillDesc(id))}</p></div>`; };
-      const gy = (FA.yy || {}).gy1; const hp = Array.from({ length: h1.hp }, () => `<img src="${gy}" alt="">`).join('');
+      const gy = (FA.yy || {}).gy1; const hp = Array.from({ length: h1.hp }, (_, i) => `<img src="${gy}"${i >= h1.hp - 4 ? ' class="qx-rb2hp"' : ''} alt="">`).join('');   // 从右数 4 枚是红色：魔化后（第二阶段）的体力
       return `<div class="qx-rbhero qx-rb3fd" id="qxrb-h-${k}"><div class="qx-rb3flw"><div class="qx-rb3fl" data-rb3fl title="${esc(x('点击翻面', 'Click to flip'))}"><div class="qx-rb3fli"><img src="${this.heroSrc(k)}" alt="" loading="lazy"><img src="${this.heroSrc(k2)}" alt="" loading="lazy"></div></div><small>${esc(x('点击武将牌翻面', 'Click the card to flip'))}</small></div><div class="qx-rbhtxt"><div class="qx-rbhh"><b class="qx-rb3n1">${esc(T.heroName(k))}</b><b class="qx-rb3n2">${esc(T.heroName(k2))}</b><em class="qx-rb3n1">${esc(T.heroTitle(k))}</em><em class="qx-rb3n2">${esc(T.heroTitle(k2))}</em>${this.rbVo ? `<span class="qx-rbvos">${this.rbVo('tr', k)}${this.rbVo('death', k)}</span>` : ''}<span class="qx-rbhp qx-rb3hp" title="${esc(x(`第一阶段体力 ${h1.hp}`, `Stage one: ${h1.hp} health`))}">${hp}</span></div>${s1.map(sk).join('')}${s2.map(sk).join('')}</div></div>`;
     };
 
@@ -12640,6 +12640,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
 #qx .qx-rbhtxt{flex:1;min-width:0}
 #qx .qx-rbhh{display:flex;align-items:baseline;gap:10px;margin-bottom:4px}
 #qx .qx-rbhh b{font:900 20px/1.3 serif;color:#f3d98a}#qx .qx-rbhh em{font-style:normal;color:#cdbb90;font-size:14px}#qx .qx-rbhh span.qx-rbhp{margin-left:auto;display:inline-flex;gap:3px;align-self:center}#qx .qx-rbhp img{width:20px;height:20px;filter:drop-shadow(0 1px 2px #000)}
+#qx .qx-rbhp img.qx-rb2hp{filter:hue-rotate(75deg) saturate(1.6) brightness(.95) drop-shadow(0 1px 2px #000)}
 #qx .qx-rbsk,#qx .qx-rblord{margin:6px 0 8px}
 #qx .qx-rbsk p,#qx .qx-rblord p{margin:3px 0 0;font-size:16.5px;line-height:1.7}
 #qx .qx-rbsk .qx-hvskh,#qx .qx-rblord .qx-hvskh{zoom:1.55}
