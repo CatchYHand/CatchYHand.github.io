@@ -13042,12 +13042,18 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
   P.voStop = function () { const V = this._vo; if (!V) return; for (const a of V.live) { try { a.pause(); } catch (e) {} } V.live.clear(); V.seat = {}; };
   P.voPause = function (on) { const V = this._vo; this._voPaused = on; if (!V) return; for (const a of V.live) { try { if (on) { if (!a.paused) { a.pause(); a._voHold = true; } } else if (a._voHold) { a._voHold = false; a.play().catch(() => {}); } } catch (e) {} } };
   // 技能：随机播这个技能两句台词中的一句（借来的技能用原主人的声音）；阵法技 / 威慑技播通用音效
-  P.voSkill = function (l) {
+  P.voSkill = function (l, srcLog) {
     const d = E.SKILLS[l.skill] || {};
     if ((E.FORMATIONS || []).includes(l.skill) || d.formation || (E.MENACES || []).includes(l.skill) || d.menace) return;   // 阵法技 / 威慑技：不播音效
     const lord = d.type === 'lord';   // 执笔技（主公技）：通用声音，按武将性别，男女各两句
     const v = lord ? null : VO.sk[l.skill]; if (!v && !lord) return;
-    const now = Date.now(); this._voLast = this._voLast || {}; const k = l.seat + ':' + l.skill; if (this._voLast[k] && now - this._voLast[k] < 1200) return; this._voLast[k] = now;   // 同一次结算里连着触发好几次：只说一句
+    // 一次发动 = 一整段结算：从发动到这段结算结束（桌面清理 / 换阶段 / 换回合），同一角色的同一技能只说一次；之后结算里因它摸牌、获得牌等都不再重复
+    const src = srcLog || l; const g = this.g; let win = null;
+    if (g && g.logs) { let i = g.logs.lastIndexOf(src); if (i < 0) i = g.logs.length - 1; while (i >= 0 && !['tableClear', 'phase', 'turn'].includes(g.logs[i].type)) i--; win = i; }
+    this._voWin = this._voWin || new Set(); const k = l.seat + ':' + l.skill + ':' + win;
+    if (this._voWin.has(k)) return; this._voWin.add(k); if (this._voWin.size > 400) this._voWin = new Set([k]);
+    // 锁定技、转化技这类会频繁生效的技能（如伊丽莎白一世【海上霸权】【女王披风】）：同一角色每回合只说一次，避免一直重复
+    if (d.locked || d.type === 'locked' || d.viewAs || (srcLog && srcLog.type !== 'skill')) { let t = g && g.logs ? g.logs.lastIndexOf(src) : -1; if (t < 0 && g) t = g.logs.length - 1; while (g && t >= 0 && g.logs[t].type !== 'turn') t--; const kt = 'T' + l.seat + ':' + l.skill + ':' + t; if (this._voWin.has(kt)) return; this._voWin.add(kt); }
     const n = 1 + Math.floor(Math.random() * 2);
     if (lord) { const p = this.g && this.g.p(l.seat); const h = p && E.HEROES[p.hero]; return this.voPlay(`voice/lord_${h && h.gender === 'female' ? 'f' : 'm'}_${l.skill}${n}.mp3`, 'voice', l.seat, l.skill); }
     return this.voPlay(`voice/${v[0]}_${l.skill}${1 + Math.floor(Math.random() * v[1])}.mp3`, 'voice', l.seat, l.skill);
@@ -13061,23 +13067,23 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
   // 每条结算记录：带着技能名（reason）的摸牌、获得、移动、失去体力等，只要这个技能属于相关角色，就补播它的台词（同一技能 1.2 秒内只说一次）
   P.voLog = function (l) {
     const g = this.g; if (!g || !l) return;
-    if (l.type === 'draw' && l.reason === 'phase') { const p = g.p(l.seat); if (p) for (const sk of ['valiant', 'coronation']) if (owns(p, sk)) return this.voSkill({ seat: l.seat, skill: sk }); return; }   // 摸牌阶段摸牌数由技能决定：【狮心无畏】【加冕称帝】
+    if (l.type === 'draw' && l.reason === 'phase') { const p = g.p(l.seat); if (p) for (const sk of ['valiant', 'coronation']) if (owns(p, sk)) return this.voSkill({ seat: l.seat, skill: sk }, l); return; }   // 摸牌阶段摸牌数由技能决定：【狮心无畏】【加冕称帝】
     if (l.type === 'skill' || l.type === 'use' || l.type === 'play' || l.type === 'skillGained' || l.type === 'skillLost') return;   // 这些另有处理（或不是发动）
     const sk = typeof l.reason === 'string' ? l.reason : null; if (!sk || !hasLines(sk)) return;
-    for (const s of [l.seat, l.by, l.from]) { if (s == null) continue; const p = g.p(s); if (owns(p, sk)) return this.voSkill({ seat: s, skill: sk }); }
+    for (const s of [l.seat, l.by, l.from]) { if (s == null) continue; const p = g.p(s); if (owns(p, sk)) return this.voSkill({ seat: s, skill: sk }, l); }
   };
   const ocf = P.capFollow; P.capFollow = function (l) { try { if (this.voLog) this.voLog(l); } catch (e) {} return ocf.apply(this, arguments); };
   P.voPassive = function (l) {   // 用牌时自动生效的锁定技
     const p = this.g && this.g.p(l.seat); if (!p || l.type !== 'use') return;
     const strike = /strike$/.test(l.card); const tg = (l.targets || []).map(s => this.g.p(s)).filter(Boolean);
-    if (strike && owns(p, 'cannae')) return this.voSkill({ seat: l.seat, skill: 'cannae' });   // 汉尼拔的【杀】：无距离限制、无视防具、可指定三个目标
-    if ((strike || l.card === 'duel') && owns(p, 'knights')) return this.voSkill({ seat: l.seat, skill: 'knights' });   // 巴巴罗萨：需两张【闪】/ 两张【杀】
-    if (strike && owns(p, 'andes') && tg.some(t => t.equips && t.equips.armor)) return this.voSkill({ seat: l.seat, skill: 'andes' });   // 玻利瓦尔：无视防具
+    if (strike && owns(p, 'cannae')) return this.voSkill({ seat: l.seat, skill: 'cannae' }, l);   // 汉尼拔的【杀】：无距离限制、无视防具、可指定三个目标
+    if ((strike || l.card === 'duel') && owns(p, 'knights')) return this.voSkill({ seat: l.seat, skill: 'knights' }, l);   // 巴巴罗萨：需两张【闪】/ 两张【杀】
+    if (strike && owns(p, 'andes') && tg.some(t => t.equips && t.equips.armor)) return this.voSkill({ seat: l.seat, skill: 'andes' }, l);   // 玻利瓦尔：无视防具
   };
   P.voEmpty = function (seat) { const p = this.g && this.g.p(seat); if (p && owns(p, 'neverlost') && !p.dead && p.hand.length === 0) this.voSkill({ seat, skill: 'neverlost' }); };   // 塔布曼没有手牌：不能成为【杀】【决斗】目标
   P.voCard = function (l) {
     const D = E.CARD_DEFS[l.card] || {}; const p = this.g && this.g.p(l.seat);
-    if (l.skill && hasLines(l.skill)) this.voSkill({ seat: l.seat, skill: l.skill });   // 转化 / 视为使用的牌：先说这个技能的台词（说话时不再念牌名）
+    if (l.skill && hasLines(l.skill)) this.voSkill({ seat: l.seat, skill: l.skill }, l);   // 转化 / 视为使用的牌：先说这个技能的台词（说话时不再念牌名）
     else this.voPassive(l);
     if (l.card === 'remedy') return this.voPlay('sfx/remedy.mp3', 'sfx');
     if (D.type === 'equip') return;   // 装备音效在真正装上时（equip）播放，开局技能装上的坐骑也有
@@ -13090,7 +13096,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
   P.voHurt = function (l) { const n = l.nature === 'fire' ? 'hurt_fire' : l.nature === 'thunder' ? 'hurt_thunder' : 'hurt_normal'; this.voPlay(`sfx/${n}.mp3`, 'sfx'); };
   // 暂停（规则书、确认框等遮住牌桌时）一起停；新开一局时全部停掉
   const opc = P.pauseCheck; P.pauseCheck = function () { const r = opc.apply(this, arguments); try { const want = !!(this.g && this.root.querySelector(this.g.over ? '.qx-rb,.qx-md,.qx-cfm' : '.qx-rb,.qx-md,.qx-wl,.qx-cfm')); if (want !== !!this._voPaused) this.voPause(want); } catch (e) {} return r; };
-  const ong = P.newGame; P.newGame = function () { this.voStop(); return ong.apply(this, arguments); };
+  const ong = P.newGame; P.newGame = function () { this.voStop(); this._voWin = null; return ong.apply(this, arguments); };
 })();
 
 </script>
