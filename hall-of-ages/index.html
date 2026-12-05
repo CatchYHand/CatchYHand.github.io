@@ -10378,7 +10378,8 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       }
       const claimed = new Set(); const rvDone = new Set();
       const claim = (pred, max) => { const out = []; for (const mv of moves) { if (claimed.has(mv) || !pred(mv)) continue; if (max != null && out.length >= max) break; claimed.add(mv); out.push(mv); } return out; };
-      const byIds = ids => { const s = new Set([].concat(ids || []).filter(x => x != null)); const got = new Set(); return claim(mv => { if (!s.has(mv.id) || got.has(mv.id)) return false; got.add(mv.id); return true; }); };   // 每张牌只认领它最早的一次移动：同一步里先弃掉又拿回来（如「鹰」）时，扔牌和拿牌是两段先后的动画
+      const byIds = ids => { const s = new Set([].concat(ids || []).filter(x => x != null)); return claim(mv => s.has(mv.id)); };
+      const byIds1 = ids => { const s = new Set([].concat(ids || []).filter(x => x != null)); const got = new Set(); return claim(mv => { if (!s.has(mv.id) || got.has(mv.id)) return false; got.add(mv.id); return true; }); };   // 弃牌只认领每张牌最早的一次移动：同一步里先弃掉又拿回来（如「鹰」）时，扔牌和拿牌是两段先后的动画
       const beats = []; let vetoOf = this.lastVetoOf || null; let prevTy = ''; let lastDisc = null; let lastGain = null;
       // 没有被具体事件（使用 / 弃置 / 获得……）认领的牌，在它实际移动（move 日志）的那一刻再飞，保证动画顺序与结算顺序一致
       const omenHit = new Set(logs.filter(l => l.type === 'omenHit').map(l => l.seat));
@@ -10452,8 +10453,8 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
             else { const G = { li, reason: l.reason, mv: mv.slice() }; lastGain = G; beats.push(() => this.giveFly(G.mv, mult)); }
           }
         }
-        else if ((ty === 'discard' || ty === 'discardOf') && lastDisc && lastDisc.ty === ty && lastDisc.i === logs.indexOf(l) - 1 && lastDisc.seat === l.seat && lastDisc.by === l.by) { const ids = [].concat(ty === 'discard' ? l.cards : [l.card]); lastDisc.ids.push(...ids); lastDisc.mv.push(...byIds(ids)); lastDisc.i++; }   // 同一次弃置的多张牌：合成一拍，同时飞出
-        else if (ty === 'discard' || ty === 'discardOf') { const ids = [].concat(ty === 'discard' ? l.cards : [l.card]); const mv = byIds(ids); lastDisc = { ty, i: logs.indexOf(l), seat: l.seat, by: l.by, ids, mv }; beats.push(async () => { await this.flyMany(mv, mult); if (!this.linkToUse(ids, mult)) this.discardTimer(ids, mult); }); }
+        else if ((ty === 'discard' || ty === 'discardOf') && lastDisc && lastDisc.ty === ty && lastDisc.i === logs.indexOf(l) - 1 && lastDisc.seat === l.seat && lastDisc.by === l.by) { const ids = [].concat(ty === 'discard' ? l.cards : [l.card]); lastDisc.ids.push(...ids); lastDisc.mv.push(...byIds1(ids)); lastDisc.i++; }   // 同一次弃置的多张牌：合成一拍，同时飞出
+        else if (ty === 'discard' || ty === 'discardOf') { const ids = [].concat(ty === 'discard' ? l.cards : [l.card]); const mv = byIds1(ids); lastDisc = { ty, i: logs.indexOf(l), seat: l.seat, by: l.by, ids, mv }; beats.push(async () => { await this.flyMany(mv, mult); if (!this.linkToUse(ids, mult)) this.discardTimer(ids, mult); }); }
         else if (ty === 'equip') { const mv = byIds(l.id); beats.push(() => { if (mult && this.voEquip) this.voEquip(l); }); if (mv.length) beats.push(() => mv.every(m => m.k0 === 'center') ? this.equipFly(mv, mult) : this.flyMany(mv, mult)); }
         else if (ty === 'recast') { const mv = byIds(l.id); if (mv.length) beats.push(() => this.flyMany(mv, mult)); }
         else if (ty === 'retouch') {
