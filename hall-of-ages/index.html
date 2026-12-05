@@ -13156,8 +13156,11 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
   };
   // 音效预载：开局前把所有音效下载并解码进 AudioContext，之后播放没有延迟
   const SFX_FILES = ['card_strike', 'card_fire_strike', 'card_thunder_strike', 'card_parry', 'card_grog', 'card_invasion', 'card_arrowstorm', 'remedy', 'cheer', 'equip_weapon', 'equip_armor', 'equip_plus', 'equip_minus', 'hurt_normal', 'hurt_fire', 'hurt_thunder'];
-  P.sfxPreload = function () { if (this._sfxB) return; const c = this.sfx && this.sfx.ensure && this.sfx.ensure(); if (!c) return; this._sfxB = {}; this._sfxSrc = new Set();
+  P.sfxPreload = function () { if (!this._voWarmCards) { this._voWarmCards = 1; const fs = []; for (const g of ['m', 'f']) for (const c of CARDS) fs.push(`narrator_${g}_${c}.mp3`); this.voWarm(fs); } if (this._sfxB) return; const c = this.sfx && this.sfx.ensure && this.sfx.ensure(); if (!c) return; this._sfxB = {}; this._sfxSrc = new Set();
     for (const n of SFX_FILES) fetch(this.asset('sfx/' + n + '.mp3')).then(r => r.arrayBuffer()).then(ab => new Promise((ok, no) => c.decodeAudioData(ab, ok, no))).then(buf => { this._sfxB['sfx/' + n + '.mp3'] = buf; }).catch(() => {}); };
+  // 语音预热：报牌名（男女两套）开局就下载进缓存；每位武将选定后，下载他的技能台词 / 阵亡 / 变身语音（播放时直接从缓存读，几乎没有延迟）
+  P.voWarm = function (files) { this._voWarmed = this._voWarmed || new Set(); const dir = this.lang === 'zh' ? 'voice_zh/' : 'voice/'; for (const f of files) { const u = this.asset(dir + f); if (this._voWarmed.has(u)) continue; this._voWarmed.add(u); fetch(u).catch(() => {}); } };
+  P.voWarmHero = function (hero) { const h = heroKey(hero); if (!h) return; const fs = []; for (const [sk, v] of Object.entries(VO.sk)) if (v[0] === h) for (let i = 1; i <= v[1]; i++) fs.push(`${h}_${sk}${i}.mp3`); if (VO.death.includes(h)) fs.push(`${h}_death.mp3`); if (VO.tr.includes(h)) fs.push(`${h}_transform.mp3`); this.voWarm(fs); };
   P.sfxBuf = function (file, vol) { if (!this._sfxB) this.sfxPreload(); const B = this._sfxB && this._sfxB[file]; const c = this.sfx && this.sfx.ctx; if (!B || !c) return null;
     if (c.state === 'suspended') c.resume().catch(() => {}); const src = c.createBufferSource(); src.buffer = B; const g = c.createGain(); g.gain.value = vol; src.connect(g); g.connect(c.destination); src.start();
     this._sfxSrc.add(src); src.onended = () => this._sfxSrc.delete(src); return src; };
@@ -13192,6 +13195,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
   // 每条结算记录：带着技能名（reason）的摸牌、获得、移动、失去体力等，只要这个技能属于相关角色，就补播它的台词（同一次结算只说一次）
   P.voLog = function (l) {
     const g = this.g; if (!g || !l) return;
+    if (l.type === 'heroChosen' && l.hero) { try { this.voWarmHero(l.hero); } catch (e) {} }
     // 不显示「发动」的技能（silent）真正生效时引擎记一条 voCue（at = 生效开始的位置）：在这段效果的第一条记录播放时就开口，而不是等效果全部演完
     { const L = g.logs, i0 = L.lastIndexOf(l); this._voCued = this._voCued || new WeakSet();
       if (i0 >= 0) for (let j = i0; j < L.length && j < i0 + 80; j++) { const c = L[j]; if (c.type !== 'voCue' || c.at > i0 || this._voCued.has(c)) continue; this._voCued.add(c); if (hasLines(c.skill) && owns(g.p(c.seat), c.skill)) this.voSkill({ seat: c.seat, skill: c.skill }, c); } }
@@ -13200,6 +13204,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
     const sk = typeof l.reason === 'string' ? l.reason : null; if (!sk || !hasLines(sk)) return;
     for (const s of [l.seat, l.by, l.from]) { if (s == null) continue; const p = g.p(s); if (owns(p, sk)) return this.voSkill({ seat: s, skill: sk }, l); }
   };
+  const orn = P.render; P.render = function () { const r = orn.apply(this, arguments); try { const g = this.g; if (g && g.players && this.voOn()) { this._voHW = this._voHW || new Set(); for (const pl of g.players) if (pl.hero && !this._voHW.has(this.lang + pl.hero)) { this._voHW.add(this.lang + pl.hero); this.voWarmHero(pl.hero); } } } catch (e) {} return r; };   // 武将一确定就预热他的语音
   const ocf = P.capFollow; P.capFollow = function (l) { try { if (this.voLog) this.voLog(l); } catch (e) {} return ocf.apply(this, arguments); };
   P.voPassive = function (l) {   // 用牌时自动生效的锁定技
     const p = this.g && this.g.p(l.seat); if (!p || l.type !== 'use') return;
@@ -13215,7 +13220,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
     else this.voPassive(l);
     if (l.card === 'remedy') return;   // 药：回血音效在回血动画出现时播放（见 voRecover）
     if (CSFX.has(l.card) && l.card !== 'grog') this.voPlay(`sfx/card_${l.card}.mp3`, 'csfx');   // 酒：音效在「酒」标记 / 回血动画出现时播放
-    if (D.type === 'equip') return;   // 装备音效在真正装上时（equip）播放，开局技能装上的坐骑也有
+    if (D.type === 'equip') { this._eqVo = { k: l.seat + ':' + l.card, t: Date.now() }; return this.voEquip(l, true); }   // 装备：使用的那一刻就播放（和出牌动画同步）；之后真正装上时不再重复
     this.voEmpty(l.seat);
     if (!CARDS.has(l.card)) return;
     const h = p && E.HEROES[p.hero]; const fem = h && h.gender === 'female';
@@ -13223,7 +13228,8 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
   };
   // 回血：如果是这次结算里用的【药】或【酒】带来的，就在回血动画出现时播放对应音效
   P.voRecover = function (l) { const L = this.g && this.g.logs; if (!L) return; for (let i = L.lastIndexOf(l) - 1; i >= 0 && i > L.length - 400; i--) { const x = L[i]; if (x.type === 'tableClear' || x.type === 'turn' || x.type === 'recover') return; if ((x.type === 'use' || x.type === 'play') && (x.card === 'remedy' || x.card === 'grog')) return this.voPlay(x.card === 'remedy' ? 'sfx/remedy.mp3' : 'sfx/card_grog.mp3', 'csfx'); } };
-  P.voEquip = function (l) { const D = E.CARD_DEFS[l.card] || {}; const s = D.sub || D.slot; const f = s === 'weapon' ? 'equip_weapon' : s === 'armor' ? 'equip_armor' : s === 'plus' ? 'equip_plus' : s === 'minus' ? 'equip_minus' : null; if (f) this.voPlay(`sfx/${f}.mp3`, 'sfx'); };
+  P.voEquip = function (l, now) { if (!now && this._eqVo && this._eqVo.k === l.seat + ':' + l.card && Date.now() - this._eqVo.t < 6000) { this._eqVo = null; return; }   // 已在使用时播过（开局技能装上的坐骑等没有「使用」，照常在装上时播）
+    const D = E.CARD_DEFS[l.card] || {}; const s = D.sub || D.slot; const f = s === 'weapon' ? 'equip_weapon' : s === 'armor' ? 'equip_armor' : s === 'plus' ? 'equip_plus' : s === 'minus' ? 'equip_minus' : null; if (f) this.voPlay(`sfx/${f}.mp3`, 'sfx'); };
   P.voHurt = function (l) { const n = l.nature === 'fire' ? 'hurt_fire' : l.nature === 'thunder' ? 'hurt_thunder' : 'hurt_normal'; this.voPlay(`sfx/${n}.mp3`, 'sfx'); };
   // 暂停（规则书、确认框等遮住牌桌时）一起停；新开一局时全部停掉
   const opc = P.pauseCheck; P.pauseCheck = function () { const r = opc.apply(this, arguments); try { const want = !!(this.g && this.root.querySelector(this.g.over ? '.qx-rb,.qx-md,.qx-cfm' : '.qx-rb,.qx-md,.qx-wl,.qx-cfm')); if (want !== !!this._voPaused) this.voPause(want); } catch (e) {} return r; };
