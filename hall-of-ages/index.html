@@ -793,6 +793,8 @@
       return sel;
     }
     *askDiscard(p, min, max, zones, reason, filter, extra) {
+      { let opts = this.cardsIn(p, zones || 'h'); if (filter) opts = opts.filter(filter); const oc = this._optCtx;
+        if (min > 0 && opts.length && opts.length <= min && !(extra && extra.canBack) && !(oc && oc.first && oc.owner === p)) { yield* this.discard(p, opts.slice(), reason || 'discard'); return opts; } }   // 必须弃的张数不少于可弃的牌：不用询问，全部弃掉（可以反悔的技能代价除外）
       const cs = yield* this.chooseOwnCards(p, min, max, zones || 'h', reason || 'discard', filter, Object.assign({ discard: true }, extra || {}));
       if (cs === Game.BACK) return cs;
       if (cs.length) yield* this.discard(p, cs, reason);
@@ -7318,7 +7320,7 @@ return { RandomAgent, SmartAgent, defaultAnswer, rel, tracker };
 #qx .qx-hpkgrid{display:grid;gap:14px 16px;justify-content:center}
 #qx .qx-hpkbody.qx-hpkbfd{padding-top:22px;box-sizing:border-box}   /* 魔将选将：别顶到装饰分隔线 */
 #qx .qx-hpkcell{display:flex;flex-direction:column;align-items:center;gap:8px}#qx .qx-box.qx-tdpk{width:auto;padding:22px 36px 22px}#qx .qx-tdpkbody{display:flex;align-items:stretch;justify-content:center;gap:28px;margin-top:16px}#qx .qx-tdpkcol{display:flex;flex-direction:column;align-items:center;gap:12px}#qx .qx-tdpklab{font:700 14px/1.2 'Noto Serif SC',Georgia,serif;letter-spacing:.12em;color:#cdb680}#qx .qx-tdpkrow{display:flex;gap:18px}#qx .qx-tdpkdiv{flex:none;width:2px;align-self:stretch;margin:6px 0;background:linear-gradient(180deg,transparent,#c9a032 18%,#f3d98a 50%,#c9a032 82%,transparent);box-shadow:0 0 8px rgba(240,200,100,.35)}#qx .qx-tdpkn{display:flex;flex-direction:column;align-items:center;gap:2px}#qx .qx-tdpkn b{font:900 15px/1.2 'Noto Serif SC',Georgia,serif;color:#f6dc8c;letter-spacing:.06em;text-shadow:0 1px 2px #000}#qx .qx-tdpkn em{font-style:normal;font-size:12px;color:#cdbb90}
-#qx .qx-kmbtn{position:absolute;right:18px;bottom:16px;z-index:5;width:auto;white-space:nowrap;padding:9px 18px;font:700 15px/1.2 'Noto Serif SC',Georgia,serif;letter-spacing:.06em;color:#2a1a06;background:linear-gradient(#ffe7a3,#d9a83c);border:1px solid #fff0c0;border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.6),0 0 14px rgba(255,205,90,.55);cursor:pointer}
+#qx .qx-kmbtn{position:absolute;right:20px;top:16px;z-index:5;width:auto;white-space:nowrap;padding:9px 18px;font:700 15px/1.2 'Noto Serif SC',Georgia,serif;letter-spacing:.06em;color:#2a1a06;background:linear-gradient(#ffe7a3,#d9a83c);border:1px solid #fff0c0;border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.6),0 0 14px rgba(255,205,90,.55);cursor:pointer}
 #qx .qx-kmbtn:hover{filter:brightness(1.08)}
 #qx .qx-box.qx-fpkw{width:auto;max-width:none;box-sizing:border-box;padding:18px 22px 16px;display:flex;flex-direction:column}
 #qx .qx-fpkgrid{display:grid;gap:var(--fpg,10px);justify-content:center;overflow:auto;padding:8px 6px 4px}
@@ -11256,18 +11258,21 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     showModal(html) {
       // 多步选择（如【涤罪升天】先选效果再选角色）：窗口里多一个「返回上一步」按钮
       if (this.ui && this.ui.req && this.ui.req.canBack && html.includes('qx-dbt') && !html.includes('data-act="goBack"')) { const i = html.lastIndexOf('</button>'); if (i >= 0) html = html.slice(0, i + 9) + this.backBtnHTML() + html.slice(i + 9); }
-      const m = this.$('.qx-modal'); if (m.dataset.tbl) { m.style.padding = ''; delete m.dataset.tbl; }
+      const m = this.$('.qx-modal'); if (m.dataset.tbl) { m.style.padding = ''; delete m.dataset.tbl; const bx = m.querySelector('.qx-box'); if (bx) { bx.style.left = ''; bx.style.top = ''; } }
       if (m.classList.contains('qx-hidden') || !m.firstElementChild) { this._modalOff = { dx: 0, dy: 0 }; m.innerHTML = html; m.classList.remove('qx-hidden'); }
       else morph(m, html);
       const b = m.querySelector('.qx-box'); const o = this._modalOff; if (b && o && (o.dx || o.dy)) b.style.translate = `${o.dx}px ${o.dy}px`;
     }
     // 窗口对准牌桌区域（不含右侧对战记录栏）的中心：调整弹窗层的内边距，让居中落在这块区域
     modalToTable() {
-      const m = this.$('.qx-modal'), st = this.$('.qx-stage'), rec = this.$('.qx-rec'); if (!m || !st) return;
-      const W = innerWidth, H = innerHeight, sr = st.getBoundingClientRect(), rr = rec ? rec.getBoundingClientRect() : null;
-      const right = rr && rr.width ? rr.left - 6 : sr.right; const cx = (sr.left + right) / 2, cy = sr.top + sr.height / 2;
-      m.style.paddingLeft = Math.max(0, 2 * cx - W) + 'px'; m.style.paddingRight = Math.max(0, W - 2 * cx) + 'px';
-      m.style.paddingTop = Math.max(0, 2 * cy - H) + 'px'; m.style.paddingBottom = Math.max(0, H - 2 * cy) + 'px'; m.dataset.tbl = '1';
+      const m = this.$('.qx-modal'), st = this.$('.qx-stage'), rec = this.$('.qx-rec'); if (!m || !st) return; const box = m.querySelector('.qx-box'); if (!box) return;
+      m.dataset.tbl = '1'; box.style.left = '0px'; box.style.top = '0px';
+      const sr = st.getBoundingClientRect(), rr = rec ? rec.getBoundingClientRect() : null;
+      const right = rr && rr.width ? rr.left : sr.right; const cx = (sr.left + right) / 2, cy = sr.top + sr.height / 2;   // 牌桌左边缘到对战记录栏左边缘的正中
+      // 弹窗层可能被缩放（zoom / transform），所以按实测位移逐步修正，保证屏幕上真正居中
+      let L = 0, T = 0;
+      for (let k = 0; k < 3; k++) { const r = box.getBoundingClientRect(); const dx = cx - (r.left + r.width / 2), dy = cy - (r.top + r.height / 2); if (Math.abs(dx) < .5 && Math.abs(dy) < .5) break;
+        const s0 = box.offsetWidth ? r.width / box.offsetWidth : 1; L += dx / (s0 || 1); T += dy / (s0 || 1); box.style.left = L.toFixed(1) + 'px'; box.style.top = T.toFixed(1) + 'px'; }
     }
     openChoiceModal() {
       const u = this.ui, T = this.T, t = T.t, g = this.g, req = u.req, k = req.kind;
@@ -11281,7 +11286,10 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
         const n = req.count || 1; const vw = this.view(); const B = u.btn || [];
         if (n > 1) sub = t('pickN', { n });
         const opts = req.options.map(id => g.card(id));
-        const hand = opts.filter(c => c.loc.zone === 'hand'), eqs = opts.filter(c => c.loc.zone === 'equip'), js = opts.filter(c => c.loc.zone === 'judge');
+        let hand = opts.filter(c => c.loc.zone === 'hand'); const eqs = opts.filter(c => c.loc.zone === 'equip'), js = opts.filter(c => c.loc.zone === 'judge');
+        if (!req.visible && hand.length > 1) {   // 背面朝上的手牌：窗口里的顺序随机打乱（这次选择内固定），第几张不对应对方手里的第几张
+          if (!req._shuf || req._shuf.length !== hand.length) { const a = hand.map(c => c.id); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } req._shuf = a; }
+          const ord = new Map(req._shuf.map((id, i) => [id, i])); hand = hand.slice().sort((a, b) => (ord.get(a.id) ?? 0) - (ord.get(b.id) ?? 0)); }
         const pk = id => B.includes(id) ? ' qx-picked' : (vw && !vw.buttons.has(id) ? ' qx-dim' : '');
         const handHTML = hand.map(c => req.visible ? card(c, `data-opt="${c.id}"`, pk(c.id)) : `<div class="qx-mback${pk(c.id)}" data-opt="${c.id}"><img src="${this.backSrc('game')}" alt=""></div>`).join('');
         const ov = hand.length > 7 ? Math.max(-72, Math.floor((700 - 100) / (hand.length - 1)) - 108) : 0;
@@ -11310,7 +11318,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
         body = `<div class="qx-mcards">${show.map(id => req.options.includes(id) ? card(g.card(id), `data-opt="${id}"`) : card(g.card(id), '', ' qx-dim')).join('')}</div>`;
         if (req.optional) foot = btn('skip', t('cancel'), true, 'qx-cancel');
         cls = 'qx-mwide';
-      } else if (k === 'chooseSkill') { this.showModal(this.boostPickHTML(req)); this.modalToTable(); return;   // 三英模式：威慑技 / 阵法技三选一
+      } else if (k === 'chooseSkill') { this.showModal(this.boostPickHTML(req)); this.modalToTable(); clearTimeout(this._m2tT); this._m2tT = setTimeout(() => { const m = this.$('.qx-modal'); if (m && m.dataset.tbl) this.modalToTable(); }, 450); return;   /* 弹出动画（缩放）结束后再校正一次 */   // 三英模式：威慑技 / 阵法技三选一
       } else if (k === 'chooseHero') {
         title = t('chooseHero') + ' · ' + T.role(g.p(this.me).role);
         if (req.chancellorHero) sub = t('sovIs', { h: T.heroName(req.chancellorHero) });
