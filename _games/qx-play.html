@@ -1054,6 +1054,7 @@
       if (p.dead) return;
       p.dead = true; p.dying = false; p.roleShown = true;
       this.restoreStolen(p);   // 被偷走的技能：失主死亡时归还
+      { const ms = p.skills.filter(id => SKILLS[id] && SKILLS[id].mech); if (ms.length) { p.skills = p.skills.filter(id => !ms.includes(id)); for (const id of ms) this.log('skillLost', { seat: p.seat, skill: id }); } }   // 阵亡角色身上的机关技能随之消失
       this.log('death', { seat: p.seat, role: p.role, killer: killer ? killer.seat : null, retreat: this.colossus && p.role !== 'fiend' && p.maxHp > 0 ? 6 : undefined });
       if (this.colossus && p.role !== 'fiend' && p.maxHp > 0) p.retreat = 6;   // 体力上限为 0 的盟军直接阵亡，不进入修整
       // 胜负已定：阵亡角色仍先弃置所有的牌（死亡结算完成），然后才宣布结果
@@ -9131,7 +9132,9 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
 #qx .qx-mymks{position:absolute;left:0;top:2px;width:202px;height:27px;pointer-events:none;z-index:3}   /* 自己的限定技 / 觉醒技标记：阶段标签那一行的最右边，分隔线左侧留一点距离 */
 #qx .qx-mymks .qx-skmdash{position:absolute;right:0;top:0;transform-origin:100% 0;transform:scale(.138);flex-direction:row-reverse;gap:40px}
 #qx .qx-dsep2{left:calc(920px + var(--qx-ex,0px))}
-#qx .qx-dsk.qx-dsk2{left:748px}#qx .qx-dsk2{overflow:visible}#qx .qx-asmsweep{position:absolute;left:-14px;right:-14px;top:-10px;height:60px;pointer-events:none;z-index:3;background:linear-gradient(180deg,rgba(255,214,120,0),rgba(255,226,150,.55),rgba(255,214,120,0));mix-blend-mode:screen;border-radius:20px}#qx .qx-dsep3{left:calc(734px + var(--qx-ex,0px))}   /* 【兼收并蓄】借来的技能：主技能栏左边单独一栏 */
+#qx .qx-dsk.qx-dsk2{left:748px}
+#qx .qx-dsk[data-scroll]{height:204px;overflow-y:auto;overflow-x:hidden;padding-right:8px;margin-right:-8px;scrollbar-width:thin;scrollbar-color:#b08a3c rgba(0,0,0,.35);-webkit-mask-image:linear-gradient(180deg,#000 88%,transparent);mask-image:linear-gradient(180deg,#000 88%,transparent)}   /* 技能超过 5 个：按钮保持原大小，这一栏可以上下滚动 */
+#qx .qx-dsk[data-scroll]::-webkit-scrollbar{width:6px}#qx .qx-dsk[data-scroll]::-webkit-scrollbar-thumb{background:#b08a3c;border-radius:3px}#qx .qx-dsk[data-scroll]::-webkit-scrollbar-track{background:rgba(0,0,0,.35);border-radius:3px}#qx .qx-dsk2{overflow:visible}#qx .qx-asmsweep{position:absolute;left:-14px;right:-14px;top:-10px;height:60px;pointer-events:none;z-index:3;background:linear-gradient(180deg,rgba(255,214,120,0),rgba(255,226,150,.55),rgba(255,214,120,0));mix-blend-mode:screen;border-radius:20px}#qx .qx-dsep3{left:calc(734px + var(--qx-ex,0px))}   /* 【兼收并蓄】借来的技能：主技能栏左边单独一栏 */
 #qx .qx-dsep::before{content:'';position:absolute;left:5px;top:0;bottom:0;width:2px;background:linear-gradient(180deg,rgba(217,180,90,0),rgba(217,180,90,.75) 18%,rgba(255,226,150,.9) 50%,rgba(217,180,90,.75) 82%,rgba(217,180,90,0));box-shadow:0 0 6px rgba(217,180,90,.35)}
 #qx .qx-dsep::after{content:'';position:absolute;left:1px;top:50%;width:8px;height:8px;margin-top:-5px;transform:rotate(45deg);background:linear-gradient(135deg,#fff0b8,#c9962f);border:1px solid #5a3e12;box-shadow:0 0 6px rgba(255,210,110,.6)}
 /* 正在操作的技能：按钮内部呼吸灯 */
@@ -10693,8 +10696,8 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       morph(dash, `${phase}${this.heroShown(me) ? this.skMarksHTML(me, 'dash') : ''}
         <div class="qx-deq">${slots}</div>
         <div class="qx-dhand" style="width:${n ? Math.round(cw + step * (n - 1)) : 0}px">${handHTML}</div>
-        <div class="qx-dsep qx-dsep1"></div><div class="qx-dsep qx-dsep2"></div>${asmHTML ? `<div class="qx-dsep qx-dsep3"></div><div class="qx-dsk qx-dsk2"${skills.filter(col2).length > 4 ? ` style="transform:scale(${Math.min(1, 4.6 / skills.filter(col2).length).toFixed(3)});transform-origin:100% 0"` : ''}>${asmHTML}</div>` : ''}
-        ${(() => { const nm = skills.filter(s => !col2(s)).length; return `<div class="qx-dsk"${nm > 4 ? ` style="transform:scale(${Math.min(1, 4.6 / nm).toFixed(3)});transform-origin:100% 0"` : ''}>${skHTML}</div>`; })()}
+        <div class="qx-dsep qx-dsep1"></div><div class="qx-dsep qx-dsep2"></div>${asmHTML ? `<div class="qx-dsep qx-dsep3"></div><div class="qx-dsk qx-dsk2"${skills.filter(col2).length > 5 ? ' data-scroll="1"' : ''}>${asmHTML}</div>` : ''}
+        ${(() => { const nm = skills.filter(s => !col2(s)).length; return `<div class="qx-dsk"${nm > 5 ? ' data-scroll="1"' : ''}>${skHTML}</div>`; })()}
         <div class="qx-dpor${this.isDeadShown(me) ? ' qx-sdead' : ''}${this.dSt(me, 'dying') ? ' qx-sdying' : ''}${this.dSt(me, 'faceDown') && !this.isDeadShown(me) ? ' qx-sflip' : ''}${meSel}${mePicked}${dimMe}" data-seat="${me.seat}">
           ${this.seatCardHTML(me, 160, false)}
           ${mePicked ? `<div class="qx-pkb">${u.targets.length > 1 ? `<i>${u.targets.indexOf(me) + 1}</i>` : ''}${esc(this.T.t('pickedTag'))}</div>` : ''}
