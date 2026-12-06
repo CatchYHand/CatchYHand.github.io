@@ -5946,21 +5946,22 @@
       'Compulsory skill. When you gain this skill, gain 6 Harmony tokens; when you lose it, discard all your Harmony tokens and draw that many cards. After you lose black / red cards, you may discard 1 Harmony token to draw a red / black card.'],
     triggers: { afterMove: { optional: false, silent: true, can: (g, o, d) => !o.dead && tjTok(o, 'harmony') > 0 && lostColors(o, d).size > 0,
       *on(g, o, d) {
-        const cs = lostColors(o, d); const opts = [...(cs.has('black') ? ['harmonyRed'] : []), ...(cs.has('red') ? ['harmonyBlack'] : [])]; if (!opts.length) return;
-        let pick;
-        if (opts.length === 1) { if (!(yield* g.confirm(o, 'harmony', { reason: opts[0], n: tjTok(o, 'harmony') }))) return; pick = opts[0]; }
-        else { const a = yield* g.ask(o, { kind: 'chooseOption', options: opts, reason: 'harmonyPick', skill: 'harmony', optional: true, n: tjTok(o, 'harmony') }); if (a == null || (Array.isArray(a) && !a.length) || !Number.isInteger(a)) return; pick = opts[a] || opts[0]; }
-        if (o.dead) return; g.log('skill', { seat: o.seat, skill: 'harmony' }); tjSpend(g, o, 'harmony');
-        yield* tjDrawColor(g, o, 1, pick === 'harmonyRed' ? 'red' : 'black', 'harmony');
+        // 失去黑色牌 → 可以摸一张红色牌；失去红色牌 → 可以摸一张黑色牌。一次失去里两种颜色都有：两种各询问一次（每种各弃 1 枚标记）
+        const cs = lostColors(o, d);
+        for (const r of [...(cs.has('black') ? ['harmonyRed'] : []), ...(cs.has('red') ? ['harmonyBlack'] : [])]) {
+          if (o.dead || tjTok(o, 'harmony') <= 0 || !o.skills.includes('harmony')) return;
+          if (!(yield* g.confirm(o, 'harmony', { reason: r, n: tjTok(o, 'harmony') }))) continue;
+          g.log('skill', { seat: o.seat, skill: 'harmony' }); tjSpend(g, o, 'harmony');
+          yield* tjDrawColor(g, o, 1, r === 'harmonyRed' ? 'red' : 'black', 'harmony');
+        }
       } } },
-    ai: { confirm: (g, me, req) => (req.reason === 'harmonyRed' || req.reason === 'harmonyBlack') ? true : undefined, option: (g, me, req) => req.reason === 'harmonyPick' ? 0 : undefined },
+    ai: { confirm: (g, me, req) => (req.reason === 'harmonyRed' || req.reason === 'harmonyBlack') ? true : undefined },
   };
   OPTION_TEXT.harmonyRed = ['摸一张红色牌', 'Draw a Red Card']; OPTION_TEXT.harmonyBlack = ['摸一张黑色牌', 'Draw a Black Card'];
-  PROMPT_TEXT.harmonyRed = ['是否发动【相生】，弃置 1 枚「和」标记（剩余 {n} 枚），摸一张红色牌？', 'Use Harmony: discard 1 Harmony token ({n} left) to draw a red card?'];
-  PROMPT_TEXT.harmonyBlack = ['是否发动【相生】，弃置 1 枚「和」标记（剩余 {n} 枚），摸一张黑色牌？', 'Use Harmony: discard 1 Harmony token ({n} left) to draw a black card?'];
-  PROMPT_TEXT.harmonyPickOpt = ['相生：弃置 1 枚「和」标记，选择摸哪种颜色的牌。', 'Harmony: discard 1 Harmony token and choose a color to draw.'];
-  PROMPT_TEXT.yangTarget = ['极阳：你可以弃置 1 枚「阳」标记（剩余 {n} 枚），令一名角色回复 1 点体力；若其未受伤，改为增加 1 点体力上限。', 'Yang: you may discard 1 Yang token ({n} left) to have a character recover 1 health, or gain 1 max health if uninjured.'];
-  PROMPT_TEXT.yinTarget = ['极阴：你可以弃置 1 枚「阴」标记（剩余 {n} 枚），对一名角色造成 1 点雷电伤害；若其已受伤，改为令其减少 1 点体力上限。', 'Yin: you may discard 1 Yin token ({n} left) to deal 1 thunder damage to a character, or make them lose 1 max health if injured.'];
+  PROMPT_TEXT.harmonyRed = ['是否发动【相生】，弃置 1 枚「和」标记（现有 {n} 枚），摸一张红色牌？', 'Use Harmony: discard 1 Harmony token (you have {n}) to draw a red card?'];
+  PROMPT_TEXT.harmonyBlack = ['是否发动【相生】，弃置 1 枚「和」标记（现有 {n} 枚），摸一张黑色牌？', 'Use Harmony: discard 1 Harmony token (you have {n}) to draw a black card?'];
+  PROMPT_TEXT.yangTarget = ['极阳：你可以弃置 1 枚「阳」标记（现有 {n} 枚），令一名角色回复 1 点体力；若其未受伤，改为增加 1 点体力上限。', 'Yang: you may discard 1 Yang token (you have {n}) to have a character recover 1 health, or gain 1 max health if uninjured.'];
+  PROMPT_TEXT.yinTarget = ['极阴：你可以弃置 1 枚「阴」标记（现有 {n} 枚），对一名角色造成 1 点雷电伤害；若其已受伤，改为令其减少 1 点体力上限。', 'Yin: you may discard 1 Yin token (you have {n}) to deal 1 thunder damage to a character, or make them lose 1 max health if injured.'];
   // 定命：交换体力值与已损失的体力值（直接设定，不算回复 / 受到伤害）
   const destinySwap = function* (g, who, by) {
     const h = who.hp, L = tjLost(who), X = Math.abs(h - L);
