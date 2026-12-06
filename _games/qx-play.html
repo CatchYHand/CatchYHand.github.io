@@ -9135,8 +9135,8 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
 #qx .qx-mymks .qx-skmdash{position:absolute;right:0;top:0;transform-origin:100% 0;transform:scale(.138);flex-direction:row-reverse;gap:40px}
 #qx .qx-dsep2{left:calc(920px + var(--qx-ex,0px))}
 #qx .qx-dsk.qx-dsk2{left:748px}
-#qx .qx-dsk[data-scroll]{height:204px;overflow-y:auto;overflow-x:hidden;padding-right:8px;margin-right:-8px;scrollbar-width:thin;scrollbar-color:#b08a3c rgba(0,0,0,.35);-webkit-mask-image:linear-gradient(180deg,#000 88%,transparent);mask-image:linear-gradient(180deg,#000 88%,transparent)}   /* 技能超过 5 个：按钮保持原大小，这一栏可以上下滚动 */
-#qx .qx-dsk[data-scroll]::-webkit-scrollbar{width:6px}#qx .qx-dsk[data-scroll]::-webkit-scrollbar-thumb{background:#b08a3c;border-radius:3px}#qx .qx-dsk[data-scroll]::-webkit-scrollbar-track{background:rgba(0,0,0,.35);border-radius:3px}#qx .qx-dsk2{overflow:visible}#qx .qx-asmsweep{position:absolute;left:-14px;right:-14px;top:-10px;height:60px;pointer-events:none;z-index:3;background:linear-gradient(180deg,rgba(255,214,120,0),rgba(255,226,150,.55),rgba(255,214,120,0));mix-blend-mode:screen;border-radius:20px}#qx .qx-dsep3{left:calc(734px + var(--qx-ex,0px))}   /* 【兼收并蓄】借来的技能：主技能栏左边单独一栏 */
+#qx .qx-dsk[data-scroll]{height:204px;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;-webkit-mask-image:linear-gradient(180deg,#000 88%,transparent);mask-image:linear-gradient(180deg,#000 88%,transparent)}#qx .qx-dsk[data-scroll]::-webkit-scrollbar{display:none}   /* 技能超过 5 个：按钮保持原大小，这一栏可以上下滚动；原生滚动条隐藏，改用左侧细指示条 */
+#qx .qx-dskbar{position:absolute;width:3px;border-radius:2px;background:rgba(0,0,0,.4);pointer-events:none;z-index:2}#qx .qx-dskbar>i{position:absolute;left:0;right:0;border-radius:2px;background:linear-gradient(180deg,#f3d688,#b08a3c);box-shadow:0 0 4px rgba(243,214,136,.6)}
 #qx .qx-dsep::before{content:'';position:absolute;left:5px;top:0;bottom:0;width:2px;background:linear-gradient(180deg,rgba(217,180,90,0),rgba(217,180,90,.75) 18%,rgba(255,226,150,.9) 50%,rgba(217,180,90,.75) 82%,rgba(217,180,90,0));box-shadow:0 0 6px rgba(217,180,90,.35)}
 #qx .qx-dsep::after{content:'';position:absolute;left:1px;top:50%;width:8px;height:8px;margin-top:-5px;transform:rotate(45deg);background:linear-gradient(135deg,#fff0b8,#c9962f);border:1px solid #5a3e12;box-shadow:0 0 6px rgba(255,210,110,.6)}
 /* 正在操作的技能：按钮内部呼吸灯 */
@@ -10631,6 +10631,15 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     }
     lockedAs(p, c) { for (const inst of this.g.skillList(p)) { const v = inst.def && inst.def.viewAs; if (!v || !v.locked || E.vaCount(v, this.g, p) !== 1) continue; if (!this.g.cardsIn(p, v.zones || 'h').includes(c)) continue; if (v.filter && !v.filter(this.g, p, c, {})) continue; const nm = typeof v.as === 'function' ? v.as(this.g, p, [c], {}) : v.as; if (nm) return nm; } return null; }
     handLayout(n) { const W = 740 - 58 - 20 + Math.max(0, (this.LW || 1280) - 1280) - (this.dsk2On ? 186 : 0), cw = 100; const step = n > 1 ? Math.min(cw + 4, (W - cw) / (n - 1)) : 0; return { cw, step }; }   // 有【兼收并蓄】借来的技能时，手牌区让出一栏
+    // 技能栏可滚动时：在这一栏左侧的空隙里画一条细指示条（不压住任何按钮）
+    dskBars() {
+      const dash = this.$('.qx-dash'); if (!dash) return; dash.querySelectorAll('.qx-dskbar').forEach(e => e.remove());
+      for (const c of dash.querySelectorAll('.qx-dsk[data-scroll]')) {
+        const bar = document.createElement('div'); bar.className = 'qx-dskbar'; const th = document.createElement('i'); bar.appendChild(th); dash.appendChild(bar);
+        const upd = () => { const H = c.clientHeight, S = c.scrollHeight; bar.style.left = (c.offsetLeft - 8) + 'px'; bar.style.top = c.offsetTop + 'px'; bar.style.height = H + 'px'; const h = Math.max(24, H * H / S); th.style.height = h + 'px'; th.style.top = ((H - h) * c.scrollTop / Math.max(1, S - H)) + 'px'; };
+        upd(); if (!c._barOn) { c._barOn = true; c.addEventListener('scroll', () => this.dskBars(), { passive: true }); }
+      }
+    }
     renderMe() {
       const g = this.g, T = this.T, t = T.t, me = g.p(this.me), u = this.ui;
       const asmIds = this.asmIds(me); this.dsk2On = asmIds.length > 0 || me.skills.includes('assimilate') || me.skills.includes('assimilate2') || me.skills.includes('automata') || me.skills.some(id => E.SKILLS[id] && E.SKILLS[id].mech);   // 机关技能也放在左边单独一栏（加扎里一直留着这一栏）   // 有【兼收并蓄】就一直留着这一栏（换技能的瞬间手牌区不会弹回去）
@@ -13340,7 +13349,8 @@ window.QX_GOD_ART = {"plaqueM": {"zh": "data:image/webp;base64,UklGRgIwAABXRUJQV
     const m = this.$('.qx-modal'); if (this.modalToTable) this.modalToTable(m);
     if (!this._gskClick) { this._gskClick = true; this.root.addEventListener('click', e => { if (e.target.closest('[data-gskno]')) { const r = this.ui && this.ui.req; if (r && SKPICK.includes(r.reason)) { e.stopPropagation(); this.answer(null); } return; } const b = e.target.closest('[data-gsk]'); if (!b) return; const r = this.ui && this.ui.req; if (!r || !SKPICK.includes(r.reason)) return; e.stopPropagation(); this.answer(+b.dataset.gsk); }, true); }
   };
-  const orend = P.render; P.render = function () { const r = orend.apply(this, arguments); try { this.mechWinSync(); } catch (e) { console.error(e); } return r; };
+  const orend = P.render; P.render = function () { const r = orend.apply(this, arguments); try { this.mechWinSync(); this.dskBars && this.dskBars(); } catch (e) { console.error(e); } return r; };
+  const orm = P.renderMe; P.renderMe = function () { const r = orm.apply(this, arguments); try { this.dskBars && this.dskBars(); } catch (e) {} return r; };
   if (!document.getElementById('qx-mech-style')) {
     const st = document.createElement('style'); st.id = 'qx-mech-style';
     st.textContent = `
