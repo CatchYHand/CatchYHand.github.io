@@ -6130,7 +6130,7 @@
   PROMPT_TEXT.majestyDiscard = ['威震华夏：弃置一张牌，令{t}获得「威」标记（弃置【杀】则其所有技能无效）。', 'Majesty: discard a card to give {t} a Majesty token (discard a {Strike} to nullify all their skills).'];
   // ── 加扎里：巧夺天工 / 移花接木；机关技能（锁定技，由「何时 + 何人 + 何事」拼成）──
   H.jazari = { faction: 'god', god: true, seatArt: 'fiend/seat-jazari.webp', hp: 3, gender: 'male', skills: ['automata', 'graft'], name: ['加扎里', 'Al-Jazari'], title: ['机械之父', 'The Father of Robotics'], rating: 10 };
-  const MECH_MAX = 7;
+  const MECH_MAX = 7, MECH_PER = 5;
   const GAN = '甲乙丙丁戊己庚辛壬癸', ZHI = '子丑寅卯辰巳午未申酉戌亥';
   const GREEK = ['ALPHA', 'BETA', 'GAMMA', 'DELTA', 'EPSILON', 'ZETA', 'ETA', 'THETA', 'IOTA', 'KAPPA', 'LAMBDA', 'MU', 'NU', 'XI', 'OMICRON', 'PI', 'RHO', 'SIGMA', 'TAU', 'UPSILON', 'PHI', 'CHI', 'PSI', 'OMEGA'];
   // 何时：[key, 中文, 英文, 权重, 是否每回合限 X 次]
@@ -6320,10 +6320,13 @@
     finally { g._mechDepth--; }
   };
   // 创造一个机关技能：注册技能定义，返回 id
-  const mechMake = (g, w, t, e, x) => {
-    const n = g._mechN = (g._mechN || 0) + 1; const i = n - 1;
+  // 名字的序号：按顺序往下取；24 个用完一轮后，取最靠前、且当前场上没有对应技能的名字（阵亡角色的机关技能随之消失，名字可以再用）
+  const MECH_CYCLE = 24;
+  const mechNextIdx = g => { const n = g._mechN || 0; if (n < MECH_CYCLE) return n; const used = new Set(); for (const p of g.players) if (!p.dead) for (const id of p.skills) if (S[id] && S[id].mech) used.add(S[id].mech.idx); for (let i = 0; i < MECH_CYCLE; i++) if (!used.has(i)) return i; return n % MECH_CYCLE; };
+  const mechMake = (g, w, t, e, x, idx) => {
+    const n = g._mechN = (g._mechN || 0) + 1; const i = idx != null ? idx : (n - 1) % MECH_CYCLE;
     const id = `mech${g.seed || 0}_${n}_${Math.floor(g.rand() * 1e6)}`;
-    const m = { w, t, e, x, n };
+    const m = { w, t, e, x, n, idx: i };
     S[id] = { name: [GAN[i % 10] + ZHI[i % 12], GREEK[i % 24]], type: 'locked', locked: true, mech: m, desc: mechDesc(m), triggers: mechTrig(m) };
     return id;
   };
@@ -6346,21 +6349,23 @@
   };
   S.automata = {
     name: ['巧夺天工', 'AUTOMATA'], type: 'normal',
-    desc: ['游戏开始时 / 回合开始时 / 回合结束时，你可以创造两个 / 一个 / 一个机关技能（锁定技），并令一名角色获得之（每次创造从「何时」「何人」「何事」三栏中各三个随机选项里各选一项拼成）。场上至多同时存在七个机关技能。',
-      'At the start of the game / your turn / the end of your turn, you may create 2 / 1 / 1 Mechanism skill(s) (Compulsory) and give each to a character (build each one by choosing 1 of 3 random options in each of the When, Who and What columns). At most 7 Mechanism skills can exist at once.'],
+    desc: ['游戏开始时 / 回合开始时 / 回合结束时，你可以创造两个 / 一个 / 一个机关技能（锁定技），并令一名角色获得之（每次创造从「何时」「何人」「何事」三栏中各三个随机选项里各选一项拼成）。场上至多同时存在七个机关技能，每名角色至多拥有五个。',
+      'At the start of the game / your turn / the end of your turn, you may create 2 / 1 / 1 Mechanism skill(s) (Compulsory) and give each to a character (build each one by choosing 1 of 3 random options in each of the When, Who and What columns). At most 7 Mechanism skills can exist at once, and each character can have at most 5.'],
     triggers: {
-      gameStart: { optional: false, silent: true, last: true, can: (g, o) => !o.dead, *on(g, o) { for (let k = 0; k < 2; k++) if (!(yield* S.automata.create(g, o))) break; } },
+      gameStart: { optional: false, silent: true, last: true, can: (g, o) => !o.dead, *on(g, o) { for (let k = 0; k < 2; k++) if (!(yield* S.automata.create(g, o, k > 0))) break; } },   // 游戏开始：问一次，连续创造两个（窗口里取消即停止）
       turnStart: { optional: false, silent: true, can: (g, o, d) => d.player === o && !o.dead, *on(g, o) { yield* S.automata.create(g, o); } },
       turnEnd: { optional: false, silent: true, can: (g, o, d) => d.player === o && !o.dead, *on(g, o) { yield* S.automata.create(g, o); } },
     },
-    *create(g, o) {
+    *create(g, o, asked) {
       if (o.dead || g.over || mechCount(g) >= MECH_MAX) return false;
-      const opts = { when: wPick(g, M_WHEN, 3), who: wPick(g, M_WHO, 3), what: wPick(g, M_WHAT, 3), x: 1 + Math.floor(g.rand() * 3), n: (g._mechN || 0) + 1, left: MECH_MAX - mechCount(g) };
+      const hosts = g.alive.filter(p => p.skills.filter(id => S[id] && S[id].mech).length < MECH_PER); if (!hosts.length) return false;   // 每名角色至多拥有五个机关技能
+      if (!asked && !(yield* g.confirm(o, 'automata', { reason: 'automataAsk' }))) return false;   // 先问是否发动
+      const opts = { when: wPick(g, M_WHEN, 3), who: wPick(g, M_WHO, 3), what: wPick(g, M_WHAT, 3), x: 1 + Math.floor(g.rand() * 3), idx: mechNextIdx(g), left: MECH_MAX - mechCount(g) };
       const a = yield* g.ask(o, { kind: 'chooseOption', options: ['mechOk', 'mechCancel'], reason: 'mechCreate', skill: 'automata', optional: true, mech: opts });
       if (!a || typeof a !== 'object' || a.back || ![a.w, a.t, a.e].every(v => Number.isInteger(v) && v >= 0 && v < 3)) return false;
-      const id = mechMake(g, opts.when[a.w], opts.who[a.t], opts.what[a.e], opts.x);
-      const r = yield* g.chooseTargets(o, g.alive.slice(), 1, 1, 'mechGive', { skill: 'automata', mechId: id });
-      const t = (r && r[0]) || o; if (t.dead) return false;
+      const id = mechMake(g, opts.when[a.w], opts.who[a.t], opts.what[a.e], opts.x, opts.idx);
+      const r = yield* g.chooseTargets(o, hosts.filter(p => !p.dead), 1, 1, 'mechGive', { skill: 'automata', mechId: id });
+      const t = (r && r[0]) || hosts.find(p => !p.dead) || o; if (t.dead) return false;
       g.log('skill', { seat: o.seat, skill: 'automata', targets: t === o ? [] : [t.seat] });
       g.log('mechMade', { seat: o.seat, to: t.seat, skill: id });
       if (!t.skills.includes(id)) { t.skills.push(id); g.log('skillGained', { seat: t.seat, skill: id }); }
@@ -6376,11 +6381,13 @@
     },
     ai: {
       option: (g, me, req, A) => { if (req.reason !== 'mechCreate') return undefined; const b = mechAiPick(g, me, A, req.mech); return b && b.v > 0 ? { w: b.w, t: b.t, e: b.e } : null; },
-      targets: (g, me, req, A) => { if (req.reason !== 'mechGive') return undefined; return [me.seat]; },
+      targets: (g, me, req, A) => { if (req.reason !== 'mechGive') return undefined; return [req.options.includes(me.seat) ? me.seat : req.options[0]]; },
+      confirm: (g, me, req) => req.reason === 'automataAsk' ? true : undefined,
     },
   };
   OPTION_TEXT.mechOk = ['确定', 'Confirm']; OPTION_TEXT.mechCancel = ['取消', 'Cancel'];
-  PROMPT_TEXT.mechGive = ['巧夺天工：选择一名角色获得这个机关技能。', 'Automata: choose a character to gain this Mechanism skill.'];
+  PROMPT_TEXT.automataAsk = ['是否发动【巧夺天工】，创造机关技能？', 'Use Automata to create a Mechanism skill?'];
+  PROMPT_TEXT.mechGive = ['巧夺天工：选择一名角色获得这个机关技能（每名角色至多五个）。', 'Automata: choose a character to gain this Mechanism skill.'];
   // 移花接木：其他角色令你受到伤害 / 失去体力 / 减少体力上限 / 失去技能之前
   const initialOf = p => (H[p.hero] && H[p.hero].skills) || [];
   S.graft = {
@@ -6391,21 +6398,23 @@
       const mine = o.skills.filter(id => S[id] && !S[id].hidden && !initialOf(o).includes(id) && !(kind === 'loseSkill' && Array.isArray(extra) && extra.includes(id)));
       const hosts = g.alive.filter(p => p !== o && p.skills.some(id => S[id] && S[id].mech));
       const opts = [...(mine.length ? ['graftSelf'] : []), ...(hosts.length ? ['graftPass'] : [])]; if (!opts.length) return false;
-      const a = yield* g.chooseOption(o, [...opts, 'graftNo'], 'graft', { skill: 'graft', kind, n, target: by.seat });
-      const pick = [...opts, 'graftNo'][a];
+      // 先问是否发动；确定后再选「防止 / 转移」，这一步取消也算不发动
+      if (!(yield* g.confirm(o, 'graft', { reason: 'graftAsk_' + kind, negKind: kind, n, target: by.seat }))) return false;
+      let pick = opts[0];
+      if (opts.length > 1) { const a = yield* g.ask(o, { kind: 'chooseOption', options: opts, reason: 'graft', skill: 'graft', optional: true, negKind: kind, n, target: by.seat }); if (!Number.isInteger(a) || a < 0 || a >= opts.length) return false; pick = opts[a]; }
       if (pick === 'graftSelf') {
-        const i = mine.length > 1 ? yield* g.chooseOption(o, mine.map(id => 'sk:' + id), 'graftLose', { skill: 'graft' }) : 0;
-        const id = mine[i] || mine[0];
+        let i = 0; if (mine.length > 1) { i = yield* g.ask(o, { kind: 'chooseOption', options: mine.map(id => 'sk:' + id), reason: 'graftLose', skill: 'graft', optional: true }); if (!Number.isInteger(i) || i < 0 || i >= mine.length) return false; }   // 取消 = 不发动
+        const id = mine[i];
         g.log('skill', { seat: o.seat, skill: 'graft' });
         o.skills = o.skills.filter(x => x !== id); g.log('skillLost', { seat: o.seat, skill: id });
         g.log('graftBlock', { seat: o.seat, kind, n });
         return true;
       }
       if (pick === 'graftPass') {
-        const r = yield* g.chooseTargets(o, hosts, 1, 1, 'graftTarget', { skill: 'graft' }); const t = (r && r[0]) || hosts[0];
+        const r = yield* g.chooseTargets(o, hosts, 0, 1, 'graftTarget', { skill: 'graft', optional: true }); const t = r && r[0]; if (!t) return false;
         const ms = t.skills.filter(id => S[id] && S[id].mech);
-        const i = ms.length > 1 ? yield* g.chooseOption(o, ms.map(id => 'sk:' + id), 'graftMech', { skill: 'graft', target: t.seat }) : 0;
-        const id = ms[i] || ms[0];
+        let i = 0; if (ms.length > 1) { i = yield* g.ask(o, { kind: 'chooseOption', options: ms.map(id => 'sk:' + id), reason: 'graftMech', skill: 'graft', optional: true, target: t.seat }); if (!Number.isInteger(i) || i < 0 || i >= ms.length) return false; }
+        const id = ms[i];
         g.log('skill', { seat: o.seat, skill: 'graft', targets: [t.seat] });
         t.skills = t.skills.filter(x => x !== id); g.log('skillLost', { seat: t.seat, skill: id });
         g.log('graftPass', { seat: o.seat, to: t.seat, kind, n });
@@ -6421,8 +6430,9 @@
       return false;
     },
     ai: {
+      confirm: (g, me, req, A) => { if (!String(req.reason).startsWith('graftAsk_')) return undefined; const hosts = g.alive.some(p => p !== me && p.skills.some(id => S[id] && S[id].mech) && A.rel(g, me, p) < 0.3); return hosts || req.negKind !== 'damage' || req.n >= 2 || me.hp <= req.n; },
       option: (g, me, req, A) => {
-        if (req.reason === 'graft') { const o = req.options; if (o.includes('graftPass')) return o.indexOf('graftPass'); if (o.includes('graftSelf') && (req.kind !== 'damage' || req.n >= 2 || me.hp <= req.n)) return o.indexOf('graftSelf'); return o.indexOf('graftNo'); }
+        if (req.reason === 'graft') { const o = req.options; return o.includes('graftPass') ? o.indexOf('graftPass') : 0; }
         if (req.reason === 'graftLose' || req.reason === 'graftMech') return 0;
         return undefined; },
       targets: (g, me, req, A) => { if (req.reason !== 'graftTarget') return undefined; const c = req.options.map(s => g.p(s)).sort((a, b) => A.rel(g, me, a) - A.rel(g, me, b)); return [c[0].seat]; },
@@ -6430,8 +6440,11 @@
   };
   OPTION_TEXT.graftSelf = ['失去一个非初始技能，防止此效果', 'Lose a non-starting skill to prevent it'];
   OPTION_TEXT.graftPass = ['令一名其他角色失去一个机关技能，将此效果转移给其', 'Make another character lose a Mechanism skill and pass the effect to them'];
-  OPTION_TEXT.graftNo = ['不发动', 'Don\'t use'];
-  PROMPT_TEXT.graftOpt = ['移花接木：{t}即将令你承受负面效果。', 'Graft: {t} is about to inflict a negative effect on you.'];
+  PROMPT_TEXT.graftAsk_damage = ['{t}即将对你造成 {n} 点伤害，是否发动【移花接木】？', '{t} is about to deal {n} damage to you. Use Graft?'];
+  PROMPT_TEXT.graftAsk_loseHp = ['{t}即将令你失去 {n} 点体力，是否发动【移花接木】？', '{t} is about to make you lose {n} health. Use Graft?'];
+  PROMPT_TEXT.graftAsk_maxHp = ['{t}即将令你减少 {n} 点体力上限，是否发动【移花接木】？', '{t} is about to make you lose {n} max health. Use Graft?'];
+  PROMPT_TEXT.graftAsk_loseSkill = ['{t}即将令你失去 {n} 个技能，是否发动【移花接木】？', '{t} is about to make you lose {n} skill(s). Use Graft?'];
+  PROMPT_TEXT.graftOpt = ['移花接木：选择防止此效果，或将其转移给他人。', 'Graft: prevent the effect, or pass it to someone else.'];
   PROMPT_TEXT.graftLoseOpt = ['移花接木：选择失去一个非初始技能。', 'Graft: choose a non-starting skill to lose.'];
   PROMPT_TEXT.graftMechOpt = ['移花接木：选择{t}失去的机关技能。', 'Graft: choose the Mechanism skill {t} loses.'];
   PROMPT_TEXT.graftTarget = ['移花接木：选择一名拥有机关技能的其他角色，将此效果转移给其。', 'Graft: choose another character with a Mechanism skill to pass the effect to.'];
@@ -10614,7 +10627,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     handLayout(n) { const W = 740 - 58 - 20 + Math.max(0, (this.LW || 1280) - 1280) - (this.dsk2On ? 186 : 0), cw = 100; const step = n > 1 ? Math.min(cw + 4, (W - cw) / (n - 1)) : 0; return { cw, step }; }   // 有【兼收并蓄】借来的技能时，手牌区让出一栏
     renderMe() {
       const g = this.g, T = this.T, t = T.t, me = g.p(this.me), u = this.ui;
-      const asmIds = this.asmIds(me); this.dsk2On = asmIds.length > 0 || me.skills.includes('assimilate') || me.skills.includes('assimilate2');   // 有【兼收并蓄】就一直留着这一栏（换技能的瞬间手牌区不会弹回去）
+      const asmIds = this.asmIds(me); this.dsk2On = asmIds.length > 0 || me.skills.includes('assimilate') || me.skills.includes('assimilate2') || me.skills.includes('automata') || me.skills.some(id => E.SKILLS[id] && E.SKILLS[id].mech);   // 机关技能也放在左边单独一栏（加扎里一直留着这一栏）   // 有【兼收并蓄】就一直留着这一栏（换技能的瞬间手牌区不会弹回去）
       const dash = this.$('.qx-dash');
       dash.classList.toggle('qx-cur', this.curShown() === me.seat);
       dash.classList.toggle('qx-myturn', !!u);
@@ -10674,15 +10687,15 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
         if (!btns.length) btns.push(skBtn(s, d, T.skillName(s.id), d.type !== 'locked' ? (asked || flash || hot) : asked, hot && (d.type !== 'locked' || asked), null, tip, used, flash));
         return btns.join('');
       };
-      const skHTML = skills.filter(s => !s.ofac).map(skOne).join(''); const asmHTML = skills.filter(s => s.ofac).map(skOne).join('');
+      const col2 = s => !!(s.ofac || (s.def && s.def.mech)); const skHTML = skills.filter(s => !col2(s)).map(skOne).join(''); const asmHTML = skills.filter(col2).map(skOne).join('');
       const phase = this.phaseHTML(me);
       const meSel = u && this.seatSelectable(me) ? ' qx-sel' : ''; const mePicked = u && u.targets.includes(me) ? ' qx-picked' : '';
       const dimMe = this.targeting() && !meSel ? ' qx-dim' : '';
       morph(dash, `${phase}${this.heroShown(me) ? this.skMarksHTML(me, 'dash') : ''}
         <div class="qx-deq">${slots}</div>
         <div class="qx-dhand" style="width:${n ? Math.round(cw + step * (n - 1)) : 0}px">${handHTML}</div>
-        <div class="qx-dsep qx-dsep1"></div><div class="qx-dsep qx-dsep2"></div>${asmHTML ? `<div class="qx-dsep qx-dsep3"></div><div class="qx-dsk qx-dsk2"${skills.filter(s => s.ofac).length > 4 ? ` style="transform:scale(${Math.min(1, 4.6 / skills.filter(s => s.ofac).length).toFixed(3)});transform-origin:100% 0"` : ''}>${asmHTML}</div>` : ''}
-        ${(() => { const nm = skills.filter(s => !s.ofac).length; return `<div class="qx-dsk"${nm > 4 ? ` style="transform:scale(${Math.min(1, 4.6 / nm).toFixed(3)});transform-origin:100% 0"` : ''}>${skHTML}</div>`; })()}
+        <div class="qx-dsep qx-dsep1"></div><div class="qx-dsep qx-dsep2"></div>${asmHTML ? `<div class="qx-dsep qx-dsep3"></div><div class="qx-dsk qx-dsk2"${skills.filter(col2).length > 4 ? ` style="transform:scale(${Math.min(1, 4.6 / skills.filter(col2).length).toFixed(3)});transform-origin:100% 0"` : ''}>${asmHTML}</div>` : ''}
+        ${(() => { const nm = skills.filter(s => !col2(s)).length; return `<div class="qx-dsk"${nm > 4 ? ` style="transform:scale(${Math.min(1, 4.6 / nm).toFixed(3)});transform-origin:100% 0"` : ''}>${skHTML}</div>`; })()}
         <div class="qx-dpor${this.isDeadShown(me) ? ' qx-sdead' : ''}${this.dSt(me, 'dying') ? ' qx-sdying' : ''}${this.dSt(me, 'faceDown') && !this.isDeadShown(me) ? ' qx-sflip' : ''}${meSel}${mePicked}${dimMe}" data-seat="${me.seat}">
           ${this.seatCardHTML(me, 160, false)}
           ${mePicked ? `<div class="qx-pkb">${u.targets.length > 1 ? `<i>${u.targets.indexOf(me) + 1}</i>` : ''}${esc(this.T.t('pickedTag'))}</div>` : ''}
@@ -13279,7 +13292,7 @@ window.QX_GOD_ART = {"plaqueM": {"zh": "data:image/webp;base64,UklGRgIwAABXRUJQV
     if (this._mechWin && this._mechWin.isConnected && this._mechReq === req) return;
     if (this._mechWin) this._mechWin.remove();
     const E = window.QXEngine, M = E.MECH, zh = this.lang === 'zh', T = this.T, R = req.mech; const sel = { w: null, t: null, e: null }, idx = { w: null, t: null, e: null };
-    const i = R.n - 1, name = zh ? GAN[i % 10] + ZHI[i % 12] : GREEK[i % 24];
+    const i = R.idx != null ? R.idx : 0, name = zh ? GAN[i % 10] + ZHI[i % 12] : GREEK[i % 24];
     const el = document.createElement('div'); el.className = 'qx-modal qx-mkmodal';
     el.innerHTML = '<div class="qx-box qx-mkbox"></div>'; const bx = el.firstElementChild;
     const col = (k, head, keys, lab) => `<div class="qx-mkcol"><div class="qx-mkhead"><b>${esc(head[0])}</b><span>${esc(head[1])}</span></div>${keys.map((key, j) => { const L = lab(key); return `<button class="qx-mkopt${idx[k] === j ? ' qx-on' : ''}" data-mk="${k}${j}"><span class="qx-mkt">${esc(L[0])}</span>${L[1] ? `<span class="qx-mks">${esc(L[1])}</span>` : ''}</button>`; }).join('')}</div>`;
@@ -13316,9 +13329,9 @@ window.QX_GOD_ART = {"plaqueM": {"zh": "data:image/webp;base64,UklGRgIwAABXRUJQV
     const q = T.prompt(req.reason + 'Opt', this.pvars(req)) || '';
     const rows = req.options.map((o, i) => { const id = String(o).slice(3), d = E.SKILLS[id] || {}; const tag = this.skTagText(d), tgk = this.skTagKey(d);
       return `<button class="qx-gsk" data-gsk="${i}"><div class="qx-gskh qx-hvskh">${this.hvPlaque(this.skFac(d, p.faction), T.skillName(id))}<i class="qx-tg qx-tg-${tgk}">${esc(tag)}</i>${d.mech ? `<i class="qx-tg qx-mktag">${esc(zh ? '机关技能' : 'Mechanism')}</i>` : ''}</div><p>${esc(T.skillDesc(id))}</p></button>`; }).join('');
-    this.showModal(`<div class="qx-box qx-gskbox"><div class="qx-mtitle"><i></i><span>${esc(T.skillName('graft'))}</span><i></i></div><div class="qx-msub">${esc(q.replace(/^[^：:]*[：:]\s*/, ''))}</div><div class="qx-gsks">${rows}</div></div>`);
+    this.showModal(`<div class="qx-box qx-gskbox"><div class="qx-mtitle"><i></i><span>${esc(T.skillName('graft'))}</span><i></i></div><div class="qx-msub">${esc(q.replace(/^[^：:]*[：:]\s*/, ''))}</div><div class="qx-gsks">${rows}</div><div class="qx-mfoot"><button class="qx-dbt qx-cancel" data-gskno="1">${esc(zh ? '取消' : 'Cancel')}</button></div></div>`);
     const m = this.$('.qx-modal'); if (this.modalToTable) this.modalToTable(m);
-    if (!this._gskClick) { this._gskClick = true; this.root.addEventListener('click', e => { const b = e.target.closest('[data-gsk]'); if (!b) return; const r = this.ui && this.ui.req; if (!r || !SKPICK.includes(r.reason)) return; e.stopPropagation(); this.answer(+b.dataset.gsk); }, true); }
+    if (!this._gskClick) { this._gskClick = true; this.root.addEventListener('click', e => { if (e.target.closest('[data-gskno]')) { const r = this.ui && this.ui.req; if (r && SKPICK.includes(r.reason)) { e.stopPropagation(); this.answer(null); } return; } const b = e.target.closest('[data-gsk]'); if (!b) return; const r = this.ui && this.ui.req; if (!r || !SKPICK.includes(r.reason)) return; e.stopPropagation(); this.answer(+b.dataset.gsk); }, true); }
   };
   const orend = P.render; P.render = function () { const r = orend.apply(this, arguments); try { this.mechWinSync(); } catch (e) { console.error(e); } return r; };
   if (!document.getElementById('qx-mech-style')) {
