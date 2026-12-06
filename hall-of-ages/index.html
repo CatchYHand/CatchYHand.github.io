@@ -11280,7 +11280,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
         if (newHp != null) this.setHpShown(seat, newHp);
         if (!el) return res();
         // 受伤震动（参照无名杀 $damage）：有来源时朝远离来源的方向推开 20px 再回位；无来源时轻微缩小
-        if (kind !== 'heal' && kind !== 'lose') {
+        if (kind !== 'heal') {   // 失去体力也和受伤一样震一下
           const D = Math.max(260, 500 * mult);
           let tf = 'scale(.95)';
           if (from != null && from !== seat) { const a = this.seatPt(from), b = this.seatPt(seat); const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy) || 1; tf = `translate(${(20 * dx / L).toFixed(1)}px,${(20 * dy / L).toFixed(1)}px)`; }
