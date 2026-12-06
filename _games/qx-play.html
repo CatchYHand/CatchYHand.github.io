@@ -3260,12 +3260,15 @@
         g.flushOpt();   // 发动的那一刻就说话、播特效，不等有没有人响应
         for (const q of others(g, o)) {
           if (q.dead) continue;
+          if (!(yield* g.confirm(q, 'escort', { reason: 'escortAsk', to: o.seat, lord: o.seat }))) continue;   // 先问愿不愿意替执笔者出闪：不愿意的人，他的防具（如雅典娜之盾）也不会为此判定
           const atk = d.req.source != null ? d.req.source : (d.req.use && d.req.use.from ? d.req.use.from.seat : null); const r = yield* g.askRespond(q, { pattern: ['parry'], mode: 'play', reason: 'escort', source: atk, lord: o.seat });   /* source = 真正出杀的人（枪阵等「获得对方的牌」以它为准），lord = 被保护的执笔者 */
           if (r) { d.result = V('parry', [], { viaSkill: 'escort' }); if (!q.dead) yield* g.draw(q, 1, 'escort'); return; }
         }
       },
     } },
   };
+  S.escort.ai = { confirm: (g, me, req, A) => req.reason === 'escortAsk' ? A.rel(g, me, g.p(req.lord)) > 0.3 && (me.hand.some(c => c.name === 'parry') || g.viewAsSkills(me, ['parry'], {}).length > 0 || !!me.equips.armor) : undefined };
+  PROMPT_TEXT.escortAsk = ['勤王护驾：是否替{t}打出一张【闪】？', 'Escort: play a {Parry} on behalf of {t}?'];
   E.Game.lordSkills.medieval = 'escort';
 
 
