@@ -6041,16 +6041,19 @@
         can: (g, o, d) => d.use.from === o && !o.dead && E.family(d.use.card) === 'strike' && d.use.targets.length === 1 && d.use.targets[0] !== o && !d.use.data.crescent,
         *on(g, o, d) {
           const use = d.use, t = use.targets[0]; const sets = crSets(g, o, t, use.card);
-          let pick = null;
+          // 先问是否发动；发动后再选额外目标：不选直接确定 = 只对这一名角色发动，取消 = 不发动
+          if (!(yield* g.confirm(o, 'crescent', { reason: 'crescentAsk', target: t.seat }))) return;
+          let pick = [];
           if (sets.length) {
-            const cand = [...new Set([].concat(...sets))];
-            for (let tries = 0; tries < 3 && !pick; tries++) {
-              const r = yield* g.chooseTargets(o, cand, 0, 2, tries ? 'crescentRetry' : 'crescentTargets', { skill: 'crescent', optional: true, target: t.seat, ordered: true });
-              if (!r || !r.length) { if (!(yield* g.confirm(o, 'crescent', { reason: 'crescentAlone', target: t.seat }))) return; pick = []; break; }
-              pick = sets.find(s => sameSet(s, r)) || null;
+            const cand = [...new Set([].concat(...sets))]; pick = null;
+            for (let tries = 0; tries < 4 && !pick; tries++) {
+              const a = yield* g.ask(o, { kind: 'chooseTargets', options: cand.map(q => q.seat), min: 0, max: 2, reason: tries ? 'crescentRetry' : 'crescentTargets', skill: 'crescent', optional: true, allowNone: true, target: t.seat });
+              if (a == null || (a && a.back)) return;   // 取消：不发动
+              const r = (Array.isArray(a) ? a : []).map(sv => g.players[sv]).filter(q => q && cand.includes(q));
+              pick = !r.length ? [] : (sets.find(s => sameSet(s, r)) || null);
             }
             if (!pick) return;
-          } else if (!(yield* g.confirm(o, 'crescent', { reason: 'crescentAlone', target: t.seat }))) return;
+          }
           pick = pick || [];
           g.log('skill', { seat: o.seat, skill: 'crescent', targets: [t.seat, ...pick.map(q => q.seat)] });
           use.data.crescent = true; use.data.crDealt = 0;
@@ -6070,12 +6073,12 @@
     ai: {
       targets: (g, me, req, A) => { if (req.reason !== 'crescentTargets' && req.reason !== 'crescentRetry') return undefined; const t = g.p(req.target); const sets = crSets(g, me, t, V('strike', []));
         let best = [], bv = 0; for (const s of sets) { const v = s.reduce((a, q) => a - A.rel(g, me, q), 0); if (v > bv + 0.05) { bv = v; best = s; } } return best.map(q => q.seat); },
-      confirm: (g, me, req, A) => req.reason === 'crescentAlone' ? true : undefined,
+      confirm: (g, me, req, A) => req.reason === 'crescentAsk' ? true : undefined,
     },
   };
-  PROMPT_TEXT.crescentTargets = ['偃月横空：你可以选择至多两名与{t}座位相连的其他角色（座位连成一线），也成为此【杀】的目标。', 'Crescent: you may choose up to 2 other characters seated next to {t} in an unbroken line to also become targets.'];
+  PROMPT_TEXT.crescentTargets = ['偃月横空：可再选至多两名与{t}座位连成一线的角色；不选直接确定则只对{t}发动。', 'Crescent: add up to 2 characters in an unbroken line with {t}, or confirm with none for {t} only.'];
   PROMPT_TEXT.crescentRetry = ['偃月横空：所选角色的座位必须与{t}连成一线，请重新选择。', 'Crescent: the chosen characters must form an unbroken line with {t}. Choose again.'];
-  PROMPT_TEXT.crescentAlone = ['是否发动【偃月横空】，不增加目标，令此【杀】无视防具、不计入次数限制，且伤害为{t}体力值的一半（向上取整）？', 'Use Crescent without extra targets: this {Strike} ignores armor, does not count toward the limit, and deals half of {t}\'s health (rounded up)?'];
+  PROMPT_TEXT.crescentAsk = ['是否对{t}发动【偃月横空】？', 'Use Crescent on {t}?'];
   // 威震华夏：「威」标记（marks.wei）；本回合内首次摸牌后、首次弃置牌后、首次使用每种牌名的牌后，关羽视为对其使用一张【杀】
   const weiOf = (g, t) => { const w = t.marks.wei; return w && w.turn === g.turnSeq && !t.dead ? w : null; };
   const weiEnd = (g, t) => { const w = t.marks.wei; if (!w) return; delete t.marks.wei; g.log('weiOff', { seat: t.seat, by: w.by }); if (w.null) g.restoreSuspended(t, 'wei'); };
@@ -6093,7 +6096,8 @@
       turnStart: { optional: false, silent: true, can: (g, o, d) => d.player !== o && !o.dead && !d.player.dead && (o.hand.length + o.equipList.length) > 0,
         *on(g, o, d) {
           const t = d.player;
-          const cs = yield* g.chooseOwnCards(o, 1, 1, 'he', 'majestyDiscard', null, { skill: 'majesty', optional: true, target: t.seat });
+          if (!(yield* g.confirm(o, 'majesty', { reason: 'majestyAsk', target: t.seat }))) return;   // 先问是否发动；确定后再选牌，此时取消 = 不发动
+          const cs = yield* g.chooseOwnCards(o, 0, 1, 'he', 'majestyDiscard', null, { skill: 'majesty', optional: true, target: t.seat });
           if (!cs || !cs.length || cs === E.Game.BACK) return; const c = cs[0]; const isS = E.family(c) === 'strike';
           g.log('skill', { seat: o.seat, skill: 'majesty', targets: [t.seat] });
           yield* g.discard(o, [c], 'majesty');
@@ -6111,14 +6115,16 @@
       damageDone: { optional: false, silent: true, can: (g, o, d) => d.to === o && d.from && weiOwner(g, o, d.from), *on(g, o, d) { weiEnd(g, d.from); } },
       turnEnd: { optional: false, silent: true, can: (g, o) => g.players.some(t => t.marks.wei && t.marks.wei.by === o.seat), *on(g, o) { for (const t of g.players) if (t.marks.wei && t.marks.wei.by === o.seat) weiEnd(g, t); } },
     },
-    ai: { cards: (g, me, req, A) => {
+    ai: { confirm: (g, me, req, A) => { if (req.reason !== 'majestyAsk') return undefined; const t = g.p(req.target); return A.rel(g, me, t) < -0.1 && (me.hand.length + me.equipList.length) >= 2; },
+      cards: (g, me, req, A) => {
       if (req.reason !== 'majestyDiscard') return undefined; const t = g.p(req.target); if (!(A.rel(g, me, t) < -0.1)) return [];
       const opts = req.options.map(id => g.card(id)); if (opts.length < 2) return [];
       const st = opts.filter(c => E.family(c) === 'strike'); const pickC = st.length >= 2 || (st.length && t.skills.length >= 2) ? st[0] : opts.slice().sort((a, b) => A.keep(g, me, a) - A.keep(g, me, b))[0];
       return pickC ? [pickC.id] : [];
     } },
   };
-  PROMPT_TEXT.majestyDiscard = ['威震华夏：你可以弃置一张牌，令{t}获得「威」标记（弃置【杀】则其所有技能无效）。', 'Majesty: you may discard a card to give {t} a Majesty token (discard a {Strike} to nullify all their skills).'];
+  PROMPT_TEXT.majestyAsk = ['是否对{t}发动【威震华夏】？', 'Use Majesty on {t}?'];
+  PROMPT_TEXT.majestyDiscard = ['威震华夏：弃置一张牌，令{t}获得「威」标记（弃置【杀】则其所有技能无效）。', 'Majesty: discard a card to give {t} a Majesty token (discard a {Strike} to nullify all their skills).'];
   E.FORMATIONS = ['serpent', 'falcon', 'tiger', 'dragon', 'cloud', 'gale', 'earth', 'heaven'];
   E.MENACES = ['blaze', 'frost', 'tempest', 'thunderclap', 'shatter', 'cleave', 'ether', 'purgatory', 'nether'];
   E.Game.FORMATIONS = E.FORMATIONS; E.Game.MENACES = E.MENACES;
@@ -7255,7 +7261,7 @@ return { RandomAgent, SmartAgent, defaultAnswer, rel, tracker };
         kind: 'chooseTargets',
         cards: NONE,
         targets: { min: req.min, max: req.max, keep: true, filter: p => req.options.includes(p.seat) },
-        ok: () => u.targets.length >= Math.max(1, req.min) && u.targets.length <= req.max,   // 不选目标就点「取消」
+        ok: () => u.targets.length >= (req.allowNone ? 0 : Math.max(1, req.min)) && u.targets.length <= req.max,   // allowNone：不选也能点「确定」（与「取消」含义不同）   // 不选目标就点「取消」
         answer: () => u.targets.map(p => p.seat),
       };
       case 'distribute': return {
@@ -8845,14 +8851,12 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
   // 角色身上的标记：名称、数量、来源、图标（之后的新标记也加在这里）
   const QX_TOKENS = {
     // 【铁骑冲锋】当前的效果（攻 / 守），所有人都能看到
-    charge: { name: ['铁骑冲锋', 'Charge'], noNum: true, count: p => (p.skills && p.skills.includes('charge') && p.skillState && p.skillState.chargeMode) ? 1 : 0, from: () => null,
+    charge: { name: ['铁骑冲锋', 'Charge'], noNum: true, count: p => (p.skills && p.skills.includes('charge') && p.skillState && p.skillState.chargeMode) ? 1 : 0, from: p => p.seat, srcSkill: 'charge',
       title: p => [['', '效果一', '效果二'][p.skillState.chargeMode], ['', 'Effect 1', 'Effect 2'][p.skillState.chargeMode]],
-      desc: p => [['', '当你使用谋略牌指定其他角色为目标后，除非其打出一张【杀】，否则你对其造成 1 点伤害。你的回合结束时切换为效果二。', '当你成为其他角色使用的谋略牌的目标后，除非其打出一张【杀】，否则你对其造成 1 点伤害。你的回合结束时切换为效果一。'][p.skillState.chargeMode], ['', 'After you use a Stratagem on other characters, each takes 1 damage from you unless they play a Strike. Switches to effect 2 at the end of your turn.', 'After you become a target of another character\'s Stratagem, they take 1 damage from you unless they play a Strike. Switches to effect 1 at the end of your turn.'][p.skillState.chargeMode]],
       icon: p => { const k = p.skillState.chargeMode; const art = window.QX_FIEND_ART && window.QX_FIEND_ART.tok && window.QX_FIEND_ART.tok['charge' + k]; return art || ['', 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text x="50" y="74" text-anchor="middle" font-family="Noto Serif SC,serif" font-weight="900" font-size="72" fill="#f3d58a" stroke="#2a1505" stroke-width="5" paint-order="stroke">攻</text></svg>'), 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text x="50" y="74" text-anchor="middle" font-family="Noto Serif SC,serif" font-weight="900" font-size="72" fill="#f3d58a" stroke="#2a1505" stroke-width="5" paint-order="stroke">守</text></svg>')][k]; } },
     // 【难逃一死】当前的效果：所有人都能看到；右键 / 悬停看效果说明（正式图标到之前先用数字）
-    fate: { name: ['难逃一死', 'Inevitable'], noNum: true, count: p => (p.marks && p.skills && p.skills.includes('inevitable') && p.marks.fate) ? 1 : 0, from: () => null,
+    fate: { name: ['难逃一死', 'Inevitable'], noNum: true, count: p => (p.marks && p.skills && p.skills.includes('inevitable') && p.marks.fate) ? 1 : 0, from: p => p.seat, srcSkill: 'inevitable',
       title: p => [['', '效果一', '效果二', '效果三'][p.marks.fate], ['', 'Effect 1', 'Effect 2', 'Effect 3'][p.marks.fate]],
-      desc: p => [['', '当你对其他角色造成伤害后，你令其随机弃置一张牌并翻面。', '其他角色的所有非锁定技和装备技能于其下个回合结束前无效。', '防止其他角色施加给你的除属性伤害以外的所有负面效果。'][p.marks.fate], ['', 'After you deal damage to another character, they discard a random card and flip over.', 'Other characters\' non-compulsory and equipment skills are nullified until the end of their next turn.', 'Prevent every negative effect other characters inflict on you, except elemental damage.'][p.marks.fate]],
       icon: p => { const k = p.marks.fate; const art = window.QX_FIEND_ART && window.QX_FIEND_ART.tok && window.QX_FIEND_ART.tok['fate' + k]; return art || ['', 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text x="50" y="74" text-anchor="middle" font-family="Noto Serif SC,serif" font-weight="900" font-size="72" fill="#f3d58a" stroke="#2a1505" stroke-width="5" paint-order="stroke">一</text></svg>'), 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text x="50" y="74" text-anchor="middle" font-family="Noto Serif SC,serif" font-weight="900" font-size="72" fill="#f3d58a" stroke="#2a1505" stroke-width="5" paint-order="stroke">二</text></svg>'), 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text x="50" y="74" text-anchor="middle" font-family="Noto Serif SC,serif" font-weight="900" font-size="72" fill="#f3d58a" stroke="#2a1505" stroke-width="5" paint-order="stroke">三</text></svg>')][k]; } },
     nin: { name: ['「忍」标记', 'Endurance Token'], count: p => (p.skillState && p.skillState.nin) || 0, from: p => p.seat, srcSkill: 'forbear', icon: () => (window.QX_FIEND_ART && window.QX_FIEND_ART.tok && window.QX_FIEND_ART.tok.nin) || '' },
     // 【母狼】记录的「狼」：数字是已记录的牌名数；右键打开窗口，按顺序列出所有「狼」
@@ -8862,7 +8866,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     yin: { name: ['「阴」标记', 'Yin Token'], count: p => (p.marks && p.marks.tjTok && p.marks.tjTok.yin) || 0, show: p => !!(p.skills && p.skills.includes('yin')), from: p => p.seat, srcSkill: 'yin', icon: () => (window.QX_GOD_ART && window.QX_GOD_ART.tok.yin) || '' },
     harmony: { name: ['「和」标记', 'Harmony Token'], count: p => (p.marks && p.marks.tjTok && p.marks.tjTok.harmony) || 0, show: p => !!(p.skills && p.skills.includes('harmony')), from: p => p.seat, srcSkill: 'harmony', icon: () => (window.QX_GOD_ART && window.QX_GOD_ART.tok.he) || '' },
     // 【威震华夏】的「威」标记：本回合内有效；右键看说明
-    wei: { name: ['「威」标记', 'Majesty Token'], noNum: true, count: p => p.marks && p.marks.wei ? 1 : 0, from: p => p.marks && p.marks.wei && p.marks.wei.by, title: p => [p.marks.wei && p.marks.wei.null ? '技能无效' : '', p.marks.wei && p.marks.wei.null ? 'Skills nullified' : ''], desc: p => ['本回合内首次摸牌后、首次弃置牌后、首次使用每种牌名的牌后，关羽视为对其使用一张【杀】。本回合结束时或其对关羽造成伤害后弃置。', 'This turn, after this character first draws cards, first discards cards, or first uses each card name, Guan Yu is treated as using a Strike on them. Discarded at the end of this turn, or after they deal damage to Guan Yu.'], icon: () => (window.QX_GOD_ART && window.QX_GOD_ART.tok.wei) || '' },
+    wei: { name: ['「威」标记', 'Majesty Token'], noNum: true, count: p => p.marks && p.marks.wei ? 1 : 0, from: p => p.marks && p.marks.wei && p.marks.wei.by, srcSkill: 'majesty', title: p => [p.marks.wei && p.marks.wei.null ? '技能无效' : '', p.marks.wei && p.marks.wei.null ? 'Skills nullified' : ''], icon: () => (window.QX_GOD_ART && window.QX_GOD_ART.tok.wei) || '' },
     tribute: { name: ['「贡」', 'Tribute'], count: p => (p.marks && p.marks.tribute) || 0, from: p => p.marks && p.marks.tributeBy, srcSkill: 'tribute', icon: () => (window.QX_GOD_ART && window.QX_GOD_ART.tok.tribute) || '' },
     // 【晦明潜渊】：数字是「潜渊」标记数；右键打开窗口，列出八种负面效果是否已记录
     abyss: { name: ['「潜渊」标记', 'Dragon Scale'], count: p => (p.marks && p.marks.abyss && p.marks.abyss.tok) || 0, show: p => !!(p.skills && p.skills.includes('abyss')),   // 开局就显示（数字 0），随时可以右键查看记录
@@ -9672,7 +9676,8 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
           if (k === 'abyss' && (ctx || touch) && this.openAbyssList) { this.openAbyssList(p); return; }   // 「狼」：右键打开窗口，按顺序展示所有被记录的牌
           const L1 = this.lang === 'zh' ? 0 : 1;
           let line1 = def.name[L1], line2;
-          if (def.desc) { line1 = def.name[L1] + (def.title && def.title(p)[L1] ? ' · ' + def.title(p)[L1] : ''); line2 = def.desc(p)[L1]; }
+          if (def.title && def.title(p)[L1]) line1 = def.name[L1] + ' · ' + def.title(p)[L1];   // 标记只写名称（和当前状态）与来源：效果去看来源武将的技能
+          if (def.desc) { line2 = def.desc(p)[L1]; }
           else { const src = def.from(p); const srcName = src != null && this.g.p(src) && this.g.p(src).hero ? T.heroName(this.g.p(src).hero) : ''; line2 = t('tokFrom', { s: srcName + (def.srcSkill ? (this.lang === 'zh' ? '【' + T.skillName(def.srcSkill) + '】' : ' (' + T.skillName(def.srcSkill) + ')') : '') }); }
           const pk = document.createElement('div'); pk.className = 'qx-peek qx-mkpk'; pk.innerHTML = `<div class="qx-mkpkin qx-mk-token${def.desc ? '' : ' qx-mk-src'}"><b>${esc(line1)}</b><span>${esc(line2)}</span></div>`;
           this.root.appendChild(pk); this.peek = { el: pk, src: el, rect: el.getBoundingClientRect(), touch }; this.movePeek(x, y); requestAnimationFrame(() => pk.classList.add('qx-on')); return;
