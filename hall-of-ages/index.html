@@ -6349,8 +6349,8 @@
   };
   S.automata = {
     name: ['巧夺天工', 'AUTOMATA'], type: 'normal',
-    desc: ['游戏开始时 / 回合开始时 / 回合结束时，你可以创造两个 / 一个 / 一个机关技能（锁定技），并令一名角色获得之（每次创造从「何时」「何人」「何事」三栏中各三个随机选项里各选一项拼成）。场上至多同时存在七个机关技能，每名角色至多拥有五个。',
-      'At the start of the game / your turn / the end of your turn, you may create 2 / 1 / 1 Mechanism skill(s) (Compulsory) and give each to a character (build each one by choosing 1 of 3 random options in each of the When, Who and What columns). At most 7 Mechanism skills can exist at once, and each character can have at most 5.'],
+    desc: ['游戏开始时 / 回合开始时 / 回合结束时，你可以创造两个 / 一个 / 一个机关技能（锁定技），并令一名角色获得之。场上至多同时存在七个机关技能，每名角色至多拥有五个。',
+      'At the start of the game / your turn / the end of your turn, you may create 2 / 1 / 1 Mechanism skill(s) (Compulsory) and give each to a character. At most 7 Mechanism skills can exist at once, and each character can have at most 5.'],
     triggers: {
       gameStart: { optional: false, silent: true, last: true, can: (g, o) => !o.dead, *on(g, o) { for (let k = 0; k < 2; k++) yield* S.automata.create(g, o); } },   // 游戏开始：创造两个，每个都单独询问是否发动
       turnStart: { optional: false, silent: true, can: (g, o, d) => d.player === o && !o.dead, *on(g, o) { yield* S.automata.create(g, o); } },
