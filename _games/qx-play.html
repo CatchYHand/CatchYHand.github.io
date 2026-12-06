@@ -623,7 +623,7 @@
           const from = this.detach(c);
           this.attach(c, m.to, m.toPlayer, m.slot);
           c.procOwner = m.to === 'process' ? (m.by != null ? m.by : (from && from.seat != null ? from.seat : null)) : null;
-          record.push({ card: c, from, to: m.to === 'deckBottom' ? 'deck' : m.to, toSeat: m.toPlayer ? m.toPlayer.seat : null, reason: m.reason, by: m.by });
+          record.push({ card: c, from, to: m.to === 'deckBottom' ? 'deck' : m.to, toSeat: m.toPlayer ? m.toPlayer.seat : null, reason: m.reason, by: m.by, place: m.place || undefined });
         }
       }
       if (!record.length) return record;
@@ -1315,7 +1315,7 @@
       if (family(card) === 'strike' && use.targets.length > 1 && from.equips.weapon && from.equips.weapon.name === 'trident') { const w = from.equips.weapon; from.equips.weapon = null; const m0 = this.maxTargets(from, card); from.equips.weapon = w; tridentFx = use.targets.length > m0; }
       this.log('use', { seat: from.seat, card: card.name, ids: real.map(c => c.id), targets: use.targets.map(t => t.seat), virtual: !!card.virtual, skill: card.viaSkill || null, top: this.useDepth === 1 && card.name !== 'veto' });   // top：最外层的一次用牌（界面：整件事结算完之前桌上的牌都不暗）
       if (tridentFx) this.log('equipVfx', { seat: from.seat, key: 'trident' });
-      if (real.length) yield* this.moveCards({ cards: real, to: 'process', by: from.seat, reason: 'use' });
+      if (real.length) yield* this.moveCards({ cards: real, to: 'process', by: from.seat, reason: 'use', place: d.type === 'omen' || d.type === 'equip' });   // place：之后要放进装备区 / 天兆区的牌（「失去牌后」的技能等它放好再询问）
       if (family(card) === 'strike' && opts.phase && !opts.noCount && !(use.targets.length && use.targets.every(t => this.q('strikeFreeVs', false, from, t, card)))) {   // 不计入次数限制的目标（如【斩草除根】）
         // 加特林：这次出杀超过了不带加特林时的次数上限 —— 记一条，界面播加特林特效
         const prevN = from.phaseState.strikes || 0;
@@ -5888,8 +5888,8 @@
   };
   const tjGain = (g, o, id) => { o.marks.tjTok = o.marks.tjTok || {}; o.marks.tjTok[id] = TJ_TOK[id]; g.log('tjTok', { seat: o.seat, skill: id, n: TJ_TOK[id], d: TJ_TOK[id] }); };
   S.taiji = {
-    name: ['阴阳', 'TAIJI'], type: 'locked', locked: true,
-    desc: ['锁定技，若你的体力值大于已损失的体力值，你拥有【极阳】；若你的体力值小于已损失的体力值，你拥有【极阴】；若你的体力值等于已损失的体力值，你拥有【相生】。',
+    name: ['阴阳相生', 'TAIJI'], type: 'locked', locked: true,
+    desc: ['锁定技，若你的体力值大于已损失的体力值，你拥有【乾阳之极】；若你的体力值小于已损失的体力值，你拥有【坤阴之极】；若你的体力值等于已损失的体力值，你拥有【乾坤交泰】。',
       'Compulsory skill. If your health is greater than your lost health, you have Yang; if it is less, you have Yin; if they are equal, you have Harmony.'],
     // 引擎在每个时机开始时调用：让每名角色手里的衍生技与当前体力相符（原位替换，技能按钮的位置不变）
     *sync(g) {
@@ -5913,14 +5913,27 @@
     onLost: function* (g, o) { const cur = o.skills.find(id => TJ_DER.includes(id)); if (!cur) return; o.skills = o.skills.filter(x => x !== cur); g.log('tjSwitch', { seat: o.seat, from: cur, to: null }); g.log('skillLost', { seat: o.seat, skill: cur, quiet: true }); yield* tjLose(g, o, cur); },
   };
   // 失去了手牌 / 装备区里某颜色的牌（使用、打出、弃置、被拿走……）
-  const lostColors = (o, d) => { const cs = new Set(); for (const m of d.moves) if (m.from && m.from.seat === o.seat && ['hand', 'equip'].includes(m.from.zone) && !(m.to === 'hand' && m.toSeat === o.seat) && !(m.to === 'equip' && m.toSeat === o.seat) && m.card && m.card.color) cs.add(m.card.color); return cs; };
+  // 使用装备牌（先进处理区）和被顶掉的旧装备：先记下颜色，等新装备真正进入装备区之后再一起算「失去」（衍生技这时才询问）
+  const lostColors = (o, d) => {
+    d._tj = d._tj || {}; if (d._tj[o.seat]) return d._tj[o.seat];
+    const cs = new Set(); let held = false, arrived = false; const pend = o.marks.tjPend = o.marks.tjPend || [];
+    for (const m of d.moves) {
+      const c = m.card; if (!c) continue;
+      if ((m.to === 'equip' && m.toSeat === o.seat && m.reason === 'equip') || (m.to === 'judge' && m.reason === 'omen')) arrived = true;   // 装备 / 天兆牌放好了
+      if (!(m.from && m.from.seat === o.seat && ['hand', 'equip'].includes(m.from.zone)) || (m.to === 'hand' && m.toSeat === o.seat) || (m.to === 'equip' && m.toSeat === o.seat) || !c.color) continue;
+      if ((m.to === 'process' && m.reason === 'use' && m.place) || m.reason === 'replaceEquip') { pend.push(c.color); held = true; continue; }
+      cs.add(c.color);
+    }
+    if (pend.length && (arrived || !held)) { for (const x of pend) cs.add(x); pend.length = 0; }
+    return (d._tj[o.seat] = cs);
+  };
   const tjTok = (o, id) => (o.marks.tjTok && o.marks.tjTok[id]) || 0;
   const tjSpend = (g, o, id) => { o.marks.tjTok[id]--; g.log('tjTok', { seat: o.seat, skill: id, n: o.marks.tjTok[id], d: -1 }); };
   S.yang = {
-    name: ['极阳', 'YANG'], type: 'locked', locked: true, derivedFrom: 'taiji',
+    name: ['乾阳之极', 'YANG'], type: 'locked', locked: true, derivedFrom: 'taiji',
     desc: ['锁定技，当你获得此技能后，你获得 3 枚「阳」标记；当你失去此技能后，你弃置所有「阳」标记并摸等量的红色牌。当你失去红色牌后，你可以弃置 1 枚「阳」标记，令一名角色回复 1 点体力；若其未受伤，改为令其增加 1 点体力上限。',
       'Compulsory skill. When you gain this skill, gain 3 Yang tokens; when you lose it, discard all your Yang tokens and draw that many red cards. After you lose red cards, you may discard 1 Yang token to have a character recover 1 health; if they are not injured, they gain 1 max health instead.'],
-    triggers: { afterMove: { optional: false, silent: true, can: (g, o, d) => !o.dead && tjTok(o, 'yang') > 0 && lostColors(o, d).has('red'),
+    triggers: { afterMove: { optional: false, silent: true, can: (g, o, d) => !o.dead && lostColors(o, d).has('red') && tjTok(o, 'yang') > 0,
       *on(g, o) {
         const r = yield* g.chooseTargets(o, g.alive.slice(), 0, 1, 'yangTarget', { skill: 'yang', optional: true, n: tjTok(o, 'yang') }); if (!r || !r.length || o.dead) return; const t = r[0];
         g.log('skill', { seat: o.seat, skill: 'yang', targets: [t.seat] }); tjSpend(g, o, 'yang');
@@ -5929,10 +5942,10 @@
     ai: { targets: (g, me, req, A) => { if (req.reason !== 'yangTarget') return undefined; const c = req.options.map(s => g.p(s)).filter(t => A.rel(g, me, t) > 0.1 || t === me).sort((a, b) => (a.hp - a.maxHp) - (b.hp - b.maxHp) || a.hp - b.hp); return c.length ? [c[0].seat] : []; } },
   };
   S.yin = {
-    name: ['极阴', 'YIN'], type: 'locked', locked: true, derivedFrom: 'taiji',
+    name: ['坤阴之极', 'YIN'], type: 'locked', locked: true, derivedFrom: 'taiji',
     desc: ['锁定技，当你获得此技能后，你获得 3 枚「阴」标记；当你失去此技能后，你弃置所有「阴」标记并摸等量的黑色牌。当你失去黑色牌后，你可以弃置 1 枚「阴」标记，对一名角色造成 1 点雷电伤害；若其已受伤，改为令其减少 1 点体力上限。',
       'Compulsory skill. When you gain this skill, gain 3 Yin tokens; when you lose it, discard all your Yin tokens and draw that many black cards. After you lose black cards, you may discard 1 Yin token to deal 1 thunder damage to a character; if they are injured, they lose 1 max health instead.'],
-    triggers: { afterMove: { optional: false, silent: true, can: (g, o, d) => !o.dead && tjTok(o, 'yin') > 0 && lostColors(o, d).has('black'),
+    triggers: { afterMove: { optional: false, silent: true, can: (g, o, d) => !o.dead && lostColors(o, d).has('black') && tjTok(o, 'yin') > 0,
       *on(g, o) {
         const r = yield* g.chooseTargets(o, g.alive.slice(), 0, 1, 'yinTarget', { skill: 'yin', optional: true, n: tjTok(o, 'yin') }); if (!r || !r.length || o.dead) return; const t = r[0];
         g.log('skill', { seat: o.seat, skill: 'yin', targets: [t.seat] }); tjSpend(g, o, 'yin');
@@ -5941,10 +5954,10 @@
     ai: { targets: (g, me, req, A) => { if (req.reason !== 'yinTarget') return undefined; const c = req.options.map(s => g.p(s)).filter(t => t !== me && A.rel(g, me, t) < 0.05).sort((a, b) => A.rel(g, me, a) - A.rel(g, me, b) || A.threat(g, me, b) - A.threat(g, me, a)); return c.length ? [c[0].seat] : []; } },
   };
   S.harmony = {
-    name: ['相生', 'HARMONY'], type: 'locked', locked: true, derivedFrom: 'taiji',
+    name: ['乾坤交泰', 'HARMONY'], type: 'locked', locked: true, derivedFrom: 'taiji',
     desc: ['锁定技，当你获得此技能后，你获得 6 枚「和」标记；当你失去此技能后，你弃置所有「和」标记并摸等量的牌。当你失去黑色 / 红色牌后，你可以弃置 1 枚「和」标记，摸一张红色 / 黑色牌。',
       'Compulsory skill. When you gain this skill, gain 6 Harmony tokens; when you lose it, discard all your Harmony tokens and draw that many cards. After you lose black / red cards, you may discard 1 Harmony token to draw a red / black card.'],
-    triggers: { afterMove: { optional: false, silent: true, can: (g, o, d) => !o.dead && tjTok(o, 'harmony') > 0 && lostColors(o, d).size > 0,
+    triggers: { afterMove: { optional: false, silent: true, can: (g, o, d) => !o.dead && lostColors(o, d).size > 0 && tjTok(o, 'harmony') > 0,
       *on(g, o, d) {
         // 失去黑色牌 → 可以摸一张红色牌；失去红色牌 → 可以摸一张黑色牌。一次失去里两种颜色都有：两种各询问一次（每种各弃 1 枚标记）
         const cs = lostColors(o, d);
@@ -5958,10 +5971,10 @@
     ai: { confirm: (g, me, req) => (req.reason === 'harmonyRed' || req.reason === 'harmonyBlack') ? true : undefined },
   };
   OPTION_TEXT.harmonyRed = ['摸一张红色牌', 'Draw a Red Card']; OPTION_TEXT.harmonyBlack = ['摸一张黑色牌', 'Draw a Black Card'];
-  PROMPT_TEXT.harmonyRed = ['是否发动【相生】，弃置 1 枚「和」标记（现有 {n} 枚），摸一张红色牌？', 'Use Harmony: discard 1 Harmony token (you have {n}) to draw a red card?'];
-  PROMPT_TEXT.harmonyBlack = ['是否发动【相生】，弃置 1 枚「和」标记（现有 {n} 枚），摸一张黑色牌？', 'Use Harmony: discard 1 Harmony token (you have {n}) to draw a black card?'];
-  PROMPT_TEXT.yangTarget = ['极阳：你可以弃置 1 枚「阳」标记（现有 {n} 枚），令一名角色回复 1 点体力；若其未受伤，改为增加 1 点体力上限。', 'Yang: you may discard 1 Yang token (you have {n}) to have a character recover 1 health, or gain 1 max health if uninjured.'];
-  PROMPT_TEXT.yinTarget = ['极阴：你可以弃置 1 枚「阴」标记（现有 {n} 枚），对一名角色造成 1 点雷电伤害；若其已受伤，改为令其减少 1 点体力上限。', 'Yin: you may discard 1 Yin token (you have {n}) to deal 1 thunder damage to a character, or make them lose 1 max health if injured.'];
+  PROMPT_TEXT.harmonyRed = ['是否发动【乾坤交泰】，弃置 1 枚「和」标记（现有 {n} 枚），摸一张红色牌？', 'Use Harmony: discard 1 Harmony token (you have {n}) to draw a red card?'];
+  PROMPT_TEXT.harmonyBlack = ['是否发动【乾坤交泰】，弃置 1 枚「和」标记（现有 {n} 枚），摸一张黑色牌？', 'Use Harmony: discard 1 Harmony token (you have {n}) to draw a black card?'];
+  PROMPT_TEXT.yangTarget = ['乾阳之极：你可以弃置 1 枚「阳」标记（现有 {n} 枚），令一名角色回复 1 点体力；若其未受伤，改为增加 1 点体力上限。', 'Yang: you may discard 1 Yang token (you have {n}) to have a character recover 1 health, or gain 1 max health if uninjured.'];
+  PROMPT_TEXT.yinTarget = ['坤阴之极：你可以弃置 1 枚「阴」标记（现有 {n} 枚），对一名角色造成 1 点雷电伤害；若其已受伤，改为令其减少 1 点体力上限。', 'Yin: you may discard 1 Yin token (you have {n}) to deal 1 thunder damage to a character, or make them lose 1 max health if injured.'];
   // 定命：交换体力值与已损失的体力值（直接设定，不算回复 / 受到伤害）
   const destinySwap = function* (g, who, by) {
     const h = who.hp, L = tjLost(who), X = Math.abs(h - L);
@@ -5980,7 +5993,7 @@
     return v > 0.6;
   };
   S.mandate = {
-    name: ['定命', 'MANDATE'], type: 'normal',
+    name: ['逆天改命', 'MANDATE'], type: 'normal',
     desc: ['回合开始时，或当你受到伤害后，你可以交换你的体力值与已损失的体力值，然后若你的体力值大于已损失的体力值，你减少 1 点体力上限；当你对其他角色造成伤害后，你可以令其交换体力值与已损失的体力值，然后若其体力值小于已损失的体力值，你减少 1 点体力上限。若如此做，你摸 X 张牌（X 为交换前体力值与已损失的体力值之差）。',
       'At the start of your turn, or after you take damage, you may swap your health and lost health; then if your health is greater than your lost health, you lose 1 max health. After you deal damage to another character, you may have them swap their health and lost health; then if their health is less than their lost health, you lose 1 max health. If you do either, draw X cards (X = the difference between the swapped health and lost health).'],
     triggers: {
@@ -6002,8 +6015,8 @@
     if (!o.dead && o.hp > tjLost(o)) yield* g.changeMaxHp(o, -1, 'mandate', o);
     if (!o.dead && X) yield* g.draw(o, X, 'mandate');
   };
-  PROMPT_TEXT.destinySelf = ['是否发动【定命】，交换你的体力值（{a}）与已损失的体力值（{b}）？', 'Use Mandate: swap your health ({a}) and lost health ({b})?'];
-  PROMPT_TEXT.destinyOther = ['是否发动【定命】，令{t}交换体力值（{a}）与已损失的体力值（{b}）？', 'Use Mandate: have {t} swap their health ({a}) and lost health ({b})?'];
+  PROMPT_TEXT.destinySelf = ['是否发动【逆天改命】，交换你的体力值（{a}）与已损失的体力值（{b}）？', 'Use Mandate: swap your health ({a}) and lost health ({b})?'];
+  PROMPT_TEXT.destinyOther = ['是否发动【逆天改命】，令{t}交换体力值（{a}）与已损失的体力值（{b}）？', 'Use Mandate: have {t} swap their health ({a}) and lost health ({b})?'];
   E.FORMATIONS = ['serpent', 'falcon', 'tiger', 'dragon', 'cloud', 'gale', 'earth', 'heaven'];
   E.MENACES = ['blaze', 'frost', 'tempest', 'thunderclap', 'shatter', 'cleave', 'ether', 'purgatory', 'nether'];
   E.Game.FORMATIONS = E.FORMATIONS; E.Game.MENACES = E.MENACES;
@@ -10957,7 +10970,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
           if (pl && pl.type === 'move') { const mv = claim(m => m.logRef === pl && m.k0 === 'e:' + l.seat); if (mv.length) beats.push(() => this.flyMany(mv, mult)); }
           beats.push(() => { if (l.hp > 0) this.stSet(l.seat, 'dying', false); if (mult && this.voRecover) this.voRecover(l); return this.hitFx(l.seat, '+' + l.n, 'heal', mult, l.hp); }); }   // 药 / 酒回血：音效和回血动画同时
         else if (ty === 'hpSet' || ty === 'maxHp') beats.push(async () => { this.setHpShown(l.seat, g.p(l.seat).hp); });
-        else if (ty === 'voCue') beats.push(() => { if (!mult || !E.SKILLS[l.skill] || l.skill === 'anoint') return; const i1 = logs.indexOf(l); if (logs.slice(Math.max(0, l.at), i1).some(x => x.type === 'skill' && x.seat === l.seat && x.skill === l.skill)) return; return this.skillFx(l.seat, l.skill, mult); });   // 不显示「发动」的技能真正生效（如【狮心无畏】改变摸牌数）：也弹出技能名横幅
+        else if (ty === 'voCue') beats.push(() => { if (!mult || !E.SKILLS[l.skill] || l.skill === 'anoint') return; const GL = g.logs, i1 = GL.lastIndexOf(l); if (GL.slice(Math.max(0, l.at), i1 < 0 ? GL.length : i1).some(x => x.type === 'skill' && x.seat === l.seat && x.skill === l.skill)) return; return this.skillFx(l.seat, l.skill, mult); });   // 这次生效里已经记过「发动」（可能在前一批记录里）：不再弹第二次   // 不显示「发动」的技能真正生效（如【狮心无畏】改变摸牌数）：也弹出技能名横幅
         else if (ty === 'skill') {
           let tg = (l.targets || []).filter(s => s !== l.seat);
           if (!tg.length && !l.active) {   // 触发技没写目标：看紧接着受影响的角色（摸牌 / 受伤 / 回复 / 被拿牌……），连线和效果同时出现，不会先出效果再出线
@@ -10976,6 +10989,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
           if (this.roleHold) this.roleHold.delete(l.target); this.renderTable();
         });
         else if (ty === 'aimEnd') beats.push(() => { this.setAimed((l.targets || []), false); });
+        else if (ty === 'aim' && (() => { const GL = g.logs, i = GL.lastIndexOf(l); for (let j = i + 1; j < GL.length && j <= i + 3; j++) { const x = GL[j]; if (x.type === 'skill' && x.seat === l.seat && (x.targets || []).length) return true; } return false; })()) { }   // 选完目标紧接着就是「发动」记录（会连线）：不再先连一次
         else if (ty === 'aim') beats.push(async () => { const tg = (l.targets || []).filter(s => s !== l.seat); if (tg.length) this.setAimed(tg, true); tg.forEach(s => this.drawLine(this.seatPt(l.seat), this.seatPt(s), mult)); if (tg.length) await sleep(Math.max(200, 380 * mult)); });
         else if (ty === 'omenShow') beats.push(async () => {
           // 上一张天兆（或上一件事）的牌先完整退场，再亮下一张，不叠在一起
@@ -12629,6 +12643,48 @@ window.QX_GOD_ART = {"plaqueX": {"zh": "data:image/webp;base64,UklGRkgvAABXRUJQV
     const an = d.animate([{ opacity: 0, transform: 'translate(-50%,-50%) scale(.3)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1.1)', offset: .35 }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1)', offset: .75 }, { opacity: 0, transform: 'translate(-50%,-50%) scale(1.25)' }], { duration: Math.max(800, 1600 * mult), easing: 'ease-out', fill: 'both' });
     return new Promise(res => { an.onfinish = () => { d.remove(); res(); }; });
   };
+  // 【阴阳相生】切换衍生技：在武将牌正中播放太极动画。乾阳之极 = 阳鱼旋转着出现、停住、消散；坤阴之极 = 阴鱼；乾坤交泰 = 阴阳两鱼从两侧旋入、互相环绕、合成完整的太极
+  const R = 50;
+  const FISH = `M0,${-R} A${R},${R} 0 0,1 0,${R} A${R / 2},${R / 2} 0 0,1 0,0 A${R / 2},${R / 2} 0 0,0 0,${-R} Z`;   // 右半边的「阳鱼」：头在下、尾在上
+  const fishSvg = (kind, id) => {
+    const yang = kind === 'yang';
+    const grad = yang
+      ? `<radialGradient id="${id}" cx="35%" cy="68%" r="85%"><stop offset="0" stop-color="#ffffff"/><stop offset=".45" stop-color="#fff3d2"/><stop offset=".8" stop-color="#f1d184"/><stop offset="1" stop-color="#c9973a"/></radialGradient>`
+      : `<radialGradient id="${id}" cx="35%" cy="68%" r="85%"><stop offset="0" stop-color="#55648a"/><stop offset=".4" stop-color="#1e2740"/><stop offset=".85" stop-color="#0b0f1c"/><stop offset="1" stop-color="#05070e"/></radialGradient>`;
+    const rim = yang ? '#ffe9a8' : '#b9c8e8';
+    const eye = yang ? `<circle cx="0" cy="${R / 2}" r="${R / 7}" fill="#141a2c" stroke="#e6c56e" stroke-width="1.2"/>` : `<circle cx="0" cy="${R / 2}" r="${R / 7}" fill="#fff6dc" stroke="#9fb0d6" stroke-width="1.2"/>`;
+    return `<defs>${grad}</defs><g ${yang ? '' : 'transform="rotate(180)"'}><path d="${FISH}" fill="url(#${id})" stroke="${rim}" stroke-width="1.6"/>${eye}</g>`;
+  };
+  P.tjAnim = function (seat, to, mult) {
+    const pe = this.porEl(seat), fx = this.$('.qx-fx'); if (!pe || !fx) return Promise.resolve();
+    const r = this.rel(pe), S = Math.min(r.w, r.h) * .78, uid = 'tj' + Math.random().toString(36).slice(2, 7);
+    const d = document.createElement('div'); d.className = 'qx-tjfx qx-tjfx-' + to;
+    d.style.cssText = `left:${r.x + r.w / 2}px;top:${r.y + r.h / 2}px;width:${S}px;height:${S}px`;
+    const kinds = to === 'yang' ? ['yang'] : to === 'yin' ? ['yin'] : ['yang', 'yin'];
+    d.innerHTML = `<i class="qx-tjglow"></i><i class="qx-tjring"></i><svg viewBox="-60 -60 120 120">${kinds.length === 1 ? `<circle class="qx-tjghost" r="${R}" fill="none" stroke="${to === 'yang' ? 'rgba(255,236,180,.45)' : 'rgba(185,205,255,.45)'}" stroke-width="1.2" stroke-dasharray="3 4"/>` : ''}${kinds.map((k, i) => `<g class="qx-tjp" data-k="${k}">${fishSvg(k, uid + i)}</g>`).join('')}</svg><b class="qx-tjname">${esc(this.T.skillName(to))}</b>`;
+    fx.appendChild(d);
+    const k = Math.max(.45, mult), T1 = 900 * k, T2 = 700 * k, T3 = 600 * k;
+    const ps = [...d.querySelectorAll('.qx-tjp')], glow = d.querySelector('.qx-tjglow'), ring = d.querySelector('.qx-tjring'), nm = d.querySelector('.qx-tjname');
+    const jobs = [];
+    if (to === 'harmony') {
+      // 阳从左、阴从右旋入，互相环绕着靠拢，合成完整太极后再慢转半圈
+      jobs.push(ps[0].animate([{ transform: 'translate(-70px,10px) rotate(-300deg) scale(.55)', opacity: 0 }, { opacity: 1, offset: .25 }, { transform: 'translate(-18px,-14px) rotate(-120deg) scale(.85)', offset: .6 }, { transform: 'translate(0,0) rotate(0deg) scale(1)', opacity: 1 }], { duration: T1 * 1.25, easing: 'cubic-bezier(.3,.1,.25,1)', fill: 'both' }).finished);
+      jobs.push(ps[1].animate([{ transform: 'translate(70px,-10px) rotate(-300deg) scale(.55)', opacity: 0 }, { opacity: 1, offset: .25 }, { transform: 'translate(18px,14px) rotate(-120deg) scale(.85)', offset: .6 }, { transform: 'translate(0,0) rotate(0deg) scale(1)', opacity: 1 }], { duration: T1 * 1.25, easing: 'cubic-bezier(.3,.1,.25,1)', fill: 'both' }).finished);
+    } else {
+      jobs.push(ps[0].animate([{ transform: 'rotate(-720deg) scale(.2)', opacity: 0 }, { opacity: 1, offset: .3 }, { transform: 'rotate(12deg) scale(1.06)', offset: .85 }, { transform: 'rotate(0deg) scale(1)', opacity: 1 }], { duration: T1, easing: 'cubic-bezier(.2,.75,.25,1)', fill: 'both' }).finished);
+    }
+    const TIN = to === 'harmony' ? T1 * 1.25 : T1;
+    glow.animate([{ opacity: 0, transform: 'translate(-50%,-50%) scale(.4)' }, { opacity: 0, offset: Math.max(0, (TIN - 200 * k) / (TIN + T2)) }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1.05)', offset: TIN / (TIN + T2) }, { opacity: .75, transform: 'translate(-50%,-50%) scale(1)' }], { duration: TIN + T2, fill: 'both' });
+    ring.animate([{ opacity: 0, transform: 'translate(-50%,-50%) scale(.6)' }, { opacity: 0, offset: TIN / (TIN + T2) }, { opacity: .9, transform: 'translate(-50%,-50%) scale(.95)', offset: (TIN + 60) / (TIN + T2) }, { opacity: 0, transform: 'translate(-50%,-50%) scale(1.5)' }], { duration: TIN + T2, easing: 'ease-out', fill: 'both' });
+    nm.animate([{ opacity: 0, transform: 'translate(-50%,8px)', letterSpacing: '.6em' }, { opacity: 0, offset: .45 }, { opacity: 1, transform: 'translate(-50%,0)', letterSpacing: '.18em' }], { duration: TIN + 200 * k, easing: 'ease-out', fill: 'both' });
+    const gh = d.querySelector('.qx-tjghost'); if (gh) gh.animate([{ opacity: 0 }, { opacity: 0, offset: .5 }, { opacity: 1 }], { duration: TIN, fill: 'both' });
+    const svg = d.querySelector('svg');
+    if (to === 'harmony') svg.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(0deg)', offset: TIN / (TIN + T2) }, { transform: 'rotate(180deg)' }], { duration: TIN + T2, easing: 'ease-in-out', fill: 'both' });
+    return Promise.all(jobs.map(j => j.catch(() => {}))).then(() => new Promise(res => setTimeout(res, T2))).then(() => {
+      const out = d.animate([{ opacity: 1, transform: 'translate(-50%,-50%) scale(1)', filter: 'blur(0)' }, { opacity: 0, transform: 'translate(-50%,-50%) scale(1.25)', filter: 'blur(3px)' }], { duration: T3, easing: 'ease-in', fill: 'forwards' });
+      return out.finished.catch(() => {}).then(() => d.remove());
+    });
+  };
   P.godBeat = function (l, beats, mult) {
     const ty = l.type, zh = this.lang === 'zh', T = this.T, sk = id => T.skillName(id);
     // 【阴阳】切换衍生技：技能按钮原位上下翻转（旧技能翻下去，新技能翻上来），不先消失再在末尾出现
@@ -12642,7 +12698,7 @@ window.QX_GOD_ART = {"plaqueX": {"zh": "data:image/webp;base64,UklGRkgvAABXRUJQV
       if (hold) { const i = l.from ? hold.indexOf(l.from) : -1; if (l.to) { if (i >= 0) hold[i] = l.to; else hold.push(l.to); } else if (i >= 0) hold.splice(i, 1); }
       this.render(); downs.forEach(a => a.cancel());   // 按钮元素会被复用：翻下去的动画要撤掉，否则新技能一直是翻倒（看不见）的状态
       if (mult && mine && l.to) btnsOf(l.to).forEach(b => b.animate([{ transform: 'perspective(400px) rotateX(-90deg)', filter: 'brightness(2)' }, { transform: 'perspective(400px) rotateX(8deg)', filter: 'brightness(1.4)', offset: .7 }, { transform: 'none', filter: 'none' }], { duration: D * 1.5, easing: 'ease-out' }));
-      if (mult && l.from && l.to) this.abTag(l.seat, null, sk('taiji'), `${sk(l.from)} → ${sk(l.to)}`, 'qx-abtag-tj', mult * .8);
+      if (mult && l.to) this.tjAnim(l.seat, l.to, mult);   // 武将牌正中：太极动画（所有人都看得到）
       if (mult) await new Promise(r => setTimeout(r, D * 1.2));
     }); return true; }
     if (ty === 'abyssRec') { beats.push(async () => { if (!mult) { this.render(); return; } this.abTag(l.seat, l.kind, zh ? `${sk('abyss')} · 无效` : `${sk('abyss')} · Nullified`, T.negTxt(l.kind, l.n), 'qx-abtag-ok', mult); await sleep(Math.max(150, 260 * mult)); await this.abTokFly(l.seat, mult, l.tok); }); return true; }
@@ -12759,6 +12815,17 @@ window.QX_GOD_ART = {"plaqueX": {"zh": "data:image/webp;base64,UklGRkgvAABXRUJQV
 #qx .qx-abtag-tj{border-color:#7fd0a8;box-shadow:inset 0 0 0 3px rgba(0,0,0,.3),inset 0 0 0 4px rgba(127,208,168,.35),0 6px 18px rgba(0,0,0,.75),0 0 22px rgba(127,208,168,.45)}#qx .qx-abtag-tj .qx-abtagic{display:none}
 #qx .qx-abtag-roar{background:linear-gradient(180deg,rgba(110,30,20,.97),rgba(46,10,8,.97));border-color:#f0b060;box-shadow:inset 0 0 0 3px rgba(0,0,0,.3),inset 0 0 0 4px rgba(240,176,96,.35),0 6px 18px rgba(0,0,0,.75),0 0 24px rgba(240,120,60,.5)}
 #qx .qx-abtag-roar .qx-abspark{background:#ffd9a8;box-shadow:0 0 8px 2px rgba(240,120,60,.9)}
+#qx .qx-tjfx{position:absolute;z-index:62;pointer-events:none;transform:translate(-50%,-50%)}
+#qx .qx-tjfx svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 0 6px rgba(0,0,0,.6))}
+#qx .qx-tjp{transform-box:view-box;transform-origin:0 0}
+#qx .qx-tjglow{position:absolute;left:50%;top:50%;width:150%;height:150%;border-radius:50%;transform:translate(-50%,-50%);background:radial-gradient(circle,rgba(255,240,200,.55) 0,rgba(246,216,115,.25) 35%,transparent 65%)}
+#qx .qx-tjfx-yin .qx-tjglow{background:radial-gradient(circle,rgba(170,195,255,.5) 0,rgba(90,120,200,.25) 35%,transparent 65%)}
+#qx .qx-tjfx-harmony .qx-tjglow{background:radial-gradient(circle,rgba(255,250,235,.55) 0,rgba(127,208,168,.28) 38%,transparent 66%)}
+#qx .qx-tjring{position:absolute;left:50%;top:50%;width:96%;height:96%;border-radius:50%;transform:translate(-50%,-50%);border:2px solid rgba(255,236,180,.9);box-shadow:0 0 18px rgba(246,216,115,.8),inset 0 0 14px rgba(246,216,115,.5)}
+#qx .qx-tjfx-yin .qx-tjring{border-color:rgba(190,210,255,.9);box-shadow:0 0 18px rgba(140,170,255,.8),inset 0 0 14px rgba(140,170,255,.5)}
+#qx .qx-tjfx-harmony .qx-tjring{border-color:rgba(200,240,220,.95);box-shadow:0 0 20px rgba(127,208,168,.85),inset 0 0 14px rgba(127,208,168,.5)}
+#qx .qx-tjname{position:absolute;left:50%;top:calc(100% + 6px);transform:translateX(-50%);white-space:nowrap;font:900 22px/1.2 "Noto Serif SC",Georgia,serif;color:#fff6dc;letter-spacing:.18em;text-shadow:0 0 10px rgba(246,216,115,.9),0 2px 3px #000;padding:2px 14px;border-radius:14px;background:radial-gradient(ellipse,rgba(10,14,30,.75),transparent 75%)}#qx.qx-l-en .qx-tjname{font:700 19px/1.2 Cinzel,Georgia,serif}
+#qx .qx-tjfx-yin .qx-tjname{text-shadow:0 0 10px rgba(150,180,255,.95),0 2px 3px #000}#qx .qx-tjfx-harmony .qx-tjname{text-shadow:0 0 10px rgba(127,208,168,.95),0 2px 3px #000}
 #qx .qx-abfly{position:absolute;z-index:61;background:center/contain no-repeat;pointer-events:none}
 #qx .qx-abring{position:absolute;z-index:60;width:130px;height:130px;border-radius:50%;pointer-events:none;border:4px solid #f2cd6a;box-shadow:0 0 30px #f2cd6a,inset 0 0 30px rgba(242,205,106,.5);display:flex;align-items:center;justify-content:center;background:radial-gradient(circle,rgba(22,40,78,.85) 0 52%,transparent 54%)}
 #qx .qx-abring b{font:700 54px/1 Cinzel,Georgia,serif;color:#fbf0d2;text-shadow:0 0 12px #f2cd6a,0 2px 3px #000}`;
