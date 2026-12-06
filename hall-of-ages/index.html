@@ -12826,7 +12826,8 @@ window.QX_GOD_ART = {"plaqueM": {"zh": "data:image/webp;base64,UklGRgIwAABXRUJQV
     return h.split(on).join(A.starOn).split(off).join(A.starOff);
   };
   // 技能牌匾（写字的区域按牌匾里羊皮纸那一段的实际范围，名字在其中上下左右居中）
-  const opq = P.hvPlaques; P.hvPlaques = function () { const o = opq.call(this); if (!o['god-zh']) { o['god-zh'] = [A.pq.zh, A.plaque.zh]; o['god-en'] = [A.pq.en, A.plaque.en]; if (A.plaqueX) { o['godx-zh'] = [A.pq.zh, A.plaqueX.zh]; o['godx-en'] = [A.pq.en, A.plaqueX.en]; } if (A.plaqueM) { o['mech-zh'] = [A.pq.zh, A.plaqueM.zh]; o['mech-en'] = [A.pq.en, A.plaqueM.en]; } } return o; };
+  const PQK = 34 / 40; const pqS = q => q.map(v => +(v * PQK).toFixed(2));   // 神将牌匾和其他阵营同高（34px），按比例缩小
+  const opq = P.hvPlaques; P.hvPlaques = function () { const o = opq.call(this); if (!o['god-zh']) { o['god-zh'] = [pqS(A.pq.zh), A.plaque.zh]; o['god-en'] = [pqS(A.pq.en), A.plaque.en]; if (A.plaqueX) { o['godx-zh'] = [pqS(A.pq.zh), A.plaqueX.zh]; o['godx-en'] = [pqS(A.pq.en), A.plaqueX.en]; } if (A.plaqueM) { o['mech-zh'] = [pqS(A.pq.zh), A.plaqueM.zh]; o['mech-en'] = [pqS(A.pq.en), A.plaqueM.en]; } } return o; };
   // 武将牌与座位立绘：放在素材包的 fiend/ 文件夹里
   const ohs = P.heroSrc; P.heroSrc = function (key, big) { const h = window.QXEngine.HEROES[key]; if (h && h.god) return this.asset(`fiend/${key}-${this.lang}${big ? '' : '-small'}.webp`); return ohs.call(this, key, big); };
   // 武将详情里的体力：同样换成四芒星
