@@ -1505,7 +1505,7 @@
       const h = HEROES[key]; if (!h) return;
       p.hero = key; p.gender = h.gender || 'male'; p.faction = h.faction; p.maxHp = h.hp; p.skills = (h.skills || []).slice();
       if (p.role === 'chancellor') {
-        if (this.n >= 5 && !h.god) p.maxHp += 1;   // 神将当执笔者不加体力上限（也没有执笔技）
+        if (this.n >= 5 && !h.god && !(h.skills || []).some(id => SKILLS[id] && SKILLS[id].noLordHp)) p.maxHp += 1;   // 【宇宙洪荒】：伽利略当执笔者也不加   // 神将当执笔者不加体力上限（也没有执笔技）
         const lord = this.opts.noLord ? null : Game.lordSkills[h.faction]; if (lord) p.skills.push(lord);
       }
       p.hp = p.maxHp;
@@ -3571,7 +3571,8 @@
   const EPPUR = { spade: 'veto', heart: 'remedy', club: 'parry', diamond: 'fire_strike' };
   S.eppur = {
     name: ['宇宙洪荒', 'EPPUR'], type: 'locked', locked: true,
-    desc: ['锁定技，你的手牌数不能小于 X。你可以将 Y 张同花色的牌按花色当以下牌使用或打出：黑桃当【无懈可击】，红桃当【药】，梅花当【闪】，方块当【火杀】（X 为你已损失的体力值，Y 为你的体力值且至少为 1）。', 'Compulsory skill. You never have fewer than X cards in hand. You may use or play Y cards of the same suit as follows: Spades as a {Veto}, Hearts as a {Remedy}, Clubs as a {Parry}, Diamonds as a {Fire Strike} (X = your lost health; Y = your health, at least 1).'],
+    noLordHp: true,   // 当执笔者时不加体力上限（引擎在 assignHero 里检查）
+    desc: ['锁定技，若你为执笔者，你不获得执笔者额外的 1 点体力上限。你的手牌数不能小于 X。你可以将 Y 张同花色的牌按花色当以下牌使用或打出：黑桃当【无懈可击】，红桃当【药】，梅花当【闪】，方块当【火杀】（X 为你已损失的体力值，Y 为你的体力值且至少为 1）。', 'Compulsory skill. As the Chancellor, you do not gain the Chancellor\'s extra max health. You never have fewer than X cards in hand. You may use or play Y cards of the same suit as follows: Spades as a {Veto}, Hearts as a {Remedy}, Clubs as a {Parry}, Diamonds as a {Fire Strike} (X = your lost health; Y = your health, at least 1).'],
     viewAs: {
       patterns: ['veto', 'remedy', 'parry', 'strike'], count: (g, p) => Math.max(1, p.hp), sameSuit: true, zones: 'he',
       filter: (g, p, c, ctx) => { const n = EPPUR[c.suit]; if (!n) return false; const pats = ctx && ctx.pattern ? [].concat(ctx.pattern) : null; return pats ? E.matches(V(n, []), pats) : (n === 'remedy' || n === 'fire_strike'); },
