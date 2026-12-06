@@ -1705,6 +1705,14 @@
       if (!this.hasSkill(p, 'abyss')) return false;
       return !!(yield* SKILLS.abyss.hook(this, p, kind, n, by || null));
     }
+    // 【阅尽寰宇】发现的技能：阶段结束（或回合结束）时失去
+    expireTemp(phase, turnOver) {
+      for (const q of this.players) { const L = q.marks && q.marks.seekTemp; if (!L || !L.length) continue;
+        const keep = [];
+        for (const e of L) { const hit = turnOver ? true : (e.phase === phase && e.turn === this.turnSeq); if (!hit) { keep.push(e); continue; }
+          if (q.skills.includes(e.id)) { q.skills = q.skills.filter(x => x !== e.id); this.log('skillLost', { seat: q.seat, skill: e.id }); } }
+        q.marks.seekTemp = keep; }
+    }
     negBlocked(p, kind, by) {
       if (by === undefined) by = this.current; if (!by || by === p) return false;
       const blocked = this.q('blockNeg', false, p, kind, by);
@@ -1759,6 +1767,8 @@
         yield* this.runPhase(p, ph);
       }
       if (!p.dead) yield* this.trigger('turnEnd', { player: p });
+      this.expireTemp(null, true);   // 回合结束：本回合发现的技能（回合结束时获得的）失去
+      if (!p.dead) yield* this.trigger('afterTurn', { player: p });   // 「回合结束后」
       for (const q of this.players) this.restoreSuspended(q, 'turnEnd');   // 无效到「本回合结束」的技能恢复
       this.restoreSuspended(p, 'ownTurnEnd');   // 无效到「其下个回合结束」的技能恢复
       if (p.nullSkills) for (const id of Object.keys(p.nullSkills)) if (p.nullSkills[id] === 'ownTurnEndNext') p.nullSkills[id] = 'ownTurnEnd';   // 在自己回合内被无效的：撑过这个回合，到再下一个回合结束才恢复
@@ -1784,6 +1794,7 @@
       else if (ph === 'play') { yield* this.playPhase(p); if (p.turnState.drunk) { p.turnState.drunk = false; this.log('drunk', { seat: p.seat, off: true }); } }   // 酒的效果在出牌阶段结束时失效
       else if (ph === 'discard') yield* this.discardPhase(p);
       if (!p.dead) yield* this.trigger('phaseEnd', { player: p, phase: ph });
+      this.expireTemp(ph);   // 「于本阶段结束时失去」的技能（【阅尽寰宇】）
     }
     *judgePhase(p) {
       const done = new Set();
@@ -2879,13 +2890,13 @@
   };
   S.martyr = {
     name: ['舍生取义', 'MARTYR'], type: 'limited',
-    desc: ['限定技，当你进入濒死状态时，你可以放弃求药，然后令一名其他角色将体力回复至体力上限并获得【感同身受】。', 'Limited skill. When you enter the dying state, you may refuse to be saved; then another character recovers to full health and gains Calling.'],
+    desc: ['限定技，当你进入濒死状态时，你可以放弃求药，然后令一名其他角色增加 1 点体力上限，将体力回复至体力上限，然后获得【感同身受】。', 'Limited skill. When you enter the dying state, you may refuse to be saved; then another character gains 1 max health, recovers to full health, and gains Calling.'],
     triggers: { enterDying: {
       can: (g, o, d) => d.player === o && !o.skillState.martyr && g.alive.length > 1,
       *on(g, o, d) {
         o.skillState.martyr = true; d.noSave = true;
         const [t] = yield* g.chooseTargets(o, g.alive.filter(q => q !== o), 1, 1, 'martyrTarget', { skill: 'martyr' });
-        if (t) { yield* g.recover(t, t.maxHp - t.hp, o); g.gainSkill(t, 'calling'); }
+        if (t) { yield* g.changeMaxHp(t, 1, 'martyr', o); if (!t.dead) yield* g.recover(t, t.maxHp - t.hp, o); if (!t.dead) g.gainSkill(t, 'calling'); }   // 先增加 1 点体力上限，再回满，再获得【感同身受】
       },
     } },
     ai: {
@@ -6448,6 +6459,70 @@
   PROMPT_TEXT.graftTarget = ['移花接木：选择你自己（失去一个非初始技能，防止此效果），或一名拥有机关技能的其他角色（令其失去一个机关技能，将此效果转移给其）。', 'Graft: choose yourself (lose a non-starting skill to prevent the effect), or another character with a Mechanism skill (they lose one and the effect passes to them).'];
   PROMPT_TEXT.graftTargetSelf = ['移花接木：选择你自己，失去一个非初始技能，防止此效果。', 'Graft: choose yourself to lose a non-starting skill and prevent the effect.'];
   PROMPT_TEXT.graftTargetPass = ['移花接木：选择一名拥有机关技能的其他角色，令其失去一个机关技能，将此效果转移给其。', 'Graft: choose another character with a Mechanism skill; they lose one and the effect passes to them.'];
+  // ── 吉尔伽美什：阅尽寰宇 / 永生夙愿 ──
+  H.gilgamesh = { faction: 'god', god: true, seatArt: 'fiend/seat-gilgamesh.webp', hp: 7, gender: 'male', skills: ['seeker', 'immortal'], name: ['吉尔伽美什', 'Gilgamesh'], title: ['见过一切的人', 'He Who Saw All'], rating: 10 };
+  const SEEK_NO = new Set(['seeker', 'immortal']);
+  // 可被发现的技能：所有武将（含神将、魔将，新武将自动加入）的技能；不含执笔技、阵法技、威慑技、机关技能、衍生技
+  const seekAll = () => { const out = new Set(); for (const k of Object.keys(H)) for (const id of (H[k].skills || [])) { const d = S[id]; if (!d || d.hidden || d.mech || d.derivedFrom || d.formation || d.menace || d.type === 'lord' || SEEK_NO.has(id)) continue; if ((E.FORMATIONS || []).includes(id) || (E.MENACES || []).includes(id)) continue; out.add(id); } return [...out]; };
+  // 能在此时机发动：event = 'turnStart' / 'turnEnd' / 'damaged'（用真实的时机数据检查）；'play' = 出牌阶段能用的主动技能
+  const seekFits = (g, o, id, event, data) => {
+    const d = S[id]; if (!d || o.skills.includes(id)) return false;
+    try {
+      if (event === 'play') { const a = d.active; if (!a) return false; const can = a.can ? a.can(g, o) : true; return !!can; }
+      const t = d.triggers && d.triggers[event]; if (!t) return false;
+      const was = o.skills.slice(); o.skills.push(id); let ok = false; try { ok = !!t.can(g, o, data, { key: 's:' + id, id, def: d, src: 'hero' }); } finally { o.skills = was; }
+      return ok;
+    } catch (e) { return false; }
+  };
+  const seekTemp = o => o.marks.seekTemp || (o.marks.seekTemp = []);
+  const seekSeen = o => o.marks.seekSeen || (o.marks.seekSeen = []);
+  // 摸一张牌，然后发现一个能在此时机发动的技能，于本阶段结束时失去
+  const seekGo = function* (g, o, event, data, endKey) {
+    yield* g.draw(o, 1, 'seeker'); if (o.dead || g.over) return;
+    const pool = seekAll().filter(id => seekFits(g, o, id, event, data)); if (!pool.length) { g.log('seekNone', { seat: o.seat }); return; }
+    const opts = []; while (opts.length < 3 && pool.length) opts.push(pool.splice(Math.floor(g.rand() * pool.length), 1)[0]);
+    const a = opts.length > 1 ? yield* g.ask(o, { kind: 'chooseOption', options: opts.map(id => 'sk:' + id), reason: 'seekerPick', skill: 'seeker', event }) : 0;
+    const id = opts[Number.isInteger(a) && a >= 0 && a < opts.length ? a : 0];
+    if (!seekSeen(o).includes(id)) seekSeen(o).push(id);
+    g.gainSkill(o, id); if (!o.skills.includes(id)) return;
+    seekTemp(o).push({ id, turn: g.turnSeq, phase: endKey });
+    g.log('seekGain', { seat: o.seat, skill: id });
+  };
+  S.seeker = {
+    name: ['阅尽寰宇', 'SEEKER'], type: 'normal',
+    desc: ['回合开始时、回合结束时、出牌阶段限一次、当你受到伤害后，你可以摸一张牌，然后发现一个能在此时机发动的技能，此技能于本阶段结束时失去。',
+      'At the start of your turn, at the end of your turn, once per Play phase, and after you take damage, you may draw 1, then discover a skill that can be used at that moment; you lose it at the end of this phase.'],
+    triggers: {
+      turnStart: { optional: true, can: (g, o, d) => d.player === o && !o.dead, *on(g, o, d) { yield* seekGo(g, o, 'turnStart', d, 'prepare'); } },
+      turnEnd: { optional: true, can: (g, o, d) => d.player === o && !o.dead, *on(g, o, d) { yield* seekGo(g, o, 'turnEnd', d, 'afterTurn'); } },
+      damaged: { optional: true, can: (g, o, d) => d.to === o && !o.dead, *on(g, o, d) { yield* seekGo(g, o, 'damaged', d, g.phase || 'afterTurn'); } },
+    },
+    active: {
+      cards: { min: 0, max: 0 }, targets: { min: 0, max: 0 },
+      can: (g, p) => !p.phaseState.seeker,
+      valid: (g, p, cards, targets) => !cards.length && !targets.length,
+      *use(g, p) { p.phaseState.seeker = true; yield* seekGo(g, p, 'play', null, 'play'); },
+    },
+    ai: {
+      play: (g, me, inst) => [{ score: 2.2, ans: { action: 'skill', skill: inst.key, cardIds: [], targets: [] } }],
+      confirm: () => true,
+      option: (g, me, req) => { if (req.reason !== 'seekerPick' && req.reason !== 'immortalPick') return undefined; let best = 0, bv = -1; req.options.forEach((o, i) => { const id = String(o).slice(3); const h = Object.values(H).find(h => (h.skills || []).includes(id)); const v = (h && h.rating) || 5; if (v > bv) { bv = v; best = i; } }); return best; },
+    },
+  };
+  S.immortal = {
+    name: ['永生夙愿', 'IMMORTAL'], type: 'locked', locked: true,
+    desc: ['锁定技，回合结束后，你减少 1 点体力上限，然后你可以获得一个因【阅尽寰宇】获得过的技能。',
+      'Compulsory skill. After your turn ends, lose 1 max health; then you may gain a skill you have gained through Seeker before.'],
+    triggers: { afterTurn: { optional: false, can: (g, o, d) => d.player === o && !o.dead,
+      *on(g, o) {
+        yield* g.changeMaxHp(o, -1, 'immortal', o); if (o.dead || g.over) return;
+        const pool = seekSeen(o).filter(id => S[id] && !o.skills.includes(id)); if (!pool.length) return;
+        const a = yield* g.ask(o, { kind: 'chooseOption', options: pool.map(id => 'sk:' + id), reason: 'immortalPick', skill: 'immortal', optional: true });
+        if (!Number.isInteger(a) || a < 0 || a >= pool.length) return;
+        const id = pool[a]; g.gainSkill(o, id); g.log('immortalGain', { seat: o.seat, skill: id });
+      } } },
+  };
+  S.immortal.ai = { option: S.seeker.ai.option };
   E.FORMATIONS = ['serpent', 'falcon', 'tiger', 'dragon', 'cloud', 'gale', 'earth', 'heaven'];
   E.MENACES = ['blaze', 'frost', 'tempest', 'thunderclap', 'shatter', 'cleave', 'ether', 'purgatory', 'nether'];
   E.Game.FORMATIONS = E.FORMATIONS; E.Game.MENACES = E.MENACES;
@@ -6843,6 +6918,9 @@ formlockedTag: ['阵法技', 'Formation skill'], formactiveTag: ['阵法技', 'F
         case 'mechMade': return ['', zh ? `${S(e.seat)}创造了机关技能【${skillName(e.skill)}】，令${S(e.to)}获得之` : `${S(e.seat)} creates the Mechanism skill ${skillName(e.skill)} and gives it to ${S(e.to)}`];
         case 'graftBlock': return ['', zh ? `${S(e.seat)}防止了此负面效果` : `${S(e.seat)} prevents the negative effect`];
         case 'graftPass': return ['', zh ? `${S(e.seat)}将此负面效果转移给${S(e.to)}` : `${S(e.seat)} passes the negative effect to ${S(e.to)}`];
+        case 'seekGain': return ['', zh ? `${S(e.seat)}发现了技能【${skillName(e.skill)}】（本阶段结束时失去）` : `${S(e.seat)} discovers ${skillName(e.skill)} (lost at the end of this phase)`];
+        case 'immortalGain': return ['', zh ? `${S(e.seat)}永久获得了技能【${skillName(e.skill)}】` : `${S(e.seat)} permanently gains ${skillName(e.skill)}`];
+        case 'seekNone': return ['', zh ? `${S(e.seat)}没有可发现的技能` : `${S(e.seat)} finds no skill to discover`];
         case 'tributeGive': return ['', zh ? `${S(e.seat)}令${S(e.to)}获得 ${e.n} 枚「贡」` : `${S(e.seat)} gave ${S(e.to)} ${e.n} Tribute tokens`];
         case 'tributeTake': { const K = { draw: ['摸牌', 'card draw'], recover: ['回复体力', 'recovery'], maxHp: ['增加体力上限', 'max health gain'], turn: ['额外回合', 'extra turn'], skill: ['获得技能', 'skill gain'] }[e.kind] || ['', '']; return ['', zh ? `${S(e.seat)}收取了${S(e.from)}的「贡」：改由${S(e.seat)}${K[0]}（剩余 ${e.left} 枚）` : `${S(e.seat)} took ${S(e.from)}'s Tribute: the ${K[1]} goes to ${S(e.seat)} (${e.left} left)`]; }
         case 'eagleMark': return e.ids && e.ids.length ? ['', zh ? `${S(e.seat)}将 ${e.ids.length} 张牌标记为「鹰」` : `${S(e.seat)} marked ${e.ids.length} card(s) as Eagles`] : null;
@@ -13380,6 +13458,52 @@ window.QX_GOD_ART = {"plaqueM": {"zh": "data:image/webp;base64,UklGRgIwAABXRUJQV
     document.head.appendChild(st);
   }
 })();
+/* 吉尔伽美什：【阅尽寰宇】发现技能窗口（三选一）、【永生夙愿】选择技能窗口（可能很多） */
+(function () {
+  const QX = window.QXUI; if (!QX || !QX.Table) return;
+  const P = QX.Table.prototype; const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const PICK = ['seekerPick', 'immortalPick'];
+  const ownerOf = id => { const H = window.QXEngine.HEROES; for (const k of Object.keys(H)) if ((H[k].skills || []).includes(id)) return k; return null; };
+  P.skCardHTML = function (id, i, cls) {
+    const E = window.QXEngine, T = this.T, d = E.SKILLS[id] || {}; const hk = ownerOf(id); const h = hk ? E.HEROES[hk] : null;
+    const tag = this.skTagText(d), tgk = this.skTagKey(d); const zh = this.lang === 'zh';
+    return `<button class="qx-skc ${cls || ''}" data-skc="${i}"><div class="qx-skch qx-hvskh">${this.hvPlaque(this.skFac(d, h ? h.faction : 'classical'), T.skillName(id))}<i class="qx-tg qx-tg-${tgk}">${esc(tag)}</i></div>${h ? `<div class="qx-skcsrc">${esc(zh ? '来自' : 'From')} <b>${esc(T.heroName(hk))}</b></div>` : ''}<p>${esc(T.skillDesc(id))}</p></button>`;
+  };
+  const ocm = P.openChoiceModal; P.openChoiceModal = function () {
+    const u = this.ui, req = u && u.req;
+    if (!(req && req.kind === 'chooseOption' && PICK.includes(req.reason))) return ocm.apply(this, arguments);
+    const T = this.T, zh = this.lang === 'zh'; const ids = req.options.map(o => String(o).slice(3));
+    const seek = req.reason === 'seekerPick';
+    const evTxt = { turnStart: ['回合开始时', 'start of your turn'], turnEnd: ['回合结束时', 'end of your turn'], damaged: ['受到伤害后', 'after taking damage'], play: ['出牌阶段', 'Play phase'] }[req.event] || ['', ''];
+    const sub = seek ? (zh ? `发现一个能在「${evTxt[0]}」发动的技能，于本阶段结束时失去` : `Discover a skill usable at the ${evTxt[1]}; you lose it at the end of this phase`)
+      : (zh ? `你可以获得一个因【${T.skillName('seeker')}】获得过的技能（共 ${ids.length} 个）` : `You may gain a skill you gained through ${T.skillName('seeker')} (${ids.length} in total)`);
+    const body = seek ? `<div class="qx-skc3">${ids.map((id, i) => this.skCardHTML(id, i, 'qx-skc-tall')).join('')}</div>` : `<div class="qx-skcgrid">${ids.map((id, i) => this.skCardHTML(id, i, 'qx-skc-row')).join('')}</div>`;
+    const foot = seek ? '' : `<div class="qx-mfoot"><button class="qx-dbt qx-cancel" data-skcno="1">${esc(zh ? '不获得' : 'Skip')}</button></div>`;
+    this.showModal(`<div class="qx-box ${seek ? 'qx-skcbox3' : 'qx-skcboxN'}"><div class="qx-mtitle"><i></i><span>${esc(T.skillName(seek ? 'seeker' : 'immortal'))}</span><i></i></div><div class="qx-msub">${esc(sub)}</div>${body}${foot}</div>`);
+    const m = this.$('.qx-modal'); if (this.modalToTable) this.modalToTable(m);
+    if (m) m.querySelectorAll('.qx-skc').forEach((b, i) => b.animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 260, delay: Math.min(i, 8) * 60, easing: 'ease-out', fill: 'backwards' }));
+    if (!this._skcClick) { this._skcClick = true; this.root.addEventListener('click', e => { const r = this.ui && this.ui.req; if (!r || !PICK.includes(r.reason)) return;
+      if (e.target.closest('[data-skcno]')) { e.stopPropagation(); this.answer(null); return; }
+      const b = e.target.closest('[data-skc]'); if (!b) return; e.stopPropagation(); this.answer(+b.dataset.skc); }, true); }
+  };
+  if (!document.getElementById('qx-skc-style')) {
+    const st = document.createElement('style'); st.id = 'qx-skc-style';
+    st.textContent = `
+#qx .qx-skc{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:6px;padding:12px 14px;border-radius:12px;background:linear-gradient(180deg,#2a2216,#18130c);border:1.5px solid #6b5a33;box-shadow:inset 0 0 0 3px rgba(0,0,0,.3),inset 0 0 0 4px rgba(214,176,90,.18),0 4px 12px rgba(0,0,0,.5);transition:border-color .12s,box-shadow .12s,transform .12s}
+#qx .qx-skc:hover{border-color:#f3d688;transform:translateY(-3px);box-shadow:inset 0 0 0 3px rgba(0,0,0,.3),inset 0 0 0 4px rgba(243,214,136,.4),0 0 18px rgba(243,214,136,.4)}
+#qx .qx-skch{flex:none;zoom:1.15}
+#qx .qx-skcsrc{flex:none;font-size:12px;color:#a8987a}#qx .qx-skcsrc b{color:#e8cf8a;font-weight:bold}
+#qx .qx-skc p{margin:0;font-size:13.5px;line-height:1.6;color:#f0e2bd;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#6b5a33 transparent}
+#qx .qx-box.qx-skcbox3{width:960px;height:560px;min-height:0;max-width:96vw;padding:16px 22px 20px;overflow:hidden;justify-content:flex-start}
+#qx .qx-skc3{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:8px}
+#qx .qx-skc-tall{height:100%;min-height:0}#qx .qx-skc-tall p{flex:1;min-height:0;font-size:14px}
+#qx .qx-box.qx-skcboxN{width:920px;height:640px;min-height:0;max-width:96vw;padding:16px 22px 18px;overflow:hidden;justify-content:flex-start}
+#qx .qx-skcgrid{flex:1;min-height:0;display:flex;flex-wrap:wrap;align-content:flex-start;align-items:stretch;gap:12px;margin-top:8px;overflow-y:auto;padding:4px 6px 4px 2px;scrollbar-width:thin;scrollbar-color:#b08a3c rgba(0,0,0,.3)}
+#qx .qx-skc-row{width:calc(50% - 6px);min-height:120px;height:auto;flex:none}#qx .qx-skc-row p{overflow:visible;flex:none}   /* 每格按内容自适应高度，文字完整显示；整个列表在固定大小的窗口里滚动 */
+#qx .qx-skcboxN .qx-mfoot{margin-top:12px}#qx .qx-skcboxN .qx-mfoot .qx-dbt{width:140px;min-width:0;height:42px;padding:0}`;
+    document.head.appendChild(st);
+  }
+})();
 
 </script>
 <script src="qx-play-colui.js?v=40346cd591"></script>
@@ -14927,4 +15051,3 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
 </script>
 <script>window.qxTable = QXUI.mount(document.getElementById('qx-host'), Object.fromEntries(new URLSearchParams(location.search)));</script>
 </body></html>
-<!-- art refresh 2026-12-06 -->
