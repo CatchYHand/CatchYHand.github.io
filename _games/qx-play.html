@@ -880,15 +880,18 @@
           const T0 = s => s.def.triggers[event]; const isOpt = s => { const t = T0(s); return t.optional != null ? !!t.optional : !s.def.locked; };
           const rank = s => T0(s).first ? 0 : T0(s).last ? 3 : isOpt(s) ? 2 : 1;
           const best = Math.min(...cands.map(rank)); const tier = cands.filter(s => rank(s) === best);
-          let inst = tier[0];
+          let inst = tier[0], pre = false;
           if (best === 2 && tier.length > 1) {
-            const a = yield* this.ask(owner, { kind: 'chooseSkillOrder', options: tier.map(s => s.key), event });
-            inst = tier.find(s => s.key === a) || tier[0];
+            // 多个可以发动的技能：选一个发动（窗口里选定 + 确定 = 直接发动，不再单独询问）；「不发动」= 这些都不发动
+            const a = yield* this.ask(owner, { kind: 'chooseSkillOrder', options: tier.map(s => s.key), event, optional: true });
+            if (a === 'none') { for (const s of tier) done.add(s.key); continue; }
+            const key = a && typeof a === 'object' ? a.key : a; pre = !!(a && typeof a === 'object' && a.go);
+            inst = tier.find(s => s.key === key) || tier[0];
           }
           done.add(inst.key);
           const t = inst.def.triggers[event];
           const optional = t.optional != null ? t.optional : !(inst.def.locked);
-          if (optional) {
+          if (optional && !pre) {
             const ok = yield* this.confirm(owner, inst.id, { event, data: this.describe(data) });
             if (!ok) continue;
           }
@@ -6648,6 +6651,7 @@
     cap_pindian: ['{s}拼点', '{s} contest'], cap_recast: ['{s}重铸', '{s} recast'], cap_show: ['{s}展示', '{s} showed'], cap_omenShow: ['{s}的{c}', "{s}'s {c}"], noVetoRound: ['本轮不使用{c}', 'No {c} This Round'], cap_reveal: ['亮出', 'Revealed'], cap_retouch: ['{s}改判', '{s} retouched'],
     gameOver: ['对局结束', 'Game Over'], winners: ['{w}获胜', 'Winner: {w}'], draw: ['平局', 'Draw'], again: ['再来一局', 'Play Again'],
     youWin: ['你赢了！', 'You Win!'], youLose: ['你输了', 'You Lose'],
+    autoOrderOn: ['冲突技能排序：开', 'Auto Order: On'], autoOrderOff: ['冲突技能排序：关', 'Auto Order: Off'],
     sfxOn: ['音效：开', 'Sound: On'], sfxOff: ['音效：关', 'Sound: Off'],
     gvHero: ['武将', 'Hero'], gvTitle: ['称号', 'Title'], gvRole: ['身份', 'Role'], gvRes: ['结果', 'Result'], gvWin: ['胜', 'Won'], gvLose: ['负', 'Lost'], gvDraw: ['平', 'Draw'], gvVic: ['胜 利', 'VICTORY'], gvDef: ['败 北', 'DEFEAT'], gvTie: ['平 局', 'DRAW'],
     note: ['右键（手机上长按）任意一张牌可查看大图；点击「规则书」查看完整规则。', 'Right-click (or long-press on a phone) any card to see it full size. Open the Rulebook for the full rules.'],
@@ -9548,6 +9552,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
           <button class="qx-navnew" data-act="new">${t('newGame')}</button>
           <div class="qx-navtools">
             <button class="qx-navbtn qx-rulebtn" data-act="rules">${t('rules')}</button>
+            <button class="qx-navbtn qx-sorbtn" data-act="autoOrder">${t(this.autoOrder() ? 'autoOrderOn' : 'autoOrderOff')}</button>
             <button class="qx-navbtn qx-sfxbtn" data-act="sfx">${t(this.sfx && this.sfx.on ? 'sfxOn' : 'sfxOff')}</button>
             <button class="qx-navbtn qx-fullbtn" data-act="full">${t(this.root && this.root.classList.contains('qx-full') ? 'fullExit' : 'fullOn')}</button>
           </div>
@@ -9728,7 +9733,9 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     // 无懈可击询问所针对的「原始效果」（无懈可击的无懈可击一路往回找到那张锦囊）
     vetoRoot(req) { if (!req || req.kind !== 'respond' || req.reason !== 'veto') return null; let v = req.vetoOf; for (let i = 0; v && v.card === 'veto' && v.of && i < 20; i++) v = v.of; return v && v.uid != null ? v : null; }
     // ── 人类决策 ──
+    autoOrder() { if (this._autoOrder == null) { let v = null; try { v = localStorage.getItem('qx-autoOrder'); } catch (e) {} this._autoOrder = v !== '0'; } return this._autoOrder; }
     humanDecide(req) {
+      if (req.kind === 'chooseSkillOrder' && this.autoOrder()) { const me = this.g.p(this.me); const L = this.g.skillList(me).map(s => s.key); const o = req.options.slice().sort((a, b) => (L.indexOf(a) < 0 ? 999 : L.indexOf(a)) - (L.indexOf(b) < 0 ? 999 : L.indexOf(b))); return Promise.resolve(o[0]); }   // 自动排序：按技能栏顺序，先问最上面的那个（之后照常逐个询问是否发动）
       return new Promise(resolve => {
         this.ui = { req, resolve, sel: [], targets: [], skill: null };
         const k = req.kind;
@@ -9883,6 +9890,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       const u = this.ui; const g = this.g;
       if (el.dataset.act === 'again') { this.newGame(); return; }
       if (el.dataset.recf != null) { this.recF = el.dataset.recf; this.renderRec(true); return; }
+      if (el.dataset.act === 'autoOrder') { const v = !this.autoOrder(); try { localStorage.setItem('qx-autoOrder', v ? '1' : '0'); } catch (e) {} this._autoOrder = v; el.textContent = this.T.t(v ? 'autoOrderOn' : 'autoOrderOff'); return; }   // 冲突技能排序：开 = 同一时机的多个技能按技能栏从上到下自动依次询问；关 = 手动选择发动哪个
       if (el.dataset.act === 'sfx') { this.sfx.set(!this.sfx.on); el.textContent = this.T.t(this.sfx.on ? 'sfxOn' : 'sfxOff'); if (this.sfx.on) this.sfx.ensure(); return; }
       if (!u) return;
       const me = g.p(this.me); const k = u.req.kind;
@@ -13527,6 +13535,36 @@ window.QX_GOD_ART = {"plaqueM": {"zh": "data:image/webp;base64,UklGRgIwAABXRUJQV
 #qx .qx-skrbox .qx-mfoot{margin-top:12px}#qx .qx-skrbox .qx-mfoot .qx-dbt{width:140px;min-width:0;height:42px;padding:0}`;
     document.head.appendChild(st);
   }
+})();
+/* 多个技能可在同一时机发动：选择发动哪一个（每行写出完整描述；选中后点「确定」才发动；可以「不发动」） */
+(function () {
+  const QX = window.QXUI; if (!QX || !QX.Table) return;
+  const P = QX.Table.prototype; const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const ocm = P.openChoiceModal; P.openChoiceModal = function () {
+    const u = this.ui, req = u && u.req;
+    if (!(req && req.kind === 'chooseSkillOrder')) return ocm.apply(this, arguments);
+    const E = window.QXEngine, T = this.T, zh = this.lang === 'zh', g = this.g, me = g.p(this.me);
+    if (this._sorReq !== req) { this._sorReq = req; this._sorSel = null; }
+    const sel = this._sorSel; const list = g.skillList(me);
+    const rows = req.options.map((key, i) => {
+      const s = list.find(x => x.key === key); const id = s ? s.id : String(key).replace(/^s:/, '');
+      if (s && s.src === 'equip') return `<button class="qx-skr${sel === i ? ' qx-on' : ''}" data-sor="${i}"><div class="qx-skrl"><div class="qx-sorcard">${esc(T.cardName(id))}</div><div class="qx-skrt"><i class="qx-tg qx-tg-active">${esc(zh ? '军备效果' : 'Arsenal effect')}</i></div></div><p>${esc(T.desc ? T.desc(id) : '')}</p><i class="qx-skrchk"></i></button>`;
+      return this.skRowHTML ? this.skRowHTML(id, i, sel === i).replace(/data-skc=/, 'data-sor=').replace(/<span>(来自|From) <b>[^<]*<\/b><\/span>/, '') : '';
+    }).join('');
+    const sub = zh ? '你有多个技能可以在此时发动，请选择先发动哪一个（其余的稍后再询问）' : 'Several of your skills can be used now. Choose which one to use first (you will be asked about the others afterwards)';
+    const first = !this.$('.qx-modal .qx-sorbox');
+    this.showModal(`<div class="qx-box qx-skrbox qx-sorbox"><div class="qx-mtitle"><i></i><span>${esc(zh ? '选择发动的技能' : 'Choose a Skill to Use')}</span><i></i></div><div class="qx-msub">${esc(sub)}</div><div class="qx-skrlist">${rows}</div><div class="qx-mfoot"><button class="qx-dbt qx-primary" data-sorok="1"${sel == null ? ' disabled' : ''}>${esc(zh ? '确定' : 'Confirm')}</button><button class="qx-dbt qx-cancel" data-sorno="1">${esc(zh ? '都不发动' : 'Use none')}</button></div></div>`);
+    const m = this.$('.qx-modal'); if (first && this.modalToTable) this.modalToTable(m);
+    if (!this._sorClick) { this._sorClick = true; this.root.addEventListener('click', e => { const r = this.ui && this.ui.req; if (!r || r.kind !== 'chooseSkillOrder') return;
+      if (e.target.closest('[data-sorno]')) { e.stopPropagation(); this.answer('none'); return; }
+      const ok = e.target.closest('[data-sorok]'); if (ok) { e.stopPropagation(); if (!ok.disabled && this._sorSel != null) this.answer({ key: r.options[this._sorSel], go: true }); return; }
+      const b = e.target.closest('[data-sor]'); if (!b) return; e.stopPropagation(); this._sorSel = +b.dataset.sor;
+      b.parentElement.querySelectorAll('.qx-skr').forEach(x => x.classList.toggle('qx-on', x === b)); const okb = this.root.querySelector('.qx-modal [data-sorok]'); if (okb) okb.disabled = false; }, true); }
+  };
+  if (!document.getElementById('qx-sor-style')) { const st = document.createElement('style'); st.id = 'qx-sor-style';
+    st.textContent = `#qx .qx-box.qx-sorbox{height:auto;max-height:660px;min-height:0}#qx .qx-sorbox .qx-skrlist{flex:none;max-height:470px}
+#qx .qx-sorcard{font:900 17px/1.3 "Noto Serif SC",Georgia,serif;color:#f3d688;letter-spacing:.08em}#qx.qx-l-en .qx-sorcard{font:700 15px/1.3 Cinzel,Georgia,serif}`;
+    document.head.appendChild(st); }
 })();
 
 </script>
