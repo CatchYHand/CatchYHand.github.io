@@ -751,7 +751,7 @@
     learnRole(p, t) { p.knownRoles = p.knownRoles || {}; p.knownRoles[t.seat] = t.role; this.log('viewRole', { seat: p.seat, target: t.seat, private: true }); }
     // ── 询问 ──
     *ask(p, req) {
-      req.player = p; if (this.ctrl && this.ctrl.seat === p.seat) req.ctrlBy = this.ctrl.by;   // 【窃名御神】：被操控角色的一切决定由操控者做出
+      req.player = p; if (this.ctrl && this.ctrl.seat === p.seat) req.ctrlBy = this.ctrl.by; if (this.ctrl && this.ctrl.by === p.seat) req.ctrlSelfAI = true;   // 操控者正在操控别人：操控者本人的决定交给 AI   // 【窃名御神】：被操控角色的一切决定由操控者做出
       if (this._eqActive && this._eqActive.seat === p.seat && !req.eqActive) req.eqActive = this._eqActive.key;
       // 可选技能确认发动后的第一个选择（选牌 / 选目标 / 选项）：允许取消 = 反悔不发动
       const oc = this._optCtx; let back = false;
@@ -9822,7 +9822,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
         if (tok !== this.token) return;
         let ans;
         const who = req.ctrlBy != null ? req.ctrlBy : req.player.seat;   // 【窃名御神】：被操控角色的决定由操控者做出
-        if (who === this.homeSeat()) {
+        if (who === this.homeSeat() && !req.ctrlSelfAI) {
           if (req.player.seat !== this.me) { await this.switchView(req.player.seat); if (tok !== this.token) return; }   // 要替哪名角色做决定，视角就切到哪名角色
           if (req.kind === 'chooseHero' && req.player.role !== 'chancellor' && this.animMult()) { await sleep(900 * this.animMult()); if (tok !== this.token) return; }
           if (this.replay && this.replay.i < this.replay.answers.length) { await sleep(Math.max(150, 500 * this.animMult())); if (tok !== this.token) return; ans = this.replay.answers[this.replay.i++]; }
