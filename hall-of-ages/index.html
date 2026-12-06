@@ -12423,15 +12423,13 @@ window.QX_GOD_ART = {"neg": {"damage": "data:image/webp;base64,UklGRmAWAABXRUJQV
     this.closePileView && this.closePileView(); if (this.abyssView) { this.abyssView.remove(); this.abyssView = null; }
     const st = (p.marks && p.marks.abyss) || {}; const rec = st.rec || [], used = st.used || [], hist = st.hist || []; const tok = st.tok || 0; const zh = this.lang === 'zh';
     const cells = KINDS.map(k => { const s = stateOf(k, rec, used); const i = rec.indexOf(k); let sub = stTxt(s, zh);
-      if (s === 'used') { const h = hist.find(x => x.kinds.includes(k)); if (h) sub = zh ? `已用 · 给了${this.who(h.to)}` : `Used on ${this.who(h.to)}`; }
+      if (s === 'used') { const hi = hist.findIndex(x => x.kinds.includes(k)), h = hist[hi]; if (h) { const v = UNIT[k] ? (zh ? ` · ${h.k} ${UNIT[k]}` : ` · ×${h.k}`) : ''; sub = zh ? `第 ${hi + 1} 次 → ${this.who(h.to)}${v}` : `#${hi + 1} → ${this.who(h.to)}${v}`; } }   // 扔给了谁、第几次、数值（原来底部投掷记录的信息并到格子里）
       return `<div class="qx-abcell qx-s-${s}">${i >= 0 ? `<b class="qx-abno">${i + 1}</b>` : ''}${s === 'used' ? '<em class="qx-abstamp">' + esc(zh ? '已用' : 'USED') + '</em>' : ''}${icon(k)}<div class="qx-abcn">${esc(nm(k, zh))}</div><div class="qx-abcs">${esc(sub)}</div></div>`; }).join('');
-    const hrows = hist.length ? hist.map((h, i) => `<div class="qx-abh"><span class="qx-abhn">${esc(zh ? `第 ${i + 1} 次` : `#${i + 1}`)}</span><span class="qx-abhto">→ ${esc(this.who(h.to))}</span><span class="qx-abhk">${h.kinds.map(k => `<i>${icon(k)}${esc(k === 'nullify' ? (zh ? '技能永久无效' : 'Permanent Nullify') : nm(k, zh))}${UNIT[k] ? ` ×${h.k}` : ''}</i>`).join('')}</span></div>`).join('') : `<div class="qx-abhnone">${esc(zh ? '还没有发动过【九霄龙吟】' : 'Ascension has not been used yet')}</div>`;
     const stat = (lab, v) => `<div class="qx-abstat"><b>${v}</b><span>${esc(lab)}</span></div>`;
     const el = document.createElement('div'); el.className = 'qx-modal qx-pilemodal';
     el.innerHTML = `<div class="qx-box qx-ablist"><div class="qx-mtitle"><i></i><span>${esc(zh ? `${this.who(p.seat)}的「潜渊」` : `${this.who(p.seat) === 'You' ? 'Your' : this.who(p.seat) + "'s"} Dragon Scales`)}</span><i></i></div>
       <div class="qx-abhead"><div class="qx-abmed">${tokImg()}<b>${tok}</b></div>${stat(zh ? '已记录' : 'Recorded', rec.length + '/8')}${stat(zh ? '已用' : 'Used', used.length)}${stat(zh ? '九霄龙吟 X' : 'Ascension X', st.total || 0)}</div>
       <div class="qx-abgrid">${cells}</div>
-      <div class="qx-abhist"><div class="qx-abhl">${esc(zh ? '投掷记录' : 'Ascension log')}</div><div class="qx-abhs">${hrows}</div></div>
       <div class="qx-mfoot"><button class="qx-dbt qx-primary" data-pileclose="1">${esc(this.T.t('close'))}</button></div></div>`;
     el.addEventListener('click', e => { if (e.target.closest('[data-pileclose]') || e.target === el) { el.remove(); if (this.abyssView === el) this.abyssView = null; } });
     this.root.appendChild(el); this.abyssView = el;
@@ -12562,7 +12560,7 @@ window.QX_GOD_ART = {"neg": {"damage": "data:image/webp;base64,UklGRmAWAABXRUJQV
 #qx .qx-rafter{flex:none;display:flex;align-items:center;justify-content:center;gap:8px;height:40px;margin-top:6px;font-size:13.5px;color:#e9dcb8;white-space:nowrap}#qx .qx-rafter b{min-width:30px;height:30px;border-radius:7px;background:#16284e;border:1px solid #c9a85a;color:#f6e3b0;font:700 18px/30px Cinzel,Georgia,serif;text-align:center}
 #qx .qx-roarbox .qx-mfoot{margin-top:auto}#qx .qx-roarbox .qx-mfoot .qx-dbt{width:128px;min-width:0;height:42px;padding:0}
 /* 记录窗口 */
-#qx .qx-box.qx-ablist{width:740px;height:620px;min-height:0;max-width:94vw;padding:16px 26px 18px;overflow:hidden;justify-content:flex-start}
+#qx .qx-box.qx-ablist{width:740px;height:474px;min-height:0;max-width:94vw;padding:16px 26px 18px;overflow:hidden;justify-content:flex-start}
 #qx .qx-abhead{flex:none;display:flex;align-items:center;justify-content:center;gap:12px;height:72px;margin:0 0 10px}
 #qx .qx-abmed{position:relative;width:62px;height:62px;margin-right:6px}#qx .qx-abmed .qx-abtk{width:62px;height:62px;filter:drop-shadow(0 0 10px rgba(159,227,255,.35))}
 #qx .qx-abmed b{position:absolute;right:-4px;bottom:-2px;min-width:22px;height:22px;padding:0 4px;box-sizing:border-box;border-radius:11px;background:rgba(26,20,14,.95);border:2px solid #deb464;color:#faecc8;font:700 13px/18px Cinzel,Georgia,serif;text-align:center}
@@ -12572,7 +12570,7 @@ window.QX_GOD_ART = {"neg": {"damage": "data:image/webp;base64,UklGRmAWAABXRUJQV
 #qx .qx-abcell{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-radius:11px;background:rgba(0,0,0,.34);border:1px solid #4a3f2a;overflow:hidden}
 #qx .qx-abcell .qx-abic{width:54px;height:54px;filter:grayscale(1) brightness(.4)}
 #qx .qx-abcn{font-weight:bold;font-size:14px;line-height:18px;height:18px;color:#8d826a;white-space:nowrap}
-#qx .qx-abcs{font-size:12px;line-height:16px;height:16px;color:#6c6250;white-space:nowrap;max-width:150px;overflow:hidden;text-overflow:ellipsis}
+#qx .qx-abcs{font-size:12px;line-height:16px;height:16px;color:#6c6250;white-space:nowrap;max-width:156px;overflow:hidden;text-overflow:ellipsis}
 #qx .qx-abcell.qx-s-on{background:radial-gradient(ellipse at 50% 30%,rgba(120,150,210,.25),transparent 60%),linear-gradient(180deg,#22345e,#121c3a);border:1px solid #c9a85a;box-shadow:inset 0 0 0 3px rgba(0,0,0,.25),inset 0 0 0 4px rgba(232,200,112,.35)}
 #qx .qx-abcell.qx-s-on .qx-abic{filter:drop-shadow(0 2px 3px rgba(0,0,0,.7))}#qx .qx-abcell.qx-s-on .qx-abcn{color:#fbf0d2}#qx .qx-abcell.qx-s-on .qx-abcs{color:#e7c46e}
 #qx .qx-abcell.qx-s-used{background:linear-gradient(180deg,#2a2c34,#1b1c22);border-color:#6a6e7a}#qx .qx-abcell.qx-s-used .qx-abic{filter:grayscale(1) brightness(.7)}#qx .qx-abcell.qx-s-used .qx-abcn{color:#c4c8d2}#qx .qx-abcell.qx-s-used .qx-abcs{color:#d89a86}
