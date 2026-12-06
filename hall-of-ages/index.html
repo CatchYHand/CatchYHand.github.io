@@ -14126,7 +14126,8 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
   P.voEmpty = function (seat) { const p = this.g && this.g.p(seat); if (p && owns(p, 'neverlost') && !p.dead && p.hand.length === 0) this.voSkill({ seat, skill: 'neverlost' }); };   // 塔布曼没有手牌：不能成为【杀】【决斗】目标
   P.voCard = function (l) {
     const D = E.CARD_DEFS[l.card] || {}; const p = this.g && this.g.p(l.seat);
-    if (l.skill && hasLines(l.skill)) this.voSkill({ seat: l.seat, skill: l.skill }, l);   // 转化 / 视为使用的牌：先说这个技能的台词（说话时不再念牌名）
+    if (l.skill && hasLines(l.skill) && owns(p, l.skill)) this.voSkill({ seat: l.seat, skill: l.skill }, l);   // 只有技能是用牌者自己的才说（【倾国倾城】是别人视为使用【决斗】，台词已在克娄巴特拉发动时说过，不再用另一个座位重播一遍）
+    else if (l.skill && hasLines(l.skill)) { }   // 转化 / 视为使用的牌：先说这个技能的台词（说话时不再念牌名）
     else this.voPassive(l);
     if (l.card === 'remedy') return;   // 药：回血音效在回血动画出现时播放（见 voRecover）
     if (CSFX.has(l.card) && l.card !== 'grog') this.voPlay(`sfx/card_${l.card}.mp3`, 'csfx');   // 酒：音效在「酒」标记 / 回血动画出现时播放
