@@ -6623,7 +6623,7 @@
     fbSave: ['记下', 'Save Note'], fbClose: ['关闭', 'Close'], fbExport: ['下载反馈文件', 'Download Feedback File'], fbCopy: ['复制反馈内容', 'Copy Feedback'],
     fbCount: ['本次已记 {n} 条', '{n} noted so far'], fbCopied: ['已复制', 'Copied'], fbTip: ['按 F2 也能随时打开。记下后游戏继续；最后下载文件放进 qunxing-handoff 文件夹即可，我能原样重放这局。', 'Press F2 anytime to open this. The game keeps running; at the end, download the file and put it in the qunxing-handoff folder so the game can be replayed exactly.'],
  players5: ['五人局', '5 Players'], players8: ['八人局', '8 Players'], navMode: ['人数', 'Players'], recTitle: ['对战记录', 'Battle Record'], recRoles: ['剩余身份', 'Roles Left'], recDeck: ['牌堆', 'Deck'], recShuffle: ['洗牌', 'Shuffles'], recAll: ['全部', 'All'], recTurn: ['{s}的回合', "{s}'s Turn"], recRound: ['第 {n} 轮', 'Round {n}'], recEmpty: ['暂无记录', 'No records yet'],
-    yourRole: ['你的身份', 'Your Role'], random: ['随机', 'Random'], speed: ['速度', 'Speed'],
+    yourRole: ['你的身份', 'Your Role'], random: ['随机', 'Random'], speed: ['游戏速度', 'Game Speed'],
     slow: ['慢速', 'Slow'], normal: ['中速', 'Normal'], fast: ['快速', 'Fast'], start: ['开始', 'Start'],
     lang: ['English', 'Chinese'],
     confirm: ['确定', 'Confirm'], cancel: ['取消', 'Cancel'], endPlay: ['结束出牌', 'End Phase'], recast: ['重铸', 'Recast'],
@@ -9548,11 +9548,11 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
         <div class="qx-top qx-nav">
           <div class="qx-navbrand"><i class="qx-navgem"></i><div><div class="qx-title">${t('title')}</div>${this.lang === 'zh' ? '<div class="qx-navsub">THE HALL OF AGES</div>' : ''}</div></div>
           <button class="qx-navall" data-act="allgames"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>${t('allGames')}</button>
+          <button class="qx-navbtn qx-sorbtn" data-act="autoOrder">${t(this.autoOrder() ? 'autoOrderOn' : 'autoOrderOff')}</button>
           <div class="qx-navgrp"><span class="qx-navlab">${t('speed')}</span><div class="qx-seg" data-segk="speed"><button data-seg="speed|slow">${t('slow')}</button><button data-seg="speed|normal">${t('normal')}</button><button data-seg="speed|fast">${t('fast')}</button></div></div>
           <button class="qx-navnew" data-act="new">${t('newGame')}</button>
           <div class="qx-navtools">
             <button class="qx-navbtn qx-rulebtn" data-act="rules">${t('rules')}</button>
-            <button class="qx-navbtn qx-sorbtn" data-act="autoOrder">${t(this.autoOrder() ? 'autoOrderOn' : 'autoOrderOff')}</button>
             <button class="qx-navbtn qx-sfxbtn" data-act="sfx">${t(this.sfx && this.sfx.on ? 'sfxOn' : 'sfxOff')}</button>
             <button class="qx-navbtn qx-fullbtn" data-act="full">${t(this.root && this.root.classList.contains('qx-full') ? 'fullExit' : 'fullOn')}</button>
           </div>
