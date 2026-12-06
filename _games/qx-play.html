@@ -568,7 +568,7 @@
     inAttackRange(a, b) { return a !== b && !b.dead && this.distance(a, b) <= this.attackRange(a); }
     handLimit(p) { return Math.max(0, this.q('handLimit', Math.max(0, p.hp) + ((p.statAdj && p.statAdj.hand) || 0), p)); }   // statAdj.hand：被永久改变的手牌上限（如机关技能）
     strikeOverLimit(p, card) { return family(card) === 'strike' && this.current === p && this.phase === 'play' && (p.phaseState.strikes || 0) >= this.strikeLimit(p) && this.q('strikeFreeAny', false, p, card); }
-    strikeLimit(p) { return Math.max(0, this.q('strikeLimit', 1 + ((p.statAdj && p.statAdj.strike) || 0), p)); }   // statAdj：被技能永久改变的数值（如【唯朕独尊】）
+    strikeLimit(p) { if (this.freeTurn(p)) return Infinity; return Math.max(0, this.q('strikeLimit', 1 + ((p.statAdj && p.statAdj.strike) || 0), p)); }   // statAdj：被技能永久改变的数值（如【唯朕独尊】）
     armorOf(p, use) { // 当前生效的护甲（被无视时返回 null）
       const a = p.equips.armor || (p.piles && p.piles.armory && p.skills.includes('armory') && !(p.nullSkills && p.nullSkills.armory) && !p.nullEquip ? p.piles.armory.find(c => (CARD_DEFS[c.name] || {}).sub === 'armor') : null); if (!a) return null;
       if (use && use.data.ignoreArmor && use.data.ignoreArmor.has(p)) return null;
@@ -751,7 +751,8 @@
     learnRole(p, t) { p.knownRoles = p.knownRoles || {}; p.knownRoles[t.seat] = t.role; this.log('viewRole', { seat: p.seat, target: t.seat, private: true }); }
     // ── 询问 ──
     *ask(p, req) {
-      req.player = p; if (this._eqActive && this._eqActive.seat === p.seat && !req.eqActive) req.eqActive = this._eqActive.key;
+      req.player = p; if (this.ctrl && this.ctrl.seat === p.seat) req.ctrlBy = this.ctrl.by;   // 【窃名御神】：被操控角色的一切决定由操控者做出
+      if (this._eqActive && this._eqActive.seat === p.seat && !req.eqActive) req.eqActive = this._eqActive.key;
       // 可选技能确认发动后的第一个选择（选牌 / 选目标 / 选项）：允许取消 = 反悔不发动
       const oc = this._optCtx; let back = false;
       if (oc && oc.pending && p !== oc.owner) this.flushOpt();   // 技能发动后要问别人（替你出闪、令你摸牌……）：发动的那一刻就记下，语音和特效不等别人回应
@@ -966,6 +967,7 @@
     *changeMaxHp(p, delta, reason, by) {
       if (p.dead) return;
       if (delta > 0) { const t = this.tributeTo(p, 'maxHp'); if (t) p = t; }
+      if (this.inPlay && delta && this.q('maxHpLock', false, p)) { this.log('maxHpLocked', { seat: p.seat, delta }); return; }   // 【神息还生】：体力上限的变更一律无效
       if (delta < 0 && this.negBlocked(p, 'maxHp', by)) return;
       if (delta < 0 && (yield* this.negHook(p, 'maxHp', -delta, by))) return;
       p.maxHp += delta; if (p.hp > p.maxHp) p.hp = p.maxHp;
@@ -1055,6 +1057,7 @@
     }
     *die(p, killer, info) {
       if (p.dead) return;
+      if (this.ctrl && this.ctrl.by === p.seat) { const c = this.ctrl; this.ctrl = null; this.log('ctrlEnd', { seat: c.seat, by: c.by, dead: true }); }   // 操控者阵亡：操控立即结束（之后由该角色的 AI 继续这个回合）
       p.dead = true; p.dying = false; p.roleShown = true;
       this.restoreStolen(p);   // 被偷走的技能：失主死亡时归还
       { const ms = p.skills.filter(id => SKILLS[id] && SKILLS[id].mech); if (ms.length) { p.skills = p.skills.filter(id => !ms.includes(id)); for (const id of ms) this.log('skillLost', { seat: p.seat, skill: id }); } }   // 阵亡角色身上的机关技能随之消失
@@ -1234,15 +1237,26 @@
 
     // ── 用牌 ──
     targetSpec(p, card) { const d = CARD_DEFS[card.name]; return d && d.targets; }
+    // 【窃名御神】被操控的回合：牌可以指定任意角色为目标，无距离和次数（目标数）限制
+    freeTurn(p) { const c = this.ctrl; return !!(c && p && c.seat === p.seat && this.current === p && !p.dead); }
+    freeCard(p, card) { if (!this.freeTurn(p) || !card) return false; const d = CARD_DEFS[card.name]; return !!(d && d.targets && d.targets !== 'none' && !d.noActiveUse && card.name !== 'grog'); }
+    freeSpec(p, card) {
+      const d = CARD_DEFS[card.name];
+      if (card.name === 'catspaw') return { min: 2, max: 2, filter: (g, p2, t, sel) => sel.length === 0 ? g.alive.some(v => v !== t) : t !== sel[0] };
+      const one = d.type === 'omen' || d.type === 'equip';
+      return { min: 1, max: one ? 1 : this.alive.length, filter: (g, p2, t, sel, c) => !d.freeFilter || d.freeFilter(g, p2, t, sel, c) };
+    }
     // 第 k 个目标的候选（依赖已选 selected）
     targetCandidates(p, card, selected) {
       const d = CARD_DEFS[card.name]; selected = selected || [];
+      if (this.freeCard(p, card)) { const fs = this.freeSpec(p, card); return this.alive.filter(t => !selected.includes(t) && fs.filter(this, p, t, selected, card, {}) && this.targetAllowed(p, t, card)); }
       const spec = d.targets; if (!spec || typeof spec === 'string') return [];
       const free = this.strikeOverLimit(p, card);   // 出牌阶段【杀】已到次数上限：只能对不计入次数的角色使用（如【斩草除根】）
       return this.alive.filter(t => !selected.includes(t) && spec.filter(this, p, t, selected, card, {}) && this.targetAllowed(p, t, card) && (!free || this.q('strikeFreeVs', false, p, t, card)));
     }
     targetAllowed(user, t, card) { return this.q('canTarget', true, user, t, card); }
     maxTargets(p, card) {
+      if (this.freeCard(p, card)) return this.freeSpec(p, card).max;
       const spec = CARD_DEFS[card.name].targets; if (!spec || typeof spec === 'string') return 0;
       let m = typeof spec.max === 'function' ? spec.max(this, p, card) : spec.max;
       if (spec.extendable !== false) m = this.q('maxTargets', m, p, card);
@@ -1250,6 +1264,7 @@
     }
     autoTargets(p, card) {
       const d = CARD_DEFS[card.name]; const spec = d.targets;
+      if (this.freeCard(p, card)) return null;
       let list;
       if (spec === 'self') list = [p];
       else if (spec === 'others') list = this.seatOrderFrom(this.nextAlive(p)).filter(t => t !== p);
@@ -1262,6 +1277,13 @@
       opts = opts || {};
       const d = CARD_DEFS[card.name]; if (!d) return false;
       if (!this.q('useAllowed', true, p, card, opts)) return false;   // 例如【鸩毒扰梦】：本阶段已用过一张牌
+      if (this.freeCard(p, card)) {
+        const fs = this.freeSpec(p, card); targets = targets || [];
+        if (targets.length < fs.min || targets.length > fs.max) return false;
+        const sel = [];
+        for (const t of targets) { if (!t || t.dead || sel.includes(t) || !fs.filter(this, p, t, sel, card, opts) || !this.targetAllowed(p, t, card)) return false; sel.push(t); }
+        return !!this.q('targetsValid', true, p, card, sel);
+      }
       if (d.canUse && !d.canUse(this, p, card, opts)) return false;
       const auto = this.autoTargets(p, card);
       if (auto) {
@@ -1287,6 +1309,7 @@
     playable(p, card, o) {
       const d = CARD_DEFS[card.name]; if (!d || d.noActiveUse) return false;
       if (!card.virtual && this.forbidden(p, card)) return false;
+      if (this.freeCard(p, card)) return this.targetCandidates(p, card, []).length > 0;
       if (d.canUse && !d.canUse(this, p, card, o || { phase: true })) return false;
       if (this.autoTargets(p, card)) return this.canUseCard(p, card, [], o || { phase: true });
       return this.targetCandidates(p, card, []).length > 0;
@@ -1339,7 +1362,7 @@
 
       if (d.type === 'equip') {
         yield* this.trigger('cardUsing', { use });
-        yield* this.equip(from, card);
+        { const fe = this.freeCard(from, card) && use.targets[0]; yield* this.equip(fe && !fe.dead ? fe : from, card); }   // 被操控的回合：装备牌可以装进任意角色的装备区（替换原装备）
         yield* this.trigger('cardUsed', { use });
         return use;
       }
@@ -1740,7 +1763,7 @@
     *fiendShift(p) {
       // 被中断的结算：清理处理区和各种进行中的状态
       for (const q of this.players) { q.dying = false; q.turnState = {}; q.phaseState = {}; }
-      this.useDepth = 0; this.cardDepth = 0; this.afterUse = []; this._optCtx = null; this._omenOut = null; this.phase = null; this.extraTurns = [];
+      this.useDepth = 0; this.cardDepth = 0; this.afterUse = []; this._optCtx = null; this._omenOut = null; this.phase = null; this.extraTurns = []; this.ctrl = null;
       const proc = this.processing.slice(); if (proc.length) yield* this.moveCards({ cards: proc, to: 'discard', reason: 'settle' });
       this.fiendPhase = 2;
       if (p.judgeZone.length) yield* this.moveCards({ cards: p.judgeZone.slice(), to: 'discard', reason: 'fiendShift' });
@@ -1761,6 +1784,11 @@
       this.restoreStolen(p);   // 被偷走的技能：失主的回合开始时归还
       this.restoreSuspended(p, 'nextTurn');   // 暂时失去 / 无效到「其下个回合开始」的技能恢复
       if (p.faceDown) { p.faceDown = false; this.log('flip', { seat: p.seat, faceDown: false, skipTurn: true }); return; }
+      { const tg = p.turnState.extraTag; const by = tg && tg.ctrl != null ? this.players[tg.ctrl] : null;
+        if (by && !by.dead && by !== p) { this.ctrl = { seat: p.seat, by: by.seat }; this.log('ctrlStart', { seat: p.seat, by: by.seat }); try { yield* this.turnBody(p); } finally { if (this.ctrl && this.ctrl.seat === p.seat) { this.ctrl = null; this.log('ctrlEnd', { seat: p.seat, by: by.seat }); } } return; } }
+      yield* this.turnBody(p);
+    }
+    *turnBody(p) {
       yield* this.trigger('beforeTurn', { player: p }); if (p.dead) return;   // 「回合开始前」：比「回合开始时」更早（如【兼收并蓄】换技能后，换来的「回合开始时」技能也能发动）
       const phases = PHASES.slice(); p.turnState.phases = phases; p.turnState.skip = p.turnState.skip || new Set();
       for (let i = 0; i < phases.length; i++) {
@@ -1902,7 +1930,7 @@
     const max = opts.maxSteps || 200000;
     while (!r.done) {
       if (++steps > max) throw new Error('step limit exceeded (possible stall)');
-      const req = r.value; const a = agents[req.player.seat] || agents.default;
+      const req = r.value; const a = agents[req.ctrlBy != null ? req.ctrlBy : req.player.seat] || agents.default;
       r = gen.next(a ? a.decide(game, req) : null);
     }
     return game.result;
@@ -1910,7 +1938,7 @@
   // 异步驱动（界面用）：agent.decide 可返回 Promise
   async function runAsync(game, agents) {
     const gen = game.run(); let r = gen.next();
-    while (!r.done) { const req = r.value; const a = agents[req.player.seat] || agents.default; r = gen.next(await a.decide(game, req)); }
+    while (!r.done) { const req = r.value; const a = agents[req.ctrlBy != null ? req.ctrlBy : req.player.seat] || agents.default; r = gen.next(await a.decide(game, req)); }
     return game.result;
   }
 
@@ -1994,7 +2022,7 @@
   };
   CARD_DEFS.grog = {
     type: 'basic', targets: 'self',
-    canUse: (g, p, card, o) => !!o.phase && (p.turnState.grogs || 0) < g.q('grogLimit', 1, p, card),
+    canUse: (g, p, card, o) => !!o.phase && ((p.turnState.grogs || 0) < g.q('grogLimit', 1, p, card) || g.freeTurn(p)),
     *effect(g, use, t) {
       if (use.opts.save) yield* g.recover(t, 1, use.from, use.card);
       else { use.from.turnState.drunk = true; g.log('drunk', { seat: use.from.seat }); }
@@ -2025,14 +2053,14 @@
     },
   };
   CARD_DEFS.sabotage = {
-    type: 'stratagem', targets: { min: 1, max: 1, filter: (g, p, t) => t !== p && hasCards(t, 'hej') },
+    type: 'stratagem', targets: { min: 1, max: 1, filter: (g, p, t) => t !== p && hasCards(t, 'hej') }, freeFilter: (g, p, t) => hasCards(t, 'hej'),
     *effect(g, use, t) {
       const c = yield* g.chooseCardOf(use.from, t, 'hej', 'sabotage');
       if (c && !(yield* g.discardReplaced(t, [c], use.from, 'sabotage'))) { g.log('discardOf', { by: use.from.seat, seat: t.seat, card: c.id }); yield* g.moveCards({ cards: [c], to: 'discard', by: use.from.seat, reason: 'sabotage' }); yield* g.trigger('discarded', { player: t, cards: [c], by: use.from, reason: 'sabotage' }); }
     },
   };
   CARD_DEFS.pilfer = {
-    type: 'stratagem',
+    type: 'stratagem', freeFilter: (g, p, t) => hasCards(t, 'hej'),
     targets: { min: 1, max: 1, filter: (g, p, t, s, card) => t !== p && hasCards(t, 'hej') && (g.distance(p, t) <= 1 || noDist(g, p, t, card)) },
     *effect(g, use, t) { const c = yield* g.chooseCardOf(use.from, t, 'hej', 'pilfer'); if (c) yield* g.gainCards(use.from, [c], 'pilfer', t); },
   };
@@ -2087,7 +2115,7 @@
     *after(g, use) { yield* g.clearProcessing(use.data.pool || []); },
   };
   CARD_DEFS.greekfire = {
-    type: 'stratagem', targets: { min: 1, max: 1, filter: (g, p, t) => t.hand.length > 0 },
+    type: 'stratagem', targets: { min: 1, max: 1, filter: (g, p, t) => t.hand.length > 0 }, freeFilter: (g, p, t) => t.hand.length > 0,
     *effect(g, use, t) {
       if (!t.hand.length) return;
       const [shown] = yield* g.chooseOwnCards(t, 1, 1, 'h', 'greekfireShow');
@@ -2120,15 +2148,15 @@
     yield* g.moveCards({ cards: [c], to: 'judge', toPlayer: p, reason: 'damoclesStay' });
   }
   CARD_DEFS.lotus = {
-    type: 'omen', targets: { min: 1, max: 1, filter: (g, p, t) => t !== p && noSame('lotus')(t) },
+    type: 'omen', targets: { min: 1, max: 1, filter: (g, p, t) => t !== p && noSame('lotus')(t) }, freeFilter: (g, p, t) => noSame('lotus')(t),
     *judgeEffect(g, p) { yield* g.judge(p, 'lotus', function* (c) { if (c.suit !== 'heart') { g.skipPhase(p, 'play'); g.log('omenHit', { seat: p.seat, card: 'lotus' }); } }); },
   };
   CARD_DEFS.blockade = {
-    type: 'omen', targets: { min: 1, max: 1, filter: (g, p, t, s, card) => t !== p && noSame('blockade')(t) && (g.distance(p, t) <= 1 || noDist(g, p, t, card)) },
+    type: 'omen', targets: { min: 1, max: 1, filter: (g, p, t, s, card) => t !== p && noSame('blockade')(t) && (g.distance(p, t) <= 1 || noDist(g, p, t, card)) }, freeFilter: (g, p, t) => noSame('blockade')(t),
     *judgeEffect(g, p) { yield* g.judge(p, 'blockade', function* (c) { if (c.suit !== 'club') { g.skipPhase(p, 'draw'); g.log('omenHit', { seat: p.seat, card: 'blockade' }); } }); },
   };
   CARD_DEFS.damocles = {
-    type: 'omen', targets: 'self', passOn: true,
+    type: 'omen', targets: 'self', passOn: true, freeFilter: (g, p, t) => noSame('damocles')(t),
     canUse: (g, p) => noSame('damocles')(p),
     *judgeEffect(g, p, omen) {
       let hit = false;
@@ -6540,6 +6568,52 @@
       } } },
   };
   S.immortal.ai = { option: S.seeker.ai.option };
+  // ── 伊西斯：窃名御神 / 神息还生 ──
+  H.isis = { faction: 'god', god: true, seatArt: 'fiend/seat-isis.webp', hp: 1, gender: 'female', skills: ['truename', 'ankh'], name: ['伊西斯', 'Isis'], title: ['万名之母', 'Mistress of Magic'], rating: 10 };
+  S.truename = {
+    name: ['窃名御神', 'TRUENAME'], type: 'normal',
+    desc: ['回合结束时，你可以选择一名其他角色，其摸十张牌，然后进行一个由你操控的额外回合。此回合内，其使用牌可以指定任意角色为目标，且无距离和次数限制。',
+      'At the end of your turn, you may choose another character: they draw 10 cards, then take an extra turn controlled by you. During that turn, the cards they use may target any characters, with no distance or usage limits.'],
+    seekAt: ['finish'],
+    triggers: { turnEnd: { optional: true, can: (g, o, d) => d.player === o && !o.dead && g.alive.some(t => t !== o),
+      *on(g, o) {
+        const r = yield* g.chooseTargets(o, g.alive.filter(t => t !== o), 1, 1, 'truenameTarget', { skill: 'truename' });
+        const t = r && r[0]; if (!t || t.dead) return;
+        g.log('truename', { seat: o.seat, to: t.seat });
+        yield* g.draw(t, 10, 'truename'); if (t.dead || o.dead || g.over) return;
+        g.giveExtraTurn(t, { ctrl: o.seat });
+      } } },
+    ai: {
+      confirm: () => true,
+      targets: (g, me, req, A) => {
+        if (req.reason !== 'truenameTarget') return undefined;
+        const c = req.options.map(s => g.p(s));
+        const foe = c.slice().sort((a, b) => A.rel(g, me, a) - A.rel(g, me, b))[0];
+        if (foe && A.rel(g, me, foe) < -0.2) return [foe.seat];   // 操控敌人：用他的牌打他自己和他的同伴
+        return [c.slice().sort((a, b) => (A.rel(g, me, b) + b.hp * 0.1) - (A.rel(g, me, a) + a.hp * 0.1))[0].seat];
+      },
+    },
+  };
+  PROMPT_TEXT.truenameTarget = ['窃名御神：选择一名其他角色，其摸十张牌，然后进行一个由你操控的额外回合。', 'Truename: choose another character. They draw 10 cards, then take an extra turn controlled by you.'];
+  S.ankh = {
+    name: ['神息还生', 'ANKH'], type: 'locked', locked: true,
+    desc: ['锁定技，你的体力上限始终为 1，对你体力上限的变更均无效。当你进入濒死状态时，你随机使用所有角色手牌与牌堆中的【药】或【酒】，直到你脱离濒死状态。',
+      'Compulsory skill. Your max health is always 1; any change to your max health has no effect. When you enter the dying state, you use random Remedies or Grogs from every character\'s hand and the deck until you are no longer dying.'],
+    mods: { maxHpLock: (g, o, v, p) => p === o ? true : v },
+    triggers: { enterDying: { optional: false, can: (g, o, d) => d.player === o && !o.dead && o.hp <= 0,
+      *on(g, o) {
+        for (let k = 0; k < 60 && !o.dead && o.hp <= 0 && !g.over; k++) {
+          const pool = [];
+          for (const q of g.alive) for (const c of q.hand) if (c.name === 'remedy' || c.name === 'grog') pool.push(c);
+          for (const c of g.deck) if (c.name === 'remedy' || c.name === 'grog') pool.push(c);
+          if (!pool.length) { g.log('ankhNone', { seat: o.seat }); return; }
+          const c = pool[Math.floor(g.rand() * pool.length)];
+          const from = c.loc && c.loc.zone === 'hand' ? c.loc.seat : null;
+          g.log('ankhTake', { seat: o.seat, card: c.id, name: c.name, from });
+          yield* g.useCard(o, c, [o], { save: true, ankh: true });
+        }
+      } } },
+  };
   E.FORMATIONS = ['serpent', 'falcon', 'tiger', 'dragon', 'cloud', 'gale', 'earth', 'heaven'];
   E.MENACES = ['blaze', 'frost', 'tempest', 'thunderclap', 'shatter', 'cleave', 'ether', 'purgatory', 'nether'];
   E.Game.FORMATIONS = E.FORMATIONS; E.Game.MENACES = E.MENACES;
@@ -6938,6 +7012,12 @@ formlockedTag: ['阵法技', 'Formation skill'], formactiveTag: ['阵法技', 'F
         case 'graftPass': return ['', zh ? `${S(e.seat)}将此负面效果转移给${S(e.to)}` : `${S(e.seat)} passes the negative effect to ${S(e.to)}`];
         case 'seekGain': return ['', zh ? `${S(e.seat)}发现了技能【${skillName(e.skill)}】（本阶段结束时失去）` : `${S(e.seat)} discovers ${skillName(e.skill)} (lost at the end of this phase)`];
         case 'immortalGain': return ['', zh ? `${S(e.seat)}永久获得了技能【${skillName(e.skill)}】` : `${S(e.seat)} permanently gains ${skillName(e.skill)}`];
+        case 'truename': return ['skill', zh ? `${S(e.seat)}窃取了${S(e.to)}的真名` : `${S(e.seat)} seizes the true name of ${S(e.to)}`];
+        case 'ctrlStart': return ['skill', zh ? `${S(e.by)}操控${S(e.seat)}进行此回合` : `${S(e.by)} takes control of ${S(e.seat)} for this turn`];
+        case 'ctrlEnd': return ['', zh ? `${S(e.by)}对${S(e.seat)}的操控结束` : `${S(e.by)}'s control over ${S(e.seat)} ends`];
+        case 'maxHpLocked': return ['', zh ? `${S(e.seat)}的体力上限不会改变` : `${S(e.seat)}'s max health cannot change`];
+        case 'ankhTake': return ['heal', zh ? `${S(e.seat)}${e.from != null ? `从${S(e.from)}的手牌中` : '从牌堆中'}取出【${N(e.name)}】使用` : `${S(e.seat)} takes ${N(e.name)} from ${e.from != null ? S(e.from) + "'s hand" : 'the deck'} and uses it`];
+        case 'ankhNone': return ['', zh ? `场上已没有【药】或【酒】` : `No Remedy or Grog remains`];
         case 'seekNone': return ['', zh ? `${S(e.seat)}没有可发现的技能` : `${S(e.seat)} finds no skill to discover`];
         case 'tributeGive': return ['', zh ? `${S(e.seat)}令${S(e.to)}获得 ${e.n} 枚「贡」` : `${S(e.seat)} gave ${S(e.to)} ${e.n} Tribute tokens`];
         case 'tributeTake': { const K = { draw: ['摸牌', 'card draw'], recover: ['回复体力', 'recovery'], maxHp: ['增加体力上限', 'max health gain'], turn: ['额外回合', 'extra turn'], skill: ['获得技能', 'skill gain'] }[e.kind] || ['', '']; return ['', zh ? `${S(e.seat)}收取了${S(e.from)}的「贡」：改由${S(e.seat)}${K[0]}（剩余 ${e.left} 枚）` : `${S(e.seat)} took ${S(e.from)}'s Tribute: the ${K[1]} goes to ${S(e.seat)} (${e.left} left)`]; }
@@ -7111,6 +7191,7 @@ function tracker(g) {
 }
 // 我对 T 的态度：+1 盟友 … −1 敌人
 function rel(g, me, T) {
+  if (g.ctrl && me && me.seat === g.ctrl.seat) { const c = g.players[g.ctrl.by]; if (c && !c.dead && c !== me) return T === c ? 1 : rel(g, c, T); }   // 【窃名御神】被操控：一切按操控者的立场判断
   if (T === me) return 1;
   if (!T || T.dead) return 0;
   if (g.opts.mode === 'colossus') return (me.role === 'fiend') === (T.role === 'fiend') ? 1 : -1;   // 3 打 1：阵营公开
@@ -7257,7 +7338,36 @@ class SmartAgent {
   }
 
   // ── 出牌 ──
+  // 【窃名御神】被操控的回合：牌可以指定任意角色，按操控者的立场挑目标
+  freePlay(g, me, req) {
+    const cands = [];
+    const HARM = new Set(['duel', 'sabotage', 'pilfer', 'lotus', 'blockade', 'damocles', 'invasion', 'arrowstorm', 'greekfire']);
+    const GOOD = new Set(['remedy', 'windfall', 'feast', 'respite']);
+    for (const c of me.hand) {
+      if (!g.playable(me, c)) continue;
+      const d = E.CARD_DEFS[c.name] || {};
+      if (c.name === 'grog') { if (!me.turnState.drunk && me.hand.some(x => E.family(x) === 'strike' && x !== c)) cands.push({ score: 0.9, ans: { action: 'card', cardIds: [c.id] } }); continue; }
+      if (c.name === 'catspaw') continue;
+      const tg = g.targetCandidates(me, c, []); if (!tg.length) continue;
+      const harm = E.family(c) === 'strike' || HARM.has(c.name);
+      const val = t => { const r = rel(g, me, t);
+        if (d.type === 'equip') return r > 0.2 ? r * (t.equips[d.sub] ? 0.4 : 1.2) : -1;
+        if (c.name === 'chainshot') return t.chained ? (r > 0.2 ? 0.8 : -0.4) : (r < -0.2 ? 0.5 : -0.5);
+        if (c.name === 'remedy' || c.name === 'respite') return t.wounded ? r * (t.hp <= 1 ? 3 : 1.5) : -1;
+        if (GOOD.has(c.name)) return r;
+        if (harm) return -r * (1 + (t.hp <= 1 ? 1 : 0)); return 0; };
+      const sc = tg.map(t => [t, val(t)]).filter(x => x[1] > 0.2).sort((a, b) => b[1] - a[1]);
+      if (!sc.length) continue;
+      const max = g.maxTargets(me, c); const pick = sc.slice(0, max);
+      if (!g.canUseCard(me, c, pick.map(x => x[0]), { phase: true })) continue;
+      cands.push({ score: pick.reduce((v, x) => v + x[1], 0) + 0.5, ans: { action: 'card', cardIds: [c.id], targets: pick.map(x => x[0].seat) } });
+    }
+    cands.sort((a, b) => b.score - a.score);
+    if (!cands.length || cands[0].score < 0.3) return { action: 'end' };
+    return cands[0].ans;
+  }
   play(g, me, req) {
+    if (g.freeTurn && g.freeTurn(me) && !(req && req.forceUse)) return this.freePlay(g, me, req);
     if (this.level === 'easy' && this.r() < 0.06) return { action: 'end' };
     const cands = [];
     let cur = null;
@@ -9644,8 +9754,8 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       this.recs = this.recs || []; this.rec = { seed, n, level: this.settings.level, role: this.settings.role, me: meSeat, lang: this.lang, speed: this.settings.speed, started: new Date().toISOString(), answers: [], notes: [] }; if (!rep) this.recs.push(this.rec); this.recT0 = Date.now();
       this.g = new E.Game(TU ? TU.gameOpts() : COL ? { players: n, seed, roles: arr, fixedRoles: true, selectHeroes: true, mode: 'colossus', fiendHero: (() => { try { return new URLSearchParams(location.search).get('fiend') || undefined; } catch (e) { return undefined; } })() } : { players: n, seed, roles: arr, fixedRoles: true, selectHeroes: true });
       this.root.classList.toggle('qx-tb-col', !!COL);   // 牌桌底纹：三英模式用另一张
-      this.me = meSeat; this.ui = null; this.logIdx = 0; this.recIdx = 0; this.recTurn = null; this.recF = 'all'; { const rl = this.$('.qx-reclog'); if (rl) rl.innerHTML = ''; }
-      this.animIdx = 0; this.phMem = {}; this.phCur = {}; this.marks = {}; this.handOrder = []; this.vetoBars = false; this.thinkBars = null; this.revealWin = null; this.schemeWin = null; this.roleHold = null; this.introHold = null; this.skHold = null; this.evOpen = false; this.evDefer = null; this.groupDone = false; this.lastPh = null;
+      this.me = meSeat; this.home = meSeat; this.ui = null; this.logIdx = 0; this.recIdx = 0; this.recTurn = null; this.recF = 'all'; { const rl = this.$('.qx-reclog'); if (rl) rl.innerHTML = ''; }
+      this.animIdx = 0; this.phMem = {}; this.phCur = {}; this.marks = {}; this.handOrder = []; this.ctrlView = null; this._swBusy = null; this.vetoBars = false; this.thinkBars = null; this.revealWin = null; this.schemeWin = null; this.roleHold = null; this.introHold = null; this.skHold = null; this.evOpen = false; this.evDefer = null; this.groupDone = false; this.lastPh = null;
       this.closePeek(); this.closeBadgeMenu(); this.closeZoom(); this.pindian = null; this.eqHot = null; this.noVetoUid = null; this.pdHold = null; this.pdOut = null; this.skFlash = null; this.skMarkHold = null; this.skMarkNow = null; this.skHot = null; this.feast = null; this.shownCards = null; this.centerT = 0; this.locs = null; this.center = []; this.centerIds = new Set(); this.hpPrev = null; this.stepNo = 0; this.thinking = null;
       const fx = this.$('.qx-fx'); if (fx) fx.innerHTML = ''; const ls = this.$('.qx-lines'); if (ls) ls.innerHTML = '';
       // 上一局没播完的动画全部取消，桌面上的浮层窗口、提示清空（防止残留动画在新一局里继续播）
@@ -9711,14 +9821,16 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
         this.inStep = false;
         if (tok !== this.token) return;
         let ans;
-        if (req.player.seat === this.me) {
+        const who = req.ctrlBy != null ? req.ctrlBy : req.player.seat;   // 【窃名御神】：被操控角色的决定由操控者做出
+        if (who === this.homeSeat()) {
+          if (req.player.seat !== this.me) { await this.switchView(req.player.seat); if (tok !== this.token) return; }   // 要替哪名角色做决定，视角就切到哪名角色
           if (req.kind === 'chooseHero' && req.player.role !== 'chancellor' && this.animMult()) { await sleep(900 * this.animMult()); if (tok !== this.token) return; }
           if (this.replay && this.replay.i < this.replay.answers.length) { await sleep(Math.max(150, 500 * this.animMult())); if (tok !== this.token) return; ans = this.replay.answers[this.replay.i++]; }
           else if (this.tutOn && this.tutBefore) { const tb = await this.tutBefore(req, tok); if (tok !== this.token) return; ans = tb && tb.auto ? tb.ans : await this.humanDecide(req); if (tok !== this.token) return; this.tutAfter(req, ans); }
           else ans = await this.humanDecide(req);
           try { this.rec.answers.push(ans === undefined ? null : JSON.parse(JSON.stringify(ans))); } catch (e) { this.rec.answers.push(null); }
         } else {
-          ans = this.agents[req.player.seat].decide(g, req);
+          ans = this.agents[who].decide(g, req);
           const ms = this.thinkMs(req, ans);
           if (ms) { this.thinking = req; try { this.showThink(req, ms); } catch (e) { console.error('[qx] think error', e && e.stack || e); } await sleep(ms); this.thinking = null; this.clearThinkBars(); if (tok !== this.token) return; }
         }
@@ -9726,6 +9838,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
         try { r = gen.next(ans); } catch (e) { console.error(e); this.$('.qx-log').insertAdjacentHTML('beforeend', `<div class="qx-l-death">Engine error: ${esc(e.message)}</div>`); return; }
       }
       this.ui = null; await this.step(tok); if (tok !== this.token) return;
+      if (this.me !== this.homeSeat()) { this.ctrlView = null; await this.switchView(this.homeSeat()); if (tok !== this.token) return; }   // 操控中游戏结束：视角回到自己
       { const r = g.result; if (r) { const me = g.p(this.me); const win = this.isWinner(me); this.hostBgm(r.winners.length && win ? 'win' : 'lose'); if (r.winners.length && win && this.voPlay) this.voPlay('sfx/cheer.mp3', 'csfx');   /* 胜利：和胜利音乐一起播放群众欢呼 */ /* 终局：网站播放胜利 / 失败音乐，播完停两秒半再回到大厅音乐 */ await this.banner(!r.winners.length ? 'lose' : win ? 'win' : 'lose', this.T.t(!r.winners.length ? 'drawEnd' : win ? 'victory' : 'defeat'), 3000); if (tok !== this.token) return; } }
       if (this.tutOn && this.tutOver) { this.tutOver(); return; }
       this.showGameOver();
@@ -10071,8 +10184,8 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     }
     chip(c, omen) { return this.cardHTML(c, 'qx-tiny', omen ? { as: c.omenAs || c.name } : null); }
     identityHTML(p, size) {
-      const g = this.g, me = g.p(this.me);
-      const face = p.seat === this.me || p.roleShown || p.dead || g.over || (me.knownRoles && me.knownRoles[p.seat] && !(this.roleHold && this.roleHold.has(p.seat)));
+      const g = this.g, me = g.p(this.homeSeat());
+      const face = p.seat === this.me || p.seat === this.homeSeat() || p.roleShown || p.dead || g.over || (me.knownRoles && me.knownRoles[p.seat] && !(this.roleHold && this.roleHold.has(p.seat)));
       const cls = size === 'big' ? ' qx-idbig' : size === 'sm' ? ' qx-idsm' : '';
       const title = face ? this.T.role(p.role) : this.T.t('unknownRole');
       return `<div class="qx-idc${cls}" ${face ? `data-zoomid="${p.role}"` : 'data-zoomid="back"'}><img src="${face ? this.idSrc(p.role) : this.backSrc('identity')}" alt="${esc(title)}" draggable="false"></div>`;
@@ -10264,8 +10377,8 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       return `<span class="qx-hpbar${low}" data-tip="${tip}">${pips}<b>${hp}/${p.maxHp}</b></span>`;
     }
     roleHTML(p, reveal) {
-      const me = this.g.p(this.me);
-      const show = reveal || p.roleShown || p.seat === this.me || this.g.over || (me.knownRoles && me.knownRoles[p.seat] && !(this.roleHold && this.roleHold.has(p.seat)));
+      const me = this.g.p(this.homeSeat());
+      const show = reveal || p.roleShown || p.seat === this.me || p.seat === this.homeSeat() || this.g.over || (me.knownRoles && me.knownRoles[p.seat] && !(this.roleHold && this.roleHold.has(p.seat)));
       return show ? `<span class="qx-role qx-r-${p.role}">${this.T.role(p.role)}</span>` : `<span class="qx-role qx-r-unknown">${this.T.t('unknownRole')}</span>`;
     }
     tags(p) {
@@ -10436,10 +10549,10 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     factionCfg(f) { return FACTIONS[f] || { strip: 'rgba(120,100,70,.4)', text: '#f2e6c8', emblem: null }; }
     seatArtSrc(key) { const h = E.HEROES[key] || {}; return h.seatArt ? this.asset(h.seatArt) : this.asset(`seatgen/art/${key}.webp`); }
     roleVisible(p) {
-      const g = this.g, me = g.p(this.me);
+      const g = this.g, me = g.p(this.homeSeat());
       if (this.introHold && this.introHold.has(p.seat)) return false;
       if (g.colossus && !this.fiendMarked && !g.heroesRevealed && p.seat !== this.me && !g.over) return false;   // 开场紫火动画之前，看不出谁是魔将
-      return p.seat === this.me || p.role === 'chancellor' || p.roleShown || this.isDeadShown(p) || (g.over && !this.deadHold) || !!(me.knownRoles && me.knownRoles[p.seat] && !(this.roleHold && this.roleHold.has(p.seat)));
+      return p.seat === this.me || p.seat === this.homeSeat() || p.role === 'chancellor' || p.roleShown || this.isDeadShown(p) || (g.over && !this.deadHold) || !!(me.knownRoles && me.knownRoles[p.seat] && !(this.roleHold && this.roleHold.has(p.seat)));
     }
     badgeHTML(p) {
       const real = this.roleVisible(p);
@@ -11050,7 +11163,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     }
     // 桌面中央上方的出牌文字（对照三国杀OL）：最多 3 行，新的一行在最下面，旧的变淡；每行约 5 秒后淡出，牌清走后文字仍会多留一会儿
     addCap(l, mult) {
-      if (!mult || !CAP_SHOW.has(l.type)) return; const r = this.T.logLine(this.g, l, this.me, s => this.who(s)); if (!r || !r[1]) return;
+      if (!mult || !CAP_SHOW.has(l.type)) return; const r = this.T.logLine(this.g, l, this.homeSeat(), s => this.who(s)); if (!r || !r[1]) return;
       if (l.type === 'judgeResult') {   // 说清楚：谁的、什么牌（或技能）的判定牌，判定出了什么
         const jc = this.g.card(l.card), rs = l.reason; const rn = rs ? (E.SKILLS[rs] ? this.T.skillName(rs) : this.T.cardName(rs)) : ''; const lab = jc ? this.T.cardLabel(jc) : '';
         r[1] = this.lang === 'zh' ? `${this.who(l.seat)}的【${rn}】天意牌：${lab}` : `${l.seat === this.me ? 'Your' : this.who(l.seat) + "'s"} ${rn} Fate card: ${lab}`;
@@ -11080,7 +11193,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       if (ty === 'use' && (l.seat !== C.seat || !l.virtual)) { this.capSk = null; return false; }   // 只有「视为使用」才算技能的结果
       const FOLLOW = ['discard', 'discardOf', 'draw', 'gain', 'damage', 'recover', 'loseHp', 'nullified', 'vetoed', 'chain', 'flip', 'maxHp', 'hpSet', 'skillGained', 'skillLost', 'swapHands', 'retouch', 'aborted', 'damagePrevented', 'drunk', 'reveal', 'viewHand', 'viewRole', 'parried', 'use', 'heroReplaced'];
       if (!FOLLOW.includes(ty)) return false;
-      const r = this.T.logLine(this.g, l, this.me, s => this.who(s)); if (!r || !r[1]) return false;
+      const r = this.T.logLine(this.g, l, this.homeSeat(), s => this.who(s)); if (!r || !r[1]) return false;
       let txt = r[1].trim(); const own = this.who(C.seat); const zh = this.lang === 'zh';
       if (txt.startsWith(own) && !txt.slice(own.length).trim().startsWith('的')) txt = txt.slice(own.length).trim();   // 发动者自己做的事，省掉主语
       const last = C.parts[C.parts.length - 1];
@@ -12335,7 +12448,8 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       const g = this.g; const ts = req.to != null ? req.to : req.target != null ? req.target : req.pindianWith != null ? req.pindianWith : req.judgeSeat;
       return { u: this.who(req.user), a: req.a, b: req.b, k: req.k, nb: req.nb, nr: req.nr, t: this.who(ts), n: req.n != null ? req.n : req.min, c: req.cardName ? this.T.cardName(req.cardName) : req.card != null ? this.T.cardLabel(g.card(req.card)) : req.judgeCard != null ? this.T.cardLabel(g.card(req.judgeCard)) : '' };
     }
-    who(s) { if (s == null) return ''; if (s === this.me) return this.T.t('you'); const p = this.g && this.g.p(s); return p && p.hero ? this.T.heroName(p.hero) : this.T.t('seat', { n: s + 1 }); }
+    homeSeat() { return this.home != null ? this.home : this.me; }
+    who(s) { if (s == null) return ''; if (s === this.homeSeat()) return this.T.t('you'); const p = this.g && this.g.p(s); return p && p.hero ? this.T.heroName(p.hero) : this.T.t('seat', { n: s + 1 }); }
     promptParts() {
       const u = this.ui, T = this.T, t = T.t, g = this.g, me = g.p(this.me), req = u.req, k = req.kind;
       const btn = (act, label, on, cls) => `<button class="qx-dbt${cls ? ' ' + cls : ''}" data-act="${act}"${on === false ? ' disabled' : ''}>${esc(label)}</button>`;
@@ -12482,7 +12596,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     renderLog() {
       const g = this.g; const box = this.$('.qx-log'); let add = '';
       for (; this.logIdx < g.logs.length; this.logIdx++) {
-        const l = this.T.logLine(g, g.logs[this.logIdx], this.me);
+        const l = this.T.logLine(g, g.logs[this.logIdx], this.homeSeat());
         if (l) add += `<div class="${l[0] ? 'qx-l-' + l[0] : ''}">${esc(l[1])}</div>`;
       }
       if (add) { box.insertAdjacentHTML('beforeend', add); box.scrollTop = box.scrollHeight; }
@@ -13563,6 +13677,111 @@ window.QX_GOD_ART = {"plaqueM": {"zh": "data:image/webp;base64,UklGRgIwAABXRUJQV
   if (!document.getElementById('qx-sor-style')) { const st = document.createElement('style'); st.id = 'qx-sor-style';
     st.textContent = `#qx .qx-box.qx-sorbox{height:auto;max-height:660px;min-height:0}#qx .qx-sorbox .qx-skrlist{flex:none;max-height:470px}
 #qx .qx-sorcard{font:900 17px/1.3 "Noto Serif SC",Georgia,serif;color:#f3d688;letter-spacing:.08em}#qx.qx-l-en .qx-sorcard{font:700 15px/1.3 Cinzel,Georgia,serif}`;
+    document.head.appendChild(st); }
+})();
+/* 【窃名御神】操控视角切换：桌面转动，各座位沿椭圆桌沿绕行到新位置，手牌区换成被操控角色的手牌 / 装备 / 标记 / 判定区 */
+(function () {
+  const QX = window.QXUI; if (!QX || !QX.Table) return;
+  const P = QX.Table.prototype; const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  P.seatRects = function () {
+    const out = {};
+    for (const el of this.root.querySelectorAll('.qx-board .qx-st[data-seat]')) { const pr = el.querySelector('.qx-por'); if (pr) out[+el.dataset.seat] = this.rel(pr); }   // 按武将牌本身（.qx-por）的位置算：座位容器的高度是 auto（子元素绝对定位）
+    const dp = this.$('.qx-dpor .qx-por'); if (dp) out[this.me] = this.rel(dp);
+    return out;
+  };
+  P.ctrlRing = function (mult, back) {
+    const fx = this.$('.qx-fx'); const bd = this.$('.qx-board'); if (!fx || !bd) return null;
+    const b = this.rel(bd); const cx = b.x + this.bw() / 2, cy = b.y + 268; const S = 420;
+    const el = document.createElement('div'); el.className = 'qx-ctrlring';
+    el.style.cssText = `left:${cx - S / 2}px;top:${cy - S / 2}px;width:${S}px;height:${S}px`;
+    const tick = [...Array(36)].map((_, i) => `<i style="transform:rotate(${i * 10}deg)"></i>`).join('');
+    el.innerHTML = `<div class="qx-crrot"><div class="qx-crsweep"></div><div class="qx-crring">${tick}</div></div><div class="qx-crank">☥</div>`;
+    fx.appendChild(el);
+    const D = 1500 * mult; const rot = el.querySelector('.qx-crrot'), ank = el.querySelector('.qx-crank');
+    el.animate([{ opacity: 0 }, { opacity: 1, offset: 0.25 }, { opacity: 1, offset: 0.72 }, { opacity: 0 }], { duration: D, easing: 'ease-in-out', fill: 'forwards' });
+    rot.animate([{ transform: 'scale(.55) rotate(0deg)' }, { transform: 'scale(1) rotate(' + (back ? -70 : 70) + 'deg)', offset: 0.3 }, { transform: 'scale(1.25) rotate(' + (back ? -220 : 220) + 'deg)' }], { duration: D, easing: 'ease-in-out', fill: 'forwards' });   // 桌面转动：光环与扫光随座位一起转
+    ank.animate([{ transform: 'translate(-50%,-54%) scale(.4)', filter: 'brightness(2.2)' }, { transform: 'translate(-50%,-54%) scale(1.05)', filter: 'brightness(1.3)', offset: 0.32 }, { transform: 'translate(-50%,-54%) scale(1)', filter: 'brightness(1)', offset: 0.7 }, { transform: 'translate(-50%,-60%) scale(1.15)', filter: 'brightness(1.8)' }], { duration: D, easing: 'ease-out', fill: 'forwards' });
+    setTimeout(() => el.remove(), D + 60);
+    return el;
+  };
+  // 切换视角：seat = 要看的角色
+  P.switchView = async function (seat) {
+    if (!this.g || seat == null || seat === this.me) return;
+    const mult = this.animMult(); const tok = this.token;
+    if (this.closePeek) this.closePeek();
+    if (!mult) { this.me = seat; this.hHov = null; this.render(); return; }
+    if (this._swBusy) await this._swBusy;
+    let done; this._swBusy = new Promise(r => { done = r; });
+    try {
+      const back = seat === this.homeSeat();
+      const before = this.seatRects();
+      this.ctrlRing(mult, back);
+      const dash = this.$('.qx-dash');
+      const parts = dash ? [...dash.children].filter(c => !c.classList.contains('qx-dpor')) : [];
+      const outA = parts.map(c => c.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(46px)' }], { duration: 380 * mult, easing: 'ease-in', fill: 'forwards' }));
+      const dp0 = this.$('.qx-dpor'); const dpA = dp0 && dp0.animate([{ filter: 'none' }, { filter: 'brightness(1.6) drop-shadow(0 0 18px rgba(80,220,210,.9))' }], { duration: 380 * mult, fill: 'forwards' });
+      await sleep(380 * mult); if (tok !== this.token) return;
+      outA.forEach(a => a.cancel()); if (dpA) dpA.cancel();
+      this.me = seat; this.hHov = null; this.render();
+      const after = this.seatRects();
+      const bd = this.$('.qx-board'); const b = this.rel(bd); const Cx = b.x + this.bw() / 2, Cy = b.y + 300, Rx = this.bw() / 2, Ry = 300;
+      const pol = r => { const x = (r.x + r.w / 2 - Cx) / Rx, y = (r.y + r.h / 2 - Cy) / Ry; return { a: Math.atan2(y, x), d: Math.hypot(x, y) }; };
+      // 所有座位朝同一个方向转：方向取「被看的那名角色」转到正下方的近路
+      let dirSign = 1; { const f = before[seat], t = after[seat]; if (f && t) { let dd = pol(t).a - pol(f).a; while (dd > Math.PI) dd -= 2 * Math.PI; while (dd < -Math.PI) dd += 2 * Math.PI; dirSign = dd >= 0 ? 1 : -1; } }
+      const D = 1050 * mult; const anims = [];
+      for (const k of Object.keys(after)) {
+        const s = +k; const f = before[s], t = after[s]; if (!f || !t) continue;
+        const el = s === this.me ? this.$('.qx-dpor') : this.$(`.qx-board .qx-st[data-seat="${s}"]`); if (!el) continue;
+        const p0 = pol(f), p1 = pol(t); let dd = p1.a - p0.a; if (dirSign > 0) { while (dd < 0) dd += 2 * Math.PI; while (dd >= 2 * Math.PI) dd -= 2 * Math.PI; } else { while (dd > 0) dd -= 2 * Math.PI; while (dd <= -2 * Math.PI) dd += 2 * Math.PI; }
+        const frames = []; const N = 10;
+        for (let i = 0; i <= N; i++) {
+          const u = i / N; const a = p0.a + dd * u, d = p0.d + (p1.d - p0.d) * u;
+          const cx = Cx + Math.cos(a) * d * Rx, cy = Cy + Math.sin(a) * d * Ry;
+          const sc = (f.w + (t.w - f.w) * u) / t.w;
+          frames.push({ offset: u, transform: `translate(${(cx - (t.x + t.w / 2)).toFixed(1)}px,${(cy - (t.y + t.h / 2)).toFixed(1)}px) scale(${sc.toFixed(3)})` });
+        }
+        { const cr = this.rel(el); el.style.transformOrigin = `${(t.x - cr.x + t.w / 2).toFixed(1)}px ${(t.y - cr.y + t.h / 2).toFixed(1)}px`; }   // 以武将牌中心为缩放原点
+        anims.push(el.animate(frames, { duration: D, easing: "cubic-bezier(.45,.05,.3,1)" }));
+      }
+      const dash2 = this.$('.qx-dash');
+      if (dash2) for (const c of dash2.children) if (!c.classList.contains('qx-dpor')) anims.push(c.animate([{ opacity: 0, transform: 'translateY(46px)' }, { opacity: 0, transform: 'translateY(46px)', offset: 0.45 }, { opacity: 1, transform: 'none' }], { duration: D, easing: 'ease-out' }));
+      const dp = this.$('.qx-dpor'); if (dp) anims.push(dp.animate([{ filter: 'brightness(1.7) drop-shadow(0 0 22px rgba(80,220,210,.95))' }, { filter: 'brightness(1.3) drop-shadow(0 0 14px rgba(240,200,110,.8))', offset: 0.7 }, { filter: 'none' }], { duration: D * 1.15 }));
+      await Promise.all(anims.map(a => a.finished.catch(() => {})));
+      if (tok === this.token) this.render();
+    } finally { done(); this._swBusy = null; }
+  };
+  // 操控提示条：你正在操控谁 / 谁正在操控你
+  P.ctrlBarSync = function () {
+    const st = this.$('.qx-stage'); if (!st) return; let el = st.querySelector('.qx-ctrlbar');
+    const c = this.ctrlView; const home = this.homeSeat();
+    if (!c || !this.g || (c.by !== home && c.seat !== home)) { if (el) el.remove(); this.root.classList.remove('qx-ctrling'); return; }
+    const zh = this.lang === 'zh', T = this.T; const nm = s => { const p = this.g.p(s); return p && p.hero ? T.heroName(p.hero) : ''; };
+    const txt = c.by === home ? (zh ? `你正在操控${nm(c.seat)}的回合` : `You control ${nm(c.seat)}'s turn`) : (zh ? `${nm(c.by)}正在操控你的回合` : `${nm(c.by)} controls your turn`);
+    const html = `<span class="qx-cbank">☥</span><b>${esc(T.skillName('truename'))}</b><i></i><span>${esc(txt)}</span>`;
+    if (!el) { el = document.createElement('div'); el.className = 'qx-ctrlbar'; st.appendChild(el); el.animate([{ opacity: 0, transform: 'translate(-50%,-12px)' }, { opacity: 1, transform: 'translate(-50%,0)' }], { duration: 420, easing: 'ease-out' }); }
+    if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
+    el.style.left = (this.bw() / 2) + 'px';
+    this.root.classList.toggle('qx-ctrling', c.by === home);
+  };
+  const orend = P.render; P.render = function () { const r = orend.apply(this, arguments); try { this.ctrlBarSync(); } catch (e) { console.error(e); } return r; };
+  const obeat = P.godBeat; P.godBeat = function (l, beats, mult) {
+    const ty = l.type;
+    if (ty === 'ctrlStart') { beats.push(async () => { this.ctrlView = { seat: l.seat, by: l.by }; if (l.by === this.homeSeat()) await this.switchView(l.seat); else this.render(); }); return true; }
+    if (ty === 'ctrlEnd') { beats.push(async () => { this.ctrlView = null; if (this.me !== this.homeSeat()) await this.switchView(this.homeSeat()); else this.render(); }); return true; }
+    return obeat ? obeat.call(this, l, beats, mult) : false;
+  };
+  if (!document.getElementById('qx-ctrl-style')) { const st = document.createElement('style'); st.id = 'qx-ctrl-style';
+    st.textContent = `#qx .qx-ctrlring{position:absolute;pointer-events:none;z-index:60}#qx .qx-crrot{position:absolute;inset:0}
+#qx .qx-crsweep{position:absolute;inset:-30%;border-radius:50%;background:conic-gradient(from 0deg,rgba(64,214,200,0) 0deg,rgba(64,214,200,.26) 50deg,rgba(246,212,120,.32) 90deg,rgba(64,214,200,0) 140deg,rgba(64,214,200,0) 180deg,rgba(64,214,200,.26) 230deg,rgba(246,212,120,.32) 270deg,rgba(64,214,200,0) 320deg);filter:blur(6px);opacity:.85}
+#qx .qx-crring{position:absolute;inset:0;border-radius:50%;border:3px solid rgba(246,212,120,.85);box-shadow:0 0 30px rgba(64,214,200,.55),inset 0 0 30px rgba(246,212,120,.4)}
+#qx .qx-crring i{position:absolute;left:50%;top:0;width:3px;height:16px;margin-left:-1.5px;background:linear-gradient(#ffe7a3,#40d6c8);transform-origin:50% 210px;border-radius:2px}
+#qx .qx-crank{position:absolute;left:50%;top:50%;transform:translate(-50%,-54%);font:400 150px/1 "Noto Sans Symbols","Segoe UI Symbol",serif;color:#ffe29a;text-shadow:0 0 18px rgba(64,214,200,.95),0 0 40px rgba(246,212,120,.8)}
+#qx .qx-ctrlbar{position:absolute;top:6px;transform:translateX(-50%);z-index:44;display:flex;align-items:center;gap:10px;padding:6px 18px 6px 12px;border-radius:20px;background:linear-gradient(90deg,rgba(10,52,56,.92),rgba(22,40,60,.92));border:1px solid rgba(246,212,120,.85);box-shadow:0 0 16px rgba(64,214,200,.5);font:600 14px/1.2 "Noto Serif SC",Georgia,serif;color:#f6eed2;white-space:nowrap;pointer-events:none}
+#qx .qx-ctrlbar b{color:#ffd978;font-weight:900;letter-spacing:.06em}#qx .qx-ctrlbar i{width:1px;height:14px;background:rgba(246,212,120,.6)}
+#qx .qx-ctrlbar .qx-cbank{font-size:18px;color:#7fe9dc;text-shadow:0 0 8px rgba(64,214,200,.9)}
+#qx.qx-l-en .qx-ctrlbar{font:600 13px/1.2 Georgia,serif}#qx.qx-l-en .qx-ctrlbar b{font-family:Cinzel,Georgia,serif}
+#qx.qx-ctrling .qx-dpor .qx-por{box-shadow:0 0 0 2px rgba(64,214,200,.9),0 0 18px 4px rgba(64,214,200,.55)}`;
     document.head.appendChild(st); }
 })();
 
