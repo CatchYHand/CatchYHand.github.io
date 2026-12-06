@@ -5775,7 +5775,7 @@
       const pool = realSkills(t).filter(id => kind === 'loseSkill' || !(t.nullSkills && t.nullSkills[id])); const ids = [];
       while (ids.length < n && pool.length) ids.push(pool.splice(Math.floor(g.rand() * pool.length), 1)[0]);
       if (!ids.length) return;
-      if (kind === 'loseSkill') yield* g.loseSkills(t, ids, null, by); else yield* g.nullifySkills(t, ids, 'turnEnd', by);
+      if (kind === 'loseSkill') yield* g.loseSkills(t, ids, null, by); else yield* g.nullifySkills(t, ids, reason === 'roar' ? 'forever' : 'turnEnd', by);   // 【九霄龙吟】扔出去的技能无效是永久的；赵云自己承受的只到本回合结束
     }
   };
   S.abyss = {
@@ -5830,8 +5830,8 @@
   const roarOn = o => !!o.marks.roarSet && o.skills.includes('roar') && !(o.nullSkills && o.nullSkills.roar);
   S.roar = {
     name: ['九霄龙吟', 'ASCENSION'], type: 'normal',
-    desc: ['回合开始时，你可以选择一名其他角色并弃置所有「潜渊」标记，令其按记录的顺序依次执行所有尚未执行过的记录效果（数值均为本次弃置的标记数，选择均随机）。然后你将体力上限、体力值、摸牌阶段的摸牌数、所有牌的使用次数上限、攻击范围和手牌下限均设为 X（X 为你以此法弃置过的标记总数）。你的手牌数小于手牌下限时，你将手牌摸至手牌下限。',
-      'At the start of your turn, you may choose another character and discard all your Dragon Scales: they suffer every recorded effect not yet used, in the order recorded (each with a value equal to the Dragon Scales discarded; all choices random). Then set your max health, health, draw count, use limit of every card, attack range and minimum hand size to X (X = total Dragon Scales discarded this way). Whenever your hand is below your minimum hand size, draw up to it.'],
+    desc: ['回合开始时，你可以选择一名其他角色并弃置所有「潜渊」标记，令其按记录的顺序依次执行所有尚未执行过的记录效果（数值均为本次弃置的标记数，选择均随机，技能无效为永久）。然后你将体力上限、体力值、摸牌阶段的摸牌数、所有牌的使用次数上限、攻击范围和手牌下限均设为 X（X 为你以此法弃置过的标记总数）。你的手牌数小于手牌下限时，你将手牌摸至手牌下限。',
+      'At the start of your turn, you may choose another character and discard all your Dragon Scales: they suffer every recorded effect not yet used, in the order recorded (each with a value equal to the Dragon Scales discarded; all choices random; nullified skills stay nullified permanently). Then set your max health, health, draw count, use limit of every card, attack range and minimum hand size to X (X = total Dragon Scales discarded this way). Whenever your hand is below your minimum hand size, draw up to it.'],
     mods: {
       attackRange: (g, o, v, p) => (p === o && roarOn(o)) ? roarX(o) : v,
       strikeLimit: (g, o, v, p) => (p === o && roarOn(o)) ? roarX(o) : v,
@@ -5849,7 +5849,7 @@
           g.log('skill', { seat: o.seat, skill: 'roar', targets: [t.seat] });
           st.used.push(...todo); st.hist.push({ to: t.seat, k, kinds: todo.slice() });
           g.log('roarFire', { seat: o.seat, to: t.seat, k, kinds: todo.slice() });
-          for (const kind of todo) { if (t.dead || o.dead || g.over) break; g.log('roarStep', { seat: o.seat, to: t.seat, kind, n: NEG_NOVAL.includes(kind) ? 0 : k }); yield* negApply(g, t, kind, k, o, 'roar'); }
+          for (const kind of todo) { if (t.dead || o.dead || g.over) break; g.log('roarStep', { seat: o.seat, to: t.seat, kind: kind === 'nullify' ? 'nullifyP' : kind, n: NEG_NOVAL.includes(kind) ? 0 : k }); yield* negApply(g, t, kind, k, o, 'roar'); }
           if (o.dead || g.over) return;
           const X = st.total; o.marks.roarSet = true;
           const old = o.hp; o.maxHp = X; o.hp = X; g.hpChanges++;
@@ -6157,7 +6157,7 @@ formlockedTag: ['阵法技', 'Formation skill'], formactiveTag: ['阵法技', 'F
     const cardLabel = (c) => c ? cardName(c.name) + ' ' + SUIT[c.suit] + RANK(c.rank) : '?';
     // 负面效果的文字（【晦明潜渊】【九霄龙吟】）
     function negTxt(kind, n, zh) {
-      const T = { damage: ['受到 {n} 点伤害', 'take {n} damage'], loseHp: ['失去 {n} 点体力', 'lose {n} health'], maxHp: ['减少 {n} 点体力上限', 'lose {n} max health'], discard: ['弃置 {n} 张牌', 'discard {n} card(s)'], chain: ['横置', 'become chained'], flip: ['翻至背面', 'turn face down'], loseSkill: ['失去 {n} 个技能', 'lose {n} skill(s)'], nullify: ['{n} 个技能无效', 'have {n} skill(s) nullified'] }[kind];
+      const T = { damage: ['受到 {n} 点伤害', 'take {n} damage'], loseHp: ['失去 {n} 点体力', 'lose {n} health'], maxHp: ['减少 {n} 点体力上限', 'lose {n} max health'], discard: ['弃置 {n} 张牌', 'discard {n} card(s)'], chain: ['横置', 'become chained'], flip: ['翻至背面', 'turn face down'], loseSkill: ['失去 {n} 个技能', 'lose {n} skill(s)'], nullify: ['{n} 个技能无效', 'have {n} skill(s) nullified'], nullifyP: ['{n} 个技能永久无效', 'have {n} skill(s) nullified permanently'] }[kind];
       if (!T) return kind; let t = T[zh ? 0 : 1].replace('{n}', n || 1); if (!zh) t = t.replace('1 card(s)', '1 card').replace('1 skill(s)', '1 skill').replace(/(\d+) card\(s\)/, '$1 cards').replace(/(\d+) skill\(s\)/, '$1 skills'); return t;
     }
     function logLine(g, e, viewer, namer) { const r = logLine0(g, e, viewer, namer); if (r && L && r[1]) r[1] = r[1].replace(/\bYou (activate|take|lose|gain|show|reveal|play|use|equip|recover|draw|discard|pass|skip|win|look|view|give|get|flip)s\b/g, 'You $1').replace(/\b1 card\(s\)/g, '1 card').replace(/\b(\d+) card\(s\)/g, '$1 cards').replace(/\b1 character\(s\)/g, '1 character').replace(/\b(\d+) character\(s\)/g, '$1 characters'); return r; }
@@ -6216,7 +6216,7 @@ formlockedTag: ['阵法技', 'Formation skill'], formactiveTag: ['阵法技', 'F
         case 'skillReturn': return ['', zh ? `${S(e.seat)}的${e.skills.map(k => '【' + skillName(k) + '】').join('')}归还了` : `${S(e.seat)} gets ${e.skills.map(skillName).join(', ')} back`];
         case 'pileIn': if (e.from == null) return ['', zh ? `${S(e.seat)}将 ${C(e.card)} 置于武将牌上（${pileName(e.pile)}）` : `${S(e.seat)} puts ${C(e.card)} on their hero card (${pileName(e.pile)})`]; return ['', zh ? `${S(e.seat)}将${S(e.from)}的${C(e.card)}置于武将牌上（${pileName(e.pile)}）` : `${S(e.seat)} puts ${S(e.from)}'s ${C(e.card)} on their hero card (${pileName(e.pile)})`];
         case 'skillsLost': return ['', zh ? `${S(e.seat)}失去了${e.skills.map(k => '【' + skillName(k) + '】').join('')}${e.until === 'nextTurn' ? '（直到其下个回合开始）' : e.until === 'turnEnd' ? '（直到本回合结束）' : ''}` : `${S(e.seat)} loses ${e.skills.map(skillName).join(', ')}${e.until === 'nextTurn' ? ' until their next turn' : e.until === 'turnEnd' ? ' until the end of this turn' : ''}`];
-        case 'skillsNullified': return ['', zh ? `${S(e.seat)}的${e.skills.map(k => '【' + skillName(k) + '】').join('')}无效${e.until === 'nextTurn' ? '（直到其下个回合开始）' : (e.until === 'ownTurnEnd' || e.until === 'ownTurnEndNext') ? '（直到其下个回合结束）' : '（直到本回合结束）'}` : `${S(e.seat)}'s ${e.skills.map(skillName).join(', ')} ${e.skills.length > 1 ? 'are' : 'is'} nullified${e.until === 'nextTurn' ? ' until their next turn' : (e.until === 'ownTurnEnd' || e.until === 'ownTurnEndNext') ? ' until the end of their next turn' : ' until the end of this turn'}`];
+        case 'skillsNullified': return ['', zh ? `${S(e.seat)}的${e.skills.map(k => '【' + skillName(k) + '】').join('')}无效${e.until === 'nextTurn' ? '（直到其下个回合开始）' : (e.until === 'ownTurnEnd' || e.until === 'ownTurnEndNext') ? '（直到其下个回合结束）' : e.until === 'forever' ? '（永久）' : '（直到本回合结束）'}` : `${S(e.seat)}'s ${e.skills.map(skillName).join(', ')} ${e.skills.length > 1 ? 'are' : 'is'} nullified${e.until === 'nextTurn' ? ' until their next turn' : (e.until === 'ownTurnEnd' || e.until === 'ownTurnEndNext') ? ' until the end of their next turn' : e.until === 'forever' ? ' permanently' : ' until the end of this turn'}`];
         case 'skillsBack': return ['', zh ? `${S(e.seat)}的${e.skills.map(k => '【' + skillName(k) + '】').join('')}恢复了` : `${S(e.seat)} regains ${e.skills.map(skillName).join(', ')}`];
         case 'fate': return ['', zh ? `${S(e.seat)}获得效果${['', '一（伤害后令其弃牌并翻面）', '二（其他角色的非锁定技和装备技能无效）', '三（防止其他角色施加的非属性负面效果）'][e.k]}，第 ${e.n} 次` : `${S(e.seat)} gains effect ${e.k} (${['', 'discard and flip after damage', 'others\' non-compulsory and equipment skills nullified', 'immune to non-elemental negative effects from others'][e.k]}), time ${e.n}`];
         case 'negBlocked': return ['', zh ? `${S(e.seat)}防止了${S(e.by)}施加的负面效果` : `${S(e.seat)} prevents a negative effect from ${S(e.by)}`];
@@ -12327,7 +12327,7 @@ window.QX_GOD_ART = {"neg": {"damage": "data:image/webp;base64,UklGRmAWAABXRUJQV
   const KINDS = ['damage', 'loseHp', 'maxHp', 'discard', 'chain', 'flip', 'loseSkill', 'nullify'];
   const NAME = { damage: ['受到伤害', 'Damage'], loseHp: ['失去体力', 'Health Loss'], maxHp: ['减少体力上限', 'Max Health Loss'], discard: ['弃置牌', 'Discard'], chain: ['横置', 'Chained'], flip: ['翻至背面', 'Face Down'], loseSkill: ['失去技能', 'Skill Loss'], nullify: ['技能无效', 'Skills Nullified'] };
   const UNIT = { damage: '点', loseHp: '点', maxHp: '点', discard: '张', loseSkill: '个', nullify: '个' };
-  const icon = (k, cls) => `<img class="qx-abic ${cls || ''}" src="${(A.neg && A.neg[k]) || ''}" alt="" draggable="false">`;
+  const icon = (k, cls) => `<img class="qx-abic ${cls || ''}" src="${(A.neg && A.neg[k === 'nullifyP' ? 'nullify' : k]) || ''}" alt="" draggable="false">`;
   const nm = (k, zh) => NAME[k] ? NAME[k][zh ? 0 : 1] : k;
   const valTxt = (k, n, zh) => !UNIT[k] ? (zh ? '无数值' : 'No value') : zh ? `${n} ${UNIT[k]}` : `× ${n}`;
   const tokImg = cls => `<i class="qx-abtk ${cls || ''}" style="background-image:url(&quot;${A.tok.abyss}&quot;)"></i>`;
@@ -12395,7 +12395,7 @@ window.QX_GOD_ART = {"neg": {"damage": "data:image/webp;base64,UklGRmAWAABXRUJQV
     const X = R.total + R.n;
     const draw = () => {
       const tgs = req.options.map(s => { const q = g.p(s); return `<div class="qx-rtg${pick === s ? ' qx-on' : ''}" data-rtg="${s}"><div class="qx-rtgimg"><img src="${this.heroSrc(q.hero)}" alt=""></div><div class="qx-rtgnm">${esc(this.who(s))}</div></div>`; }).join('');
-      const rows = R.kinds.map((k, i) => `<div class="qx-rrow">${CORNERS}<span class="qx-rno">${i + 1}</span>${icon(k)}<span class="qx-rtx">${esc((t => zh ? t : t.charAt(0).toUpperCase() + t.slice(1))(T.negTxt(k, R.noVal.includes(k) ? 0 : R.n)))}</span></div>`).join('');
+      const rows = R.kinds.map((k, i) => `<div class="qx-rrow">${CORNERS}<span class="qx-rno">${i + 1}</span>${icon(k)}<span class="qx-rtx">${esc((t => zh ? t : t.charAt(0).toUpperCase() + t.slice(1))(T.negTxt(k === 'nullify' ? 'nullifyP' : k, R.noVal.includes(k) ? 0 : R.n)))}</span></div>`).join('');
       let bx = el.querySelector('.qx-roarbox'); if (!bx) { el.innerHTML = '<div class="qx-box qx-roarbox"></div>'; bx = el.firstElementChild; }   // 只换窗口里面的内容：窗口本身不重建，位置不会跳
       bx.innerHTML = `<div class="qx-mtitle"><i></i><span>${esc(T.skillName('roar'))}</span><i></i></div>
         <div class="qx-msub">${esc(zh ? `弃置所有「潜渊」标记（${R.n} 枚），令一名其他角色依次执行以下效果` : `Discard all ${R.n} Dragon Scale${R.n === 1 ? '' : 's'}: another character suffers these effects in order`)}</div>
@@ -12425,7 +12425,7 @@ window.QX_GOD_ART = {"neg": {"damage": "data:image/webp;base64,UklGRmAWAABXRUJQV
     const cells = KINDS.map(k => { const s = stateOf(k, rec, used); const i = rec.indexOf(k); let sub = stTxt(s, zh);
       if (s === 'used') { const h = hist.find(x => x.kinds.includes(k)); if (h) sub = zh ? `已用 · 给了${this.who(h.to)}` : `Used on ${this.who(h.to)}`; }
       return `<div class="qx-abcell qx-s-${s}">${i >= 0 ? `<b class="qx-abno">${i + 1}</b>` : ''}${s === 'used' ? '<em class="qx-abstamp">' + esc(zh ? '已用' : 'USED') + '</em>' : ''}${icon(k)}<div class="qx-abcn">${esc(nm(k, zh))}</div><div class="qx-abcs">${esc(sub)}</div></div>`; }).join('');
-    const hrows = hist.length ? hist.map((h, i) => `<div class="qx-abh"><span class="qx-abhn">${esc(zh ? `第 ${i + 1} 次` : `#${i + 1}`)}</span><span class="qx-abhto">→ ${esc(this.who(h.to))}</span><span class="qx-abhk">${h.kinds.map(k => `<i>${icon(k)}${esc(nm(k, zh))}${UNIT[k] ? ` ×${h.k}` : ''}</i>`).join('')}</span></div>`).join('') : `<div class="qx-abhnone">${esc(zh ? '还没有发动过【九霄龙吟】' : 'Ascension has not been used yet')}</div>`;
+    const hrows = hist.length ? hist.map((h, i) => `<div class="qx-abh"><span class="qx-abhn">${esc(zh ? `第 ${i + 1} 次` : `#${i + 1}`)}</span><span class="qx-abhto">→ ${esc(this.who(h.to))}</span><span class="qx-abhk">${h.kinds.map(k => `<i>${icon(k)}${esc(k === 'nullify' ? (zh ? '技能永久无效' : 'Permanent Nullify') : nm(k, zh))}${UNIT[k] ? ` ×${h.k}` : ''}</i>`).join('')}</span></div>`).join('') : `<div class="qx-abhnone">${esc(zh ? '还没有发动过【九霄龙吟】' : 'Ascension has not been used yet')}</div>`;
     const stat = (lab, v) => `<div class="qx-abstat"><b>${v}</b><span>${esc(lab)}</span></div>`;
     const el = document.createElement('div'); el.className = 'qx-modal qx-pilemodal';
     el.innerHTML = `<div class="qx-box qx-ablist"><div class="qx-mtitle"><i></i><span>${esc(zh ? `${this.who(p.seat)}的「潜渊」` : `${this.who(p.seat) === 'You' ? 'Your' : this.who(p.seat) + "'s"} Dragon Scales`)}</span><i></i></div>
