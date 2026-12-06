@@ -12334,7 +12334,11 @@ window.QX_GOD_ART = {"neg": {"damage": "data:image/webp;base64,UklGRmAWAABXRUJQV
   // 一种效果的三种状态：未记录 / 已记录（待用）/ 已用（被【九霄龙吟】扔出去过）
   const stateOf = (k, rec, used) => !rec.includes(k) ? 'none' : (used || []).includes(k) ? 'used' : 'on';
   const stTxt = (s, zh) => ({ none: ['未记录', 'Not recorded'], on: ['已记录 · 待用', 'Recorded · Ready'], used: ['已记录 · 已用', 'Recorded · Used'] }[s][zh ? 0 : 1]);
-  const ARROW = `<svg viewBox="0 0 96 40" class="qx-abarrsvg"><defs><linearGradient id="qxabg" x1="0" x2="1"><stop offset="0" stop-color="#8a6a2a" stop-opacity=".2"/><stop offset=".55" stop-color="#e6c56e"/><stop offset="1" stop-color="#fff2c4"/></linearGradient></defs><path d="M4 20 H70" stroke="url(#qxabg)" stroke-width="4" stroke-linecap="round"/><path d="M58 6 L80 20 L58 34" fill="none" stroke="#f2d27a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M72 10 L88 20 L72 30" fill="none" stroke="#fff2c4" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity=".75"/><circle cx="14" cy="20" r="3" fill="#e6c56e" opacity=".7"/><circle cx="28" cy="20" r="2.2" fill="#e6c56e" opacity=".5"/></svg>`;
+  const ARROW = `<svg viewBox="0 0 120 44" class="qx-abarrsvg"><defs><linearGradient id="qxabg1" x1="0" x2="1"><stop offset="0" stop-color="#7a5a22" stop-opacity="0"/><stop offset=".35" stop-color="#b8903e"/><stop offset="1" stop-color="#f6dc8a"/></linearGradient><linearGradient id="qxabg2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff4cc"/><stop offset=".5" stop-color="#e2bb5e"/><stop offset="1" stop-color="#9a7228"/></linearGradient></defs>
+    <path d="M8 22 L84 18.4 L84 25.6 Z" fill="url(#qxabg1)"/>
+    <path d="M18 22 L24 17 L30 22 L24 27 Z" fill="url(#qxabg2)" stroke="#5a4214" stroke-width=".8"/><circle cx="24" cy="22" r="1.8" fill="#eaf4ff"/>
+    <path d="M80 8 Q90 18 114 22 Q90 26 80 36 Q86 22 80 8 Z" fill="url(#qxabg2)" stroke="#5a4214" stroke-width="1"/>
+    <path d="M84 14 Q92 20 108 22 L86 22 Q88 18 84 14 Z" fill="#fff8de" opacity=".7"/></svg>`;
   const CORNERS = '<b class="qx-abcn1"></b><b class="qx-abcn2"></b><b class="qx-abcn3"></b><b class="qx-abcn4"></b>';
   const strip = (rec, used, cur) => KINDS.map(k => { const s = stateOf(k, rec, used); const i = rec.indexOf(k); return `<div class="qx-abmini qx-s-${s}${k === cur ? ' qx-cur' : ''}">${icon(k)}${i >= 0 ? `<b>${i + 1}</b>` : ''}${s === 'used' ? '<em></em>' : ''}</div>`; }).join('');
 
@@ -12392,14 +12396,15 @@ window.QX_GOD_ART = {"neg": {"damage": "data:image/webp;base64,UklGRmAWAABXRUJQV
     const draw = () => {
       const tgs = req.options.map(s => { const q = g.p(s); return `<div class="qx-rtg${pick === s ? ' qx-on' : ''}" data-rtg="${s}"><div class="qx-rtgimg"><img src="${this.heroSrc(q.hero)}" alt=""></div><div class="qx-rtgnm">${esc(this.who(s))}</div></div>`; }).join('');
       const rows = R.kinds.map((k, i) => `<div class="qx-rrow">${CORNERS}<span class="qx-rno">${i + 1}</span>${icon(k)}<span class="qx-rtx">${esc((t => zh ? t : t.charAt(0).toUpperCase() + t.slice(1))(T.negTxt(k, R.noVal.includes(k) ? 0 : R.n)))}</span></div>`).join('');
-      el.innerHTML = `<div class="qx-box qx-roarbox"><div class="qx-mtitle"><i></i><span>${esc(T.skillName('roar'))}</span><i></i></div>
+      let bx = el.querySelector('.qx-roarbox'); if (!bx) { el.innerHTML = '<div class="qx-box qx-roarbox"></div>'; bx = el.firstElementChild; }   // 只换窗口里面的内容：窗口本身不重建，位置不会跳
+      bx.innerHTML = `<div class="qx-mtitle"><i></i><span>${esc(T.skillName('roar'))}</span><i></i></div>
         <div class="qx-msub">${esc(zh ? `弃置所有「潜渊」标记（${R.n} 枚），令一名其他角色依次执行以下效果` : `Discard all ${R.n} Dragon Scale${R.n === 1 ? '' : 's'}: another character suffers these effects in order`)}</div>
         <div class="qx-rsec">${esc(zh ? '选择目标' : 'Choose a target')}</div>
         <div class="qx-rtgs">${tgs}</div>
         <div class="qx-rsec">${esc(zh ? `${pick != null ? this.who(pick) : '目标'}将执行` : `${pick != null ? this.who(pick) : 'The target'} will suffer`)}</div>
         <div class="qx-rrows">${rows}</div>
         <div class="qx-rafter">${tokImg()}<span>${esc(zh ? `随后你的体力上限、体力值、摸牌数、用牌次数上限、攻击范围和手牌下限均变为 ` : `Then your max health, health, draws, use limits, range and minimum hand all become `)}</span><b>${X}</b></div>
-        <div class="qx-mfoot"><button class="qx-dbt qx-primary" data-ryes="1"${pick == null ? ' disabled' : ''}>${esc(zh ? '确定' : 'Confirm')}</button><button class="qx-dbt qx-cancel" data-rno="1">${esc(zh ? '取消' : 'Cancel')}</button></div></div>`;
+        <div class="qx-mfoot"><button class="qx-dbt qx-primary" data-ryes="1"${pick == null ? ' disabled' : ''}>${esc(zh ? '确定' : 'Confirm')}</button><button class="qx-dbt qx-cancel" data-rno="1">${esc(zh ? '取消' : 'Cancel')}</button></div>`;
     };
     draw();
     el.addEventListener('click', e => {
@@ -12517,7 +12522,7 @@ window.QX_GOD_ART = {"neg": {"damage": "data:image/webp;base64,UklGRmAWAABXRUJQV
 #qx .qx-abst-none{background:linear-gradient(#f6dc8a,#c9a043);color:#2a1d06;border:1px solid #fff0c0}
 #qx .qx-abst-on{background:linear-gradient(#3e5a96,#22355e);color:#f2e6c4;border:1px solid #c9a85a}
 #qx .qx-abst-used{background:linear-gradient(#5c6070,#383b47);color:#d4d8e2;border:1px solid #9aa0b0}
-#qx .qx-abarr{flex:none;width:112px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}#qx .qx-abarrsvg{width:96px;height:40px;filter:drop-shadow(0 0 6px rgba(242,205,106,.45))}
+#qx .qx-abarr{flex:none;width:112px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}#qx .qx-abarrsvg{width:118px;height:44px;filter:drop-shadow(0 0 6px rgba(242,205,106,.45))}
 #qx .qx-abarr span{font-size:12px;line-height:16px;color:#b5a27a;white-space:nowrap}
 #qx .qx-abgain{flex:none;display:flex;align-items:center;justify-content:center;gap:8px;height:38px;box-sizing:border-box;margin:6px auto 0;padding:0 16px;border-radius:9px;font-size:14px;width:520px;max-width:100%;white-space:nowrap}
 #qx .qx-abgain-ok{color:#fbeec6;background:linear-gradient(90deg,transparent,rgba(242,205,106,.14),transparent);border:1px solid rgba(242,205,106,.45)}
