@@ -8773,6 +8773,8 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
 #qx .qx-hvd.qx-on{opacity:1}
 #qx .qx-hvpor{position:absolute;left:0;top:0;border-radius:8px;overflow:hidden;border:2px solid rgba(214,176,90,.85);box-shadow:0 6px 20px rgba(0,0,0,.6);background:#120e09}
 #qx .qx-hvpor img{width:100%;height:100%;object-fit:cover;display:block}
+#qx .qx-hvwin.qx-hvscroll{overflow-y:auto;scrollbar-width:none;padding-bottom:30px}#qx .qx-hvwin.qx-hvscroll::-webkit-scrollbar{display:none}
+#qx .qx-hvhint{position:sticky;bottom:-30px;margin:6px -12px -30px;height:28px;display:flex;align-items:center;justify-content:center;font-size:11px;color:#e8cf8a;background:linear-gradient(180deg,transparent,rgba(16,12,8,.96) 45%);letter-spacing:.1em;transition:opacity .2s}
 #qx .qx-hvwin{position:absolute;top:0;padding:8px 12px 10px;border-radius:8px;background:rgba(16,12,8,.82);border:1px solid rgba(214,176,90,.5);box-shadow:0 6px 20px rgba(0,0,0,.5);overflow:hidden;font-size:11px;line-height:1.6;color:#f2e6c8}
 #qx.qx-l-en .qx-hvwin{font-size:10.5px;line-height:1.5}
 #qx .qx-hvhead{display:flex;align-items:center;gap:6px;height:24px;margin-bottom:2px}
@@ -9513,6 +9515,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       });
       this.root.addEventListener('mouseout', e => { const el = this.hoverEl; if (el && (!e.relatedTarget || !el.contains(e.relatedTarget))) { clearTimeout(this.hoverT); this.hoverEl = null; } });
       this.root.addEventListener('mouseleave', () => this.closePeek());
+      this.root.addEventListener('wheel', e => { const P = this.peek; const w = P && P.fixed && P.el.querySelector('.qx-hvwin.qx-hvscroll'); if (!w) return; e.preventDefault(); w.scrollTop += e.deltaY / (+(w.dataset.z || 1)); const h = w.querySelector('.qx-hvhint'); if (h) h.style.opacity = w.scrollTop + w.clientHeight >= w.scrollHeight - 4 ? '0' : ''; }, { passive: false });   // 武将详情技能太多：鼠标停在武将牌上滚动滚轮翻看
       let lp = null; this.lpFired = false;
       this.root.addEventListener('touchstart', e => { const el = e.target.closest(SEL); if (!el) return; const tc = e.touches[0]; this.lpFired = false; clearTimeout(lp); lp = setTimeout(() => { this.lpFired = true; this.openPeek(el, tc.clientX, tc.clientY, true); }, 480); }, { passive: true });
       for (const ev of ['touchend', 'touchmove', 'touchcancel']) this.root.addEventListener(ev, () => clearTimeout(lp), { passive: true });
@@ -10133,9 +10136,10 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       const ph = Math.round(maxH), pw = Math.round(ph * 461 / 712);
       // 技能太多（如偷来的技能）放不下：先把窗口加宽，还放不下再整体缩小字号，保证全部显示、不出现滚动条
       { const wMax = Math.max(wW, Math.min(620, (R - L) - pw - 8)); while (win.scrollHeight > lim && wW < wMax) { wW = Math.min(wMax, wW + 40); win.style.width = wW + 'px'; }
-        let z = 1; while (win.scrollHeight * z > lim && z > 0.62) { z -= 0.03; win.style.width = (wW / z) + 'px'; }
+        let z = 1; while (win.scrollHeight * z > lim && z > 0.8) { z -= 0.03; win.style.width = (wW / z) + 'px'; }   // 最多缩到 0.8，再多就改为滚动（鼠标停在武将牌上滚动滚轮）
         if (z < 1) { win.style.transformOrigin = '0 0'; win.style.transform = `scale(${z})`; win.dataset.z = z; } }
-      const zf = +(win.dataset.z || 1); const hH = Math.min(lim, Math.max(maxH, win.scrollHeight * zf)); win.style.height = (hH / zf) + 'px'; por.style.width = pw + 'px'; por.style.height = ph + 'px';   // 立绘大小所有武将一致（只由可用区域决定），只有右边窗口会随内容向下延长
+      const zf = +(win.dataset.z || 1); const hH = Math.min(lim, Math.max(maxH, win.scrollHeight * zf)); win.style.height = (hH / zf) + 'px';
+      if (win.scrollHeight > win.clientHeight + 2) { win.classList.add('qx-hvscroll'); const hint = document.createElement('div'); hint.className = 'qx-hvhint'; hint.textContent = this.lang === 'zh' ? '滚动滚轮查看更多技能' : 'Scroll for more skills'; win.appendChild(hint); } por.style.width = pw + 'px'; por.style.height = ph + 'px';   // 立绘大小所有武将一致（只由可用区域决定），只有右边窗口会随内容向下延长
       const tw = pw + 8 + wW; const x0 = Math.round((L + R) / 2 - tw / 2), y0 = Math.round(top);
       win.style.left = (pw + 8) + 'px'; el.style.width = tw + 'px'; el.style.height = hH + 'px';
       el.style.left = (sr.left + x0 * sc) + 'px'; el.style.top = (sr.top + y0 * sc) + 'px';
