@@ -4,7 +4,7 @@
 <style>html,body{margin:0;background:#14120e}</style></head>
 <body><div id="qx-boot" aria-busy="true">
 <style>
-#qx-boot{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;overflow:hidden;color:#f3e2b4;font-family:'Noto Serif SC','Songti SC','STSong',Georgia,serif;
+#qx-boot{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;overflow:hidden;color:#f3e2b4;font-family:'Songti SC','STSong','Noto Serif CJK SC','Source Han Serif SC','SimSun',Georgia,serif;
   background:radial-gradient(ellipse at 50% 42%,#3a2914 0%,#211709 38%,#0d0a06 78%,#070504 100%);transition:opacity .7s ease,visibility 0s .7s;opacity:1}
 #qx-boot.qxb-out{opacity:0;visibility:hidden}
 #qx-boot::before{content:'';position:absolute;inset:-20%;background:
@@ -19,10 +19,10 @@
 #qx-boot .qxb-r2{transform-box:fill-box;animation:qxbSpin 24s linear infinite reverse;transform-origin:center}
 #qx-boot .qxb-r3{transform-box:fill-box;animation:qxbSpin 9s linear infinite;transform-origin:center}
 #qx-boot .qxb-core{animation:qxbPulse 2.6s ease-in-out infinite;transform-origin:center}
-#qx-boot h1{margin:0;font-weight:900;font-size:clamp(40px,8vw,64px);letter-spacing:.18em;padding-left:.18em;line-height:1.1;
+#qx-boot h1{margin:0;font-weight:900;white-space:nowrap;font-size:clamp(40px,8vw,64px);letter-spacing:.18em;padding-left:.18em;line-height:1.1;
   background:linear-gradient(100deg,#9c7330 0%,#f6dc8c 22%,#fff6d6 30%,#f0cf78 38%,#b8873a 60%,#f6dc8c 82%,#9c7330 100%);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:qxbShine 4.5s linear infinite;
   filter:drop-shadow(0 2px 0 rgba(0,0,0,.6)) drop-shadow(0 0 18px rgba(255,200,100,.25))}
-#qx-boot .qxb-sub{margin-top:10px;font-family:Cinzel,'Trajan Pro',Georgia,serif;font-size:clamp(11px,2.2vw,15px);letter-spacing:.55em;padding-left:.55em;color:#cdb07a;opacity:.9}
+#qx-boot .qxb-sub{margin-top:10px;font-family:Georgia,'Times New Roman',serif;font-variant:small-caps;font-size:clamp(11px,2.2vw,15px);letter-spacing:.55em;padding-left:.55em;color:#cdb07a;opacity:.9}
 #qx-boot .qxb-orn{display:flex;align-items:center;gap:12px;width:100%;margin:26px 0 18px;color:#d8b25e}
 #qx-boot .qxb-orn b{flex:1;height:1px;background:linear-gradient(90deg,transparent,rgba(216,178,94,.75))}
 #qx-boot .qxb-orn b:last-child{background:linear-gradient(270deg,transparent,rgba(216,178,94,.75))}
@@ -32,7 +32,7 @@
 #qx-boot .qxb-fill::after{content:'';position:absolute;inset:0;background:linear-gradient(100deg,transparent 0 35%,rgba(255,255,255,.65) 50%,transparent 65% 100%);background-size:220% 100%;animation:qxbShine 1.6s linear infinite}
 #qx-boot .qxb-head{position:absolute;top:50%;left:0;width:14px;height:14px;margin:-7px 0 0 -7px;transform:rotate(45deg);background:#fff3c8;border:1px solid #f0c460;box-shadow:0 0 14px 4px rgba(255,210,120,.75);transition:left .35s ease}
 #qx-boot .qxb-st{display:flex;justify-content:space-between;width:min(82vw,420px);margin-top:12px;font-size:14px;color:#d9c393;letter-spacing:.06em}
-#qx-boot .qxb-st span:last-child{font-family:Cinzel,Georgia,serif;color:#f3d88e;font-variant-numeric:tabular-nums}
+#qx-boot .qxb-st span:last-child{font-family:Georgia,'Times New Roman',serif;color:#f3d88e;font-variant-numeric:tabular-nums}
 #qx-boot .qxb-tip{margin-top:34px;min-height:3em;max-width:min(86vw,480px);font-size:14px;line-height:1.6;color:#bfa57a;transition:opacity .5s ease}
 #qx-boot .qxb-tip em{font-style:normal;color:#e8c46e;margin-right:.4em}
 @keyframes qxbSpin{to{transform:rotate(360deg)}}
@@ -75,7 +75,7 @@
   if(!lg){try{var v=localStorage.getItem('ychen-lang');if(v)lg=v==='zh'?'zh':'en';}catch(e){}}
   var en=lg==='en';
   var $=function(s){return B.querySelector(s)};
-  if(en){$('.qxb-t').textContent='The Hall of Ages';$('.qxb-t').style.letterSpacing='.06em';$('.qxb-t').style.paddingLeft='.06em';$('.qxb-t').style.fontFamily="Cinzel,'Trajan Pro',Georgia,serif";$('.qxb-sub').textContent='群 星 议 会';$('.qxb-sub').style.letterSpacing='.3em';}
+  if(en){$('.qxb-t').textContent='The Hall of Ages';$('.qxb-t').style.letterSpacing='.06em';$('.qxb-t').style.paddingLeft='.06em';$('.qxb-t').style.fontFamily="Georgia,'Times New Roman',serif";$('.qxb-t').style.fontVariant='small-caps';$('.qxb-t').style.fontWeight='700';$('.qxb-t').style.fontSize='clamp(30px,6.4vw,54px)';$('.qxb-sub').textContent='群 星 议 会';$('.qxb-sub').style.letterSpacing='.3em';}
   var M=en?['Unrolling the council table','Summoning the heroes','Shuffling the deck','Tuning the war drums','Opening the hall']:['铺开议会牌桌','唤醒群星英雄','洗牌、分发身份','校准战鼓与号角','开启万代之厅'];
   var T=en?['Right-click or long-press any card, hero or token to read it in full.','The Rulebook lists every hero, Fiend and Ascendant with their full skills.','In Colossus mode, a Fiend at 4 health or less transforms at once.','Change the game speed at the top: Slow, Normal or Fast.','A Fiend’s second form keeps its first-form skills and gains new ones.']
     :['右键（或长按）任何卡牌、武将和标记，都能查看完整说明。','规则书里有每一位武将、魔将和神将的全部技能。','三英模式中，魔将体力降到 4 或以下时会立即魔化。','顶部可以随时切换游戏速度：慢速、中速、快速。','魔将魔化后保留第一阶段的技能，并获得新的技能。'];
