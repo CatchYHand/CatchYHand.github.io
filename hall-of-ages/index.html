@@ -14483,16 +14483,13 @@ window.QX_OPT_ART={"alliance": "data:image/webp;base64,UklGRhAkAABXRUJQVlA4WAoAA
       [zh ? '军备区' : 'Arsenal', Object.values(N.equips), Object.values(R.equips), false],
       [zh ? '天兆区' : 'Omens', N.judge.map(j => j.id), R.judge.map(j => j.id), false],
     ];
+    // 每一行分成左右两块：左边是现在，右边是记录的状态，中间一个箭头（三行的箭头对齐）；没有牌的那一块正中写「无」
+    const nowAll = new Set(zones.flatMap(z => z[1])), recAll = new Set(zones.flatMap(z => z[2]));
+    const arrow = `<i class="qx-rvarr"><svg viewBox="0 0 120 44"><defs><linearGradient id="qxrvg" x1="0" x2="1"><stop offset="0" stop-color="#7a5a22" stop-opacity="0"/><stop offset=".4" stop-color="#d9b25a"/><stop offset="1" stop-color="#fff0c0"/></linearGradient></defs><path d="M6 22 L86 18 L86 26 Z" fill="url(#qxrvg)"/><path d="M80 8 Q92 18 116 22 Q92 26 80 36 Q86 22 80 8 Z" fill="#f2d27a" stroke="#6a4c14"/></svg></i>`;
     const zoneHTML = ([lab, now, rec, hidden]) => {
-      let body;
-      if (hidden) {   // 别人的手牌：只看张数，背面朝上，不标得失
-        body = `<div class="qx-rvhid"><div class="qx-rvhs">${row(now.map(() => backC('')))}</div><i class="qx-rvarr"><svg viewBox="0 0 120 44"><defs><linearGradient id="qxrvg" x1="0" x2="1"><stop offset="0" stop-color="#7a5a22" stop-opacity="0"/><stop offset=".4" stop-color="#d9b25a"/><stop offset="1" stop-color="#fff0c0"/></linearGradient></defs><path d="M6 22 L86 18 L86 26 Z" fill="url(#qxrvg)"/><path d="M80 8 Q92 18 116 22 Q92 26 80 36 Q86 22 80 8 Z" fill="#f2d27a" stroke="#6a4c14"/></svg></i><div class="qx-rvhs">${row(rec.map(() => backC('')))}</div></div>`;
-      } else if (style === 'rows') {
-        body = `<div class="qx-rvtwo"><div><b>${esc(zh ? '现在' : 'Now')}</b>${row(now.map(id => face(id, dis.has(id) ? 'lose' : '')))}</div><div><b>${esc(zh ? '回溯后' : 'After')}</b>${row(rec.map(id => face(id, back.has(id) ? 'gain' : '')))}</div></div>`;
-      } else {
-        const items = rec.map(id => face(id, back.has(id) ? 'gain' : '')).concat(now.filter(id => dis.has(id)).map(id => face(id, 'lose')));
-        body = row(items);
-      }
+      const L = hidden ? now.map(() => backC('')) : now.map(id => face(id, dis.has(id) || !recAll.has(id) ? 'lose' : ''));
+      const Rr = hidden ? rec.map(() => backC('')) : rec.map(id => face(id, back.has(id) || !nowAll.has(id) ? 'gain' : ''));
+      const body = `<div class="qx-rvhid"><div class="qx-rvhs">${row(L)}</div>${arrow}<div class="qx-rvhs">${row(Rr)}</div></div>`;
       return `<div class="qx-rvzone"><div class="qx-rvlab"><b>${esc(lab)}</b>${cnt(now.length, rec.length)}</div><div class="qx-rvbody">${body}</div></div>`;
     };
     const hpCh = N.hp !== R.hp || N.maxHp !== R.maxHp;
@@ -14500,7 +14497,7 @@ window.QX_OPT_ART={"alliance": "data:image/webp;base64,UklGRhAkAABXRUJQVlA4WAoAA
     const skTxt = !skL.length && !skG.length ? `<span class="qx-rvsame">${esc(zh ? '不变' : 'Unchanged')}</span>` : skG.map(id => `<i class="qx-rvsk qx-rv-gain">${esc(T.skillName(id))}</i>`).join('') + skL.map(id => `<i class="qx-rvsk qx-rv-lose">${esc(T.skillName(id))}</i>`).join('');
     const top = `<div class="qx-rvtop"><div class="qx-rvst"><span>${esc(zh ? '体力' : 'Health')}</span><b>${N.hp}/${N.maxHp}</b>${hpCh ? `<i>→</i><b class="${R.hp >= N.hp ? 'qx-up' : 'qx-dn'}">${R.hp}/${R.maxHp}</b>` : `<span class="qx-rvsame">${esc(zh ? '不变' : 'Unchanged')}</span>`}</div><div class="qx-rvst"><span>${esc(zh ? '技能' : 'Skills')}</span>${skTxt}</div></div>`;
     return `<div class="qx-box qx-rvbox qx-th-god"><div class="qx-mtitle"><i></i><span>${esc(T.skillName('rewind'))}</span><i></i></div><div class="qx-msub qx-rvsub">${esc(zh ? `是否令${who}回溯至本回合开始时记录的状态？` : `Rewind ${who} to the state recorded at the start of this turn?`)}<span class="qx-rvleg2"><i class="qx-rvl qx-rv-gain"></i>${esc(zh ? '回到原处' : 'Returns')}<i class="qx-rvl qx-rv-lose"></i>${esc(zh ? '置入弃牌堆' : 'Discarded')}</span></div>
-      ${top}<div class="qx-rvzones">${zones.map(zoneHTML).join('')}</div>
+      ${top}<div class="qx-rvhead"><span class="qx-rvhl"></span><div class="qx-rvhid"><b class="qx-rvhs">${esc(zh ? '现在' : 'Now')}</b><i class="qx-rvarr qx-rvarr0"></i><b class="qx-rvhs">${esc(zh ? '记录的状态（回溯后）' : 'Recorded (after rewind)')}</b></div></div><div class="qx-rvzones">${zones.map(zoneHTML).join('')}</div>
       <div class="qx-rvleg" style="display:none"><i class="qx-rvl qx-rv-gain"></i>${esc(zh ? '回到原处' : 'Returns')}<i class="qx-rvl qx-rv-lose"></i>${esc(zh ? '置入弃牌堆' : 'Discarded')}</div>
       <div class="qx-mfoot"><button class="qx-dbt qx-primary" data-rwans="1">${esc(zh ? '回溯' : 'Rewind')}</button><button class="qx-dbt qx-cancel" data-rwans="0">${esc(zh ? '不回溯' : 'Keep')}</button></div></div>`;
   };
@@ -14529,7 +14526,7 @@ window.QX_OPT_ART={"alliance": "data:image/webp;base64,UklGRhAkAABXRUJQVlA4WAoAA
 #qx .qx-tmto{overflow:visible!important}
 #qx .qx-pnbox .qx-pnRow{align-items:stretch}#qx .qx-pnbox .qx-pnLab,#qx.qx-l-en .qx-pnbox .qx-pnLab{writing-mode:vertical-rl;text-orientation:mixed;align-self:stretch;display:flex;align-items:center;justify-content:center;padding:4px 12px 4px 4px;margin-right:4px;border-right:1px solid rgba(232,200,112,.45);white-space:nowrap}#qx.qx-l-en .qx-pnbox .qx-pnLab{font:700 14px/1 Cinzel,Georgia,serif;letter-spacing:.12em}
 #qx .qx-stbox .qx-stCol{min-height:262px;box-sizing:border-box;justify-content:flex-start}
-#qx .qx-box.qx-rvbox{width:900px;max-width:96vw;height:auto;min-height:0;max-height:calc((100vh - 130px) / var(--qx-s,1));display:flex;flex-direction:column;overflow:hidden;padding:16px 26px 18px}
+#qx .qx-box.qx-rvbox{width:1000px;max-width:96vw;height:auto;min-height:0;max-height:calc((100vh - 130px) / var(--qx-s,1));display:flex;flex-direction:column;overflow:hidden;padding:16px 26px 18px}
 #qx .qx-rvbox>*{flex:none}#qx .qx-rvbox>.qx-rvzones{flex:1 1 auto;min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#b08a3c rgba(0,0,0,.35)}
 #qx .qx-rvtop{display:flex;gap:28px;justify-content:center;align-items:center;margin:10px 0 12px;flex-wrap:wrap}
 #qx .qx-rvst{display:flex;align-items:center;gap:8px}#qx .qx-rvst>span:first-child{color:#c9d4ec;font-size:14px;margin-right:4px}
@@ -14545,10 +14542,10 @@ window.QX_OPT_ART={"alliance": "data:image/webp;base64,UklGRhAkAABXRUJQVlA4WAoAA
 #qx .qx-rvc{position:relative;flex:none;border-radius:7px;transition:transform .15s}#qx .qx-rvrow>.qx-rvc:hover{transform:translateY(-8px);z-index:9}
 #qx .qx-rvpic{width:74px!important;height:111px!important;pointer-events:none}
 #qx .qx-rvc.qx-rv-gain{box-shadow:0 0 0 2.5px #5fd38a,0 0 10px rgba(95,211,138,.7)}#qx .qx-rvc.qx-rv-lose{box-shadow:0 0 0 2.5px #ff6a4f,0 0 10px rgba(255,106,79,.6)}#qx .qx-rvc.qx-rv-lose .qx-rvpic{filter:brightness(.6) saturate(.6)}
-#qx .qx-rvnone{color:#7f8aa6;font-size:14px}
+#qx .qx-rvnone{color:#7f8aa6;font-size:14px}#qx .qx-rvhead{display:flex;align-items:center;gap:14px;padding:0 15px;margin:0 0 4px}#qx .qx-rvhead .qx-rvhl{flex:none;width:76px}#qx .qx-rvhead .qx-rvhid{flex:1;min-width:0}#qx .qx-rvhead .qx-rvhs{min-height:0;font:700 13.5px/1.4 "Noto Serif SC",Georgia,serif;color:#c9d4ec;letter-spacing:.06em}#qx.qx-l-en .qx-rvhead .qx-rvhs{font:700 13px/1.4 Cinzel,Georgia,serif}#qx .qx-rvarr0{display:block;width:96px;height:1px}
 #qx .qx-rvsub{position:relative}#qx .qx-rvleg2{position:absolute;right:0;top:50%;transform:translateY(-50%);display:flex;align-items:center;gap:5px;font-size:11.5px;color:#c9d4ec}#qx .qx-rvleg2 .qx-rvl{width:11px;height:11px;margin-left:8px;border-radius:3px}
 #qx .qx-rvarr svg{width:96px;height:36px;filter:drop-shadow(0 0 6px rgba(242,205,106,.5))}
-#qx .qx-rvhid{display:flex;align-items:center;gap:16px}#qx .qx-rvhs{flex:1 1 0;min-width:0}#qx .qx-rvarr{font-style:normal;color:#e6c36a;font-size:22px}
+#qx .qx-rvhid{display:flex;align-items:center;gap:16px}#qx .qx-rvhs{flex:1 1 0;min-width:0;display:flex;justify-content:center;align-items:center;min-height:119px}#qx .qx-rvhs>.qx-rvrow{max-width:100%}#qx .qx-rvarr{flex:none}#qx .qx-rvarr{font-style:normal;color:#e6c36a;font-size:22px}
 #qx .qx-rvtwo{display:flex;flex-direction:column;gap:6px}#qx .qx-rvtwo>div{display:flex;align-items:center;gap:10px}#qx .qx-rvtwo b{flex:none;width:52px;color:#c9d4ec;font-size:13px}
 #qx .qx-rvleg{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:12px;font-size:13px;color:#c9d4ec}#qx .qx-rvl{width:16px;height:16px;border-radius:4px;margin-left:12px}#qx .qx-rvl.qx-rv-gain{box-shadow:0 0 0 2.5px #5fd38a}#qx .qx-rvl.qx-rv-lose{box-shadow:0 0 0 2.5px #ff6a4f}
 #qx .qx-box.qx-rwbox{width:1000px;max-width:96vw;height:auto;min-height:0;max-height:calc((100vh - 130px) / var(--qx-s,1));display:flex;flex-direction:column;overflow:hidden}#qx .qx-rwbox>.qx-mtitle,#qx .qx-rwbox>.qx-msub,#qx .qx-rwbox>.qx-rwtop,#qx .qx-rwbox>.qx-rwleg,#qx .qx-rwbox>.qx-mfoot{flex:none}
