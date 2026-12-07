@@ -11828,12 +11828,12 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
           beats.push(async () => {
             const pd = this.pindian || (this.pindian = { a: l.a, b: l.b }); pd.setA = pd.setB = true; pd.ca = l.ca; pd.cb = l.cb; this.renderWins();
             for (const m of mv) this.dispSet(m.id, m.k1);   // 牌已经扣在拼点槽里了，不再从手里飞一次
-            pd.revealed = true; this.renderWins(); await sleep(Math.max(350, 600 * mult));
+            const li0 = logs.indexOf(l); let takeBack = false; for (let j = li0 + 1; j < logs.length && j < li0 + 12; j++) { const x = logs[j]; if (x.type === 'tableClear') break; if (x.type === 'move' && x.to === 'hand' && (x.ids || []).some(id => id === l.ca || id === l.cb)) { takeBack = true; break; } }
+            pd.revealed = true; this.renderWins(); await sleep(takeBack ? Math.max(250, 380 * mult) : Math.max(350, 600 * mult));
             pd.done = true; this.renderWins();
             // 拼点牌紧接着就会被拿回手里（如【佯败诱敌】）：结果看一眼就收，不再先摆到桌上停顿
-            const li0 = logs.indexOf(l); let takeBack = false; for (let j = li0 + 1; j < logs.length && j < li0 + 12; j++) { const x = logs[j]; if (x.type === 'tableClear') break; if (x.type === 'move' && x.to === 'hand' && (x.ids || []).some(id => id === l.ca || id === l.cb)) { takeBack = true; break; } }
-            await sleep(takeBack ? Math.max(400, 700 * mult) : Math.max(700, 1300 * mult));
-            const w = this.$('.qx-pindian'); if (w) { w.classList.add('qx-wfade'); await sleep(260); }
+            await sleep(takeBack ? Math.max(250, 380 * mult) : Math.max(700, 1300 * mult));
+            const w = this.$('.qx-pindian'); if (w) { w.classList.add('qx-wfade'); await sleep(takeBack ? 120 : 260); }
             this.pindian = null; this.eqHot = null; this.noVetoUid = null; this.pdHold = null; this.pdOut = null; this.renderWins();
             // 拼点牌放到桌面上，变暗；之后被谁拿走就从桌面上飞过去
             for (const id of [l.ca, l.cb]) if (!this.center.some(e => e.id === id)) this.center.push({ id, cap: this.T.t('cap_pindian', { s: this.who(id === l.ca ? l.a : l.b) }), li: base + logs.indexOf(l) + 1, kind: 'pd', t: Date.now() });
@@ -12395,7 +12395,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     // 失去体力：刚失去的那颗体力星先变大、变红，然后爆裂（时长同受伤音效 0.73 秒）
     hpBurst(seat) {
       const rail = seat === this.me ? this.$('.qx-dpor .qx-srail') : this.$(`.qx-st[data-seat="${seat}"] .qx-srail`); const fx = this.$('.qx-fx'); if (!rail || !fx) return;
-      const stars = [...rail.querySelectorAll('.qx-star.qx-glose')]; const pl = this.g && this.g.p(seat), FA = window.QX_FIEND_ART; const on = pl && pl.faction === 'fiend' && FA && FA.yy ? (pl.maxHp > 4 ? FA.yy.gy1 : FA.yy.yy11) : pl && pl.faction === 'god' && window.QX_GOD_ART ? window.QX_GOD_ART.starOn : this.asset('seatgen/star-on.png');   // 魔将：勾玉同样变大变红后爆裂
+      const stars = [...rail.querySelectorAll('.qx-star.qx-glose')]; const pl = this.g && this.g.p(seat), FA = window.QX_FIEND_ART; const on = pl && pl.faction === 'fiend' && FA && FA.yy ? FA.yy.gy1 : pl && pl.faction === 'god' && window.QX_GOD_ART ? window.QX_GOD_ART.starOn : this.asset('seatgen/star-on.png');   // 魔将：勾玉同样变大变红后爆裂
       for (const st of stars) {
         st.classList.remove('qx-glose'); const r = this.rel(st); const b = document.createElement('div'); b.className = 'qx-hpbst'; b.style.cssText = `left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px;--u:${(r.w / 20).toFixed(2)}px`;
         let sh = ''; for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283 + Math.random() * .4, d = 1.6 + Math.random() * 1.4; sh += `<i style="--dx:${(Math.cos(a) * d * r.w).toFixed(0)}px;--dy:${(Math.sin(a) * d * r.w).toFixed(0)}px;--r:${Math.round(a * 57.3)}deg"></i>`; }
