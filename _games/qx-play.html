@@ -13218,13 +13218,13 @@ window.QX_FIEND_ART = {"hero": {"nero-zh": "fiend/nero-zh.webp", "nero-en": "fie
   const oh = P.heroSrc; P.heroSrc = function (key, big) { return fart(this, A.hero[key + '-' + this.lang + (big ? '' : '-small')] || A.hero[key + '-' + this.lang]) || oh.call(this, key, big);   /* 魔将只存一种尺寸的武将牌（控制文件大小） */ };
   const opq = P.hvPlaques; P.hvPlaques = function () { const o = opq.call(this); if (!o['fiend-zh']) { o['fiend-zh'] = [A.plaqueBox, A.plaque]; o['fiend-en'] = [A.plaqueBoxEn, A.plaqueEn]; } return o; };
   // 座位上的体力：第一阶段一枚勾玉（阴阳鱼的右半边）+「8/8」；魔化后四枚勾玉，一枚一点。
-  // 带边框的武将牌（选将、详情）上才是四组咬合的阴阳鱼
+  // 座位上的体力：每点一枚单独的半边阴阳鱼（勾玉）；带边框的魔化武将牌图上本身画着四个圈
   const ost = P.starsHTML; P.starsHTML = function (p, hpv, prevv) {
     if (p.faction !== 'fiend') return ost.call(this, p, hpv, prevv);
     const hp = Math.max(0, hpv != null ? hpv : this.hpOf(p)), prev = Math.max(0, prevv != null ? prevv : hp);
     if (p.maxHp > 4) { const anim = hp < prev ? ' qx-glose' : hp > prev ? ' qx-ggain' : ''; return `<div class="qx-hpgrp"><img class="qx-star qx-star1${anim}" src="${A.yy[hp > 0 ? 'gy1' : 'gy0']}" alt=""><div class="qx-hptxt"><b>${hp}</b><i>/</i><span>${p.maxHp}</span></div></div>`; }
     const RH = 626, slot = RH / 5, S = 106; let s = '';
-    for (let i = 0; i < p.maxHp; i++) s += `<img class="qx-star${i >= hp && i < prev ? ' qx-glose' : i < hp && i >= prev ? ' qx-ggain' : ''}"  src="${A.yy[i < hp ? 'yy11' : 'yy00']}" style="top:${Math.round(RH - slot * (i + 1) + (slot - S) / 2)}px" alt="">`;
+    for (let i = 0; i < p.maxHp; i++) s += `<img class="qx-star${i >= hp && i < prev ? ' qx-glose' : i < hp && i >= prev ? ' qx-ggain' : ''}"  src="${A.yy[i < hp ? 'gy1' : 'gy0']}" style="top:${Math.round(RH - slot * (i + 1) + (slot - S) / 2)}px" alt="">`;
     return s;
   };
   const oid = P.idSrc; P.idSrc = function (role, big) { if (role === 'fiend') return A.emblem; if (['vanguard', 'mainstay', 'general'].includes(role)) role = 'keeper'; return oid.call(this, role, big); };
@@ -13236,7 +13236,7 @@ window.QX_FIEND_ART = {"hero": {"nero-zh": "fiend/nero-zh.webp", "nero-en": "fie
     let html; if (h0 && h0.fiend === 1 && h0.fiendNext && this.ui && this.ui.req && this.ui.req.kind === 'chooseHero' && this.ui.req.noRefresh) { const sk = h0.skills; h0.skills = HS[h0.fiendNext].skills; try { html = ohv.call(this, key, ...a); } finally { h0.skills = sk; } } else html = ohv.call(this, key, ...a);
     const h = h0;
     if (!h || h.faction !== 'fiend') return html;
-    const imgs = Array.from({ length: h.hp }, () => h.fiend === 1 ? A.yy.gy1 : A.yy.yy11);   /* 魔化后：每点体力一枚完整的阴阳鱼 */   // 武将信息里：每点体力一枚半边勾玉，排在一起
+    const imgs = Array.from({ length: h.hp }, () => A.yy.gy1);   /* 每点体力一枚单独的半边阴阳鱼（勾玉）*/   // 武将信息里：每点体力一枚半边勾玉，排在一起
     return html.replace(/(<span class="qx-hvhp"[^>]*>)[\s\S]*?(<\/span>)/, (m0, a1, a2) => a1 + imgs.map(src => `<img src="${src}" alt="">`).join('') + a2);
   };
   if (!document.getElementById('qx-fiend-style')) {
