@@ -95,6 +95,8 @@
     st.appendChild(el);
     // 位置：牌桌左边缘到对战记录栏左边缘的正中（不算右边对战记录栏的宽度）
     { const sr = st.getBoundingClientRect(), rec = this.$('.qx-rec'), rr = rec ? rec.getBoundingClientRect() : null; const right = rr && rr.width ? rr.left : sr.right; if (sr.width) el.style.left = (((sr.left + right) / 2 - sr.left) / sr.width * 100).toFixed(3) + '%'; }
+    // 先把这个窗口要用到的字形加载好再弹出：否则网页字体（按字符分包）晚到，字会在窗口弹出后跳一下
+    try { if (document.fonts && document.fonts.load) { const txt = el.textContent || ''; const fams = new Set(); el.querySelectorAll('*').forEach(n => { const cs = getComputedStyle(n); fams.add(`${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`); }); await Promise.race([Promise.all([...fams].map(f => document.fonts.load(f, txt).catch(() => {}))), sleep(600)]); } } catch (e) {}
     requestAnimationFrame(() => el.classList.add('qx-in'));
     await sleep(Math.max(1500, 2300 * mult)); el.classList.add('qx-out'); await sleep(380); el.remove();
   };
@@ -227,6 +229,7 @@
 #qx .qx-bsc.qx-on::before{content:'';position:absolute;inset:-5px;padding:4px;border-radius:14px;background:conic-gradient(from var(--qxa,0deg),transparent 0deg 60deg,#fff3c2 90deg,#ffc94a 120deg,transparent 150deg 240deg,#fff3c2 270deg,#ffc94a 300deg,transparent 330deg);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);animation:qxhpkspin 2.2s linear infinite;pointer-events:none;filter:drop-shadow(0 0 6px rgba(255,205,90,.9))}
 #qx .qx-bsc.qx-on::after{content:'';position:absolute;inset:-1px;border-radius:10px;box-shadow:0 0 0 2px #ffd877,0 0 22px 4px rgba(255,205,90,.5);pointer-events:none}
 #qx .qx-bscpq{display:flex;justify-content:center;zoom:1.45}
+#qx .qx-bsrv .qx-bscpq .qx-hvpq-formation>span{transform:translateY(1.85px)}#qx .qx-bsrv .qx-bscpq .qx-hvpq-menace>span{transform:translateY(0.75px)}#qx.qx-l-en .qx-bsrv .qx-bscpq .qx-hvpq-formation>span{transform:translateY(2px)}#qx.qx-l-en .qx-bsrv .qx-bscpq .qx-hvpq-menace>span{transform:translateY(0.9px)}
 #qx .qx-bsctg{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:8px 0 8px}
 #qx .qx-bsctg i.qx-tg{display:inline-block;font:600 12.5px/20px 'Noto Serif SC','Songti SC',Georgia,serif;height:20px;padding:0 8px;border-radius:4px;white-space:nowrap;letter-spacing:.02em}
 #qx .qx-bsc p,#qx .qx-bsrv p{margin:0;font:400 14px/1.7 'Noto Serif SC','Songti SC',Georgia,serif;color:#ecdfbf;text-align:justify;letter-spacing:0}
@@ -236,7 +239,7 @@
 #qx .qx-bsrv-menace{border-color:rgba(255,120,80,.75);box-shadow:0 0 0 4px rgba(20,8,6,.9),0 0 46px rgba(255,80,40,.35),0 20px 50px rgba(0,0,0,.7)}
 #qx .qx-bsrv-formation{border-color:rgba(150,220,200,.7);box-shadow:0 0 0 4px rgba(8,18,16,.9),0 0 46px rgba(120,220,190,.28),0 20px 50px rgba(0,0,0,.7)}
 #qx .qx-bsrv.qx-in{transform:translate(-50%,-50%) scale(1);opacity:1}
-#qx .qx-bsrv.qx-out{transform:translate(-50%,-56%) scale(.96);opacity:0}
+#qx .qx-bsrv.qx-out{transform:translate(-50%,-50%) scale(.96);opacity:0}
 #qx .qx-bsrvh{display:flex;align-items:baseline;justify-content:center;gap:8px;margin-bottom:8px}
 #qx .qx-bsrvh b{font:900 18px/1.2 'Noto Serif SC',Georgia,serif;color:#f6dc8c}#qx .qx-bsrvh span{font-size:14px;color:#d8c597}`;
     document.head.appendChild(st);
