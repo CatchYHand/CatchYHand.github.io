@@ -758,7 +758,7 @@
       // 可选技能确认发动后的第一个选择（选牌 / 选目标 / 选项）：允许取消 = 反悔不发动
       const oc = this._optCtx; let back = false;
       if (oc && oc.pending && p !== oc.owner) this.flushOpt();   // 技能发动后要问别人（替你出闪、令你摸牌……）：发动的那一刻就记下，语音和特效不等别人回应
-      if (oc && oc.first && p === oc.owner && ['chooseCards', 'chooseTargets', 'chooseOption'].includes(req.kind)) { oc.first = false; if (!req.optional) { req.optional = true; req.backOut = true; back = true; } }
+      if (oc && oc.first && p === oc.owner && ['chooseCards', 'chooseTargets', 'chooseOption', 'pickName'].includes(req.kind)) { oc.first = false; if (!req.optional) { req.optional = true; req.backOut = true; back = true; } }
       const ans = yield req;
       if (back && (ans == null || (Array.isArray(ans) && !ans.length))) throw OPT_CANCEL;
       return ans;
@@ -1052,6 +1052,13 @@
         if (!t.can(this, p, it.data, s)) continue;
         const optional = t.optional != null ? t.optional : !(s.def.locked);
         if (optional && !(yield* this.confirm(p, s.id, { event: it.event, data: this.describe(it.data) }))) continue;
+        if (optional) {   // 和普通时机一样：确认后第一个选择里取消 = 没发动
+          const prev = this._optCtx; const oc = this._optCtx = { owner: p, first: true, pending: t.silent ? null : { type: 'skill', seat: p.seat, skill: s.id, event: it.event } };
+          try { yield* this.srcRun(p, t.on(this, p, it.data, s)); }
+          catch (e) { if (e !== OPT_CANCEL) throw e; this._optCtx = prev; continue; }
+          finally { if (this._optCtx === oc) { const pe = oc.pending; this._optCtx = prev; if (pe) { const { type: ty0, ...rest } = pe; this.log(ty0, rest); } } }
+          continue;
+        }
         if (!t.silent) this.log('skill', { seat: p.seat, skill: s.id, event: it.event });
         const cue = t.silent && !t.noCue && s.src !== 'equip' ? this.cueSnap(it.data) : null;
         yield* this.srcRun(p, t.on(this, p, it.data, s));
@@ -1399,6 +1406,7 @@
         if (use.data.reName && CARD_DEFS[use.data.reName] && use.data.reName !== card.name) {   // 【化形易质】：此牌的效果改为另一种牌（花色点数不变）
           const orig = card.name; card = use.card = virtualCard(use.data.reName, real, { transmuted: orig, viaSkill: 'transmute' }); d = CARD_DEFS[card.name];
         }
+        use.data.pastConfirm = true;   // 「指定目标后」已过：之后（如濒死结束后补问的技能）不能再改这张牌
         if (!use.data.aborted) for (const t of use.targets.slice()) yield* this.trigger('becameTarget', { use, target: t }); // 成为目标后
         if (!d.orderedTargets) use.targets = this.orderBySeat(use.targets);
         if (use.data.aborted) {}   // 结算被中止（如三皇改为视为使用杀）：这张牌不再产生任何效果
@@ -6746,11 +6754,11 @@
     desc: ['每回合限 X 次（X 为你的体力上限），当任意角色于濒死状态外使用出牌阶段可以使用的基本牌或谋略牌指定目标后，若此牌的花色与该角色使用的上一张牌不同，你可以将此牌的效果改为同类型且符合上一张牌花色的牌的效果，并令此牌无视防具、不能被响应且造成的伤害改为真实伤害，然后你摸两张牌并将这两张牌标记为「化形」。「化形」牌不计入手牌上限和次数限制。',
       'Up to X times per turn (X is your max health): after any character not in the dying state uses a Basic or Stratagem card usable in the Play phase and chooses its targets, if its suit differs from the last card that character used, you may change its effect to that of a card of the same type that exists in the last card\'s suit; it then ignores armor, cannot be responded to and deals true damage. Then you draw 2 cards and mark them as Transmuted; Transmuted cards do not count toward your hand limit or usage limits.'],
     triggers: { targetConfirmed: { optional: true,
-      can: (g, o, d) => { const u = d.use; if (!u || !u.from || u.from.dying || o.dead || u.opts.response || u.data.reName || u.card.transmuted) return false; if (tmUsed(g, o) >= o.maxHp) return false;
+      can: (g, o, d) => { const u = d.use; if (!u || !u.from || u.from.dying || o.dead || u.opts.response || u.data.reName || u.data.pastConfirm || u.card.transmuted) return false; if (tmUsed(g, o) >= o.maxHp) return false;
         if (!tmType(u.card.name) || !u.prevUsed || u.card.suit === u.prevUsed.suit) return false; return tmOpts(g, u).length > 0; },
       *on(g, o, d) {
         const u = d.use; const names = tmOpts(g, u); if (!names.length) return;
-        const a = yield* g.ask(o, { kind: 'pickName', skill: 'transmute', reason: 'transmutePick', options: names, fromName: u.card.name, fromId: u.card.id, prevSuit: u.prevUsed.suit, user: u.from.seat, optional: true });
+        const a = yield* g.ask(o, { kind: 'pickName', skill: 'transmute', reason: 'transmutePick', options: names, fromName: u.card.name, fromId: u.card.id, prevSuit: u.prevUsed.suit, user: u.from.seat });   // 不写 optional：由「确认发动后的第一个选择」机制允许取消，取消 = 没发动（不记发动、不播语音和特效）
         const nm = names.includes(a) ? a : null; if (!nm) return;
         o.marks.tm = { turn: g.turnSeq, n: tmUsed(g, o) + 1 };
         u.data.reName = nm; u.data.trueDmg = true; u.data.unvetoable = true;
@@ -6785,7 +6793,7 @@
     desc: ['任意角色的回合开始时，你可以选择一名角色，记录其体力、体力上限、技能和其区域里的牌，然后其获得「溯时」标记。若如此做，本回合的回合结束时，其弃置「溯时」标记，然后你可以令其回溯至记录的状态。',
       'At the start of any character\'s turn, you may choose a character and record their health, max health, skills and the cards in their areas; they gain a Rewind token. If you do, at the end of this turn they discard the token, and you may rewind them to the recorded state.'],
     triggers: {
-      turnStart: { optional: true, can: (g, o, d) => !o.dead && g.alive.length > 0,
+      turnStart: { optional: true, silent: true, noCue: true, can: (g, o, d) => !o.dead && g.alive.length > 0,   // 记录不算发动（没有语音、特效）；确认回溯时才算
         *on(g, o, d) {
           const r = yield* g.chooseTargets(o, g.alive.slice(), 1, 1, 'rewindRecord', { skill: 'rewind' }); const t = r && r[0]; if (!t) return;
           o.marks.rw = Object.assign(rwSnap(t), { turn: g.turnSeq }); t.marks.rwBy = o.seat; t.marks.rwTurn = g.turnSeq;
@@ -14260,7 +14268,7 @@ window.QX_OPT_ART={"alliance": "data:image/webp;base64,UklGRhAkAABXRUJQVlA4WAoAA
       <div class="qx-tmflow"><div class="qx-tmside"><b>${esc(zh ? '当前' : 'Now')}</b>${big(fromC, 'qx-tmfrom')}</div><div class="qx-tmarr"><svg viewBox="0 0 120 44"><defs><linearGradient id="qxtmg" x1="0" x2="1"><stop offset="0" stop-color="#7a5a22" stop-opacity="0"/><stop offset=".4" stop-color="#d9b25a"/><stop offset="1" stop-color="#fff0c0"/></linearGradient></defs><path d="M6 22 L86 18 L86 26 Z" fill="url(#qxtmg)"/><path d="M80 8 Q92 18 116 22 Q92 26 80 36 Q86 22 80 8 Z" fill="#f2d27a" stroke="#6a4c14"/></svg><span>${esc(zh ? '改为' : 'Becomes')}</span></div><div class="qx-tmside"><b>${esc(zh ? '改为' : 'New')}</b>${right}</div></div>
       <div class="qx-tmtags">${[zh ? '无视防具' : 'Ignores armor', zh ? '不能被响应' : 'Cannot be responded to', zh ? '真实伤害' : 'True damage', zh ? '你摸两张牌' : 'You draw 2'].map(s => `<i>${esc(s)}</i>`).join('')}</div>
       <div class="qx-pnRow"><div class="qx-pnLab">${esc(ty)}</div><div class="qx-pnCards">${cells}</div></div><div class="qx-mfoot">${foot}</div></div>`);
-    const m = this.$('.qx-modal'); if (first && m && this.modalToTable) this.modalToTable(m);
+    const m = this.$('.qx-modal'); if (m && this.modalToTable) this.modalToTable(m);   // 每次重绘都对准牌桌中心（showModal 会清掉定位），选择后窗口不跳
     if (sel) { const to = m && m.querySelector('.qx-tmto'); if (to && this._tmLast !== sel) to.animate([{ transform: 'perspective(600px) rotateY(90deg)', filter: 'brightness(2.2)' }, { transform: 'none', filter: 'none' }], { duration: 380, easing: 'cubic-bezier(.2,.7,.3,1)' }); }
     this._tmLast = sel;
   };
@@ -14309,17 +14317,16 @@ window.QX_OPT_ART={"alliance": "data:image/webp;base64,UklGRhAkAABXRUJQVlA4WAoAA
     if (!want) { if (open) this.closeModal(); return; }
     if (open && this._rwReq === req) return; this._rwReq = req;
     const zh = this.lang === 'zh', T = this.T, g = this.g, w = req.rewind; const dis = new Set(w.discard), back = new Set(w.back);
-    const cards = (ids, mark) => ids.length ? ids.map(id => { const c = g.card(id); if (!c) return ''; const k = mark === 'now' && dis.has(id) ? ' qx-rwdis' : mark === 'rec' && back.has(id) ? ' qx-rwback' : ''; return `<div class="qx-rwcw${k}">${this.cardHTML(c, 'qx-rwc').replace(/ data-id="\d+"/, '')}</div>`; }).join('') : `<span class="qx-rwnone">—</span>`;
-    const skl = (ids, other) => ids.map(id => `<i class="qx-rwsk${other.includes(id) ? '' : ' qx-rwskd'}">${esc(T.skillName(id))}</i>`).join('') || '<span class="qx-rwnone">—</span>';
-    const col = (lab, s, o, mark) => `<div class="qx-rwcol qx-rwcol-${mark}"><div class="qx-rwhead">${esc(lab)}</div>
-      <div class="qx-rwstat"><span>${esc(zh ? '体力' : 'Health')}</span><b>${s.hp} / ${s.maxHp}</b></div>
-      <div class="qx-rwrow"><span>${esc(zh ? '技能' : 'Skills')}</span><div class="qx-rwsks">${skl(s.skills, o.skills)}</div></div>
-      <div class="qx-rwrow"><span>${esc(zh ? '手牌' : 'Hand')}</span><div class="qx-rwcs">${cards(s.hand, mark)}</div></div>
-      <div class="qx-rwrow"><span>${esc(zh ? '军备' : 'Arsenal')}</span><div class="qx-rwcs">${cards(Object.values(s.equips), mark)}</div></div>
-      <div class="qx-rwrow"><span>${esc(zh ? '天兆' : 'Omens')}</span><div class="qx-rwcs">${cards(s.judge.map(j => j.id), mark)}</div></div></div>`;
+    const hideHand = req.target !== this.homeSeat();   // 别人的手牌：背面朝上，看不到牌面
+    const cards = (ids, mark, hidden) => ids.length ? ids.map(id => { const c = g.card(id); if (!c) return ''; const k = mark === 'now' && dis.has(id) ? ' qx-rwdis' : mark === 'rec' && back.has(id) ? ' qx-rwback' : ''; return `<div class="qx-rwcw${k}">${hidden ? `<div class="qx-card qx-pic qx-rwc"><img src="${this.backSrc('game')}" alt="" draggable="false"></div>` : this.cardHTML(c, 'qx-rwc').replace(/ data-id="\d+"/, '')}${k ? `<i class="qx-rwtag">${esc(k === ' qx-rwdis' ? (zh ? '弃置' : 'Discard') : (zh ? '回归' : 'Return'))}</i>` : ''}</div>`; }).join('') : `<span class="qx-rwnone">${esc(zh ? '无' : 'None')}</span>`;
+    const skl = (ids, other) => ids.map(id => `<i class="qx-rwsk${other.includes(id) ? '' : ' qx-rwskd'}">${esc(T.skillName(id))}</i>`).join('') || `<span class="qx-rwnone">${esc(zh ? '无' : 'None')}</span>`;
+    const N = w.now, R = w.rec;
+    const pair = (lab, a, b) => `<div class="qx-rwsec"><div class="qx-rwlab">${esc(lab)}</div><div class="qx-rwlines"><div class="qx-rwline qx-rwl-now"><b>${esc(zh ? '现在' : 'Now')}</b><div class="qx-rwcs">${a}</div></div><div class="qx-rwline qx-rwl-rec"><b>${esc(zh ? '回溯后' : 'After')}</b><div class="qx-rwcs">${b}</div></div></div></div>`;
+    const stat = (s0) => `<b class="qx-rwhp">${s0.hp} / ${s0.maxHp}</b>`;
     const who = this.who(req.target);
     const html = `<div class="qx-box qx-rwbox qx-th-god"><div class="qx-mtitle"><i></i><span>${esc(T.skillName('rewind'))}</span><i></i></div><div class="qx-msub">${esc(zh ? `是否令${who}回溯至本回合开始时记录的状态？` : `Rewind ${who} to the state recorded at the start of this turn?`)}</div>
-      <div class="qx-rwflow">${col(zh ? '现在' : 'Now', w.now, w.rec, 'now')}<div class="qx-rwmid"><img src="${A.tok.rw || ''}" alt=""><span>${esc(zh ? '回溯' : 'Rewind')}</span></div>${col(zh ? '回溯后' : 'After', w.rec, w.now, 'rec')}</div>
+      <div class="qx-rwtop"><div class="qx-rwstat2"><span>${esc(zh ? '体力' : 'Health')}</span>${stat(N)}<img src="${A.tok.rw || ''}" alt="">${stat(R)}</div><div class="qx-rwskrow"><span>${esc(zh ? '技能' : 'Skills')}</span><div class="qx-rwsks">${skl(N.skills, R.skills)}</div><i class="qx-rwarr">→</i><div class="qx-rwsks">${skl(R.skills, N.skills)}</div></div></div>
+      <div class="qx-rwbody">${pair(zh ? '手牌' : 'Hand', cards(N.hand, 'now', hideHand), cards(R.hand, 'rec', hideHand))}${pair(zh ? '军备区' : 'Arsenal', cards(Object.values(N.equips), 'now'), cards(Object.values(R.equips), 'rec'))}${pair(zh ? '天兆区' : 'Omens', cards(N.judge.map(j => j.id), 'now'), cards(R.judge.map(j => j.id), 'rec'))}</div>
       <div class="qx-rwleg"><i class="qx-rwlr"></i>${esc(zh ? '置入弃牌堆' : 'Discarded')}<i class="qx-rwlb"></i>${esc(zh ? '从其他位置回到原处' : 'Returns to its place')}</div>
       <div class="qx-mfoot"><button class="qx-dbt qx-primary" data-rwans="1">${esc(zh ? '回溯' : 'Rewind')}</button><button class="qx-dbt qx-cancel" data-rwans="0">${esc(zh ? '不回溯' : 'Keep')}</button></div></div>`;
     this.showModal(html); const mm = this.$('.qx-modal'); if (mm && this.modalToTable) this.modalToTable(mm);
@@ -14330,30 +14337,33 @@ window.QX_OPT_ART={"alliance": "data:image/webp;base64,UklGRhAkAABXRUJQVlA4WAoAA
     st.textContent = `#qx .qx-rwfx{position:absolute;pointer-events:none;z-index:62}#qx .qx-rwclock{position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(0 0 12px rgba(140,200,255,.6))}#qx .qx-rwglow{position:absolute;inset:-18%;border-radius:50%;background:radial-gradient(circle,rgba(246,216,115,.35),rgba(120,190,255,.18) 45%,transparent 68%)}
 #qx .qx-rwmote{position:absolute;width:7px;height:7px;margin:-3.5px 0 0 -3.5px;border-radius:50%;background:radial-gradient(circle,#fff,#f6d873 50%,transparent 70%);box-shadow:0 0 8px #8fd8ff;pointer-events:none;z-index:61}
 #qx .qx-card .qx-tmmk{position:absolute;right:4%;top:26%;width:26%;aspect-ratio:1;background:center/contain no-repeat;z-index:3;pointer-events:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.8))}
-#qx .qx-card .qx-tmorig{position:absolute;left:50%;bottom:-10px;transform:translateX(-50%);white-space:nowrap;font:700 11px/18px "Noto Serif SC",Georgia,serif;font-style:normal;color:#fff3c8;background:linear-gradient(#1f3260,#0f1a36);border:1px solid #e6c36a;border-radius:9px;padding:0 8px;z-index:4;box-shadow:0 2px 5px rgba(0,0,0,.6)}
+#qx .qx-card .qx-tmorig{position:absolute;left:50%;top:34%;transform:translateX(-50%);max-width:94%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 12.5px/22px "Noto Serif SC",Georgia,serif;font-style:normal;color:#fff3c8;background:linear-gradient(#1f3260,#0f1a36);border:1px solid #e6c36a;border-radius:9px;padding:0 8px;z-index:4;box-shadow:0 2px 5px rgba(0,0,0,.6)}
 #qx .qx-card .qx-tmglow{position:absolute;inset:0;border-radius:inherit;box-shadow:0 0 0 2px #f6d873,0 0 14px 3px rgba(140,200,255,.6);pointer-events:none;z-index:3}
-#qx .qx-box.qx-tmbox{width:auto;min-width:640px;max-width:94vw}
+#qx .qx-box.qx-tmbox{width:720px;min-width:0;max-width:94vw;height:auto;min-height:0}#qx .qx-tmbox .qx-pnCell .qx-card{width:84px!important;height:126px!important}#qx .qx-tmbox .qx-pnCards{flex-wrap:wrap;gap:10px}
 #qx .qx-tmflow{display:flex;align-items:center;justify-content:center;gap:18px;margin:10px 0 4px}
 #qx .qx-tmside{display:flex;flex-direction:column;align-items:center;gap:6px}#qx .qx-tmside>b{font:900 14px/1 "Noto Serif SC",Georgia,serif;color:#cfd9f0;letter-spacing:.2em}
-#qx .qx-tmbig{width:118px!important;height:auto;pointer-events:none}#qx .qx-tmbig.qx-tmto{box-shadow:0 0 0 2px #f6d873,0 0 22px 6px rgba(140,200,255,.55)}
-#qx .qx-tmq{width:118px;height:180px;border-radius:8px;border:2px dashed rgba(230,195,106,.55);display:flex;align-items:center;justify-content:center;font:700 44px/1 Cinzel,Georgia,serif;color:rgba(230,195,106,.6)}
+#qx .qx-tmbig{width:120px!important;height:180px!important;pointer-events:none}#qx .qx-tmside{width:140px}#qx .qx-tmbig.qx-tmto{box-shadow:0 0 0 2px #f6d873,0 0 22px 6px rgba(140,200,255,.55)}
+#qx .qx-tmq{box-sizing:border-box;width:120px;height:180px;border-radius:8px;border:2px dashed rgba(230,195,106,.55);display:flex;align-items:center;justify-content:center;font:700 44px/1 Cinzel,Georgia,serif;color:rgba(230,195,106,.6)}
 #qx .qx-tmarr{display:flex;flex-direction:column;align-items:center;gap:2px;color:#e8d29a;font-size:12.5px;letter-spacing:.15em}#qx .qx-tmarr svg{width:120px;height:44px;filter:drop-shadow(0 0 6px rgba(242,205,106,.5))}
 #qx .qx-tmtags{display:flex;justify-content:center;gap:8px;margin:6px 0 4px}#qx .qx-tmtags i{font-style:normal;font-size:12px;padding:2px 10px;border-radius:10px;color:#fff3c8;background:rgba(40,70,130,.6);border:1px solid rgba(232,200,112,.45)}
-#qx .qx-box.qx-rwbox{width:980px;max-width:96vw;height:auto;min-height:0}
-#qx .qx-rwflow{display:flex;align-items:stretch;gap:12px;margin:10px 0 6px}
-#qx .qx-rwcol{flex:1;min-width:0;padding:10px 12px;border-radius:12px;background:linear-gradient(165deg,#1d2c52,#0b1226);border:2px solid #b8984e;box-shadow:inset 0 0 0 4px #0c1226,inset 0 0 0 5px rgba(232,200,112,.35)}
-#qx .qx-rwcol-rec{border-color:#8fd0ff;box-shadow:inset 0 0 0 4px #0c1226,inset 0 0 0 5px rgba(140,210,255,.45),0 0 18px rgba(120,190,255,.3)}
-#qx .qx-rwhead{text-align:center;font:900 17px/1.4 "Noto Serif SC",Georgia,serif;color:#f7e3a6;letter-spacing:.2em;margin-bottom:6px}
-#qx .qx-rwstat{display:flex;justify-content:space-between;align-items:center;padding:4px 8px;border-radius:6px;background:rgba(0,0,0,.3);margin-bottom:6px}#qx .qx-rwstat span{color:#c9d4ec;font-size:13px}#qx .qx-rwstat b{font:700 16px Cinzel,Georgia,serif;color:#fff0c0}
-#qx .qx-rwrow{display:flex;gap:8px;align-items:flex-start;margin:6px 0}#qx .qx-rwrow>span{flex:none;width:38px;padding-top:4px;color:#c9d4ec;font-size:12.5px}
-#qx .qx-rwsks{display:flex;flex-wrap:wrap;gap:4px}#qx .qx-rwsk{font-style:normal;font-size:12px;padding:1px 8px;border-radius:9px;background:rgba(246,216,115,.14);border:1px solid rgba(246,216,115,.45);color:#fbecc0}#qx .qx-rwsk.qx-rwskd{background:rgba(120,190,255,.18);border-color:#8fd0ff;color:#dff1ff}
-#qx .qx-rwcs{display:flex;flex-wrap:wrap;gap:4px}#qx .qx-rwcw{position:relative;border-radius:5px}#qx .qx-rwc{width:46px!important;height:auto;pointer-events:none}
-#qx .qx-rwcw.qx-rwdis{box-shadow:0 0 0 2px #ff5a3c,0 0 8px rgba(255,80,60,.6)}#qx .qx-rwcw.qx-rwdis::after{content:"";position:absolute;inset:0;background:rgba(120,10,0,.35);border-radius:5px}
-#qx .qx-rwcw.qx-rwback{box-shadow:0 0 0 2px #8fd0ff,0 0 8px rgba(120,190,255,.7)}
-#qx .qx-rwnone{color:#7f8aa6;font-size:13px;padding-top:4px}
-#qx .qx-rwmid{flex:none;width:78px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:#e8d29a;font-size:13px;letter-spacing:.2em}#qx .qx-rwmid img{width:64px;height:64px;animation:qxrwspin 6s linear infinite reverse}
+#qx .qx-box.qx-rwbox{width:1000px;max-width:96vw;height:auto;min-height:0;max-height:calc((100vh - 130px) / var(--qx-s,1));display:flex;flex-direction:column;overflow:hidden}#qx .qx-rwbox>.qx-mtitle,#qx .qx-rwbox>.qx-msub,#qx .qx-rwbox>.qx-rwtop,#qx .qx-rwbox>.qx-rwleg,#qx .qx-rwbox>.qx-mfoot{flex:none}
+#qx .qx-rwtop{display:flex;flex-direction:column;gap:8px;margin:10px 0 8px;padding:10px 14px;border-radius:12px;background:rgba(8,16,40,.5);border:1px solid rgba(130,160,220,.35)}
+#qx .qx-rwstat2{display:flex;align-items:center;gap:14px}#qx .qx-rwstat2>span,#qx .qx-rwskrow>span{flex:none;width:62px;color:#c9d4ec;font-size:14px}
+#qx .qx-rwhp{font:700 19px Cinzel,Georgia,serif;color:#fff0c0;min-width:64px;text-align:center}#qx .qx-rwstat2 img{width:40px;height:40px;animation:qxrwspin 6s linear infinite reverse}
+#qx .qx-rwskrow{display:flex;align-items:center;gap:10px}#qx .qx-rwarr{font-style:normal;color:#e6c36a;font-size:18px}
+#qx .qx-rwsks{display:flex;flex-wrap:wrap;gap:5px}#qx .qx-rwsk{font-style:normal;font-size:13px;padding:2px 10px;border-radius:10px;background:rgba(246,216,115,.14);border:1px solid rgba(246,216,115,.45);color:#fbecc0;white-space:nowrap}#qx .qx-rwsk.qx-rwskd{background:rgba(120,190,255,.18);border-color:#8fd0ff;color:#dff1ff}
+#qx .qx-rwbody{display:flex;flex-direction:column;gap:8px;overflow-y:auto;flex:1 1 auto;min-height:0;max-height:none;padding-right:6px;scrollbar-width:thin;scrollbar-color:#b08a3c rgba(0,0,0,.35)}
+#qx .qx-rwsec{display:flex;gap:10px;padding:8px 10px;border-radius:12px;background:linear-gradient(165deg,rgba(29,44,82,.9),rgba(11,18,38,.9));border:1px solid rgba(184,152,78,.55)}
+#qx .qx-rwlab{flex:none;width:54px;writing-mode:vertical-rl;text-orientation:upright;display:flex;align-items:center;justify-content:center;font:900 15px/1 "Noto Serif SC",Georgia,serif;color:#f7e3a6;letter-spacing:.25em;border-right:1px solid rgba(232,200,112,.3)}#qx.qx-l-en .qx-rwlab{writing-mode:horizontal-tb;font:700 13px/1.2 Cinzel,Georgia,serif;letter-spacing:0;text-align:center;width:72px}
+#qx .qx-rwlines{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+#qx .qx-rwline{display:flex;align-items:flex-start;gap:10px;min-height:40px}#qx .qx-rwline>b{flex:none;width:56px;padding-top:38px;font:700 13px/1.2 "Noto Serif SC",Georgia,serif;color:#c9d4ec}#qx .qx-rwl-rec>b{color:#9fdcff}
+#qx .qx-rwcs{display:flex;flex-wrap:wrap;gap:8px}#qx .qx-rwcw{position:relative;border-radius:6px;flex:none}#qx .qx-rwc{width:64px!important;height:96px!important;pointer-events:none}
+#qx .qx-rwcw.qx-rwdis{box-shadow:0 0 0 2px #ff5a3c,0 0 8px rgba(255,80,60,.6)}#qx .qx-rwcw.qx-rwdis .qx-rwc{filter:brightness(.65) saturate(.7)}
+#qx .qx-rwcw.qx-rwback{box-shadow:0 0 0 2px #8fd0ff,0 0 10px rgba(120,190,255,.7)}
+#qx .qx-rwtag{position:absolute;left:50%;bottom:-8px;transform:translateX(-50%);font:700 11px/16px "Noto Serif SC",Georgia,serif;font-style:normal;padding:0 7px;border-radius:8px;white-space:nowrap;z-index:2}#qx .qx-rwdis .qx-rwtag{background:#7a1c10;color:#ffe1d6;border:1px solid #ff8a6a}#qx .qx-rwback .qx-rwtag{background:#153d66;color:#dff1ff;border:1px solid #8fd0ff}
+#qx .qx-rwnone{color:#7f8aa6;font-size:13px}
 @keyframes qxrwspin{to{transform:rotate(360deg)}}
-#qx .qx-rwleg{display:flex;align-items:center;justify-content:center;gap:8px;font-size:12.5px;color:#c9d4ec}#qx .qx-rwleg i{width:14px;height:14px;border-radius:3px}#qx .qx-rwlr{box-shadow:0 0 0 2px #ff5a3c;margin-left:6px}#qx .qx-rwlb{box-shadow:0 0 0 2px #8fd0ff;margin-left:14px}`;
+#qx .qx-rwleg{display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;color:#c9d4ec;margin-top:10px}#qx .qx-rwleg i{width:14px;height:14px;border-radius:3px}#qx .qx-rwlr{box-shadow:0 0 0 2px #ff5a3c;margin-left:6px}#qx .qx-rwlb{box-shadow:0 0 0 2px #8fd0ff;margin-left:14px}`;
     document.head.appendChild(st); }
 })();
 
