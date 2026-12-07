@@ -13971,6 +13971,7 @@ window.QX_OPT_ART={"alliance": "data:image/webp;base64,UklGRhAkAABXRUJQVlA4WAoAA
     let done; this._swBusy = new Promise(r => { done = r; });
     try {
       const back = seat === this.homeSeat();
+      if (this.voPlay) this.voPlay('sfx/control_' + (mult >= .9 ? 'slow' : mult >= .6 ? 'normal' : 'fast') + '.mp3', 'sfx');   // 视角切换：符印钟声 → 座位环绕的风声与低沉转动声 → 落定的细碎铃声
       const before = this.seatRects();
       this.ctrlRing(mult, back);
       const dash = this.$('.qx-dash');
@@ -14254,8 +14255,8 @@ window.QX_OPT_ART={"alliance": "data:image/webp;base64,UklGRhAkAABXRUJQVlA4WAoAA
   // 牌面：被改过效果的牌在桌上显示新牌名（花色点数不变）并挂「原：X」；化形牌在手里带「化形」标记
   const och = P.cardHTML; P.cardHTML = function (c, cls, opts) {
     const ts = this.tmShow && c && c.id != null ? this.tmShow[c.id] : null;
-    const onTable = ts && /qx-cpic/.test(cls || '') && !(c.loc && ['hand', 'equip', 'judge', 'deck'].includes(c.loc.zone));   // 桌面中央的这张牌：显示改后的牌名（进了谁的区域或回到牌堆就恢复原样）
-    if (ts && c.loc && ['hand', 'equip', 'judge', 'deck'].includes(c.loc.zone)) delete this.tmShow[c.id];
+    if (ts && !(c.loc && c.loc.zone === 'process')) delete this.tmShow[c.id];   // 只在这张牌结算期间（在处理区）显示：离开处理区就恢复原样，之后再出现时不带流光
+    const onTable = ts && c.loc && c.loc.zone === 'process' && /qx-cpic/.test(cls || '');
     let h = och.call(this, c, cls, onTable ? Object.assign({}, opts || {}, { as: ts.to }) : opts);
     const tail = (onTable ? `<i class="qx-tmglow"></i>` : '')
       + (c && c.tmMark && c.loc && c.loc.zone === 'hand' && A.tok.tm ? `<i class="qx-tmmk" style="background-image:url(&quot;${A.tok.tm}&quot;)"></i>` : '');
@@ -14298,6 +14299,7 @@ window.QX_OPT_ART={"alliance": "data:image/webp;base64,UklGRhAkAABXRUJQVlA4WAoAA
       this.render();
       if (mult) { els().forEach(e => e.animate([{ transform: 'perspective(600px) rotateY(-90deg)', filter: 'brightness(2.4) drop-shadow(0 0 18px #ffd878)' }, { transform: 'perspective(600px) rotateY(8deg)', filter: 'brightness(1.4) drop-shadow(0 0 10px #8fd8ff)', offset: .7 }, { transform: 'none', filter: 'none' }], { duration: D * 1.3, easing: 'cubic-bezier(.2,.7,.3,1)' })); await sleep(D * 1.3); }
     }); return true; }
+    if (l.type === 'tableClear' && this.tmShow && Object.keys(this.tmShow).length) { const t0 = this.tmShow; this.tmShow = {}; setTimeout(() => {}, 0); for (const k of Object.keys(t0)) { const c = this.g && this.g.card(+k); if (c && c.loc && c.loc.zone === 'process') this.tmShow[k] = t0[k]; } }   // 这次结算结束：被改过的牌的流光边框随之清除（不会留到这张牌以后再出现时）
     if (l.type === 'rewindStart') { beats.push(async () => { if (!mult) return; await this.rewindFx(l.seat, mult); }); return true; }
     if (l.type === 'rewindDone') { beats.push(async () => { this.render(); if (!mult) return; const el = this.porEl && this.porEl(l.seat); if (el) el.animate([{ filter: 'none' }, { filter: 'hue-rotate(160deg) brightness(1.7) drop-shadow(0 0 18px #8fd8ff)' }, { filter: 'none' }], { duration: 900 * mult }); await sleep(700 * mult); }); return true; }
     return obeat ? obeat.call(this, l, beats, mult) : false;
@@ -15904,7 +15906,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
     return a;
   };
   // 音效预载：开局前把所有音效下载并解码进 AudioContext，之后播放没有延迟
-  const SFX_FILES = ['rewind_slow', 'rewind_normal', 'rewind_fast', 'card_strike', 'card_fire_strike', 'card_thunder_strike', 'card_parry', 'card_grog', 'card_invasion', 'card_arrowstorm', 'remedy', 'cheer', 'equip_weapon', 'equip_armor', 'equip_plus', 'equip_minus', 'hurt_normal', 'hurt_fire', 'hurt_thunder'];
+  const SFX_FILES = ['control_slow', 'control_normal', 'control_fast', 'rewind_slow', 'rewind_normal', 'rewind_fast', 'card_strike', 'card_fire_strike', 'card_thunder_strike', 'card_parry', 'card_grog', 'card_invasion', 'card_arrowstorm', 'remedy', 'cheer', 'equip_weapon', 'equip_armor', 'equip_plus', 'equip_minus', 'hurt_normal', 'hurt_fire', 'hurt_thunder'];
   P.sfxPreload = function () { if (!this._voWarmCards) { this._voWarmCards = 1; const fs = []; for (const g of ['m', 'f']) for (const c of CARDS) fs.push(`narrator_${g}_${c}.mp3`); this.voWarm(fs); } if (this._sfxB) return; const c = this.sfx && this.sfx.ensure && this.sfx.ensure(); if (!c) return; this._sfxB = {}; this._sfxSrc = new Set();
     for (const n of SFX_FILES) fetch(this.asset('sfx/' + n + '.mp3')).then(r => r.arrayBuffer()).then(ab => new Promise((ok, no) => c.decodeAudioData(ab, ok, no))).then(buf => { this._sfxB['sfx/' + n + '.mp3'] = buf; }).catch(() => {}); };
   // 语音预热：报牌名（男女两套）开局就下载进缓存；每位武将选定后，下载他的技能台词 / 阵亡 / 变身语音（播放时直接从缓存读，几乎没有延迟）
