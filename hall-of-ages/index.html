@@ -13457,7 +13457,7 @@ window.QX_OPT_ART={"alliance": "data:image/webp;base64,UklGRhAkAABXRUJQVlA4WAoAA
     if (!(req && req.kind === 'chooseOption' && req.reason === 'abyss' && req.abyss)) return ocm.apply(this, arguments);
     this.kmSync && this.kmSync();
     this.showModal(this.abyssHTML(req));
-    const m = this.$('.qx-modal'); if (this.modalToTable) this.modalToTable(m);
+    const m = this.$('.qx-modal'); 
     if (!this._abClick) { this._abClick = true; this.root.addEventListener('click', e => { const b = e.target.closest('[data-abopt]'); if (!b || b.disabled) return; e.stopPropagation(); const r = this.ui && this.ui.req; if (!r || r.reason !== 'abyss') return; const i = r.options.indexOf(b.dataset.abopt); if (i < 0) return; if (b.dataset.abopt === 'abyssRefresh') this._abSpin = true; this.answer(i); }, true); }
     const cur = m && m.querySelector('.qx-ab-chg');
     if (cur && this._abSpin) {
@@ -13815,7 +13815,7 @@ window.QX_OPT_ART={"alliance": "data:image/webp;base64,UklGRhAkAABXRUJQVlA4WAoAA
     const rows = req.options.map((o, i) => { const id = String(o).slice(3), d = E.SKILLS[id] || {}; const tag = this.skTagText(d), tgk = this.skTagKey(d);
       return `<button class="qx-gsk" data-gsk="${i}"><div class="qx-gskh qx-hvskh">${this.hvPlaque(this.skFac(d, p.faction), T.skillName(id))}<i class="qx-tg qx-tg-${tgk}">${esc(tag)}</i>${d.mech ? `<i class="qx-tg qx-mktag">${esc(zh ? '机关技能' : 'Mechanism')}</i>` : ''}</div><p>${esc(T.skillDesc(id))}</p></button>`; }).join('');
     this.showModal(`<div class="qx-box qx-gskbox"><div class="qx-mtitle"><i></i><span>${esc(T.skillName('graft'))}</span><i></i></div><div class="qx-msub">${esc(q.replace(/^[^：:]*[：:]\s*/, ''))}</div><div class="qx-gsks">${rows}</div><div class="qx-mfoot"><button class="qx-dbt qx-cancel" data-gskno="1">${esc(zh ? '返回' : 'Back')}</button></div></div>`);
-    const m = this.$('.qx-modal'); if (this.modalToTable) this.modalToTable(m);
+    const m = this.$('.qx-modal'); 
     if (!this._gskClick) { this._gskClick = true; this.root.addEventListener('click', e => { if (e.target.closest('[data-gskno]')) { const r = this.ui && this.ui.req; if (r && SKPICK.includes(r.reason)) { e.stopPropagation(); this.answer(null); } return; } const b = e.target.closest('[data-gsk]'); if (!b) return; const r = this.ui && this.ui.req; if (!r || !SKPICK.includes(r.reason)) return; e.stopPropagation(); this.answer(+b.dataset.gsk); }, true); }
   };
   const orend = P.render; P.render = function () { const r = orend.apply(this, arguments); try { this.mechWinSync(); this.dskBars && this.dskBars(); } catch (e) { console.error(e); } return r; };
@@ -14174,11 +14174,17 @@ window.QX_OPT_ART={"alliance": "data:image/webp;base64,UklGRhAkAABXRUJQVlA4WAoAA
   // 其余技能窗口（选牌、观星、拼点、选牌名、数值……）：按技能套主题边框
   const osm = P.showModal; P.showModal = function (html) {
     const r = osm.apply(this, arguments);
+    // 窗口位置：同一次询问里只定位一次（第一次打开时对准牌桌中心），之后无论选什么、内容高度怎么变，窗口都留在原地
+    try { const req0 = this.ui && this.ui.req; const m0 = this.$('.qx-modal'); const b0 = m0 && m0.querySelector('.qx-box');
+      if (b0 && req0 && req0.kind !== 'chooseHero' && !this.freePick) {
+        if (this._mPosReq === req0 && this._mPos) { m0.dataset.tbl = '1'; b0.style.left = this._mPos[0]; b0.style.top = this._mPos[1]; }
+        else if (this.modalToTable) { this.modalToTable(m0); this._mPosReq = req0; this._mPos = [b0.style.left, b0.style.top]; }
+      } } catch (e) { console.error(e); }
     try {
       const req = this.ui && this.ui.req; const b = this.$('.qx-modal .qx-box');
       if (b && !/qx-th-/.test(b.className) && req && req.kind !== 'chooseHero') { const sk = req.skill && E().SKILLS[req.skill] ? req.skill : null; if (sk) b.classList.add('qx-th-' + this.themeOfSkill(sk)); }
-      const key = req || html; const first = b && this._tcAnim !== key; if (first && b.querySelector('.qx-tcard')) { this._tcAnim = key; b.querySelectorAll('.qx-tcard').forEach((c, i) => c.animate([{ opacity: 0, transform: 'translateY(18px) scale(.92)' }, { opacity: 1, transform: 'none' }], { duration: 300, delay: i * 60, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'backwards' })); if (this.modalToTable) this.modalToTable(); }
-      if (first && b.querySelector('.qx-skrx, .qx-skr[data-opt], .qx-skr[data-actopt]')) { this._tcAnim = key; b.querySelectorAll('.qx-skr').forEach((c, i) => c.animate([{ opacity: 0, transform: 'translateX(-14px)' }, { opacity: 1, transform: 'none' }], { duration: 240, delay: Math.min(i, 6) * 50, easing: 'ease-out', fill: 'backwards' })); if (this.modalToTable) this.modalToTable(); }
+      const key = req || html; const first = b && this._tcAnim !== key; if (first && b.querySelector('.qx-tcard')) { this._tcAnim = key; b.querySelectorAll('.qx-tcard').forEach((c, i) => c.animate([{ opacity: 0, transform: 'translateY(18px) scale(.92)' }, { opacity: 1, transform: 'none' }], { duration: 300, delay: i * 60, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'backwards' })); }
+      if (first && b.querySelector('.qx-skrx, .qx-skr[data-opt], .qx-skr[data-actopt]')) { this._tcAnim = key; b.querySelectorAll('.qx-skr').forEach((c, i) => c.animate([{ opacity: 0, transform: 'translateX(-14px)' }, { opacity: 1, transform: 'none' }], { duration: 240, delay: Math.min(i, 6) * 50, easing: 'ease-out', fill: 'backwards' })); }
     } catch (e) { console.error(e); }
     return r;
   };
@@ -14277,7 +14283,7 @@ window.QX_OPT_ART={"alliance": "data:image/webp;base64,UklGRhAkAABXRUJQVlA4WAoAA
       <div class="qx-tmflow"><div class="qx-tmside"><b>${esc(zh ? '当前' : 'Now')}</b>${big(fromC, 'qx-tmfrom')}</div><div class="qx-tmarr"><svg viewBox="0 0 120 44"><defs><linearGradient id="qxtmg" x1="0" x2="1"><stop offset="0" stop-color="#7a5a22" stop-opacity="0"/><stop offset=".4" stop-color="#d9b25a"/><stop offset="1" stop-color="#fff0c0"/></linearGradient></defs><path d="M6 22 L86 18 L86 26 Z" fill="url(#qxtmg)"/><path d="M80 8 Q92 18 116 22 Q92 26 80 36 Q86 22 80 8 Z" fill="#f2d27a" stroke="#6a4c14"/></svg><span>${esc(zh ? '改为' : 'Becomes')}</span></div><div class="qx-tmside"><b>${esc(zh ? '改为' : 'New')}</b>${right}</div><div class="qx-tmench${sel ? ' qx-on' : ''}"><div class="qx-tmenh">${esc(zh ? '此牌附加' : 'This card gains')}</div>${ENCH.map(([ic, z, e]) => `<div class="qx-tmen">${ic}<span>${esc(zh ? z : e)}</span></div>`).join('')}</div></div>
       <div class="qx-tmnote"><img src="${A.tok.tm || ''}" alt=""><span>${esc(zh ? '确定后，你摸两张「化形」牌' : 'On confirm, you draw 2 Transmuted cards')}</span></div>
       <div class="qx-pnRow"><div class="qx-pnLab">${esc(ty)}</div><div class="qx-pnCards">${cells}</div></div><div class="qx-mfoot">${foot}</div></div>`);
-    const m = this.$('.qx-modal'); if (m && this.modalToTable) this.modalToTable(m);   // 每次重绘都对准牌桌中心（showModal 会清掉定位），选择后窗口不跳
+    const m = this.$('.qx-modal');
     if (sel) { const to = m && m.querySelector('.qx-tmto'); if (to && this._tmLast !== sel) to.animate([{ transform: 'perspective(600px) rotateY(90deg)', filter: 'brightness(2.2)' }, { transform: 'none', filter: 'none' }], { duration: 380, easing: 'cubic-bezier(.2,.7,.3,1)' }); }
     this._tmLast = sel;
   };
@@ -14395,6 +14401,7 @@ window.QX_OPT_ART={"alliance": "data:image/webp;base64,UklGRhAkAABXRUJQVlA4WAoAA
 #qx .qx-tmnote{display:flex;align-items:center;justify-content:center;gap:8px;margin:8px 0 2px;font-size:13px;color:#d8e2f6}#qx .qx-tmnote img{width:24px;height:24px}
 #qx .qx-tmto{overflow:visible!important}
 #qx .qx-pnbox .qx-pnRow{align-items:stretch}#qx .qx-pnbox .qx-pnLab,#qx.qx-l-en .qx-pnbox .qx-pnLab{writing-mode:vertical-rl;text-orientation:mixed;align-self:stretch;display:flex;align-items:center;justify-content:center;padding:4px 12px 4px 4px;margin-right:4px;border-right:1px solid rgba(232,200,112,.45);white-space:nowrap}#qx.qx-l-en .qx-pnbox .qx-pnLab{font:700 14px/1 Cinzel,Georgia,serif;letter-spacing:.12em}
+#qx .qx-stbox .qx-stCol{min-height:262px;box-sizing:border-box;justify-content:flex-start}
 #qx .qx-box.qx-rvbox{width:900px;max-width:96vw;height:auto;min-height:0;max-height:calc((100vh - 130px) / var(--qx-s,1));display:flex;flex-direction:column;overflow:hidden;padding:16px 26px 18px}
 #qx .qx-rvbox>*{flex:none}#qx .qx-rvbox>.qx-rvzones{flex:1 1 auto;min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#b08a3c rgba(0,0,0,.35)}
 #qx .qx-rvtop{display:flex;gap:28px;justify-content:center;align-items:center;margin:10px 0 12px;flex-wrap:wrap}
