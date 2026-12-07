@@ -1340,11 +1340,11 @@
     targetSpec(p, card) { const d = CARD_DEFS[card.name]; return d && d.targets; }
     // 【窃名御神】被操控的回合：牌可以指定任意角色为目标，无距离和次数（目标数）限制
     freeTurn(p) { const c = this.ctrl; return !!(c && p && c.seat === p.seat && this.current === p && !p.dead); }
-    freeCard(p, card) { if (!this.freeTurn(p) || !card) return false; const d = CARD_DEFS[card.name]; return !!(d && d.targets && d.targets !== 'none' && !d.noActiveUse && card.name !== 'grog'); }
+    freeCard(p, card) { if (!this.freeTurn(p) || !card) return false; const d = CARD_DEFS[card.name]; return !!(d && d.targets && d.targets !== 'none' && !d.noActiveUse); }   // 【酒】也可以对任意一名角色使用（须指定目标）
     freeSpec(p, card) {
       const d = CARD_DEFS[card.name];
       if (card.name === 'catspaw') return { min: 2, max: 2, filter: (g, p2, t, sel) => sel.length === 0 ? g.alive.some(v => v !== t) : t !== sel[0] };
-      const one = d.type === 'omen' || d.type === 'equip';
+      const one = d.type === 'omen' || d.type === 'equip' || card.name === 'grog';
       return { min: 1, max: one ? 1 : this.alive.length, filter: (g, p2, t, sel, c) => !d.freeFilter || d.freeFilter(g, p2, t, sel, c) };
     }
     // 第 k 个目标的候选（依赖已选 selected）
@@ -7695,7 +7695,7 @@ class SmartAgent {
     for (const c of me.hand) {
       if (!g.playable(me, c)) continue;
       const d = E.CARD_DEFS[c.name] || {};
-      if (c.name === 'grog') { if (!me.turnState.drunk && me.hand.some(x => E.family(x) === 'strike' && x !== c)) cands.push({ score: 0.9, ans: { action: 'card', cardIds: [c.id] } }); continue; }
+      if (c.name === 'grog') { if (!me.turnState.drunk && me.hand.some(x => E.family(x) === 'strike' && x !== c)) cands.push({ score: 0.9, ans: Object.assign({ action: 'card', cardIds: [c.id] }, g.freeCard && g.freeCard(me, c) ? { targets: [me.seat] } : {}) }); continue; }
       if (c.name === 'catspaw') continue;
       const tg = g.targetCandidates(me, c, []); if (!tg.length) continue;
       const harm = E.family(c) === 'strike' || HARM.has(c.name);
@@ -8932,6 +8932,9 @@ return { RandomAgent, SmartAgent, defaultAnswer, rel, tracker };
 #qx .qx-fpkn{max-width:100%;font:600 var(--fpf,12px)/1.2 'Noto Serif SC',Georgia,serif;color:#f1e4c2;text-align:center;white-space:normal;word-break:keep-all;overflow-wrap:anywhere;text-align:center;line-height:1.25;padding-bottom:2px}
 #qx .qx-fpkft{display:flex;justify-content:center;gap:14px;margin-top:12px}
 #qx .qx-fpkft .qx-dbt{min-width:150px}
+#qx .qx-fpkft .qx-dbt{padding:8px 24px;white-space:nowrap}
+#qx .qx-fpkft .qx-dbt.qx-fpkback{background:linear-gradient(#6a5128,#33250f);border-color:#e0bb62;color:#fff1c8}
+#qx .qx-fpkft .qx-dbt.qx-fpkback:hover{background:linear-gradient(#7d6030,#3d2c12)}
 #qx .qx-hpkc{position:relative;top:0;width:150px;height:200px;border-radius:9px;cursor:pointer;transition:top .15s ease,box-shadow .15s ease;box-shadow:0 6px 16px rgba(0,0,0,.6)}
 #qx .qx-hpkc img{position:relative;z-index:1;display:block;width:100%;height:100%;border-radius:8px;pointer-events:none}
 #qx .qx-hpkc:hover{top:-4px;box-shadow:0 0 0 2px rgba(127,208,143,.85),0 10px 22px rgba(0,0,0,.65)}
@@ -13153,7 +13156,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       return `<div class="qx-box qx-uwin qx-fpkw"><i class="qx-optcn qx-optcn1"></i><i class="qx-optcn qx-optcn2"></i><i class="qx-optcn qx-optcn3"></i><i class="qx-optcn qx-optcn4"></i>
         <div class="qx-opthd"><i></i><span>${esc(t('freePickTitle'))}</span><i></i></div>
         <div class="qx-fpkgrid">${keys.map(cell).join('')}</div>
-        <div class="qx-fpkft"><button class="qx-dbt" data-act="freePickOff">${esc(t('freePickBack'))}</button><button class="qx-dbt qx-primary" data-act="freePickOk"${sel ? '' : ' disabled'}>${esc(t('confirm'))}</button></div></div>`;
+        <div class="qx-fpkft"><button class="qx-dbt qx-fpkback" data-act="freePickOff">${esc(t('freePickBack'))}</button><button class="qx-dbt qx-primary" data-act="freePickOk"${sel ? '' : ' disabled'}>${esc(t('confirm'))}</button></div></div>`;
     }
     fitFreePick() {   // 点将：一行 10 个（正好一个时代），窗口高度固定，网格上下滚动（右侧细金条）
       const box = this.$('.qx-modal .qx-fpkw'); if (!box) return; const grid = box.querySelector('.qx-fpkgrid');
