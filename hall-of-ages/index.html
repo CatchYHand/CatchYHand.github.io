@@ -11827,14 +11827,17 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
             const pd = this.pindian || (this.pindian = { a: l.a, b: l.b }); pd.setA = pd.setB = true; pd.ca = l.ca; pd.cb = l.cb; this.renderWins();
             for (const m of mv) this.dispSet(m.id, m.k1);   // 牌已经扣在拼点槽里了，不再从手里飞一次
             pd.revealed = true; this.renderWins(); await sleep(Math.max(350, 600 * mult));
-            pd.done = true; this.renderWins(); await sleep(Math.max(700, 1300 * mult));
+            pd.done = true; this.renderWins();
+            // 拼点牌紧接着就会被拿回手里（如【佯败诱敌】）：结果看一眼就收，不再先摆到桌上停顿
+            const li0 = logs.indexOf(l); let takeBack = false; for (let j = li0 + 1; j < logs.length && j < li0 + 12; j++) { const x = logs[j]; if (x.type === 'tableClear') break; if (x.type === 'move' && x.to === 'hand' && (x.ids || []).some(id => id === l.ca || id === l.cb)) { takeBack = true; break; } }
+            await sleep(takeBack ? Math.max(400, 700 * mult) : Math.max(700, 1300 * mult));
             const w = this.$('.qx-pindian'); if (w) { w.classList.add('qx-wfade'); await sleep(260); }
             this.pindian = null; this.eqHot = null; this.noVetoUid = null; this.pdHold = null; this.pdOut = null; this.renderWins();
             // 拼点牌放到桌面上，变暗；之后被谁拿走就从桌面上飞过去
             for (const id of [l.ca, l.cb]) if (!this.center.some(e => e.id === id)) this.center.push({ id, cap: this.T.t('cap_pindian', { s: this.who(id === l.ca ? l.a : l.b) }), li: base + logs.indexOf(l) + 1, kind: 'pd', t: Date.now() });
             this.centerIds = new Set(this.center.filter(e => e.kind !== 'equip' && e.kind !== 'show').map(e => e.id)); const ctr = this.$('.qx-ctr'); if (ctr) morph(ctr, this.centerHTML());
             if (this.locs) for (const id of [l.ca, l.cb]) this.locs.set(id, this.locKey(g.card(id)));   // 这两张牌现在显示在桌上：下一步从这里算起
-            await sleep(Math.max(200, 300 * mult)); this.retire([l.ca, l.cb], mult);
+            if (!takeBack) { await sleep(Math.max(200, 300 * mult)); this.retire([l.ca, l.cb], mult); }
           });
         }
         else if (ty === 'reveal') {
