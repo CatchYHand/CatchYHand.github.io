@@ -9652,6 +9652,8 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     harmony: { name: ['「和」标记', 'Harmony Token'], count: p => (p.marks && p.marks.tjTok && p.marks.tjTok.harmony) || 0, show: p => !!(p.skills && p.skills.includes('harmony')), from: p => p.seat, srcSkill: 'harmony', icon: () => (window.QX_GOD_ART && window.QX_GOD_ART.tok.he) || '' },
     // 【威震华夏】的「威」标记：本回合内有效；右键看说明
     wei: { name: ['「威」标记', 'Majesty Token'], noNum: true, count: p => p.marks && p.marks.wei ? 1 : 0, from: p => p.marks && p.marks.wei && p.marks.wei.by, srcSkill: 'majesty', title: p => [p.marks.wei && p.marks.wei.null ? '技能无效' : '', p.marks.wei && p.marks.wei.null ? 'Skills nullified' : ''], icon: () => (window.QX_GOD_ART && window.QX_GOD_ART.tok.wei) || '' },
+    // 【威震华夏】以【杀】发动：其所有技能无效（「威」弃置时恢复）
+    weiNull: { name: ['技能无效', 'Skills Nullified'], noNum: true, count: p => (p.marks && p.marks.wei && p.marks.wei.null) ? 1 : 0, from: p => p.marks.wei.by, srcSkill: 'majesty', icon: () => (window.QX_GOD_ART && window.QX_GOD_ART.tok && (window.QX_GOD_ART.tok.weinull || (window.QX_GOD_ART.neg && window.QX_GOD_ART.neg.nullify))) || '' },
     tribute: { name: ['「贡」', 'Tribute'], count: p => (p.marks && p.marks.tribute) || 0, from: p => p.marks && p.marks.tributeBy, srcSkill: 'tribute', icon: () => (window.QX_GOD_ART && window.QX_GOD_ART.tok.tribute) || '' },
     // 【晦明潜渊】：数字是「潜渊」标记数；右键打开窗口，列出八种负面效果是否已记录
     abyss: { name: ['「潜渊」标记', 'Dragon Scale'], count: p => (p.marks && p.marks.abyss && p.marks.abyss.tok) || 0, show: p => !!(p.skills && p.skills.includes('abyss')),   // 开局就显示（数字 0），随时可以右键查看记录
@@ -14781,6 +14783,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
     const gtok = (src, name, d) => `<div class="qx-rb3tok">${src ? `<img src="${src}" alt="">` : '<i></i>'}<div><b>${esc(name)}</b><span>${esc(d)}</span></div></div>`;
     const godToks = () => `<div class="qx-rb3toks">${[
       [GT.wei, x('「威」标记', 'Majesty token'), x('来自关羽【威震华夏】：有「威」的角色本回合首次摸牌、首次弃牌、首次使用每种牌名的牌后，关羽视为对其使用一张【杀】。', 'From Guan Yu\'s Majesty: the first time this turn its holder draws, discards, or uses each card name, Guan Yu is treated as using a Strike on them.')],
+      [GT.weinull || (window.QX_GOD_ART && window.QX_GOD_ART.neg && window.QX_GOD_ART.neg.nullify), x('技能无效', 'Skills Nullified'), x('来自关羽【威震华夏】：弃置【杀】发动时，有「威」的角色所有技能无效，此标记显示在其武将牌旁；「威」弃置时一并消失，技能恢复。', 'From Guan Yu\'s Majesty: when it is used by discarding a Strike, all of the Majesty holder\'s skills are nullified and this token appears beside them; it goes away with the Majesty token and the skills return.')],
       [GT.tribute, x('「贡」标记', 'Tribute token'), x('来自成吉思汗【纳贡称臣】：有「贡」的角色摸至少两张牌、回复体力、增加体力上限、执行额外回合或获得技能之前，弃 1 枚「贡」，改为由成吉思汗执行。', 'From Genghis Khan\'s Tribute: before its holder draws 2+ cards, recovers, gains max health, takes an extra turn or gains a skill, one token is discarded and Genghis Khan gets it instead.')],
       [GT.abyss, x('「潜渊」标记', 'Dragon Scale token'), x('来自赵云【晦明潜渊】：每记录一种负面效果获得 1 枚，【九霄龙吟】会用到。', 'From Zhao Yun\'s Abyss: one is gained for each negative effect recorded; Ascension spends them.')],
       [GT.divinity, x('「神格」标记', 'Divinity token'), x('来自奥古斯都【神威永存】：濒死时可以弃置所有「神格」，恢复至记录的状态。', 'From Augustus\'s Apotheosis: when dying, he may discard them all to return to his recorded state.')],
