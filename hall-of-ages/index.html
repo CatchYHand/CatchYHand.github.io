@@ -6793,7 +6793,7 @@
     desc: ['任意角色的回合开始时，你可以选择一名角色，记录其体力、体力上限、技能和其区域里的牌，然后其获得「溯时」标记。若如此做，本回合的回合结束时，其弃置「溯时」标记，然后你可以令其回溯至记录的状态。',
       'At the start of any character\'s turn, you may choose a character and record their health, max health, skills and the cards in their areas; they gain a Rewind token. If you do, at the end of this turn they discard the token, and you may rewind them to the recorded state.'],
     triggers: {
-      turnStart: { optional: true, silent: true, noCue: true, can: (g, o, d) => !o.dead && g.alive.length > 0,   // 记录不算发动（没有语音、特效）；确认回溯时才算
+      turnStart: { optional: true, can: (g, o, d) => !o.dead && g.alive.length > 0,   // 记录算发动；回合结束时确认回溯也算发动，不回溯则不算
         *on(g, o, d) {
           const r = yield* g.chooseTargets(o, g.alive.slice(), 1, 1, 'rewindRecord', { skill: 'rewind' }); const t = r && r[0]; if (!t) return;
           o.marks.rw = Object.assign(rwSnap(t), { turn: g.turnSeq }); t.marks.rwBy = o.seat; t.marks.rwTurn = g.turnSeq;
@@ -14245,7 +14245,7 @@ window.QX_OPT_ART={"alliance": "data:image/webp;base64,UklGRhAkAABXRUJQVlA4WAoAA
     const onTable = ts && /qx-cpic/.test(cls || '') && !(c.loc && ['hand', 'equip', 'judge', 'deck'].includes(c.loc.zone));   // 桌面中央的这张牌：显示改后的牌名（进了谁的区域或回到牌堆就恢复原样）
     if (ts && c.loc && ['hand', 'equip', 'judge', 'deck'].includes(c.loc.zone)) delete this.tmShow[c.id];
     let h = och.call(this, c, cls, onTable ? Object.assign({}, opts || {}, { as: ts.to }) : opts);
-    const tail = (onTable ? `<i class="qx-tmorig">${esc((this.lang === 'zh' ? '原：' : 'Was: ') + this.T.cardName(ts.from))}</i><i class="qx-tmglow"></i>` : '')
+    const tail = (onTable ? `<i class="qx-tmglow"></i>` : '')
       + (c && c.tmMark && c.loc && c.loc.zone === 'hand' && A.tok.tm ? `<i class="qx-tmmk" style="background-image:url(&quot;${A.tok.tm}&quot;)"></i>` : '');
     if (tail) h = h.replace(/<\/div>$/, tail + '</div>');
     return h;
@@ -14313,24 +14313,53 @@ window.QX_OPT_ART={"alliance": "data:image/webp;base64,UklGRhAkAABXRUJQVlA4WAoAA
   // 回溯对比窗口
   P.rewindWinSync = function () {
     const u = this.ui, req = u && u.req; const want = !!(req && req.kind === 'confirm' && req.reason === 'rewindAsk' && req.rewind);
-    const m = this.$('.qx-modal'); const open = m && m.querySelector('.qx-rwbox');
+    const m = this.$('.qx-modal'); const open = m && m.querySelector('.qx-rvbox');
     if (!want) { if (open) this.closeModal(); return; }
     if (open && this._rwReq === req) return; this._rwReq = req;
     const zh = this.lang === 'zh', T = this.T, g = this.g, w = req.rewind; const dis = new Set(w.discard), back = new Set(w.back);
-    const hideHand = req.target !== this.homeSeat();   // 别人的手牌：背面朝上，看不到牌面
-    const cards = (ids, mark, hidden) => ids.length ? ids.map(id => { const c = g.card(id); if (!c) return ''; const k = mark === 'now' && dis.has(id) ? ' qx-rwdis' : mark === 'rec' && back.has(id) ? ' qx-rwback' : ''; return `<div class="qx-rwcw${k}">${hidden ? `<div class="qx-card qx-pic qx-rwc"><img src="${this.backSrc('game')}" alt="" draggable="false"></div>` : this.cardHTML(c, 'qx-rwc').replace(/ data-id="\d+"/, '')}${k ? `<i class="qx-rwtag">${esc(k === ' qx-rwdis' ? (zh ? '弃置' : 'Discard') : (zh ? '回归' : 'Return'))}</i>` : ''}</div>`; }).join('') : `<span class="qx-rwnone">${esc(zh ? '无' : 'None')}</span>`;
-    const skl = (ids, other) => ids.map(id => `<i class="qx-rwsk${other.includes(id) ? '' : ' qx-rwskd'}">${esc(T.skillName(id))}</i>`).join('') || `<span class="qx-rwnone">${esc(zh ? '无' : 'None')}</span>`;
-    const N = w.now, R = w.rec;
-    const pair = (lab, a, b) => `<div class="qx-rwsec"><div class="qx-rwlab">${esc(lab)}</div><div class="qx-rwlines"><div class="qx-rwline qx-rwl-now"><b>${esc(zh ? '现在' : 'Now')}</b><div class="qx-rwcs">${a}</div></div><div class="qx-rwline qx-rwl-rec"><b>${esc(zh ? '回溯后' : 'After')}</b><div class="qx-rwcs">${b}</div></div></div></div>`;
-    const stat = (s0) => `<b class="qx-rwhp">${s0.hp} / ${s0.maxHp}</b>`;
-    const who = this.who(req.target);
-    const html = `<div class="qx-box qx-rwbox qx-th-god"><div class="qx-mtitle"><i></i><span>${esc(T.skillName('rewind'))}</span><i></i></div><div class="qx-msub">${esc(zh ? `是否令${who}回溯至本回合开始时记录的状态？` : `Rewind ${who} to the state recorded at the start of this turn?`)}</div>
-      <div class="qx-rwtop"><div class="qx-rwstat2"><span>${esc(zh ? '体力' : 'Health')}</span>${stat(N)}<img src="${A.tok.rw || ''}" alt="">${stat(R)}</div><div class="qx-rwskrow"><span>${esc(zh ? '技能' : 'Skills')}</span><div class="qx-rwsks">${skl(N.skills, R.skills)}</div><i class="qx-rwarr">→</i><div class="qx-rwsks">${skl(R.skills, N.skills)}</div></div></div>
-      <div class="qx-rwbody">${pair(zh ? '手牌' : 'Hand', cards(N.hand, 'now', hideHand), cards(R.hand, 'rec', hideHand))}${pair(zh ? '军备区' : 'Arsenal', cards(Object.values(N.equips), 'now'), cards(Object.values(R.equips), 'rec'))}${pair(zh ? '天兆区' : 'Omens', cards(N.judge.map(j => j.id), 'now'), cards(R.judge.map(j => j.id), 'rec'))}</div>
-      <div class="qx-rwleg"><i class="qx-rwlr"></i>${esc(zh ? '置入弃牌堆' : 'Discarded')}<i class="qx-rwlb"></i>${esc(zh ? '从其他位置回到原处' : 'Returns to its place')}</div>
-      <div class="qx-mfoot"><button class="qx-dbt qx-primary" data-rwans="1">${esc(zh ? '回溯' : 'Rewind')}</button><button class="qx-dbt qx-cancel" data-rwans="0">${esc(zh ? '不回溯' : 'Keep')}</button></div></div>`;
-    this.showModal(html); const mm = this.$('.qx-modal'); if (mm && this.modalToTable) this.modalToTable(mm);
+    const html = this.rewindHTML(req, (typeof window !== 'undefined' && window.__rwStyle) || 'diff');
+    this.showModal(html); const mm = this.$('.qx-modal'); this.rvFit(); if (mm && this.modalToTable) this.modalToTable(mm);
     if (!this._rwClick) { this._rwClick = true; this.root.addEventListener('click', e => { const b = e.target.closest('[data-rwans]'); if (!b) return; const r = this.ui && this.ui.req; if (!r || r.reason !== 'rewindAsk') return; e.stopPropagation(); this.answer(b.dataset.rwans === '1'); }, true); }
+  };
+  // 每行按实际可用宽度决定叠放：放得下就间隔 8px 排开，放不下就均匀叠起来
+  P.rvFit = function () { for (const r of this.root.querySelectorAll('.qx-modal .qx-rvrow')) { const cs = r.children; const n = cs.length; if (n < 2) continue; const W = r.parentElement.clientWidth - 4, cw = cs[0].offsetWidth; const need = n * (cw + 8) - 8; r.style.setProperty('--rvov', (need <= W ? 8 : Math.floor((W - cw) / (n - 1)) - cw) + 'px'); } };
+  // 回溯窗口内容：
+  // diff：每个区域一行，按回溯后的顺序排开：保留的牌正常、回到原处的牌绿框、会被弃置的牌红框（暗一些），牌多时像选牌窗口一样叠起来
+  // rows：每个区域「现在」「回溯后」两行叠放
+  P.rewindHTML = function (req, style) {
+    const zh = this.lang === 'zh', T = this.T, g = this.g, w = req.rewind; const dis = new Set(w.discard), back = new Set(w.back);
+    const N = w.now, R = w.rec; const self = req.target === this.homeSeat(); const who = this.who(req.target);
+    const CW = 74, CH = 111, ROWW = 760;
+    const ov = n => n > 1 && n * (CW + 8) - 8 > ROWW ? Math.floor((ROWW - CW) / (n - 1)) - CW : 8;   // 牌多就叠起来
+    const face = (id, k) => { const c = g.card(id); if (!c) return ''; return `<div class="qx-rvc${k ? ' qx-rv-' + k : ''}">${this.cardHTML(c, 'qx-rvpic').replace(/ data-id="\d+"/, '')}</div>`; };
+    const backC = k => `<div class="qx-rvc${k ? ' qx-rv-' + k : ''}"><div class="qx-card qx-pic qx-rvpic"><img src="${this.backSrc('game')}" alt="" draggable="false"></div></div>`;
+    const row = items => { if (!items.length) return `<span class="qx-rvnone">${esc(zh ? '无' : 'None')}</span>`; const m = ov(items.length); return `<div class="qx-rvrow" style="--rvov:${m}px">${items.join('')}</div>`; };
+    const cnt = (a, b) => `<span class="qx-rvcnt">${a}${a !== b ? `<i>→</i><b class="${b > a ? 'qx-up' : 'qx-dn'}">${b}</b>` : ''}</span>`;
+    const zones = [
+      [zh ? '手牌' : 'Hand', N.hand, R.hand, !self],
+      [zh ? '军备区' : 'Arsenal', Object.values(N.equips), Object.values(R.equips), false],
+      [zh ? '天兆区' : 'Omens', N.judge.map(j => j.id), R.judge.map(j => j.id), false],
+    ];
+    const zoneHTML = ([lab, now, rec, hidden]) => {
+      let body;
+      if (hidden) {   // 别人的手牌：只看张数，背面朝上，不标得失
+        body = `<div class="qx-rvhid"><div class="qx-rvhs">${row(now.map(() => backC('')))}</div><i class="qx-rvarr">→</i><div class="qx-rvhs">${row(rec.map(() => backC('')))}</div></div>`;
+      } else if (style === 'rows') {
+        body = `<div class="qx-rvtwo"><div><b>${esc(zh ? '现在' : 'Now')}</b>${row(now.map(id => face(id, dis.has(id) ? 'lose' : '')))}</div><div><b>${esc(zh ? '回溯后' : 'After')}</b>${row(rec.map(id => face(id, back.has(id) ? 'gain' : '')))}</div></div>`;
+      } else {
+        const items = rec.map(id => face(id, back.has(id) ? 'gain' : '')).concat(now.filter(id => dis.has(id)).map(id => face(id, 'lose')));
+        body = row(items);
+      }
+      return `<div class="qx-rvzone"><div class="qx-rvlab"><b>${esc(lab)}</b>${cnt(now.length, rec.length)}</div><div class="qx-rvbody">${body}</div></div>`;
+    };
+    const hpCh = N.hp !== R.hp || N.maxHp !== R.maxHp;
+    const skL = N.skills.filter(id => !R.skills.includes(id)), skG = R.skills.filter(id => !N.skills.includes(id));
+    const skTxt = !skL.length && !skG.length ? `<span class="qx-rvsame">${esc(zh ? '不变' : 'Unchanged')}</span>` : skG.map(id => `<i class="qx-rvsk qx-rv-gain">${esc(T.skillName(id))}</i>`).join('') + skL.map(id => `<i class="qx-rvsk qx-rv-lose">${esc(T.skillName(id))}</i>`).join('');
+    const top = `<div class="qx-rvtop"><div class="qx-rvst"><span>${esc(zh ? '体力' : 'Health')}</span><b>${N.hp}/${N.maxHp}</b>${hpCh ? `<i>→</i><b class="${R.hp >= N.hp ? 'qx-up' : 'qx-dn'}">${R.hp}/${R.maxHp}</b>` : `<span class="qx-rvsame">${esc(zh ? '不变' : 'Unchanged')}</span>`}</div><div class="qx-rvst"><span>${esc(zh ? '技能' : 'Skills')}</span>${skTxt}</div></div>`;
+    return `<div class="qx-box qx-rvbox qx-th-god"><div class="qx-mtitle"><i></i><span>${esc(T.skillName('rewind'))}</span><i></i></div><div class="qx-msub">${esc(zh ? `是否令${who}回溯至本回合开始时记录的状态？` : `Rewind ${who} to the state recorded at the start of this turn?`)}</div>
+      ${top}<div class="qx-rvzones">${zones.map(zoneHTML).join('')}</div>
+      <div class="qx-rvleg"><i class="qx-rvl qx-rv-gain"></i>${esc(zh ? '回到原处' : 'Returns')}<i class="qx-rvl qx-rv-lose"></i>${esc(zh ? '置入弃牌堆' : 'Discarded')}</div>
+      <div class="qx-mfoot"><button class="qx-dbt qx-primary" data-rwans="1">${esc(zh ? '回溯' : 'Rewind')}</button><button class="qx-dbt qx-cancel" data-rwans="0">${esc(zh ? '不回溯' : 'Keep')}</button></div></div>`;
   };
   const orend = P.render; P.render = function () { const r = orend.apply(this, arguments); try { this.rewindWinSync(); } catch (e) { console.error(e); } return r; };
   if (!document.getElementById('qx-mer-style')) { const st = document.createElement('style'); st.id = 'qx-mer-style';
@@ -14338,7 +14367,8 @@ window.QX_OPT_ART={"alliance": "data:image/webp;base64,UklGRhAkAABXRUJQVlA4WAoAA
 #qx .qx-rwmote{position:absolute;width:7px;height:7px;margin:-3.5px 0 0 -3.5px;border-radius:50%;background:radial-gradient(circle,#fff,#f6d873 50%,transparent 70%);box-shadow:0 0 8px #8fd8ff;pointer-events:none;z-index:61}
 #qx .qx-card .qx-tmmk{position:absolute;right:4%;top:26%;width:26%;aspect-ratio:1;background:center/contain no-repeat;z-index:3;pointer-events:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.8))}
 #qx .qx-card .qx-tmorig{position:absolute;left:50%;top:34%;transform:translateX(-50%);max-width:94%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 12.5px/22px "Noto Serif SC",Georgia,serif;font-style:normal;color:#fff3c8;background:linear-gradient(#1f3260,#0f1a36);border:1px solid #e6c36a;border-radius:9px;padding:0 8px;z-index:4;box-shadow:0 2px 5px rgba(0,0,0,.6)}
-#qx .qx-card .qx-tmglow{position:absolute;inset:0;border-radius:inherit;box-shadow:0 0 0 2px #f6d873,0 0 14px 3px rgba(140,200,255,.6);pointer-events:none;z-index:3}
+#qx .qx-card:has(.qx-tmglow){overflow:visible}#qx .qx-card .qx-tmglow{position:absolute;inset:-3px;border-radius:inherit;pointer-events:none;z-index:3;padding:4px;background:conic-gradient(from var(--tma,0deg),rgba(140,210,255,0) 0deg,#9fe0ff 40deg,#fff6d0 70deg,#f6d873 100deg,rgba(246,216,115,0) 150deg,rgba(140,210,255,0) 180deg,#9fe0ff 220deg,#fff6d0 250deg,#f6d873 280deg,rgba(246,216,115,0) 330deg);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:qxtmflow 1.8s linear infinite;filter:drop-shadow(0 0 6px rgba(140,210,255,1)) drop-shadow(0 0 12px rgba(246,216,115,.7)) brightness(1.25)}
+@property --tma{syntax:'<angle>';inherits:false;initial-value:0deg}@keyframes qxtmflow{to{--tma:360deg}}
 #qx .qx-box.qx-tmbox{width:720px;min-width:0;max-width:94vw;height:auto;min-height:0}#qx .qx-tmbox .qx-pnCell .qx-card{width:84px!important;height:126px!important}#qx .qx-tmbox .qx-pnCards{flex-wrap:wrap;gap:10px}
 #qx .qx-tmflow{display:flex;align-items:center;justify-content:center;gap:18px;margin:10px 0 4px}
 #qx .qx-tmside{display:flex;flex-direction:column;align-items:center;gap:6px}#qx .qx-tmside>b{font:900 14px/1 "Noto Serif SC",Georgia,serif;color:#cfd9f0;letter-spacing:.2em}
@@ -14346,6 +14376,27 @@ window.QX_OPT_ART={"alliance": "data:image/webp;base64,UklGRhAkAABXRUJQVlA4WAoAA
 #qx .qx-tmq{box-sizing:border-box;width:120px;height:180px;border-radius:8px;border:2px dashed rgba(230,195,106,.55);display:flex;align-items:center;justify-content:center;font:700 44px/1 Cinzel,Georgia,serif;color:rgba(230,195,106,.6)}
 #qx .qx-tmarr{display:flex;flex-direction:column;align-items:center;gap:2px;color:#e8d29a;font-size:12.5px;letter-spacing:.15em}#qx .qx-tmarr svg{width:120px;height:44px;filter:drop-shadow(0 0 6px rgba(242,205,106,.5))}
 #qx .qx-tmtags{display:flex;justify-content:center;gap:8px;margin:6px 0 4px}#qx .qx-tmtags i{font-style:normal;font-size:12px;padding:2px 10px;border-radius:10px;color:#fff3c8;background:rgba(40,70,130,.6);border:1px solid rgba(232,200,112,.45)}
+#qx .qx-pnbox .qx-pnRow{align-items:stretch}#qx .qx-pnbox .qx-pnLab,#qx.qx-l-en .qx-pnbox .qx-pnLab{writing-mode:vertical-rl;text-orientation:mixed;align-self:stretch;display:flex;align-items:center;justify-content:center;padding:4px 12px 4px 4px;margin-right:4px;border-right:1px solid rgba(232,200,112,.45);white-space:nowrap}#qx.qx-l-en .qx-pnbox .qx-pnLab{font:700 14px/1 Cinzel,Georgia,serif;letter-spacing:.12em}
+#qx .qx-box.qx-rvbox{width:900px;max-width:96vw;height:auto;min-height:0;max-height:calc((100vh - 130px) / var(--qx-s,1));display:flex;flex-direction:column;overflow:hidden;padding:16px 26px 18px}
+#qx .qx-rvbox>*{flex:none}#qx .qx-rvbox>.qx-rvzones{flex:1 1 auto;min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#b08a3c rgba(0,0,0,.35)}
+#qx .qx-rvtop{display:flex;gap:28px;justify-content:center;align-items:center;margin:10px 0 12px;flex-wrap:wrap}
+#qx .qx-rvst{display:flex;align-items:center;gap:8px}#qx .qx-rvst>span:first-child{color:#c9d4ec;font-size:14px;margin-right:4px}
+#qx .qx-rvst>b{font:700 20px Cinzel,Georgia,serif;color:#fff0c0}#qx .qx-rvst>i{font-style:normal;color:#e6c36a;font-size:18px}
+#qx .qx-up{color:#7fe3a0!important}#qx .qx-dn{color:#ff8a72!important}#qx .qx-rvsame{color:#8a96b4;font-size:13px}
+#qx .qx-rvsk{font-style:normal;font-size:13px;padding:2px 10px;border-radius:10px;color:#fbecc0;background:rgba(0,0,0,.3)}#qx .qx-rvsk.qx-rv-gain{border:1.5px solid #5fd38a}#qx .qx-rvsk.qx-rv-lose{border:1.5px solid #ff6a4f;text-decoration:line-through;opacity:.8}
+#qx .qx-rvzones{display:flex;flex-direction:column;gap:10px}
+#qx .qx-rvzone{display:flex;align-items:center;gap:14px;padding:10px 14px;border-radius:12px;background:linear-gradient(165deg,rgba(29,44,82,.85),rgba(11,18,38,.85));border:1px solid rgba(184,152,78,.45)}
+#qx .qx-rvlab{flex:none;width:76px;display:flex;flex-direction:column;align-items:center;gap:6px}#qx .qx-rvlab>b{font:900 16px/1 "Noto Serif SC",Georgia,serif;color:#f7e3a6;letter-spacing:.1em}#qx.qx-l-en .qx-rvlab>b{font:700 14px/1 Cinzel,Georgia,serif;letter-spacing:0}
+#qx .qx-rvcnt{display:flex;align-items:center;gap:5px;font:700 15px Cinzel,Georgia,serif;color:#fff0c0}#qx .qx-rvcnt i{font-style:normal;color:#e6c36a}
+#qx .qx-rvbody{flex:1;min-width:0}
+#qx .qx-rvrow{display:flex;align-items:center;padding:4px 2px}#qx .qx-rvrow>.qx-rvc+.qx-rvc{margin-left:var(--rvov,8px)}
+#qx .qx-rvc{position:relative;flex:none;border-radius:7px;transition:transform .15s}#qx .qx-rvrow>.qx-rvc:hover{transform:translateY(-8px);z-index:9}
+#qx .qx-rvpic{width:74px!important;height:111px!important;pointer-events:none}
+#qx .qx-rvc.qx-rv-gain{box-shadow:0 0 0 2.5px #5fd38a,0 0 10px rgba(95,211,138,.7)}#qx .qx-rvc.qx-rv-lose{box-shadow:0 0 0 2.5px #ff6a4f,0 0 10px rgba(255,106,79,.6)}#qx .qx-rvc.qx-rv-lose .qx-rvpic{filter:brightness(.6) saturate(.6)}
+#qx .qx-rvnone{color:#7f8aa6;font-size:14px}
+#qx .qx-rvhid{display:flex;align-items:center;gap:16px}#qx .qx-rvhs{flex:1 1 0;min-width:0}#qx .qx-rvarr{font-style:normal;color:#e6c36a;font-size:22px}
+#qx .qx-rvtwo{display:flex;flex-direction:column;gap:6px}#qx .qx-rvtwo>div{display:flex;align-items:center;gap:10px}#qx .qx-rvtwo b{flex:none;width:52px;color:#c9d4ec;font-size:13px}
+#qx .qx-rvleg{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:12px;font-size:13px;color:#c9d4ec}#qx .qx-rvl{width:16px;height:16px;border-radius:4px;margin-left:12px}#qx .qx-rvl.qx-rv-gain{box-shadow:0 0 0 2.5px #5fd38a}#qx .qx-rvl.qx-rv-lose{box-shadow:0 0 0 2.5px #ff6a4f}
 #qx .qx-box.qx-rwbox{width:1000px;max-width:96vw;height:auto;min-height:0;max-height:calc((100vh - 130px) / var(--qx-s,1));display:flex;flex-direction:column;overflow:hidden}#qx .qx-rwbox>.qx-mtitle,#qx .qx-rwbox>.qx-msub,#qx .qx-rwbox>.qx-rwtop,#qx .qx-rwbox>.qx-rwleg,#qx .qx-rwbox>.qx-mfoot{flex:none}
 #qx .qx-rwtop{display:flex;flex-direction:column;gap:8px;margin:10px 0 8px;padding:10px 14px;border-radius:12px;background:rgba(8,16,40,.5);border:1px solid rgba(130,160,220,.35)}
 #qx .qx-rwstat2{display:flex;align-items:center;gap:14px}#qx .qx-rwstat2>span,#qx .qx-rwskrow>span{flex:none;width:62px;color:#c9d4ec;font-size:14px}
