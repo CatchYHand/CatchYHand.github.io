@@ -13971,7 +13971,7 @@ window.QX_OPT_ART={"alliance": "data:image/webp;base64,UklGRhAkAABXRUJQVlA4WAoAA
     let done; this._swBusy = new Promise(r => { done = r; });
     try {
       const back = seat === this.homeSeat();
-      if (this.voPlay) this.voPlay('sfx/control_' + (mult >= .9 ? 'slow' : mult >= .6 ? 'normal' : 'fast') + '.mp3', 'sfx');   // 视角切换：符印钟声 → 座位环绕的风声与低沉转动声 → 落定的细碎铃声
+      if (this.voPlay) this.voPlay('sfx/' + (back ? 'controlback_' : 'control_') + (mult >= .9 ? 'slow' : mult >= .6 ? 'normal' : 'fast') + '.mp3', 'sfx');   // 视角切换：符印钟声 → 座位环绕的风声与低沉转动声 → 落定的细碎铃声
       const before = this.seatRects();
       this.ctrlRing(mult, back);
       const dash = this.$('.qx-dash');
@@ -15906,7 +15906,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
     return a;
   };
   // 音效预载：开局前把所有音效下载并解码进 AudioContext，之后播放没有延迟
-  const SFX_FILES = ['control_slow', 'control_normal', 'control_fast', 'rewind_slow', 'rewind_normal', 'rewind_fast', 'card_strike', 'card_fire_strike', 'card_thunder_strike', 'card_parry', 'card_grog', 'card_invasion', 'card_arrowstorm', 'remedy', 'cheer', 'equip_weapon', 'equip_armor', 'equip_plus', 'equip_minus', 'hurt_normal', 'hurt_fire', 'hurt_thunder'];
+  const SFX_FILES = ['controlback_slow', 'controlback_normal', 'controlback_fast', 'control_slow', 'control_normal', 'control_fast', 'rewind_slow', 'rewind_normal', 'rewind_fast', 'card_strike', 'card_fire_strike', 'card_thunder_strike', 'card_parry', 'card_grog', 'card_invasion', 'card_arrowstorm', 'remedy', 'cheer', 'equip_weapon', 'equip_armor', 'equip_plus', 'equip_minus', 'hurt_normal', 'hurt_fire', 'hurt_thunder'];
   P.sfxPreload = function () { if (!this._voWarmCards) { this._voWarmCards = 1; const fs = []; for (const g of ['m', 'f']) for (const c of CARDS) fs.push(`narrator_${g}_${c}.mp3`); this.voWarm(fs); } if (this._sfxB) return; const c = this.sfx && this.sfx.ensure && this.sfx.ensure(); if (!c) return; this._sfxB = {}; this._sfxSrc = new Set();
     for (const n of SFX_FILES) fetch(this.asset('sfx/' + n + '.mp3')).then(r => r.arrayBuffer()).then(ab => new Promise((ok, no) => c.decodeAudioData(ab, ok, no))).then(buf => { this._sfxB['sfx/' + n + '.mp3'] = buf; }).catch(() => {}); };
   // 语音预热：报牌名（男女两套）开局就下载进缓存；每位武将选定后，下载他的技能台词 / 阵亡 / 变身语音（播放时直接从缓存读，几乎没有延迟）
