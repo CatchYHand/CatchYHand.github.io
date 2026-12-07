@@ -6720,6 +6720,9 @@
   OPTION_TEXT.usurp5 = ['令其翻面', 'Flip Them Over'];
   PROMPT_TEXT.usurpPick = ['神王攫权：选择对{t}执行的一项。', 'Usurp: choose an effect on {t}.'];
   PROMPT_TEXT.usurpSkill = ['神王攫权：选择偷取{t}的一个技能。', 'Usurp: choose a skill to steal from {t}.'];
+  // 神将的展示顺序（规则书、点将）
+  E.GOD_ORDER = ['gilgamesh', 'laozi', 'zeus', 'genghis', 'isis', 'zhaoyun', 'jazari', 'augustus', 'guanyu'];
+  E.godRank = k => { const i = E.GOD_ORDER.indexOf(k); return i < 0 ? 99 : i; };
   E.FORMATIONS = ['serpent', 'falcon', 'tiger', 'dragon', 'cloud', 'gale', 'earth', 'heaven'];
   E.MENACES = ['blaze', 'frost', 'tempest', 'thunderclap', 'shatter', 'cleave', 'ether', 'purgatory', 'nether'];
   E.Game.FORMATIONS = E.FORMATIONS; E.Game.MENACES = E.MENACES;
@@ -9497,10 +9500,6 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
   const QX_TOKENS = {
     // 【神王攫权】第 4 项：本局游戏剩余时间内不能使用军备牌
     noEquip: { name: ['禁用军备', 'Arsenal Banned'], noNum: true, count: p => (p.marks && p.marks.noEquip) ? 1 : 0, from: p => p.marks.noEquipBy, srcSkill: 'usurp', icon: () => (window.QX_GOD_ART && window.QX_GOD_ART.tok && window.QX_GOD_ART.tok.noequip) || 'data:image/svg+xml;utf8,' + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'><defs><radialGradient id='g' cx='50%' cy='40%' r='60%'><stop offset='0' stop-color='#3a4f86'/><stop offset='1' stop-color='#141c33'/></radialGradient><linearGradient id='s' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#f4f6ff'/><stop offset='1' stop-color='#9aa7c8'/></linearGradient></defs><circle cx='20' cy='20' r='18' fill='url(#g)' stroke='#e6c36a' stroke-width='2.2'/><path d='M20 6.5l2.2 3v14.5h-4.4V9.5z' fill='url(#s)'/><rect x='13.5' y='24' width='13' height='2.6' rx='1' fill='#e6c36a'/><rect x='18.6' y='26.6' width='2.8' height='5.4' fill='#b8862f'/><circle cx='20' cy='33.2' r='1.8' fill='#e6c36a'/><path d='M9.5 30.5L30.5 9.5' stroke='#ff4a3a' stroke-width='3.4' stroke-linecap='round'/></svg>") },
-    // 【铁骑冲锋】当前的效果（攻 / 守），所有人都能看到
-    charge: { name: ['铁骑冲锋', 'Charge'], noNum: true, count: p => (p.skills && p.skills.includes('charge') && p.skillState && p.skillState.chargeMode) ? 1 : 0, from: p => p.seat, srcSkill: 'charge',
-      title: p => [['', '效果一', '效果二'][p.skillState.chargeMode], ['', 'Effect 1', 'Effect 2'][p.skillState.chargeMode]],
-      icon: p => { const k = p.skillState.chargeMode; const art = window.QX_FIEND_ART && window.QX_FIEND_ART.tok && window.QX_FIEND_ART.tok['charge' + k]; return art || ['', 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text x="50" y="74" text-anchor="middle" font-family="Noto Serif SC,serif" font-weight="900" font-size="72" fill="#f3d58a" stroke="#2a1505" stroke-width="5" paint-order="stroke">攻</text></svg>'), 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text x="50" y="74" text-anchor="middle" font-family="Noto Serif SC,serif" font-weight="900" font-size="72" fill="#f3d58a" stroke="#2a1505" stroke-width="5" paint-order="stroke">守</text></svg>')][k]; } },
     // 【难逃一死】当前的效果：所有人都能看到；右键 / 悬停看效果说明（正式图标到之前先用数字）
     fate: { name: ['难逃一死', 'Inevitable'], noNum: true, count: p => (p.marks && p.skills && p.skills.includes('inevitable') && p.marks.fate) ? 1 : 0, from: p => p.seat, srcSkill: 'inevitable',
       title: p => [['', '效果一', '效果二', '效果三'][p.marks.fate], ['', 'Effect 1', 'Effect 2', 'Effect 3'][p.marks.fate]],
@@ -12882,7 +12881,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     freePickPool(req) { const g = this.g; const taken = new Set(g.players.map(p => p.hero).filter(Boolean)); const fiendPick = req.options.length && req.options.every(k => (E.HEROES[k] || {}).fiend === 1);
       const FO = ['classical', 'medieval', 'renaissance', 'revolution', 'god'];   // 点将：神将排在最后
       const keys = Object.keys(E.HEROES).filter(k => fiendPick ? E.HEROES[k].fiend === 1 : (!E.HEROES[k].hidden && FO.includes(E.HEROES[k].faction)));
-      if (!fiendPick) keys.sort((x, y) => FO.indexOf(E.HEROES[x].faction) - FO.indexOf(E.HEROES[y].faction));
+      if (!fiendPick) keys.sort((x, y) => (FO.indexOf(E.HEROES[x].faction) - FO.indexOf(E.HEROES[y].faction)) || (E.HEROES[x].faction === 'god' && E.godRank ? E.godRank(x) - E.godRank(y) : 0));
       return { keys, taken }; }
     freePickHTML(req) {
       const T = this.T, t = T.t; const { keys, taken } = this.freePickPool(req); const sel = this.fpSel && keys.includes(this.fpSel) && !taken.has(this.fpSel) ? this.fpSel : null;
@@ -14665,7 +14664,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
       + sub(x('特别规则', 'Special Rules'), p(x('神将没有执笔技。神将当执笔者时，也不加 1 点体力上限。', 'Ascendants have no Chancellor skill. An Ascendant who is the Chancellor does not gain the extra 1 max health.')))
       + sub(x('神将的标记', 'Ascendant Tokens'), p(x('神将的技能会在武将牌旁放上金框白玉的圆形标记，所有人都能看到；鼠标悬停或右键可以查看说明和来源。', 'Ascendant skills place round gold-and-pearl tokens beside a hero card for everyone to see. Hover over one, or right-click it, to read what it does and where it came from.')) + godToks())
       + sub(x('神将相关名词', 'Ascendant Terms'), godTermsTable())
-      + Object.keys(E.HEROES).filter(k => E.HEROES[k].god && !E.HEROES[k].hidden).map(heroBlock).join(''));
+      + Object.keys(E.HEROES).filter(k => E.HEROES[k].god && !E.HEROES[k].hidden).sort((a, b) => E.godRank(a) - E.godRank(b)).map(heroBlock).join(''));
 
     C('ui', x('界面与操作', 'Controls'),
       `<table class="qx-rbtab qx-rbterm">${[
@@ -14802,7 +14801,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
       sub(x('真实伤害', 'True Damage'), p(x('伤害类型的一种（如【红颜祸水】造成的伤害）。真实伤害不会触发受伤角色因此伤害进入的以下时机的技能：受到伤害时、受到伤害后、进入濒死状态时、处于濒死状态时、死亡时。真实伤害不是属性伤害，横置的角色受到后不会传导。', 'A damage type (dealt by Glamour, for example). True damage does not trigger any skill of the damaged character at these timings caused by it: when taking damage, after taking damage, on entering the dying state, while dying, and on death. True damage is not elemental, so it does not conduct through chained characters.')))
       + sub(x('负面效果', 'Negative Effects'), p(x('以下八种统称负面效果：受到伤害、失去体力、减少体力上限、弃置牌（包括弃牌阶段和发动技能的代价）、横置、翻至背面、失去技能、技能无效。【雷霆之怒】【难逃一死】等技能会用到这个说法。', 'These eight are called negative effects: taking damage, losing health, losing max health, discarding cards (including in the Discard phase and as a skill\'s cost), being chained, being turned face down, losing skills, and having skills nullified. Skills such as Wrath and Inevitable refer to them.')))
       + sub(x('标记', 'Tokens'), p(x('有些技能会在武将牌旁放上圆形标记，所有人都能看到；鼠标悬停或右键可以查看它的说明和来源。', 'Some skills place round tokens beside a hero card for everyone to see. Hover over one, or right-click it, to read what it does and where it came from.'))
-        + `<div class="qx-rb3toks">${tok(TK.dao, x('道法标记', 'Doctrine token'), x('来自【蛊心布教】：每有 1 枚，手牌上限 −1。', 'From Preach: each one lowers the hand limit by 1.'))}${tok(TK.fate1, x('难逃一死', 'Inevitable'), x('显示【难逃一死】当前生效的是哪一项效果。', 'Shows which effect of Inevitable is active.'))}${tok(TK.nin, x('「忍」标记', 'Endurance token'), x('来自【隐忍待时】：每有 1 枚，手牌上限便 +1。【杜鹃齐鸣】会弃置所有「忍」标记。', 'From Forbear: each one raises your hand limit by 1. Cuckoo discards all Endurance tokens.'))}${tok(TK.blood, x('血滴', 'Blood drop'), x('来自【火刑血宴】：牌面左上角有血滴的牌，是本回合以此法获得的牌。', 'From Pyre: a card with a drop of blood in its corner was gained that way this turn.'))}${tok(TK.charge1, x('铁骑冲锋', 'Charge'), x('显示【铁骑冲锋】当前生效的是哪一项效果（进攻 / 反击）。', 'Shows which effect of Charge is active (attack or counter).'))}</div>`)
+        + `<div class="qx-rb3toks">${tok(TK.dao, x('道法标记', 'Doctrine token'), x('来自【蛊心布教】：每有 1 枚，手牌上限 −1。', 'From Preach: each one lowers the hand limit by 1.'))}${tok(TK.fate1, x('难逃一死', 'Inevitable'), x('显示【难逃一死】当前生效的是哪一项效果。', 'Shows which effect of Inevitable is active.'))}${tok(TK.nin, x('「忍」标记', 'Endurance token'), x('来自【隐忍待时】：每有 1 枚，手牌上限便 +1。【杜鹃齐鸣】会弃置所有「忍」标记。', 'From Forbear: each one raises your hand limit by 1. Cuckoo discards all Endurance tokens.'))}${tok(TK.blood, x('血滴', 'Blood drop'), x('来自【火刑血宴】：牌面左上角有血滴的牌，是本回合以此法获得的牌。', 'From Pyre: a card with a drop of blood in its corner was gained that way this turn.'))}</div>`)
       + sub(x('神将的标记与名词', 'Ascendant Tokens and Terms'), p(x('神将也可能作为盟军出现（选将时换将有几率换出）。神将的标记是金框白玉的圆形徽章：', 'Ascendants can join as Allies too (a hero swap may roll one). Their tokens are round gold-and-pearl badges:')) + godToks() + godTermsTable(true))
       + sub(x('借来的技能', 'Borrowed Skills'), p(x('【兼收并蓄】每回合开始前借来的三个技能，放在技能栏左边单独的一栏，按钮和牌匾沿用它们原本时代（或魔将）的样式，直到下个回合开始前换成新的三个。借来的魔将技能不再算变身技。', 'The three skills Assimilate borrows before each turn sit in their own column to the left of the skill bar, in the style of their own era (or of the Fiends), until they are swapped for three new ones before the next turn. A borrowed Fiend skill no longer counts as a Transform skill.')))
       + sub(x('武将牌上的牌', 'Cards on a Hero'), p(x('【妄尊加冕】的「冠」放在武将牌上，不属于手牌，所有人都能点开查看。角色阵亡或撤退时，这些牌一起弃置。', 'Coronation\'s Crowns sit on the hero card. They are not in hand, and anyone can open them to look. They are discarded when the character falls or regroups.')))
@@ -15184,10 +15183,10 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
 #qx .qx-rb3rg b{font-size:13px;color:#f3e2bd}#qx .qx-rb3rg em{font-style:normal;font-size:11.5px;color:#b8a678;line-height:1.35}
 #qx .qx-rb3rg .qx-rb3rgend{border-color:rgba(127,208,143,.6);background:rgba(60,120,70,.15)}
 @keyframes qxRb3Rg{0%,13%{background:rgba(226,188,98,.22);border-color:#ffd36a}15%,100%{}}
-#qx .qx-rb3toks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 18px;margin:8px 0 12px}
-#qx .qx-rb3tok{display:flex;align-items:center;gap:10px}
-#qx .qx-rb3tok img,#qx .qx-rb3tok>i{flex:none;width:46px;height:46px;border-radius:50%;object-fit:contain;background:radial-gradient(circle at 50% 40%,#4a3a22,#1a1209);border:2px solid #c9a032;box-sizing:border-box;padding:5px}
-#qx .qx-rb3tok b{display:block;font-size:14px;color:#ffe2a0}#qx .qx-rb3tok span{font-size:13px;color:#d8c8a0;line-height:1.5}
+#qx .qx-rb3toks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;margin:10px 0 16px}
+#qx .qx-rb3tok{display:flex;align-items:flex-start;gap:14px;padding:10px 12px;border-radius:10px;background:rgba(0,0,0,.22);border:1px solid rgba(201,160,50,.18)}
+#qx .qx-rb3tok img,#qx .qx-rb3tok>i{flex:none;width:60px;height:60px;object-fit:contain;filter:drop-shadow(0 2px 3px rgba(0,0,0,.6))}
+#qx .qx-rb3tok>div{flex:1;min-width:0;padding-top:4px}#qx .qx-rb3tok b{display:block;font-size:15px;line-height:1.3;color:#ffe2a0;margin-bottom:4px}#qx .qx-rb3tok span{display:block;font-size:13.5px;color:#d8c8a0;line-height:1.65}
 #qx .qx-rb3ordw{flex-direction:row;flex-wrap:wrap;justify-content:center;gap:18px 26px}
 #qx .qx-rb3ordw figcaption{flex-basis:100%}
 #qx .qx-rb3tw{display:flex;flex-direction:column;align-items:center;gap:8px}
