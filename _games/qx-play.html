@@ -11787,10 +11787,11 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
             else { const G = { li, reason: l.reason, mv: mv.slice() }; lastGain = G; beats.push(async () => {
               // 刚被弃置、又被拿回手里的牌（如「鹰」）：先照常在桌上排开、变暗、淡出，再从桌面飞回手里
               const back = G.mv.filter(m => discIds.has(m.id) || (m.k0 === 'center' && (this.center || []).some(e => e.id === m.id && (this.dimmed && this.dimmed.has(e.id) || this.evDefer && this.evDefer.has(e.id) || e.kind === 'discard')))).map(m => m.id);   // 同一步里刚被弃置的牌（不管记在桌面还是弃牌堆）：等所有弃牌一起变暗、淡出后再收回
-              if (back.length) { await this.waitCenterGone(back, mult);
-                // 还没淡完的直接撤掉（不再在桌上暗着出现），这些牌从桌面上方的虚空中浮现，飞回手里
+              if (back.length) {
+                // 刚被弃置、马上被别人获得的牌：不等桌上的弃牌变暗、淡出，直接从桌上它所在的位置飞进获得者手里（桌上已经没有的，从桌面中央的虚空中浮现）
+                const at = {}; for (const id of back) { const el = this.$(`.qx-ctr [data-cid="${id}"]`); if (el) at[id] = this.rel(el); }
                 if ((this.center || []).some(e => back.includes(e.id))) { this.center = this.center.filter(e => !back.includes(e.id)); this.centerIds = new Set(this.center.filter(e => e.kind !== 'equip' && e.kind !== 'show').map(e => e.id)); this.centerN = this.center.length; const ctr = this.$('.qx-ctr'); if (ctr) morph(ctr, this.centerHTML()); }
-                back.forEach(id => { if (this.dimmed) this.dimmed.delete(id); }); for (const m of G.mv) if (back.includes(m.id)) { m.fromVoid = true; m.from = this.anchorRect('center'); } }
+                back.forEach(id => { if (this.dimmed) this.dimmed.delete(id); if (this.fading) this.fading.delete(id); }); for (const m of G.mv) if (back.includes(m.id)) { if (at[m.id]) { m.from = at[m.id]; m.fromVoid = false; } else { m.fromVoid = true; m.from = this.anchorRect('center'); } } }
               for (const m of G.mv) if (m.k0 === 'discard' || m.k0 === 'pile') m.fromVoid = true;   // 从弃牌堆拿回的牌（桌上已经没有它）：同样从虚空中浮现
               return this.giveFly(G.mv, mult); }); }
           }
