@@ -14437,20 +14437,6 @@ window.QX_OPT_ART={"alliance": "data:image/webp;base64,UklGRhAkAABXRUJQVlA4WAoAA
 #qx .qx-rwleg{display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;color:#c9d4ec;margin-top:10px}#qx .qx-rwleg i{width:14px;height:14px;border-radius:3px}#qx .qx-rwlr{box-shadow:0 0 0 2px #ff5a3c;margin-left:6px}#qx .qx-rwlb{box-shadow:0 0 0 2px #8fd0ff;margin-left:14px}`;
     document.head.appendChild(st); }
 })();
-/* 全游戏的花色符号：♥♦ 红色、♠♣ 黑色（深色底上加一圈浅色描边，保证看得清） */
-(function () {
-  const RE = /[♠♥♣♦]/;
-  const wrap = root => {
-    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: n => !RE.test(n.nodeValue) || !n.parentElement || n.parentElement.closest('.qx-suit,script,style,textarea,input,svg') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
-    const list = []; while (w.nextNode()) list.push(w.currentNode);
-    for (const n of list) { const f = document.createDocumentFragment(); for (const part of n.nodeValue.split(/([♠♥♣♦])/)) { if (!part) continue; if (RE.test(part) && part.length === 1) { const s = document.createElement('span'); s.className = 'qx-suit ' + ('♥♦'.includes(part) ? 'qx-suit-r' : 'qx-suit-b'); s.textContent = part; f.appendChild(s); } else f.appendChild(document.createTextNode(part)); } n.parentNode.replaceChild(f, n); }
-  };
-  let busy = false, queued = false;
-  const run = () => { queued = false; const r = document.getElementById('qx'); if (!r) return; busy = true; try { wrap(r); } finally { busy = false; } };
-  const start = () => { const r = document.getElementById('qx'); if (!r) { setTimeout(start, 300); return; } run(); new MutationObserver(() => { if (busy || queued) return; queued = true; requestAnimationFrame(run); }).observe(r, { childList: true, subtree: true, characterData: true }); };
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
-  const st = document.createElement('style'); st.textContent = `#qx .qx-suit{font-family:"Segoe UI Symbol","Noto Sans Symbols2","DejaVu Sans",sans-serif;font-variant-emoji:text}#qx .qx-suit{display:inline-block;line-height:1.05;padding:0 .18em;margin:0 .06em;border-radius:.22em;background:#f3e9d2;box-shadow:inset 0 0 0 1px rgba(120,90,40,.35);text-shadow:none!important;font-weight:400}#qx .qx-suit-r{color:#d42a22!important}#qx .qx-suit-b{color:#151515!important}`; document.head.appendChild(st);
-})();
 
 </script>
 <script src="qx-play-colui.js?v=40346cd591"></script>
