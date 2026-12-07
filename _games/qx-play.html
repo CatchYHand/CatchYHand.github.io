@@ -14248,6 +14248,9 @@ window.QX_OPT_ART={"alliance": "data:image/webp;base64,UklGRhAkAABXRUJQVlA4WAoAA
     const tail = (onTable ? `<i class="qx-tmglow"></i>` : '')
       + (c && c.tmMark && c.loc && c.loc.zone === 'hand' && A.tok.tm ? `<i class="qx-tmmk" style="background-image:url(&quot;${A.tok.tm}&quot;)"></i>` : '');
     if (tail) h = h.replace(/<\/div>$/, tail + '</div>');
+    // 牌面左侧的技能标记（血滴、「鹰」、「化形」……）：都放在左上那一格，多个时向下排
+    const mk = []; h = h.replace(/<i class="qx-(bloodmk|eaglemk|tmmk)"[^>]*><\/i>/g, m => { mk.push(m); return ''; });
+    if (mk.length) h = h.replace(/<\/div>$/, `<span class="qx-mkcol">${mk.join('')}</span></div>`);
     return h;
   };
   // 改牌窗口：上方「当前的牌 → 改为」，下方所有可选牌名（无花色点数）
@@ -14365,7 +14368,7 @@ window.QX_OPT_ART={"alliance": "data:image/webp;base64,UklGRhAkAABXRUJQVlA4WAoAA
   if (!document.getElementById('qx-mer-style')) { const st = document.createElement('style'); st.id = 'qx-mer-style';
     st.textContent = `#qx .qx-rwfx{position:absolute;pointer-events:none;z-index:62}#qx .qx-rwclock{position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(0 0 12px rgba(140,200,255,.6))}#qx .qx-rwglow{position:absolute;inset:-18%;border-radius:50%;background:radial-gradient(circle,rgba(246,216,115,.35),rgba(120,190,255,.18) 45%,transparent 68%)}
 #qx .qx-rwmote{position:absolute;width:7px;height:7px;margin:-3.5px 0 0 -3.5px;border-radius:50%;background:radial-gradient(circle,#fff,#f6d873 50%,transparent 70%);box-shadow:0 0 8px #8fd8ff;pointer-events:none;z-index:61}
-#qx .qx-card .qx-tmmk{position:absolute;right:4%;top:26%;width:26%;aspect-ratio:1;background:center/contain no-repeat;z-index:3;pointer-events:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.8))}
+#qx .qx-card .qx-mkcol{position:absolute;left:5cqw;top:26%;width:24cqw;display:flex;flex-direction:column;gap:3cqw;z-index:3;pointer-events:none}#qx .qx-card .qx-mkcol>i{position:static!important;display:block;width:24cqw!important;height:24cqw!important;aspect-ratio:auto;background:center/contain no-repeat;filter:drop-shadow(0 1px 2px rgba(0,0,0,.8))}
 #qx .qx-card .qx-tmorig{position:absolute;left:50%;top:34%;transform:translateX(-50%);max-width:94%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 12.5px/22px "Noto Serif SC",Georgia,serif;font-style:normal;color:#fff3c8;background:linear-gradient(#1f3260,#0f1a36);border:1px solid #e6c36a;border-radius:9px;padding:0 8px;z-index:4;box-shadow:0 2px 5px rgba(0,0,0,.6)}
 #qx .qx-card:has(.qx-tmglow){overflow:visible}#qx .qx-card .qx-tmglow{position:absolute;inset:-3px;border-radius:inherit;pointer-events:none;z-index:3;padding:4px;background:conic-gradient(from var(--tma,0deg),rgba(140,210,255,0) 0deg,#9fe0ff 40deg,#fff6d0 70deg,#f6d873 100deg,rgba(246,216,115,0) 150deg,rgba(140,210,255,0) 180deg,#9fe0ff 220deg,#fff6d0 250deg,#f6d873 280deg,rgba(246,216,115,0) 330deg);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:qxtmflow 1.8s linear infinite;filter:drop-shadow(0 0 6px rgba(140,210,255,1)) drop-shadow(0 0 12px rgba(246,216,115,.7)) brightness(1.25)}
 @property --tma{syntax:'<angle>';inherits:false;initial-value:0deg}@keyframes qxtmflow{to{--tma:360deg}}
