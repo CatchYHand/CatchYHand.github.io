@@ -15404,7 +15404,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
         return `<div class="qx-rbcolid"><div class="qx-rbcolf"><img src="${src('fiend')}" alt=""><b>${esc(T.role('fiend'))}</b><p>${esc(x('在牌堆第四次洗牌之前，让三名盟军全部处于撤退修整状态。', 'Before the deck is shuffled for the fourth time, have all three Allies retreating at once.'))}</p></div>
           <div class="qx-rbcolvs">VS</div>
           <div class="qx-rbcola"><div>${['vanguard', 'mainstay', 'general'].map(r => `<figure><img src="${src(r)}" alt=""><b>${esc(T.role(r))}</b></figure>`).join('')}</div><p>${esc(x('击败魔将；或者到牌堆第四次洗牌时，至少还有一名盟军没有撤退。', 'Defeat the Fiend, or still have at least one Ally in the fight when the deck would be shuffled for the fourth time.'))}</p></div></div>`; })())
-      + sub(x('身份与座位', 'Roles and Seats'), `<div class="qx-rbrow">${seatsFig()}<div>${p(x('开局时先随机决定魔将坐在哪个位置；从魔将的下家起，依次是先锋、中坚、大将。你会随机坐到其中一个位置上，所以每局可能扮演魔将，也可能扮演任何一名盟军。', 'First a seat is chosen at random for the Fiend; then, in turn order from it, sit the Vanguard, the Mainstay and the General. You take one of the four seats at random, so you may be the Fiend or any of the Allies.'))}</div></div>`)
+      + sub(x('身份与座位', 'Roles and Seats'), `<div class="qx-rbrow">${seatsFig()}<div>${p(x('开局时先随机决定魔将坐在哪个位置；从魔将的下家起，依次是先锋、中坚、大将。你会随机坐到其中一个位置上，所以每局可能扮演魔将，也可能扮演任何一名盟军。', 'First a seat is chosen at random for the Fiend; then, in turn order from it, sit the Vanguard, the Mainstay and the General. You take one of the four seats at random, so you may be the Fiend or any of the Allies.'))}<div class="qx-rbseatl">${[['fiend', 8, x('一打三。第一阶段在每名盟军的回合之后都行动一次，一轮共三次；魔化后每轮一次。', 'One against three. In stage one it acts after every Ally, three times a round; after transforming, once a round.')], ['vanguard', 3, x('坐在魔将下家，每一轮第一个出手。', 'Sits after the Fiend and moves first each round.')], ['mainstay', 4, x('坐在魔将对面，居中策应。', 'Sits opposite the Fiend and holds the middle.')], ['general', 5, x('坐在魔将上家，最后出手，坐镇压阵。', 'Sits before the Fiend, moves last and anchors the line.')]].map(([r, n, d]) => `<div class="qx-rbseatr${r === 'fiend' ? ' qx-rbseatf' : ''}"><img src="${this.asset('seat/badge-' + r + '.png')}" alt=""><div><b>${ROLE1(r)}</b><span>${esc(d)}</span></div><em><big>${n}</big>${esc(x('张起手', 'cards'))}</em></div>`).join('')}</div></div></div>`)
       + sub(x('挑选武将', 'Choosing Heroes'), p(x('开局时，魔将所在座位的边框会被紫火吞没，所有人都知道了谁是魔将。魔将先从所有魔将中挑选一名并亮出，挑选时能看到它两个阶段的全部技能。然后先锋、中坚、大将依次从 4 名候选武将中挑选，每名候选都可以「换一个」一次；每人选完立即亮出。', 'At the start, the frame of the Fiend\'s seat is consumed by violet fire, so everyone knows who the Fiend is. The Fiend picks first from all the Fiends, seeing both stages\' skills, and reveals the choice. Then the Vanguard, the Mainstay and the General each pick from 4 candidates, and each candidate can be swapped once. Each pick is revealed at once.')) + p(x('武将都选好后，魔将挑选一个威慑技，盟军各挑选一个阵法技（见「威慑技与阵法技」一章），然后才发起始手牌。', 'Once every hero is chosen, the Fiend picks a Menace skill and each Ally picks a Formation skill (see Menace and Formation Skills), and only then are starting hands dealt.')))
       + sub(x('起始手牌与体力', 'Starting Hands and Health'), p(x('所有人选好武将后才发起始手牌：先锋 3 张、中坚 4 张、大将 5 张、魔将 8 张。从先锋开始，每人可以把手牌放回牌堆洗匀后重摸，至多三次。', 'Starting hands are dealt only after everyone has chosen: the Vanguard 3 cards, the Mainstay 4, the General 5 and the Fiend 8. Starting with the Vanguard, each player may shuffle their hand back and redraw, up to three times.')) + p(x('魔将第一阶段的体力为 7 或 8（见魔将的武将牌）；盟军的体力按武将牌。本模式没有执笔者，也没有执笔技。', 'In stage one a Fiend has 7 or 8 health, as shown on its card; Allies have their hero\'s health. There is no Chancellor and no Chancellor skill in this mode.'))));
 
@@ -15475,7 +15475,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
     const P = { council: this.rbHTML('council', true), colossus: this.rbHTML('colossus', true) }; let cur = mode;
     const cat = b => `<button class="qx-rbcat${b === cur ? ' qx-on' : ''}" data-rbbook="${b}"><span><b>${esc(MODE[b][L])}</b><small>${esc(b === 'council' ? x('5–8 人 · 身份局', '5–8 players · hidden roles') : x('4 人 · 三对一', '4 players · 3 vs 1'))}</small></span><i class="qx-rbcatv"></i></button><div class="qx-rbcatl${b === cur ? ' qx-on' : ''}" data-rbcl="${b}"><div>${P[b].nav}</div></div>`;
     const o = document.createElement('div'); o.className = 'qx-rb'; o.qxAfter = after; o.qxBook = cur;
-    o.innerHTML = `<div class="qx-rbdlg"><nav class="qx-rbnav"><div class="qx-rbbrand">${esc(t('title'))}<small>${esc(x('规则书', 'Rulebook'))}</small></div>${cat('council')}${cat('colossus')}</nav><div class="qx-rbmain"><button class="qx-rbx" data-rbclose="1" title="${esc(t('close'))}">✕</button><div class="qx-rbscroll">${P[cur].body}</div></div></div>`;
+    o.innerHTML = `<div class="qx-rbdlg"><nav class="qx-rbnav"><div class="qx-rbbrand"><i class="qx-rbbo"><b></b></i><span class="qx-rbbt">${esc(t('title'))}</span><small><i></i>${esc(x('规则书', 'Rulebook'))}<i></i></small></div>${cat('council')}${cat('colossus')}</nav><div class="qx-rbmain"><button class="qx-rbx" data-rbclose="1" title="${esc(t('close'))}">✕</button><div class="qx-rbscroll">${P[cur].body}</div></div></div>`;
     this.root.appendChild(o);
     // 控制栏以下的整块屏幕都给规则书：宽度铺满，按可用高度整体缩放
     { const dlg = o.querySelector('.qx-rbdlg'); const fit = () => { if (!o.isConnected) { window.removeEventListener('resize', fit); return; } const bar = this.root.querySelector('.qx-top'); const top = Math.max(8, Math.min(innerHeight * .2, (bar ? bar.getBoundingClientRect().bottom : 0) + 8)); o.style.top = top + 'px'; const aw = innerWidth - 24, ah = innerHeight - top - 12; const z = Math.max(.6, Math.min(1.6, ah / 720, aw / 1000)); dlg.style.zoom = z.toFixed(3); dlg.style.width = (aw / z).toFixed(0) + 'px'; dlg.style.height = (ah / z).toFixed(0) + 'px'; }; fit(); window.addEventListener('resize', fit); }
@@ -15585,8 +15585,19 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
 #qx .qx-rb{position:fixed;inset:0;z-index:2000;display:flex;align-items:flex-start;justify-content:center;background:rgba(6,4,2,.72);backdrop-filter:blur(2px)}
 #qx .qx-rbdlg{width:min(1180px,96vw);height:min(860px,92vh);display:grid;grid-template-columns:230px 1fr;overflow:hidden;border-radius:12px;border:1px solid #8a6a30;background:radial-gradient(120% 70% at 70% 0,#2a2114,#121009 55%,#0b0a07);box-shadow:0 20px 60px rgba(0,0,0,.7);color:#eadcb8}
 #qx .qx-rbnav{overflow-y:auto;padding:18px 10px 18px 14px;border-right:1px solid rgba(176,138,60,.35);background:rgba(0,0,0,.25)}
-#qx .qx-rbbrand{font:900 22px/1.2 serif;color:#f3d98a;letter-spacing:.06em;margin:0 4px 14px}
-#qx .qx-rbbrand small{display:block;font:600 12px/1.6 sans-serif;color:#a8946a;letter-spacing:.08em;margin-top:2px}
+#qx .qx-rbbrand{position:relative;margin:6px 2px 16px;padding:14px 8px 12px;text-align:center;border:1px solid rgba(201,160,50,.55);border-radius:6px;background:radial-gradient(ellipse 90% 80% at 50% 0%,rgba(226,188,98,.16),rgba(0,0,0,0) 70%),linear-gradient(180deg,rgba(40,30,16,.85),rgba(16,12,8,.85));box-shadow:inset 0 0 0 3px rgba(10,8,5,.8),inset 0 0 0 4px rgba(201,160,50,.25)}
+#qx .qx-rbbo{position:absolute;left:50%;top:-6px;width:11px;height:11px;margin-left:-5.5px;transform:rotate(45deg);background:#1a140c;border:1px solid #c9a032}#qx .qx-rbbo b{position:absolute;inset:2px;background:#e2bc62}
+#qx .qx-rbbt{display:block;white-space:nowrap;font:900 25px/1.15 'Noto Serif SC',serif;letter-spacing:.14em;background:linear-gradient(180deg,#fff1c2,#e2bc62 55%,#a87c2a);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 1px 1px rgba(0,0,0,.8))}
+#qx.qx-l-en .qx-rbbt{font:700 15.5px/1.3 Cinzel,Georgia,serif;letter-spacing:.1em;text-transform:uppercase}
+#qx .qx-rbbrand small{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:7px;font:600 11.5px/1 sans-serif;color:#b9a070;letter-spacing:.32em;text-transform:uppercase}
+#qx .qx-rbbrand small i{flex:1;max-width:34px;height:1px;background:linear-gradient(90deg,rgba(201,160,50,0),#c9a032)}#qx .qx-rbbrand small i:last-child{background:linear-gradient(90deg,#c9a032,rgba(201,160,50,0))}
+#qx .qx-rbseatl{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+#qx .qx-rbseatr{display:grid;grid-template-columns:54px 1fr auto;align-items:center;gap:14px;padding:10px 16px 10px 12px;border-radius:10px;border:1px solid rgba(201,160,50,.28);background:linear-gradient(90deg,rgba(226,188,98,.09),rgba(226,188,98,.02))}
+#qx .qx-rbseatr.qx-rbseatf{border-color:rgba(185,138,230,.45);background:linear-gradient(90deg,rgba(150,90,220,.16),rgba(150,90,220,.03))}
+#qx .qx-rbseatr img{width:54px;height:54px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.6))}
+#qx .qx-rbseatr b{display:block;font:700 17px/1.3 'Noto Serif SC',Georgia,serif;color:#f3d98a}#qx .qx-rbseatf b{color:#d7b4ff}
+#qx .qx-rbseatr span{display:block;font-size:14px;line-height:1.6;color:#d6c8a2}
+#qx .qx-rbseatr em{font-style:normal;text-align:center;min-width:64px;padding:6px 8px;border-radius:8px;background:rgba(0,0,0,.35);border:1px solid rgba(201,160,50,.35);color:#e8d3a0;font:700 13px/1.3 sans-serif}#qx .qx-rbseatr em big{display:block;font:700 22px/1.1 Georgia,serif;color:#ffe2a0}
 #qx .qx-rbcat{display:flex;align-items:center;gap:8px;width:100%;margin:8px 0 4px;padding:9px 10px;border-radius:8px;border:1px solid rgba(226,188,98,.4);background:linear-gradient(180deg,rgba(60,46,24,.7),rgba(30,23,13,.7));color:#f3d98a;font:inherit;text-align:left;cursor:pointer;transition:background .2s,border-color .2s}
 #qx .qx-rbcat span{flex:1;display:flex;flex-direction:column;gap:2px}
 #qx .qx-rbcat b{font:900 16px/1.25 "Noto Serif SC",Georgia,serif;letter-spacing:.06em}
@@ -16028,6 +16039,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
     const k = turnsOf(g, me.seat), list = plan[k] || [];
     for (let i = 0; i < list.length; i++) {
       const [nm, tg] = list[i]; const key = 'tp' + i; if (me.phaseState[key]) continue;
+      if (nm[0] === '@') { me.phaseState[key] = true; return { action: 'skill', skill: 's:' + nm.slice(1), cardIds: [], targets: tg == null ? [] : [].concat(tg) }; }   // 发动主动技
       const c = findIn(me, nm); if (!c) continue;
       me.phaseState[key] = true;
       return { action: 'card', cardIds: [c.id], targets: tg == null ? [] : [].concat(tg) };
@@ -16037,45 +16049,54 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
 
   // 摸牌顺序（从上到下依次被摸到）。每课都和正式对局一样：选将、发身份、发起始手牌、可以换牌，只是牌堆按顺序摆好、其他角色按剧本出牌
   const F = (n, s, r) => [n, s, r];
-  const fill = (list, n) => { for (let i = 0; i < n; i++) list.push(i % 2 ? F('respite', 'club', 2 + (i % 12)) : F('windfall', 'diamond', 2 + (i % 12))); return list; };
+  // 排好的关键牌后面接上一副真实牌堆剩下的牌（按固定种子洗好，每次都一样）：和正式对局用的是同一副牌
+  const fill = (list, n, seed) => {
+    const all = (E && E.Game && E.Game.defaultDeck) ? E.Game.defaultDeck().map(c => c.slice(0, 3)) : [];
+    for (const k of list) { const i = all.findIndex(c => c[0] === k[0] && c[1] === k[1] && c[2] === k[2]); const j = i >= 0 ? i : all.findIndex(c => c[0] === k[0]); if (j >= 0) all.splice(j, 1); }
+    const r = E && E.rng ? E.rng(seed || 2027) : Math.random; for (let i = all.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [all[i], all[j]] = [all[j], all[i]]; }
+    return list.concat(all);
+  };
   const pickHero = key => (g, me, req) => req.kind === 'chooseHero' ? { pick: key } : undefined;
 
   // ── 第一课：议会模式入门（你：汉尼拔，执笔者；对手：凯撒）──
   const COUNCIL_DRAWS = fill([
     F('strike', 'club', 8), F('windfall', 'heart', 4), F('veto', 'spade', 12), F('parry', 'diamond', 2),   // 你的起始手牌
-    F('parry', 'diamond', 6), F('veto', 'club', 10), F('duel', 'spade', 2), F('lotus', 'spade', 6),   // 凯撒的起始手牌
-    F('respite', 'club', 4), F('remedy', 'heart', 6),   // 第 1 回合（你）摸牌
-    F('strike', 'spade', 13), F('chainshot', 'club', 10),   // 天赐良机摸到的两张
-    F('strike', 'spade', 10), F('remedy', 'heart', 12),   // 凯撒第 1 回合摸牌
+    F('parry', 'diamond', 6), F('veto', 'club', 10), F('lotus', 'spade', 6), F('strike', 'club', 11),   // 凯撒的起始手牌
+    F('remedy', 'heart', 6), F('chainshot', 'club', 10),   // 第 1 回合（你）摸牌
+    F('pilfer', 'diamond', 3), F('blockade', 'club', 4),   // 天赐良机摸到的两张
+    F('bucephalus', 'club', 5), F('strike', 'spade', 10),   // 凯撒第 1 回合摸牌：+1 马
     F('respite', 'heart', 3),   // 你第 2 回合：流连忘返的天意牌（红桃：失效）
-    F('grog', 'spade', 4), F('strike', 'heart', 9),   // 你第 2 回合摸牌
-    F('strike', 'club', 6), F('respite', 'diamond', 8),   // 凯撒第 2 回合摸牌
-    F('strike', 'diamond', 11), F('parry', 'heart', 2),   // 你第 3 回合摸牌
+    F('pegasus', 'heart', 13), F('testudo', 'club', 2),   // 你第 2 回合摸牌：-1 马、防具
+    F('respite', 'diamond', 5),   // 凯撒第 2 回合：弹尽粮绝的天意牌（不是梅花：跳过摸牌）
+    F('windfall', 'diamond', 7), F('respite', 'club', 9), F('windfall', 'club', 13),   // 【兵贵神速】摸的三张
+    F('grog', 'spade', 4), F('remedy', 'diamond', 12),   // 你第 3 回合摸牌
+    F('strike', 'spade', 13), F('windfall', 'diamond', 3),   // 凯撒第 3 回合摸牌
+    F('strike', 'heart', 9), F('parry', 'heart', 2),   // 你第 4 回合摸牌
   ], 30);
   const council = {
     id: 'council', n: 2, ME: 0, colossus: false, roles: ['chancellor', 'insurgent'],
     gameOpts: () => ({ players: 2, seed: 7, roles: ['chancellor', 'insurgent'], fixedRoles: true, deckList: COUNCIL_DRAWS.slice().reverse(), noShuffle: true, noLord: true, selectHeroes: true,
       heroCands: { 0: ['hannibal', 'archimedes', 'charlemagne', 'joan', 'davinci', 'elizabeth', 'napoleon', 'curie'], 1: ['caesar', 'cleopatra', 'richard', 'newton'] } }),
     agent: seat => new ScriptAgent({
-      play: planPlay({ 1: [['duel', 0], ['strike', 0], ['lotus', 0]], 2: [['strike', 0]] }),
-      respond: (g, me, req) => {   // 你的第一个回合：用闪躲你的杀、用无懈抵你的天赐良机；被打到濒死时用药自救
+      // 凯撒：第一回合装 +1 马、杀你、给你放流连忘返；第二回合用黑色【杀】（被你的防具挡住），再发动【兵贵神速】；第三回合够不着你
+      play: planPlay({ 1: [['bucephalus', null], ['strike', 0], ['lotus', 0]], 2: [['strike', 0], ['@vici', 0]] }),
+      respond: (g, me, req) => {   // 你的第一个回合：用闪躲你的杀、用无懈抵你的天赐良机
         const pats = req.pattern || []; const tn = g.logs.filter(l => l.type === 'turn').length;
         if (tn === 1 && pats.includes('parry') && findIn(me, 'parry')) return { cardIds: [findIn(me, 'parry').id] };
         if (tn === 1 && pats.includes('veto') && findIn(me, 'veto') && !g.logs.some(l => l.type === 'use' && l.card === 'veto' && l.seat === me.seat)) return { cardIds: [findIn(me, 'veto').id] };
-        if (pats.includes('remedy') && me.dying && findIn(me, 'remedy')) return { cardIds: [findIn(me, 'remedy').id] };
         return null;
       },
-      other: pickHero('caesar'),
+      other: (g, me, req) => req.kind === 'chooseHero' ? { pick: 'caesar' } : req.kind === 'chooseTargets' && req.options.includes(0) ? [0] : undefined,
     }, seat + 3),
   };
 
   // ── 第二课：三英 · 盟军（你：先锋汉尼拔；魔将尼禄，中坚伊丽莎白一世，大将查理曼）──
   const ALLY_DRAWS = fill([
-    F('strike', 'spade', 10), F('duel', 'club', 12), F('duel', 'spade', 1), F('respite', 'heart', 4), F('duel', 'club', 9), F('windfall', 'heart', 8), F('respite', 'diamond', 5), F('windfall', 'club', 7),   // 魔将 8 张
+    F('strike', 'club', 10), F('duel', 'club', 12), F('duel', 'diamond', 1), F('respite', 'spade', 4), F('duel', 'club', 9), F('windfall', 'heart', 8), F('respite', 'diamond', 5), F('windfall', 'club', 7),   // 魔将 8 张（只有一张黑桃，留给【魔策乱政】）
     F('strike', 'club', 8), F('strike', 'heart', 9), F('parry', 'diamond', 3),   // 你 3 张
     F('respite', 'heart', 6), F('windfall', 'heart', 3), F('respite', 'diamond', 11), F('windfall', 'diamond', 13),   // 中坚 4 张
-    F('strike', 'spade', 6), F('respite', 'heart', 12), F('respite', 'diamond', 4), F('windfall', 'diamond', 9), F('respite', 'club', 13),   // 大将 5 张
-    F('grog', 'spade', 5), F('respite', 'heart', 7),   // 你第 1 回合摸牌
+    F('strike', 'club', 6), F('respite', 'heart', 12), F('respite', 'diamond', 4), F('windfall', 'diamond', 9), F('respite', 'club', 13),   // 大将 5 张
+    F('grog', 'diamond', 5), F('respite', 'heart', 7),   // 你第 1 回合摸牌
   ], 60);
   const colAlly = {
     id: 'colAlly', n: 4, ME: 1, colossus: true, roles: ['fiend', 'vanguard', 'mainstay', 'general'],
@@ -16083,7 +16104,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
       fiendCands: ['nero', 'attila', 'vlad', 'matahari', 'rasputin'], heroCands: { 1: ['hannibal', 'archimedes', 'joan', 'davinci'], 2: ['elizabeth', 'cleopatra', 'newton', 'curie'], 3: ['charlemagne', 'richard', 'lincoln', 'galileo'] },
       boostChoices: { menace: ['blaze', 'frost', 'ether'], vanguard: ['heaven', 'dragon', 'earth'], mainstay: ['gale', 'serpent', 'falcon'], general: ['tiger', 'cloud', 'dragon'] } }),
     agent: seat => seat === 0 ? new ScriptAgent({   // 魔将尼禄：第一阶段用【决斗】打伊丽莎白（她坐在对面，【杀】够不着），魔化后用【杀】打你
-      play: (g, me) => g.fiendPhase === 2 ? planPlay({ 3: [['strike', 1]] })(g, me) : planPlay({ 1: [['duel', 2]], 2: [['duel', 2], ['duel', 2]] })(g, me),
+      play: (g, me) => g.fiendPhase === 2 ? planPlay({ 3: [['strike', 1]] })(g, me) : planPlay({ 1: [['@intrigue', 2], ['duel', 2]], 2: [['duel', 2], ['duel', 2]] })(g, me),
       respond: () => null,
       other: (g, me, req) => req.kind === 'chooseHero' ? { pick: 'nero' } : req.kind === 'chooseSkill' ? { pick: 'blaze' } : req.kind === 'chooseTargets' && req.options.includes(3) ? [3] : undefined,
     }, 21) : seat === 2 ? new ScriptAgent({ play: () => null, respond: () => null, other: (g, me, req) => req.kind === 'chooseHero' ? { pick: 'elizabeth' } : req.kind === 'chooseSkill' ? { pick: 'gale' } : undefined }, 22)
@@ -16092,7 +16113,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
 
   // ── 第三课：三英 · 魔将（你：魔将尼禄；先锋克娄巴特拉，中坚贞德，大将希帕提娅）──
   const FIEND_DRAWS = fill([
-    F('arrowstorm', 'heart', 1), F('invasion', 'spade', 7), F('grog', 'spade', 9), F('strike', 'club', 9), F('parry', 'diamond', 3), F('strike', 'spade', 5), F('respite', 'heart', 4), F('windfall', 'heart', 8),   // 你（魔将）8 张
+    F('arrowstorm', 'heart', 1), F('invasion', 'club', 7), F('grog', 'diamond', 9), F('strike', 'club', 9), F('parry', 'diamond', 3), F('strike', 'club', 5), F('respite', 'heart', 4), F('windfall', 'spade', 8),   // 你（魔将）8 张（只有一张黑桃，留给【魔策乱政】）
     F('strike', 'club', 10), F('respite', 'heart', 7), F('windfall', 'diamond', 8),   // 先锋 3 张
     F('respite', 'heart', 6), F('windfall', 'heart', 3), F('respite', 'diamond', 11), F('windfall', 'diamond', 13),   // 中坚 4 张
     F('respite', 'diamond', 6), F('windfall', 'club', 12), F('respite', 'club', 4), F('windfall', 'diamond', 9), F('respite', 'club', 13),   // 大将 5 张
@@ -16167,41 +16188,51 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
     const endPlay = (me, k, title, text) => doit(title, text, isPlay(me, k), A.act('end'), $q('[data-act="end"]'));
     if (id === 'council') {
       const ME = 0, OPP = 1;
+      const eqBar = sl => t => t.$(`.qx-st[data-seat="${OPP}"] .qx-sbar[data-slot="${sl}"]`) || $seat(OPP)(t);
       say(B('你好，我是希帕提娅', 'Hi, I\'m Hypatia'), B('这一局我坐你旁边，陪你从头到尾打一遍。整局和正式对局一模一样，只是牌堆我提前排好了。先从选将开始：点一下武将牌就能看到他的技能，右键还能看大图和详情。', 'I\'ll sit beside you for this whole game. It plays exactly like a real one; I\'ve just stacked the deck. We start by choosing a hero: click a card to see its skills, or right-click it for the full details.'), { at: (g, req) => req.kind === 'chooseHero' });
       heroPick('hannibal', B('选汉尼拔', 'Pick Hannibal'), B('汉尼拔的技能简单粗暴：点数是单数的牌打别人，伤害直接变成 3 点。点他的武将牌，再点「确定」。', 'Hannibal is simple and brutal: when he hits someone with an odd-ranked card, it deals 3 damage. Click his card, then Confirm.'));
-      say(B('你是执笔者', 'You\'re the Chancellor'), B('身份牌发好了：你是「执笔者」，身份一开局就亮给所有人。对面的凯撒身份还藏着，他头上的问号就是。这一局把他打倒，你就赢了。', 'Roles are dealt: you are the Chancellor, revealed to everyone from the start. Caesar\'s role is still hidden, shown by the question mark. Knock him out and you win.'), { log: LG.ty('start'), hl: $seat(OPP) });
+      say(B('你是执笔者', 'You\'re the Chancellor'), B('身份牌发好了：你是「执笔者」，身份一开局就亮给所有人。对面凯撒的身份还藏着，他头上的问号就是。把他打倒，你就赢了。', 'Roles are dealt: you are the Chancellor, revealed to everyone from the start. Caesar\'s role is still hidden, shown by the question mark. Knock him out and you win.'), { log: LG.ty('start'), hl: $seat(OPP) });
       say(B('起始手牌', 'Starting Hand'), B('每人先摸 4 张。不满意可以点「换牌」放回去重摸，最多三次。这手牌不错，留着。', 'Everyone draws 4. If you don\'t like them you can redraw, up to three times. This hand is fine, so keep it.'), { at: (g, req) => req.kind === 'mulligan' });
       keep(B('留下这手牌', 'Keep It'), B('点「保留」。', 'Click Keep.'));
       say(B('轮到你了', 'Your Turn'), B('左下角的标签显示你走到了哪一步。每个回合都按「准备 → 判定 → 摸牌 → 出牌 → 弃牌 → 结束」走一遍。你刚摸了两张，现在是出牌阶段。', 'The tag at the bottom left shows where you are. Every turn runs Prepare → Judge → Draw → Play → Discard → Finish. You just drew two; now it\'s your Play phase.'), { at: isPlay(ME, 1), hl: $q('.qx-dash>.qx-phase') });
-      say(B('你手里的牌', 'Your Cards'), B('【杀】用来攻击；【闪】在别人杀你时躲开；【无懈可击】让一张谋略牌作废；【天赐良机】摸两张；【休养生息】让所有人各回 1 点体力；【药】回 1 点体力。亮着的牌现在就能用，暗着的不能。', 'Strike attacks; Parry dodges a Strike aimed at you; Veto cancels a Stratagem; Windfall draws two; Respite heals everyone 1; Remedy heals 1. Bright cards can be used now; dim ones can\'t.'), { hl: $q('.qx-dhand') });
+      say(B('你手里的牌', 'Your Cards'), B('【杀】用来攻击；【闪】在别人杀你时躲开；【无懈可击】让一张谋略牌作废；【天赐良机】摸两张；【药】回 1 点体力；【铁索连环】把角色连起来传导伤害。亮着的牌现在就能用，暗着的不能。', 'Strike attacks; Parry dodges a Strike aimed at you; Veto cancels a Stratagem; Windfall draws two; Remedy heals 1; Chain Shot links characters so damage spreads. Bright cards can be used now; dim ones can\'t.'), { hl: $q('.qx-dhand') });
       peek(B('右键看说明', 'Right-Click for Details'), B('记不住也没关系：在任何一张牌上点右键（手机上长按），就会弹出它的完整说明。现在对【杀】点一下右键试试。', 'Don\'t worry about memorizing: right-click any card (long-press on a phone) to see its full text. Try right-clicking the Strike now.'), t => cardOf(t, 'strike'), pkIn('.qx-dhand'));
       peek(B('武将也能看', 'Heroes Too'), B('武将牌也一样。在凯撒的武将牌上点右键，看看他有哪些技能。', 'The same works for heroes. Right-click Caesar\'s card to see his skills.'), $seat(OPP), pkIn(`.qx-st[data-seat="${OPP}"]`));
-      play(ME, 1, 'strike', null, OPP, B('出一张【杀】', 'Play a Strike'), B('点【杀】，点凯撒，再点「出牌」。这张是 8，双数，所以伤害就是普通的 1 点。', 'Click the Strike, click Caesar, then Play. It\'s an 8, an even rank, so it does the normal 1 damage.'));
+      play(ME, 1, 'strike', null, OPP, B('出一张【杀】', 'Play a Strike'), B('点【杀】，点凯撒，再点「出牌」。这张是 8，双数，伤害就是普通的 1 点。', 'Click the Strike, click Caesar, then Play. It\'s an 8, an even rank, so it does the normal 1 damage.'));
       say(B('被他躲开了', 'He Dodged'), B('凯撒甩出一张【闪】，这一下没打中。以后别人杀你，你也这么躲。', 'Caesar threw down a Parry, so that one missed. When someone strikes you, you can do the same.'), { log: LG.ty('parried', l => l.seat === OPP) });
       play(ME, 1, 'windfall', null, null, B('谋略牌', 'A Stratagem'), B('【天赐良机】是谋略牌，用了摸两张。它只对自己用，不用选人：点它，再点「出牌」。', 'Windfall is a Stratagem that draws you two cards. It only targets you, so just click it, then Play.'));
       say(B('他要作废你的牌！', 'He Wants to Cancel It!'), B('凯撒打出了【无懈可击】。谋略牌生效之前，谁都能用它让这张牌作废。不过别慌……', 'Caesar played a Veto. Before a Stratagem takes effect, anyone can cancel it with a Veto. But don\'t worry…'), { log: LG.use(OPP, 'veto') });
       respond('veto', B('以牙还牙', 'Veto the Veto'), B('……你手里也有一张。【无懈可击】也能被另一张【无懈可击】作废。点它，点「出牌」。', '…you have one too, and a Veto can be cancelled by another Veto. Click it, then Play.'));
-      say(B('成了', 'It Worked'), B('【天赐良机】照常生效，摸到一张【杀】和一张【铁索连环】。新来的【杀】是暗的：一个出牌阶段只能用一张【杀】。', 'Windfall goes through: you draw a Strike and a Chain Shot. The new Strike is dim, because you can only use one Strike per Play phase.'), { log: LG.ty('draw', l => l.seat === ME && l.reason === 'windfall'), hl: t => cardOf(t, 'strike') });
-      endPlay(ME, 1, B('收工', 'Wrap It Up'), B('这回合能做的都做完了，点「结束出牌」。', 'That\'s all for this turn. Click End Play.'));
+      say(B('成了', 'It Worked'), B('【天赐良机】照常生效，摸到【探囊取物】和【弹尽粮绝】。这两张只能对「距离为 1」的角色用，下回合有大用，先留着。', 'Windfall goes through: you draw Pilfer and Blockade. Both only work on someone at distance 1. They\'ll be handy next turn, so hold on to them.'), { log: LG.ty('draw', l => l.seat === ME && l.reason === 'windfall'), hl: $q('.qx-dhand') });
+      endPlay(ME, 1, B('收工', 'Wrap It Up'), B('点「结束出牌」。', 'Click End Play.'));
       say(B('弃牌阶段', 'Discard Phase'), B('出完牌就到弃牌：手牌不能比体力多。你 4 点体力，手里 5 张，得扔 1 张。', 'After playing comes discarding: you can\'t keep more cards than your health. You have 4 health and 5 cards, so one must go.'), { at: (g, req) => req.kind === 'chooseCards' && req.reason === 'phaseDiscard' });
-      doit(B('扔掉铁索连环', 'Drop Chain Shot'), B('【铁索连环】能把角色连起来传导伤害，这局用不上。选它，点「确定」。', 'Chain Shot links characters so damage spreads; you won\'t need it here. Select it and click Confirm.'),
+      doit(B('扔掉铁索连环', 'Drop Chain Shot'), B('这局用不上【铁索连环】。选它，点「确定」。', 'You won\'t need Chain Shot here. Select it and click Confirm.'),
         (g, req) => req.kind === 'chooseCards' && req.reason === 'phaseDiscard' && myTurns(g, ME) === 1, any(A.card('chainshot'), A.act('ok')), t => { const sel = ((t.ui && t.ui.sel) || []); return sel.length ? t.$('[data-act="ok"]') : cardOf(t, 'chainshot'); });
-      say(B('凯撒的决斗', 'Caesar\'s Duel'), B('轮到凯撒，他对你用了【决斗】：你们轮流打出【杀】，谁先拿不出来，谁受 1 点伤害。你手里正好有一张【杀】。', 'Caesar\'s turn, and he Duels you: you take turns playing Strikes, and whoever runs out first takes 1 damage. You happen to have a Strike.'), { at: (g, req) => req.kind === 'respond' && req.reason === 'duel' });
-      respond('strike', B('打出【杀】', 'Play the Strike'), B('点【杀】，点「出牌」。决斗里你是「打出」【杀】，不是「使用」，所以不占一回合一张的名额。', 'Click the Strike, then Play. In a Duel you play a Strike rather than use it, so it doesn\'t count toward your one per turn.'), (g, req) => req.reason === 'duel');
-      say(B('他拿不出来了', 'He\'s Out'), B('凯撒没【杀】可接，自己挨了 1 点伤害。', 'Caesar has no Strike to answer with, so he takes 1 damage himself.'), { log: LG.ty('damage', l => l.to === OPP && l.card === 'duel'), hl: $seat(OPP) });
-      respond('parry', B('躲开它', 'Dodge It'), B('这回他正经对你出【杀】了。点【闪】，点「出牌」。', 'Now he uses a real Strike on you. Click your Parry, then Play.'), (g, req) => g.current && g.current.seat === OPP);
+      say(B('凯撒装了一匹马', 'Caesar Mounts Up'), B('凯撒装备了一匹「守御战马」（+1 马），放进了他的军备区。这匹马让别人算到他的距离 +1：现在你到他的距离是 2 了。', 'Caesar equipped a Destrier (a +1 mount) into his arsenal area. It adds 1 to everyone\'s distance to him: you\'re now at distance 2.'), { log: LG.ty('equip', l => l.seat === OPP), hl: $seat(OPP) });
+      respond('parry', B('躲开它', 'Dodge It'), B('他对你出【杀】了。他自己到你的距离还是 1，所以够得着。点【闪】，点「出牌」。', 'He strikes at you. His distance to you is still 1, so he can reach. Click your Parry, then Play.'), (g, req) => g.current && g.current.seat === OPP);
       say(B('他给你下了个套', 'He Set a Trap'), B('凯撒在你身上放了一张【流连忘返】，看手牌区左上方多出来的小图标。这是天兆牌：到你的判定阶段，要翻牌堆顶一张来判定，不是红桃，你整个出牌阶段就没了。', 'Caesar put Lotus Eaters on you; see the new little icon above the left of your hand. It\'s an Omen: in your Judge phase you flip the top card of the deck, and unless it\'s a Heart, you lose your whole Play phase.'), { log: LG.use(OPP, 'lotus'), hl: $q('.qx-myomks') });
       peek(B('标记也能右键', 'Icons Too'), B('桌上的小图标、标记也一样：在它上面点右键，就能看到说明。试一下。', 'Little icons and tokens work the same way: right-click one to read about it. Give it a try.'), $q('.qx-myomks'), pkIn('.qx-myomks'));
       say(B('判定：红桃', 'The Check: a Heart'), B('判定牌翻出来是红桃，【流连忘返】失效，你这回合照常出牌。', 'The Fate card is a Heart, so Lotus Eaters fails and you play normally this turn.'), { log: LG.ty('judgeResult', l => l.seat === ME && l.reason === 'lotus') });
-      peek(B('汉尼拔的本事', 'Hannibal\'s Trick'), B('你摸到了一张红桃 9 的【杀】。右键点你自己的武将牌，看看【阿尔卑斯】：单数点的牌打别人，伤害固定 3 点。9 正好是单数。', 'You drew a 9 of Hearts Strike. Right-click your own hero and read Alps: odd-ranked cards deal 3 damage to others. 9 is odd.'), $q('.qx-dpor'), pkIn('.qx-dpor'), { at: isPlay(ME, 2) });
-      play(ME, 2, 'strike', odd, OPP, B('单数的【杀】', 'An Odd Strike'), B('点这张 9 的【杀】，点凯撒，再点「出牌」。他已经没有【闪】了。', 'Click the 9 Strike, click Caesar, then Play. He has no Parry left.'));
-      say(B('3 点！', 'Three Damage!'), B('单数牌发威，一刀 3 点。凯撒体力归零，进入「濒死」：这时任何人都可以给他用【药】救回来。', 'The odd card hits for 3. Caesar drops to 0 and is dying: anyone may now save him with a Remedy.'), { log: LG.ty('dying', l => l.seat === OPP), hl: $seat(OPP) });
-      say(B('他自救了', 'He Saved Himself'), B('凯撒对自己用了【药】，回到 1 点体力。下回合再收拾他。', 'Caesar used a Remedy on himself and is back at 1 health. You\'ll finish him next turn.'), { log: LG.use(OPP, 'remedy') });
+      say(B('够不着了', 'Out of Reach'), B('看你的手牌：【探囊取物】和【弹尽粮绝】都暗着。因为凯撒那匹 +1 马，你到他的距离变成了 2，这两张只能对距离 1 的人用。【杀】也一样，没有武器时攻击范围只有 1。', 'Look at your hand: Pilfer and Blockade are dim. Caesar\'s +1 mount puts him at distance 2, and both only work at distance 1. Strikes too: without a weapon your attack range is just 1.'), { at: isPlay(ME, 2), hl: $q('.qx-dhand') });
+      play(ME, 2, 'pegasus', null, null, B('-1 马拉回来', 'A -1 Mount'), B('你刚摸到一匹「进击战马」（-1 马）：装上以后，你到别人的距离 -1。点它，点「出牌」装备上。', 'You just drew a Charger (a -1 mount): with it, your distance to others drops by 1. Click it, then Play to equip it.'));
+      say(B('又够得着了', 'Back in Range'), B('2 - 1 = 1，距离回到 1，两张牌又亮了。军备区有四格：武器、防具、+1 马、-1 马，各放一张。', '2 − 1 = 1: back to distance 1, and both cards light up. The arsenal area has four slots: weapon, armor, +1 mount and −1 mount, one card each.'), { log: LG.ty('equip', l => l.seat === ME && l.card === 'pegasus'), hl: $q('.qx-deq') });
+      play(ME, 2, 'pilfer', null, OPP, B('探囊取物', 'Pilfer'), B('【探囊取物】拿走距离 1 的角色区域里的一张牌。点它，点凯撒，「出牌」。', 'Pilfer takes one card from the area of someone at distance 1. Click it, click Caesar, Play.'));
+      doit(B('把他的马牵过来', 'Take His Horse'), B('手牌、军备区里的牌都能拿。就拿他那匹 +1 马：点它，再点「确定」。', 'You can take from his hand or his arsenal. Take his +1 mount: click it, then Confirm.'),
+        (g, req) => req.kind === 'chooseCard' && req.reason === 'pilfer', any((t, el) => { const o = el.closest('[data-opt]'); return !!o && (t.g.card(+o.dataset.opt) || {}).name === 'bucephalus'; }, A.act('csOk')),
+        t => { const u = t.ui || {}; const h = t.g.p(OPP).equips.plus; return h && (u.btn || []).includes(h.id) ? t.$('[data-act="csOk"]') : (h ? t.$(`.qx-modal [data-opt="${h.id}"]`) : null); }, { modal: true });
+      play(ME, 2, 'blockade', null, OPP, B('弹尽粮绝', 'Blockade'), B('【弹尽粮绝】是天兆牌：放在凯撒身上，他的判定阶段判定不是梅花，就跳过摸牌。点它，点凯撒，「出牌」。', 'Blockade is an Omen: put it on Caesar, and unless his check comes up Clubs, he skips his Draw phase. Click it, click Caesar, Play.'));
+      play(ME, 2, 'testudo', null, null, B('穿上防具', 'Put On Armor'), B('【龟甲阵】是防具：黑色的【杀】对你无效。点它，点「出牌」。', 'Testudo is armor: black Strikes have no effect on you. Click it, then Play.'));
       endPlay(ME, 2, B('结束出牌', 'End Your Play'), B('点「结束出牌」。', 'Click End Play.'));
-      say(B('挨了一下', 'You Got Hit'), B('凯撒这一刀你没【闪】可躲，掉了 1 点体力。', 'You had no Parry for that one and lost 1 health.'), { log: LG.ty('damage', l => l.to === ME), hl: $q('.qx-dpor') });
+      say(B('他没牌可摸', 'No Draws for Him'), B('凯撒判定出来不是梅花，【弹尽粮绝】生效，他跳过了摸牌阶段。', 'Caesar\'s check isn\'t a Club, so Blockade works and he skips his Draw phase.'), { log: LG.ty('skipPhase', l => l.seat === OPP && l.phase === 'draw') });
+      say(B('防具挡住了', 'Your Armor Holds'), B('他用一张梅花【杀】打你，可那是黑色的，你的【龟甲阵】让它直接无效。', 'He hit you with a Club Strike, but it\'s black, so your Testudo voids it.'), { log: LG.ty('nullified', l => l.seat === ME), hl: $q('.qx-deq') });
+      say(B('凯撒的技能', 'Caesar\'s Skill'), B('凯撒发动了【兵贵神速】：减 1 点体力上限、摸三张牌，然后视为使用一张无距离限制的【杀】。这张【杀】是技能变出来的，没有颜色，盾挡不住。', 'Caesar uses Vici: he loses 1 max health, draws three, then is treated as using a Strike with no distance limit. That Strike comes from a skill and has no color, so your armor can\'t stop it.'), { log: LG.ty('damage', l => l.to === ME), hl: $q('.qx-dpor') });
+      say(B('该你换马了', 'Your Turn to Ride'), B('刚才牵来的 +1 马就在你手里。装上它，凯撒到你的距离就变成 2，他的【杀】够不着你了。', 'The +1 mount you took is in your hand. Equip it and Caesar\'s distance to you becomes 2, out of his Strike\'s reach.'), { at: isPlay(ME, 3) });
+      play(ME, 3, 'bucephalus', null, null, B('装上 +1 马', 'Equip the +1 Mount'), B('点它，点「出牌」。', 'Click it, then Play.'));
       play(ME, 3, 'remedy', null, null, B('回口血', 'Heal Up'), B('出牌阶段可以对自己用【药】回 1 点。点【药】，点「出牌」。', 'In your Play phase you can use a Remedy on yourself to heal 1. Click it, then Play.'));
-      play(ME, 3, 'grog', null, null, B('喝一口', 'Have a Drink'), B('【酒】让你这回合下一张【杀】伤害 +1，每回合只能喝一次。点【酒】，点「出牌」。', 'Grog gives your next Strike this turn +1 damage, once per turn. Click it, then Play.'));
-      play(ME, 3, 'strike', odd, OPP, B('收尾', 'Finish It'), B('J 也是单数：3 点，再加【酒】的 1 点。点【杀】，点凯撒，「出牌」！', 'A Jack is odd too: 3 damage, plus 1 for the Grog. Click the Strike, click Caesar, Play!'));
+      endPlay(ME, 3, B('等等看', 'Wait and See'), B('这回合先不打他，看看他拿你怎么办。点「结束出牌」。', 'Hold off this turn and see what he can do. Click End Play.'));
+      say(B('他够不着你', 'He Can\'t Reach You'), B('凯撒手里明明有【杀】，却用不出来：你的 +1 马让他到你的距离是 2，他的攻击范围只有 1。而你的 -1 马还在，你到他的距离是 1。距离就是这样一边算一边的。', 'Caesar has a Strike but can\'t use it: your +1 mount puts you at distance 2 from him, and his range is just 1. Your −1 mount still keeps him at distance 1 from you. Distance is counted separately each way.'), { log: (l, g) => l.type === 'phase' && l.seat === OPP && l.phase === 'discard' && g.logs.slice(0, g.logs.indexOf(l)).filter(x => x.type === 'turn' && x.seat === OPP).length === 3 });
+      play(ME, 4, 'grog', null, null, B('喝一口', 'Have a Drink'), B('【酒】让你这回合下一张【杀】伤害 +1，每回合只能喝一次。点【酒】，点「出牌」。', 'Grog gives your next Strike this turn +1 damage, once per turn. Click it, then Play.'));
+      play(ME, 4, 'strike', odd, OPP, B('收尾', 'Finish It'), B('9 是单数：3 点，再加【酒】的 1 点。点【杀】，点凯撒，「出牌」！', 'A 9 is odd: 3 damage, plus 1 for the Grog. Click the Strike, click Caesar, Play!'));
       S.final = { title: B('赢了！', 'You Win!'), text: B('凯撒倒下，亮出了焚卷人的身份。\n\n正式的议会局有五个人或八个人，大家的身份都藏着，得从出牌去猜谁是朋友、谁是敌人。记住：任何牌、武将、标记都能右键（手机长按）看说明；规则书里也有每张牌、每位武将的详细解释。', 'Caesar falls, revealing his role: Insurgent.\n\nA real Council game has five or eight players with hidden roles, so you read friend and foe from how people play. Remember: right-click (long-press on a phone) any card, hero or token for details, and the rulebook explains every card and hero.') };
     }
     if (id === 'colAlly') {
@@ -16219,6 +16250,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
       say(B('阵法技发威', 'The Formation at Work'), B('双数牌本来只有 1 点，【天覆】给它加了 1 点，打出 2 点。', 'An even card normally deals 1; Heaven adds 1, so it hits for 2.'), { log: LG.ty('damage', l => l.to === FI && l.from === ME) });
       endPlay(ME, 1, B('结束出牌', 'End Your Play'), B('点「结束出牌」。', 'Click End Play.'));
       say(B('注意行动顺序', 'Watch the Turn Order'), B('你刚结束，紧接着就是魔将的回合。第一阶段的魔将，在每个盟军的回合之后都会行动一次，一轮下来他要动三次。', 'Right after you, it\'s the Fiend\'s turn. In stage one the Fiend acts after every Ally, so three times a round.'), { log: LG.ty('turn', l => l.seat === FI), hl: $seat(FI) });
+      say(B('魔将的技能', 'The Fiend\'s Skill'), B('尼禄发动了主动技【魔策乱政】：随机挑一张黑桃牌当【釜底抽薪】用，拆掉了伊丽莎白一张牌。魔将的技能往往一下影响好几个人。', 'Nero used his active skill, Intrigue: a random Spade turned into a Sabotage that knocked out one of Elizabeth\'s cards. A Fiend\'s skills often hit several people at once.'), { log: LG.ty('skill', l => l.seat === FI && l.skill === 'intrigue') });
       say(B('劫火', 'Blaze'), B('魔将回合一结束，【劫火】就烧了体力最多的盟军。他每动一次烧一次。', 'As the Fiend\'s turn ends, Blaze burns the healthiest Ally. It fires every time he acts.'), { log: LG.ty('damage', l => l.from === FI && l.nature === 'fire') });
       say(B('伊丽莎白倒下了', 'Elizabeth Falls'), B('魔将连着两张【决斗】，伊丽莎白没【杀】可接，倒下了。不过在三英模式里，盟军倒下不是出局，而是「撤退修整」。', 'Two Duels in a row, and Elizabeth had no Strike to answer. She falls, but in Colossus Mode a fallen Ally isn\'t out; she retreats to regroup.'), { log: LG.ty('death', l => l.seat === MS), hl: $seat(MS) });
       say(B('撤退修整', 'Retreat and Regroup'), B('撤退的盟军弃掉所有牌，离开战场 6 轮，每轮轮到她时回 1 点体力或摸一张牌，满 6 轮回来。修整期间谁也不能指定她，但她的阵法技照样给全队生效。其他盟军这时可以各摸一张牌。', 'A retreating Ally discards everything and sits out 6 rounds, healing 1 or drawing a card each time her turn comes; then she returns. No one can target her meanwhile, but her Formation skill still helps the team. The other Allies may each draw a card now.'));
@@ -16244,6 +16276,9 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
       respond('parry', B('躲开', 'Dodge'), B('点【闪】，点「出牌」。', 'Click a Parry, then Play.'));
       say(B('轮到你了', 'Your Turn'), B('第一阶段的魔将在每名盟军之后都行动一次，所以你一轮能动三次。回合一开始，【惊雷】先发动。', 'In stage one the Fiend acts after every Ally, so you get three turns a round. Your turn starts with Thunderclap.'), { at: (g, req) => req.kind === 'chooseTargets' && req.player.seat === ME });
       doit(B('劈谁', 'Who Gets Hit'), B('三名盟军一样少，由你来选。点克娄巴特拉，再点「确定」。', 'All three are tied for least health, so you choose. Click Cleopatra, then Confirm.'), (g, req) => req.kind === 'chooseTargets' && req.player.seat === ME, any(A.seat(VA), A.act('ok')), t => ((t.ui && t.ui.targets) || []).length ? t.$('[data-act="ok"]') : $seat(VA)(t));
+      doit(B('用你的技能', 'Use Your Skill'), B('右边的按钮是尼禄的主动技【魔策乱政】：随机挑一张黑桃牌当【釜底抽薪】用，拆目标一张牌。点技能按钮，点希帕提娅，再点「确定」。', 'The button on the right is Nero\'s active skill, Intrigue: a random Spade becomes a Sabotage that knocks out one of the target\'s cards. Click the skill button, click Hypatia, then Confirm.'),
+        (g, req) => isPlay(ME, 1)(g, req) && !skillUsed(g, ME, 'intrigue', 1), any(A.skill('intrigue'), A.seat(GE), A.act('ok')),
+        t => { const u = t.ui || {}; if (!u.active) return t.$('.qx-dsk [data-active*="intrigue"]'); if (!(u.targets || []).length) return $seat(GE)(t); return t.$('[data-act="ok"]'); });
       play(ME, 1, 'arrowstorm', null, null, B('万箭齐发', 'Arrowstorm'), B('【万箭齐发】：所有其他角色都得打出【闪】，拿不出就挨 1 点。一张牌打一桌，魔将最爱用。点它，点「出牌」。', 'Arrowstorm: everyone else must play a Parry or take 1. One card for the whole table is a Fiend\'s favorite. Click it, then Play.'));
       play(ME, 1, 'invasion', null, null, B('铁蹄压境', 'Invasion'), B('【铁蹄压境】和它很像，只是要打出的是【杀】。他们手里都没有，再来一轮。', 'Invasion works the same way, except they must play a Strike. None of them has one. Again!'));
       say(B('她只是撤退', 'She Only Retreats'), B('克娄巴特拉倒下了。盟军倒下不会出局，而是撤退修整 6 轮。你的胜利条件是：在牌堆第四次洗牌之前，让三名盟军同时处于撤退中。', 'Cleopatra falls. A fallen Ally isn\'t out; she retreats for 6 rounds. You win if, before the deck\'s fourth shuffle, all three Allies are retreating at once.'), { log: LG.ty('death', l => l.seat === VA), hl: $seat(VA) });
@@ -16269,7 +16304,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
       // 点击限制：教学中只能点当前步骤允许的东西（导师对话框、导航栏、规则书不受限）
       this.root.addEventListener('click', e => { if (!this.tutOn || !this.tut) return; const el = e.target; if (el.closest('.qx-tu,.qx-nav,.qx-rb,.qx-wl,.qx-md')) return;
         const st = this.tut.cur;
-        if (el.closest('.qx-modal')) { if (!(st && st.type === 'do' && st.modal)) return; if (st.allow(this, el) || !el.closest('[data-skpk],[data-act],[data-opt],button')) return; e.stopPropagation(); e.preventDefault(); this.tutNudge(); return; }
+        if (el.closest('.qx-modal')) { const act = el.closest('[data-skpk],[data-act],[data-opt],[data-hpk],[data-refresh],[data-skill],button'); if (!act) return; if (st && st.type === 'do' && st.allow(this, el)) return; e.stopPropagation(); e.preventDefault(); this.tutNudge(); return; }
         if (st && st.type === 'do' && st.allow && st.allow(this, el)) return;
         if (el.closest('.qx-stage')) { e.stopPropagation(); e.preventDefault(); this.tutNudge(); } }, true);
       document.addEventListener('keydown', e => { if (!this.tutOn || !this.tut || !this._tuNext) return; if (e.key === 'Enter' || e.key === ' ') { const f = this._tuNext; this._tuNext = null; e.preventDefault(); f(); } });
@@ -16282,7 +16317,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
     const L = this.lang === 'en' ? 1 : 0, x = (a, b) => L ? b : a; const st0 = this.$('.qx-stage'); if (!st0) return Promise.resolve();
     let box = this.$('.qx-tu'); if (!box) { box = document.createElement('div'); box.className = 'qx-tu'; this.root.appendChild(box); }
     const S = this.tut.S, fin = st === 'final', F = S.final || {};
-    const n = fin ? S.length : S.indexOf(st) + 1;
+    const n = fin ? S.length : Math.max(this.tut.i + 1, S.indexOf(st) + 1);
     const title = fin ? F.title[L] : st.title[L], text = fin ? F.text[L] : st.text[L];
     const foot = fin ? (F.next ? `<button class="qx-tubtn" data-tu="quit">${esc(x('先到这里', 'Stop Here'))}</button><button class="qx-tubtn qx-tugo" data-tu="nextLesson">${esc(x('下一部分', 'Next Part'))}</button>` : `<button class="qx-tubtn" data-tu="rules">${esc(x('看规则书', 'Read the Rulebook'))}</button><button class="qx-tubtn qx-tugo" data-tu="go">${esc(x('开始游戏', 'Start a Game'))}</button>`)
       : withNext ? `<button class="qx-tubtn qx-tugo" data-tu="next">${esc(x('继续', 'Continue'))}<small>Enter</small></button>` : `<span class="qx-tuwait"><i></i>${esc(x('照着亮起来的地方点', 'Click where it glows'))}</span>`;
@@ -16291,7 +16326,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
       <div class="qx-tubub"><h4>${esc(title)}</h4><div class="qx-tutxt">${text.split('\n\n').map(p => `<p>${esc(p)}</p>`).join('')}</div></div>
       <div class="qx-tuft">${foot}</div>`;
     box.classList.toggle('qx-tudo', !withNext && !fin); box.classList.remove('qx-tuidle');
-    box.classList.remove('qx-tuin'); void box.offsetWidth; box.classList.add('qx-tuin'); this.tutBoxPos(box, box.classList.contains('qx-turt'));
+    box.classList.remove('qx-tuin'); void box.offsetWidth; box.classList.add('qx-tuin'); this.tutBoxPos(box);
     this.tutHl = fin ? null : st.hl || null; this.tutPlace();
     return new Promise(res => {
       const next = () => { this._tuNext = null; res(); };
@@ -16309,7 +16344,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
     let hole = this.$('.qx-tuhole'), hand = this.$('.qx-tuhand'), veil = this.$('.qx-tuveil');
     const el = typeof this.tutHl === 'function' ? this.tutHl(this) : null;
     const box = this.$('.qx-tu');
-    if (!el || !el.isConnected) { if (hole) hole.style.opacity = '0'; if (hand) hand.style.opacity = '0'; if (veil) veil.style.opacity = '0'; if (box) { box.classList.remove('qx-turt', 'qx-tucomp'); this.tutBoxPos(box, false); } for (const g0 of this.root.querySelectorAll('.qx-tuglow')) g0.classList.remove('qx-tuglow'); return; }
+    if (!el || !el.isConnected) { if (hole) hole.style.opacity = '0'; if (hand) hand.style.opacity = '0'; if (veil) veil.style.opacity = '0'; if (box) this.tutBoxPos(box); for (const g0 of this.root.querySelectorAll('.qx-tuglow')) g0.classList.remove('qx-tuglow'); return; }
     if (!veil) { veil = document.createElement('div'); veil.className = 'qx-tuveil'; veil.innerHTML = '<i></i><i></i><i></i><i></i>'; st0.appendChild(veil); }
     if (!hole) { hole = document.createElement('div'); hole.className = 'qx-tuhole'; st0.appendChild(hole); }
     if (!hand) { hand = document.createElement('div'); hand.className = 'qx-tuhand'; hand.innerHTML = '<svg viewBox="0 0 32 32"><path d="M12 3a2.2 2.2 0 0 1 2.2 2.2V15l1.2-.5a2.2 2.2 0 0 1 3 1.1l.2.4 1.1-.4a2.2 2.2 0 0 1 2.9 1.3l.1.3.8-.2a2.2 2.2 0 0 1 2.7 1.6l1 6.2A6 6 0 0 1 21.3 31h-5.2a6 6 0 0 1-4.9-2.5L5.6 20.6a2.2 2.2 0 0 1 3.2-3l1 1V5.2A2.2 2.2 0 0 1 12 3z"/></svg>'; st0.appendChild(hand); }
@@ -16318,13 +16353,12 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
     if (inModal) {   // 弹窗里的选项：弹窗盖在牌桌上面，直接让选项发光，对话框挪进弹窗里
       const md = el.closest('.qx-modal'); el.classList.add('qx-tuglow'); hole.style.opacity = '0'; veil.style.opacity = '0';
       if (hand.parentElement !== md) md.appendChild(hand);
-      if (box) { box.classList.add('qx-tucomp'); const sc = this.tutScale(); box.style.transformOrigin = '0 0'; box.style.transform = `scale(${sc.toFixed(4)})`; const mb = (md.querySelector('.qx-box') || md).getBoundingClientRect(), rr = this.root.getBoundingClientRect(); box.style.left = Math.round(mb.left - rr.left + (mb.width - box.offsetWidth * sc) / 2) + 'px'; box.style.top = Math.round(Math.max(8, mb.top - rr.top - box.offsetHeight * sc - 12)) + 'px'; }
+      if (box) this.tutBoxPos(box);
       const a = el.getBoundingClientRect(), m = md.getBoundingClientRect();
       Object.assign(hand.style, { left: (a.left - m.left + a.width * 0.55) + 'px', top: (a.top - m.top + a.height * 0.55) + 'px', opacity: this.tut.cur && this.tut.cur.type === 'do' ? '1' : '0', zIndex: 60 });
       return;
     }
     if (hand.parentElement !== st0) st0.appendChild(hand);
-    if (box) box.classList.remove('qx-tucomp');
     const r = this.rel(el), pad = 6;
     Object.assign(hole.style, { left: (r.x - pad) + 'px', top: (r.y - pad) + 'px', width: (r.w + pad * 2) + 'px', height: (r.h + pad * 2) + 'px', opacity: '1', zIndex: inModal ? 1210 : 900 });
     { const W = st0.offsetWidth || 1600, H = st0.offsetHeight || 800, x0 = r.x - pad, y0 = r.y - pad, x1 = r.x + r.w + pad, y1 = r.y + r.h + pad; const q = veil.children; const set = (e, l, t, w, h) => Object.assign(e.style, { left: l + 'px', top: t + 'px', width: Math.max(0, w) + 'px', height: Math.max(0, h) + 'px' });
@@ -16332,16 +16366,17 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
     const doStep = this.tut.cur && this.tut.cur.type === 'do';
     Object.assign(hand.style, { left: (r.x + r.w * 0.55) + 'px', top: (r.y + r.h * 0.55) + 'px', opacity: doStep ? '1' : '0', zIndex: inModal ? 1220 : 960 });
     // 对话框不挡住被指着的东西：目标在左半边时，对话框挪到右边
-    if (box) { const bh = box.offsetHeight || 220, bw = box.offsetWidth || 440; const hit = r.x < 20 + bw + 8 && r.x + r.w > 12 && r.y < 80 + bh + 8 && r.y + r.h > 72; box.classList.toggle('qx-turt', hit); this.tutBoxPos(box, hit); }
+    if (box) this.tutBoxPos(box);
   };
   // 对话框挂在根节点上（盖得住弹窗），位置按牌桌换算：默认左上，目标被挡住时挪到右边
   Table.prototype.tutScale = function () { const st0 = this.$('.qx-stage'); if (!st0) return 1; const r = st0.getBoundingClientRect(); return r.width / (st0.offsetWidth || r.width || 1) || 1; };
-  Table.prototype.tutBoxPos = function (box, right) {
-    const st0 = this.$('.qx-stage'); if (!st0 || !box) return; const sr = st0.getBoundingClientRect(), rr = this.root.getBoundingClientRect(), sc = this.tutScale();
-    box.style.transformOrigin = '0 0'; box.style.transform = `scale(${sc.toFixed(4)})`;   // 跟牌桌一起缩放：大屏幕上不会显得很小
-    const left = right ? sr.left - rr.left + sr.width - 290 * sc - box.offsetWidth * sc : sr.left - rr.left + 20 * sc;
-    box.style.left = Math.round(left) + 'px'; box.style.top = Math.round(sr.top - rr.top + 78 * sc) + 'px';
+  Table.prototype.tutBoxPos = function (box) {   // 对话框固定停在右侧对战记录栏的位置：不挡武将牌、手牌和桌面中间
+    const st0 = this.$('.qx-stage'), side = this.$('.qx-stage .qx-side'); if (!st0 || !box) return; const rr = this.root.getBoundingClientRect(), sc = this.tutScale();
+    const r = side ? side.getBoundingClientRect() : (() => { const a = st0.getBoundingClientRect(); return { left: a.right - 264 * sc, top: a.top + 6 * sc, width: 258 * sc }; })();
+    box.style.transformOrigin = '0 0'; box.style.transform = `scale(${sc.toFixed(4)})`;
+    box.style.left = Math.round(r.left - rr.left) + 'px'; box.style.top = Math.round(r.top - rr.top) + 'px'; box.style.width = Math.round(r.width / sc) + 'px';
   };
+
   // 从当前步骤往后：连续播放不需要触发条件的 say
   Table.prototype.tutChain = async function (tok) {
     while (this.tut && this.tut.i < this.tut.S.length) {
@@ -16352,7 +16387,9 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
   // 等你右键（手机长按）打开指定东西的说明
   Table.prototype.tutPeek = function (st, tok) {
     this.tutShow(st, false);
-    return new Promise(res => { const iv = setInterval(() => { if (tok !== this.token || !this.tut) { clearInterval(iv); res(); return; } let ok = false; try { ok = st.ok(this); } catch (e) {} if (ok) { clearInterval(iv); setTimeout(res, 900); } }, 150); });
+    return new Promise(res => { const iv = setInterval(() => { if (tok !== this.token || !this.tut) { clearInterval(iv); res(); return; } let ok = false; try { ok = st.ok(this); } catch (e) {} if (ok) { clearInterval(iv);
+      // 打开说明之后不马上往下走：等你看完，自己点「继续」
+      setTimeout(() => { if (tok !== this.token || !this.tut) { res(); return; } this.tutShow({ title: st.title, text: B('慢慢看，不着急。看好了就点「继续」，我们进行下一步。', 'Take your time. When you\'re done reading, click Continue and we\'ll move on.'), hl: null }, true).then(res); }, 400); } }, 150); });
   };
   // 结算动画播到第 idx 条记录：轮到「log」触发的步骤就插话。不在那一条记录的瞬间打断，而是等这件事的动画播完（下一件事开始前，或这一段结算播完）再开口
   const BOUND = new Set(['turn', 'phase', 'use', 'play', 'damage', 'recover', 'judge', 'judgeResult', 'skill', 'death', 'dying', 'dyingEnd', 'fiendShift', 'draw', 'hpSet', 'discard', 'boostPicked', 'heroChosen', 'battleStart', 'start', 'regroupTurn', 'retreatTick', 'gameOver', 'omenShow', 'parried']);
@@ -16401,7 +16438,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
   if (typeof document === 'undefined' || document.getElementById('qx-tu-style')) return;
   const st = document.createElement('style'); st.id = 'qx-tu-style';
   st.textContent = `
-#qx .qx-tu{position:absolute;left:20px;top:80px;width:440px;z-index:130;padding:12px 14px 12px;border-radius:14px;border:1px solid rgba(226,188,98,.85);background:linear-gradient(180deg,rgba(38,29,16,.97),rgba(18,14,9,.97));box-shadow:0 16px 36px rgba(0,0,0,.65),0 0 0 3px rgba(201,160,50,.14);color:#f0e2bd;transition:opacity .25s,left .35s,top .35s}
+#qx .qx-tu{position:absolute;left:20px;top:80px;width:440px;z-index:130;padding:10px 10px 10px;border-radius:14px;border:1px solid rgba(226,188,98,.85);background:linear-gradient(180deg,rgba(38,29,16,.97),rgba(18,14,9,.97));box-shadow:0 16px 36px rgba(0,0,0,.65),0 0 0 3px rgba(201,160,50,.14);color:#f0e2bd;transition:opacity .25s;box-sizing:border-box}
 #qx .qx-tu.qx-tucomp{width:600px}#qx .qx-tu.qx-tucomp .qx-tuhead{display:none}#qx .qx-tu.qx-tucomp .qx-tubub::before{display:none}#qx .qx-tu.qx-tucomp .qx-tuft{margin-top:6px}
 #qx .qx-tuglow{outline:3px solid #ffd36a!important;outline-offset:3px;box-shadow:0 0 22px 6px rgba(255,211,106,.7)!important;animation:qxtuglow2 1.4s ease-in-out infinite}
 @keyframes qxtuglow2{50%{outline-color:#fff0b8}}
@@ -16426,7 +16463,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
 #qx .qx-tuwait{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;color:#e6c060}#qx .qx-tuwait i{width:8px;height:8px;border-radius:50%;background:#f6d47e;animation:qxtublink 1.1s ease-in-out infinite}
 @keyframes qxtublink{50%{opacity:.25;transform:scale(.7)}}
 #qx .qx-tu.qx-tunudge{animation:qxtunudge .45s}
-@keyframes qxtunudge{20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
+@keyframes qxtunudge{20%{translate:-7px 0}40%{translate:7px 0}60%{translate:-4px 0}80%{translate:3px 0}}
 #qx .qx-tuhole{position:absolute;z-index:900;border-radius:10px;pointer-events:none;box-shadow:0 0 0 2px #ffd36a,0 0 18px 4px rgba(255,211,106,.65);transition:left .25s,top .25s,width .25s,height .25s,opacity .2s;animation:qxtuglow 1.6s ease-in-out infinite}
 @keyframes qxtuglow{50%{box-shadow:0 0 0 3px #ffe9a8,0 0 28px 8px rgba(255,211,106,.85)}}
 #qx .qx-tuveil{position:absolute;inset:0;z-index:899;pointer-events:none;transition:opacity .2s}#qx .qx-tuveil i{position:absolute;background:rgba(0,0,0,.45);transition:all .25s}
