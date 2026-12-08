@@ -15329,6 +15329,8 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
       p(x('本游戏的所有美术资源均由 Claude 和 ChatGPT 生成。', 'All of the art in this game was created with Claude and ChatGPT.'))
       + p(x('游戏背景音乐来自腾讯以及广州大娱科技有限公司（《极略三国》开发商）。', 'The background music comes from Tencent and from Guangzhou Dayu Technology Co., Ltd., the studio behind Jilue Sanguo.'))
       + p(x('游戏玩法借鉴自桌游《三国杀》与《BANG!》。', 'The gameplay draws on the board games Sanguosha (Legends of the Three Kingdoms) and BANG!.'))
+      + p(x('游戏中的武将借用了历史人物的名字，但他们的技能、台词、立绘、身份与阵营均为游戏虚构，并非史实记述，也不代表对任何真实人物的评价。游戏中的故事与设定纯属虚构，如有雷同，纯属巧合。', 'The heroes borrow the names of historical figures, but their skills, lines, portraits, roles and alignments are invented for play. They are not a historical account, and nothing in the game is a judgement of any real person. The stories and settings are fiction; any resemblance is coincidental.'))
+      + p(x('游戏中的武将配音与卡牌播报均由 ElevenLabs 平台生成，相关录音的权利归本作者所有。未经许可，不得下载、转载或另作他用。', 'The hero voices and card announcements were generated with ElevenLabs for this game. The recordings belong to the author and may not be downloaded, redistributed or reused without permission.'))
       + p(x('本游戏为非商业作品，仅供学习与交流。', 'This is a non-commercial project made for learning and sharing.')));
 
     const nav = chapters.map((c, i) => `<a data-rbgo="${c.id}" class="qx-rbn"><i>${i + 1}</i>${esc(c.title)}</a>${c.subs.map(s => `<a data-rbgo="${s.id}" class="qx-rbn qx-rbns">${esc(s.title)}</a>`).join('')}`).join('');
@@ -15528,20 +15530,27 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
     this.closeWelcome();
     const opt = (k, ic, ti, d, off) => `<button class="qx-wlo qx-wlo-${k}${off ? ' qx-wloff' : ''}" data-wl="${k}"${off ? ' disabled' : ''}><i class="qx-wlic">${ic}</i><b>${esc(ti)}</b><small>${esc(d)}</small></button>`;
     const back = this.parentBack ? this.parentBack() : null;
-    const w = document.createElement('div'); w.className = 'qx-wl';
+    const w = document.createElement('div'); w.className = 'qx-wl qx-wlx';
     const cover = MART().cover;
     w.innerHTML = `<div class="qx-wldlg"><div class="qx-wlban qx-wlbancv">${cover ? `<img src="${cover}" alt="" draggable="false">` : ''}<div class="qx-wlbanfade"></div>${back ? `<button class="qx-wlback" data-wl="back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg><span>${esc(t('allGames'))}</span></button>` : ''}</div>
       <div class="qx-wlbody"><small class="qx-wlk">${esc(x('万代之厅 · 圆桌议会', 'THE ROUND TABLE OF EVERY AGE'))}</small><h3>${esc(t('title'))}</h3>
       <div class="qx-wlstory"><p>${esc(x('在所有时代之外，有一座没有门的万代之厅。每当人类走到真正的岔路口，厅中的长明灯便会亮起，把各个时代最耀眼的人物召到同一张圆桌前。桌子正中，放着那支「历史之笔」。', 'Beyond every age stands a hall without doors. Whenever humanity reaches a true crossroads, its everlasting lamp kindles and summons the brightest figures of every era to one round table. At the center of the table lies the Pen of History.'))}</p><p>${esc(x('议会推举一人执笔，可围坐的人各怀心思：有人誓死护卷，有人要焚卷重来，也有人只等最后一刻把笔握在自己手里。没有人亮出底牌。', 'The council chooses one to hold the pen, yet everyone seated has a plan. Some will guard the book with their lives, some want to burn it and begin again, and some are waiting to seize the pen at the last moment. No one shows their hand.'))}</p><p>${esc(x('长明灯照不到的角落里，堆着被撕下的书页。那些用血与火写进史书的暴君和阴谋家，偶尔会从纸灰中归来，要让这本书从此只写一个名字。每当魔将降临，总会有三位英雄放下分歧，并肩迎战。', 'In the corners the lamp cannot reach lie the pages that were torn out. Now and then a tyrant or schemer who wrote history in blood and fire rises from the ashes, set on making the book bear a single name. Whenever such a Fiend descends, three heroes set their quarrels aside and stand together.'))}</p><p class="qx-wlyou">${esc(x('拿好你的身份牌。这一页历史，由你来写。', 'Take your role card. This page of history is yours to write.'))}</p></div>
       <div class="qx-wlopts">${opt('rules', ICO.rules, x('看规则', 'Read the Rules'), x('规则、牌与武将，一卷尽览。', 'Every rule, card and hero in one book.'))}${opt('tut', ICO.tut, x('跟随教学', 'Take the Tutorial'), x('一对一练习，边打边学。', 'A one-on-one match that teaches as you play.'))}${opt('go', ICO.go, x('开始游戏', 'Start a Game'), x('择席入座，提笔书史。', 'Take your seat and write history.'))}</div>
       <small class="qx-wlfoot">${esc(x('玩法借鉴自桌游《三国杀》与《BANG!》。', 'Gameplay inspired by the board games Sanguosha and BANG!.'))}</small></div></div>`;
-    this.root.appendChild(w); this.welcomeEl = w; this.fitZoom(w.querySelector('.qx-wldlg'), 720, 760, .7, 1.6);
+    { // 整页入口：顶栏（返回游戏厅 · 音量 · 全屏），封面铺满全屏，故事和三个选项在左边
+      const dlg = w.querySelector('.qx-wldlg'), bk = w.querySelector('.qx-wlback'), bar = document.createElement('div'); bar.className = 'qx-wlbar'; if (bk) bar.appendChild(bk);
+      bar.insertAdjacentHTML('beforeend', `<span class="qx-wlsp"></span><button class="qx-wlib" data-act="sfx" title="${esc(x('音量', 'Volume'))}"><svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9q1.6 3 0 6M18 6.5q3.6 5.5 0 11"/></svg></button><button class="qx-wlib" data-act="full" title="${esc(t('fullOn'))}"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>`);
+      dlg.insertBefore(bar, dlg.firstChild); }
+    this.root.appendChild(w); this.welcomeEl = w; this.wlFit(w); [120, 400, 1000, 2000].forEach(ms => setTimeout(() => { if (this.welcomeEl === w) this.wlFit(w); }, ms)); try { document.fonts.ready.then(() => { if (this.welcomeEl === w) this.wlFit(w); }); } catch (e) {}
+    if (!this._wlFitR) { this._wlFitR = true; window.addEventListener('resize', () => { if (this.welcomeEl) this.wlFit(this.welcomeEl); }); }
     w.addEventListener('click', e => { const b = e.target.closest('[data-wl]'); if (!b || b.disabled) return; const k = b.dataset.wl;
       if (k === 'back') { if (back) back.click(); return; }
       if (k === 'rules') this.pickMode('rules', m => { this.closeWelcome(); this.openRules(() => this.showWelcome(), m); }, () => this.showWelcome());
       else if (k === 'tut') this.pickMode('tut', m => { this.closeWelcome(); this.startTutorial(m === 'colossus' ? 'colAlly' : 'council'); }, () => this.showWelcome());
       else if (k === 'go') this.pickStart(); });
   };
+  // 大标题保持一行：放不下就按比例缩小字号
+  Table.prototype.wlFit = function (w) { const h = w && w.querySelector('.qx-wlbody h3'); if (!h) return; h.style.fontSize = ''; const pe = h.parentElement, pc = getComputedStyle(pe), W = pe.clientWidth - parseFloat(pc.paddingLeft) - parseFloat(pc.paddingRight), sw = h.scrollWidth; if (sw > W && W > 0) { const fs = parseFloat(getComputedStyle(h).fontSize); h.style.setProperty('font-size', (fs * W / sw * .98).toFixed(1) + 'px', 'important'); } };
   Table.prototype.closeWelcome = function () { for (const n of this.root.querySelectorAll('.qx-wl,.qx-md')) n.remove(); this.welcomeEl = null; };
   // 模式卡片：整张插画做底，下面写模式名、人数和一句介绍
   Table.prototype.modePickHTML = function (title, cards) {
@@ -15795,6 +15804,29 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
 @media (max-width:760px){#qx .qx-rbdlg{grid-template-columns:1fr}#qx .qx-rbnav{display:none}#qx .qx-rbcard,#qx .qx-rbhero{flex-direction:column}#qx .qx-wlopts,#qx .qx-mdopts{grid-auto-flow:row;grid-template-columns:1fr}}
 /* 开始界面：封面图横幅 */
 #qx .qx-wlbancv img{flex:1;width:100%;object-fit:cover;object-position:50% 42%}
+#qx .qx-wl.qx-wlx{display:block;padding:0;background:#0b0907;z-index:1900}
+#qx .qx-wlx .qx-wldlg{position:absolute;inset:0;width:auto;max-width:none;max-height:none;zoom:1!important;margin:0;padding:0;border:0;border-radius:0;box-shadow:none;background:#0b0907;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);overflow:hidden}
+#qx .qx-wlx .qx-wlban{position:absolute;inset:0;height:auto;border-radius:0;z-index:0}
+#qx .qx-wlx .qx-wlban img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:68% 45%}
+#qx .qx-wlx .qx-wlbanfade{background:linear-gradient(90deg,rgba(11,9,7,.97) 0%,rgba(11,9,7,.92) 30%,rgba(11,9,7,.5) 55%,rgba(11,9,7,.04) 80%),linear-gradient(0deg,rgba(11,9,7,.75),transparent 28%),linear-gradient(180deg,rgba(0,0,0,.55),transparent 16%)}
+#qx .qx-wlbar{position:relative;z-index:2;display:flex;align-items:center;gap:.6rem;padding:clamp(.6rem,1.6vh,1rem) clamp(.9rem,2.4vw,2rem)}
+#qx .qx-wlsp{flex:1}
+#qx .qx-wlx .qx-wlback{position:static;flex:none}
+#qx .qx-wlib{display:grid;place-items:center;width:2.5rem;height:2.5rem;border-radius:50%;border:1px solid rgba(255,230,170,.5);background:rgba(10,8,4,.6);backdrop-filter:blur(4px);color:#f6e7c2;cursor:pointer}
+#qx .qx-wlib:hover{background:rgba(226,188,98,.3)}
+#qx .qx-wlib svg{width:1.15rem;height:1.15rem;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+#qx .qx-wlx .qx-wlbody{position:relative;z-index:1;margin:0;min-height:0;display:flex;flex-direction:column;justify-content:center;width:min(100%,50rem);padding:0 clamp(1.1rem,5vw,5.5rem) clamp(.9rem,3.2vh,2.6rem)}
+#qx .qx-wlx .qx-wlk{flex:none;font-size:clamp(.62rem,1.35vh,.82rem);letter-spacing:.4em}
+#qx .qx-wlx .qx-wlbody h3{flex:none;white-space:nowrap;font-size:clamp(2.2rem,min(6.6vw,9.5vh),5.8rem);line-height:1.22;margin:.12em 0 .32em;padding-bottom:.08em}
+#qx .qx-wlx .qx-wlstory{flex:0 1 auto;min-height:0;overflow:auto;margin:0;scrollbar-width:thin}
+#qx .qx-wlx .qx-wlstory p{font-size:clamp(.88rem,min(1.2vw,2.05vh),1.2rem)}
+#qx .qx-wlx .qx-wlopts{flex:none;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(.5rem,1vw,.9rem);margin-top:clamp(.9rem,2.6vh,1.8rem)}
+#qx .qx-wlx .qx-wlo{padding:clamp(.7rem,1.6vh,1.1rem) .6rem;background:rgba(14,12,9,.78);backdrop-filter:blur(6px)}
+#qx .qx-wlx .qx-wlo.qx-wlo-go{background:linear-gradient(180deg,#f3d88a,#d9b052)}
+#qx .qx-wlx .qx-wlfoot{flex:none;margin-top:clamp(.5rem,1.4vh,1rem)}
+@media (max-height:640px){#qx .qx-wlx .qx-wlk,#qx .qx-wlx .qx-wlfoot,#qx .qx-wlx .qx-wlo small{display:none}}
+@media (max-aspect-ratio:1/1){#qx .qx-wlx .qx-wlban{bottom:auto;height:46vh}#qx .qx-wlx .qx-wlban img{object-position:55% 35%}#qx .qx-wlx .qx-wlbanfade{background:linear-gradient(0deg,#0b0907 0%,rgba(11,9,7,.55) 32%,transparent 62%),linear-gradient(180deg,rgba(0,0,0,.5),transparent 20%)}#qx .qx-wlx .qx-wlbody{justify-content:flex-start;width:100%;padding-top:36vh}}
+@media (max-width:560px){#qx .qx-wlx .qx-wlo small{display:none}#qx .qx-wlx .qx-wlo b{font-size:.9rem;white-space:normal;line-height:1.25}#qx .qx-wlx .qx-wlo{padding:.7rem .4rem}#qx .qx-wlx .qx-wlback span{display:none}}
 /* 模式选择：大卡片 + 插画 */
 #qx .qx-mpk{position:relative;padding:20px 26px 18px;border:2px solid #b08a3c;border-radius:12px;background:radial-gradient(ellipse at 50% 0%,#3c2f1c 0%,#221a10 60%,#18120b 100%);box-shadow:0 0 0 4px #1a1209,0 0 0 5px #6b5328,0 24px 70px rgba(0,0,0,.85);color:#f3e6c8;text-align:center}
 #qx .qx-mpkrow{display:flex;justify-content:center;gap:22px;margin:18px 0 16px}
