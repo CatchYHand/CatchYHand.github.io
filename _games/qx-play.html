@@ -12097,7 +12097,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       for (const b of beats) { if (tok !== this.token) return; if (b.li != null && b.li > (this.recUpto || 0)) { this.recUpto = b.li; this.renderRec(); } let to; const bt0 = Date.now(); const r = await Promise.race([Promise.resolve().then(b).then(() => 'ok', e => { console.error('[qx] beat error', b.ty || '?', e && e.stack || e); return 'err'; }), new Promise(res => { to = setTimeout(() => res('timeout'), 8000); })]); clearTimeout(to); if (r === 'timeout') console.error('[qx] beat timeout', b.ty || '?'); if (typeof window !== 'undefined' && window.__qxBeatLog) window.__qxBeatLog.push([b.ty || '?', Date.now() - bt0]);
         if (this.tutOn && this.tutLogHook && b.li != null) { await this.tutLogHook(b.li - 1, tok); if (tok !== this.token) return; } }   // 教学：结算播到这一条，导师可以插话
       if (tok !== this.token) return;
-      if (this.tutOn && this.tutLogHook) { await this.tutLogHook((this.animIdx || 0) - 1, tok); if (tok !== this.token) return; }
+      if (this.tutOn && this.tutLogHook) { await this.tutLogHook((this.animIdx || 0) - 1, tok, true); if (tok !== this.token) return; }
       this.recUpto = null; this.renderRec();
       const cur = g.current && !g.over && g.phase ? g.current.seat : null; this.setPhaseShown(cur, cur != null ? g.phase : null);
       if (this.feast) this.feast.hidden = false; if (this.revealWin) this.revealWin.hidden = false;
@@ -16035,103 +16035,78 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
     return null;
   };
 
-  // ── 第一课：议会模式入门 ──
-  const COUNCIL_DRAWS = [
-    ['strike', 'spade', 7], ['windfall', 'heart', 7], ['veto', 'spade', 11], ['parry', 'diamond', 2],   // 你的起始手牌
-    ['parry', 'diamond', 5], ['veto', 'club', 12], ['duel', 'spade', 1], ['lotus', 'spade', 6],   // 凯撒的起始手牌
-    ['strike', 'club', 8], ['aegis', 'heart', 12],   // 第 1 回合（你）摸牌
-    ['remedy', 'heart', 3], ['chainshot', 'club', 10],   // 天赐良机
-    ['strike', 'spade', 9], ['chainshot', 'spade', 12],   // 第 2 回合（凯撒）摸牌
-    ['strike', 'club', 5], ['grog', 'spade', 9], ['strike', 'diamond', 10],   // 第 3 回合：流连忘返的天意牌，然后摸牌
-    ['strike', 'spade', 10], ['chainshot', 'club', 4], ['respite', 'heart', 1],   // 第 4 回合（凯撒）摸牌，雅典娜之盾的天意牌
-    ['strike', 'spade', 8], ['parry', 'heart', 2],   // 第 5 回合（你）摸牌
-    ['parry', 'diamond', 6], ['strike', 'heart', 10], ['remedy', 'diamond', 12], ['parry', 'heart', 13], ['strike', 'club', 3], ['grog', 'club', 9],
-  ];
+  // 摸牌顺序（从上到下依次被摸到）。每课都和正式对局一样：选将、发身份、发起始手牌、可以换牌，只是牌堆按顺序摆好、其他角色按剧本出牌
+  const F = (n, s, r) => [n, s, r];
+  const fill = (list, n) => { for (let i = 0; i < n; i++) list.push(i % 2 ? F('respite', 'club', 2 + (i % 12)) : F('windfall', 'diamond', 2 + (i % 12))); return list; };
+  const pickHero = key => (g, me, req) => req.kind === 'chooseHero' ? { pick: key } : undefined;
+
+  // ── 第一课：议会模式入门（你：汉尼拔，执笔者；对手：凯撒）──
+  const COUNCIL_DRAWS = fill([
+    F('strike', 'club', 8), F('windfall', 'heart', 4), F('veto', 'spade', 12), F('parry', 'diamond', 2),   // 你的起始手牌
+    F('parry', 'diamond', 6), F('veto', 'club', 10), F('duel', 'spade', 2), F('lotus', 'spade', 6),   // 凯撒的起始手牌
+    F('respite', 'club', 4), F('remedy', 'heart', 6),   // 第 1 回合（你）摸牌
+    F('strike', 'spade', 13), F('chainshot', 'club', 10),   // 天赐良机摸到的两张
+    F('strike', 'spade', 10), F('remedy', 'heart', 12),   // 凯撒第 1 回合摸牌
+    F('respite', 'heart', 3),   // 你第 2 回合：流连忘返的天意牌（红桃：失效）
+    F('grog', 'spade', 4), F('strike', 'heart', 9),   // 你第 2 回合摸牌
+    F('strike', 'club', 6), F('respite', 'diamond', 8),   // 凯撒第 2 回合摸牌
+    F('strike', 'diamond', 11), F('parry', 'heart', 2),   // 你第 3 回合摸牌
+  ], 30);
   const council = {
     id: 'council', n: 2, ME: 0, colossus: false, roles: ['chancellor', 'insurgent'],
-    gameOpts: () => ({ players: 2, seed: 7, roles: ['chancellor', 'insurgent'], fixedRoles: true, deckList: COUNCIL_DRAWS.slice().reverse(), noShuffle: true, noMulligan: true, noLord: true, heroes: { 0: 'archimedes', 1: 'caesar' } }),
+    gameOpts: () => ({ players: 2, seed: 7, roles: ['chancellor', 'insurgent'], fixedRoles: true, deckList: COUNCIL_DRAWS.slice().reverse(), noShuffle: true, noLord: true, selectHeroes: true,
+      heroCands: { 0: ['hannibal', 'archimedes', 'charlemagne', 'joan', 'davinci', 'elizabeth', 'napoleon', 'curie'], 1: ['caesar', 'cleopatra', 'richard', 'newton'] } }),
     agent: seat => new ScriptAgent({
-      play: (g, me) => { const k = turnsOf(g, me.seat); const pl = { 1: [['duel', 0], ['strike', 0], ['lotus', 0]], 2: [['strike', 0]] }; return planPlay(pl)(g, me); },
-      respond: (g, me, req) => {   // 凯撒的第一个回合之前：用闪躲你的杀、用无懈抵你的天赐良机（各一次）
+      play: planPlay({ 1: [['duel', 0], ['strike', 0], ['lotus', 0]], 2: [['strike', 0]] }),
+      respond: (g, me, req) => {   // 你的第一个回合：用闪躲你的杀、用无懈抵你的天赐良机；被打到濒死时用药自救
         const pats = req.pattern || []; const tn = g.logs.filter(l => l.type === 'turn').length;
         if (tn === 1 && pats.includes('parry') && findIn(me, 'parry')) return { cardIds: [findIn(me, 'parry').id] };
         if (tn === 1 && pats.includes('veto') && findIn(me, 'veto') && !g.logs.some(l => l.type === 'use' && l.card === 'veto' && l.seat === me.seat)) return { cardIds: [findIn(me, 'veto').id] };
+        if (pats.includes('remedy') && me.dying && findIn(me, 'remedy')) return { cardIds: [findIn(me, 'remedy').id] };
         return null;
       },
+      other: pickHero('caesar'),
     }, seat + 3),
   };
 
-  // ── 第二课：三英 · 盟军（你是先锋林肯）──
-  // 座位：Ⅰ 魔将尼禄（教学里从 6 点体力开始）、Ⅱ 先锋林肯（你）、Ⅲ 中坚伊丽莎白一世、Ⅳ 大将查理曼（教学里只剩 1 点体力）
-  const F = (n, s, r) => [n, s, r];
-  const ALLY_DRAWS = [
-    // 起始手牌：魔将 8 张
-    F('strike', 'spade', 9), F('strike', 'club', 9), F('parry', 'diamond', 3), F('strike', 'club', 7), F('remedy', 'heart', 5), F('respite', 'heart', 4), F('parry', 'heart', 9), F('strike', 'spade', 5),
-    // 你 3 张
-    F('strike', 'club', 10), F('parry', 'diamond', 7), F('respite', 'heart', 8),
-    // 中坚 4 张
-    F('parry', 'heart', 6), F('windfall', 'heart', 3), F('respite', 'diamond', 11), F('parry', 'diamond', 13),
-    // 大将 5 张
-    F('strike', 'diamond', 6), F('parry', 'heart', 12), F('respite', 'diamond', 4), F('windfall', 'diamond', 9), F('parry', 'club', 13),
-    // 之后的摸牌：无害的牌为主
-    F('parry', 'heart', 4), F('strike', 'diamond', 8),   // 你的摸牌阶段
-    F('parry', 'diamond', 12), F('respite', 'club', 6),   // 魔将
-    F('respite', 'spade', 13), F('parry', 'diamond', 10),   // 中坚
-    F('respite', 'club', 3), F('parry', 'heart', 11),   // 魔将
-    F('respite', 'club', 2), F('parry', 'diamond', 4),   // 大将
-  ];
-  for (let i = 0; i < 40; i++) ALLY_DRAWS.push(i % 3 === 0 ? F('parry', 'diamond', 2 + (i % 11)) : i % 3 === 1 ? F('respite', 'club', 2 + (i % 11)) : F('windfall', 'diamond', 2 + (i % 11)));
+  // ── 第二课：三英 · 盟军（你：先锋汉尼拔；魔将尼禄，中坚伊丽莎白一世，大将查理曼）──
+  const ALLY_DRAWS = fill([
+    F('strike', 'spade', 10), F('duel', 'club', 12), F('duel', 'spade', 1), F('respite', 'heart', 4), F('duel', 'club', 9), F('windfall', 'heart', 8), F('respite', 'diamond', 5), F('windfall', 'club', 7),   // 魔将 8 张
+    F('strike', 'club', 8), F('strike', 'heart', 9), F('parry', 'diamond', 3),   // 你 3 张
+    F('respite', 'heart', 6), F('windfall', 'heart', 3), F('respite', 'diamond', 11), F('windfall', 'diamond', 13),   // 中坚 4 张
+    F('strike', 'spade', 6), F('respite', 'heart', 12), F('respite', 'diamond', 4), F('windfall', 'diamond', 9), F('respite', 'club', 13),   // 大将 5 张
+    F('grog', 'spade', 5), F('respite', 'heart', 7),   // 你第 1 回合摸牌
+  ], 60);
   const colAlly = {
     id: 'colAlly', n: 4, ME: 1, colossus: true, roles: ['fiend', 'vanguard', 'mainstay', 'general'],
-    gameOpts: () => ({ players: 4, seed: 11, roles: ['fiend', 'vanguard', 'mainstay', 'general'], fixedRoles: true, mode: 'colossus', deckList: ALLY_DRAWS.slice().reverse(), noShuffle: true, noMulligan: true,
-      heroes: { 0: 'nero', 1: 'lincoln', 2: 'elizabeth', 3: 'charlemagne' }, hpSet: { 0: 6, 3: 1 },
-      boostChoices: { menace: ['blaze', 'frost', 'ether'], vanguard: ['heaven', 'dragon', 'earth'], mainstay: ['gale', 'serpent', 'earth'], general: ['tiger', 'cloud', 'dragon'] } }),
-    agent: seat => seat === 0 ? new ScriptAgent({   // 魔将尼禄
-      play: (g, me) => { if (g.fiendPhase === 2) return planPlay({ 3: [['strike', 3]] })(g, me); return planPlay({ 1: [['strike', 1]] })(g, me); },
-      respond: (g, me, req) => { const pats = req.pattern || []; if (pats.includes('parry') && !me.marks.tutParried && findIn(me, 'parry') && g.current && g.current.seat === 1) { me.marks.tutParried = true; return { cardIds: [findIn(me, 'parry').id] }; } return null; },
-      other: (g, me, req) => req.kind === 'chooseSkill' ? { pick: 'blaze' } : req.kind === 'chooseTargets' && req.reason && /blaze/.test(req.reason) ? [req.options.includes(2) ? 2 : req.options[0]] : undefined,
-    }, 21) : seat === 3 ? new ScriptAgent({   // 大将查理曼：用【杀】把魔将打到魔化
-      play: planPlay({ 1: [['strike', 0]] }),
-      other: (g, me, req) => req.kind === 'chooseSkill' ? { pick: 'tiger' } : req.kind === 'confirm' && req.reason === 'retreatDraw' ? true : undefined,
-    }, 23) : new ScriptAgent({   // 中坚伊丽莎白一世
-      play: () => null,
-      other: (g, me, req) => req.kind === 'chooseSkill' ? { pick: 'gale' } : req.kind === 'confirm' && req.reason === 'retreatDraw' ? true : undefined,
-    }, 22),
+    gameOpts: () => ({ players: 4, seed: 11, roles: ['fiend', 'vanguard', 'mainstay', 'general'], fixedRoles: true, mode: 'colossus', selectHeroes: true, deckList: ALLY_DRAWS.slice().reverse(), noShuffle: true,
+      fiendCands: ['nero', 'attila', 'vlad', 'matahari', 'rasputin'], heroCands: { 1: ['hannibal', 'archimedes', 'joan', 'davinci'], 2: ['elizabeth', 'cleopatra', 'newton', 'curie'], 3: ['charlemagne', 'richard', 'lincoln', 'galileo'] },
+      boostChoices: { menace: ['blaze', 'frost', 'ether'], vanguard: ['heaven', 'dragon', 'earth'], mainstay: ['gale', 'serpent', 'falcon'], general: ['tiger', 'cloud', 'dragon'] } }),
+    agent: seat => seat === 0 ? new ScriptAgent({   // 魔将尼禄：第一阶段用【决斗】打伊丽莎白（她坐在对面，【杀】够不着），魔化后用【杀】打你
+      play: (g, me) => g.fiendPhase === 2 ? planPlay({ 3: [['strike', 1]] })(g, me) : planPlay({ 1: [['duel', 2]], 2: [['duel', 2], ['duel', 2]] })(g, me),
+      respond: () => null,
+      other: (g, me, req) => req.kind === 'chooseHero' ? { pick: 'nero' } : req.kind === 'chooseSkill' ? { pick: 'blaze' } : req.kind === 'chooseTargets' && req.options.includes(3) ? [3] : undefined,
+    }, 21) : seat === 2 ? new ScriptAgent({ play: () => null, respond: () => null, other: (g, me, req) => req.kind === 'chooseHero' ? { pick: 'elizabeth' } : req.kind === 'chooseSkill' ? { pick: 'gale' } : undefined }, 22)
+      : new ScriptAgent({ play: planPlay({ 1: [['strike', 0]] }), respond: () => null, other: (g, me, req) => req.kind === 'chooseHero' ? { pick: 'charlemagne' } : req.kind === 'chooseSkill' ? { pick: 'tiger' } : req.kind === 'confirm' && req.reason === 'retreatDraw' ? true : undefined }, 23),
   };
 
-  // ── 第三课：三英 · 魔将（你是尼禄）──
-  // 座位：Ⅰ 魔将尼禄（你，教学里从 6 点体力开始）、Ⅱ 先锋凯撒、Ⅲ 中坚贞德（教学里只剩 1 点体力）、Ⅳ 大将拿破仑
-  const FIEND_DRAWS = [
-    // 你（魔将）8 张
-    F('strike', 'club', 9), F('strike', 'diamond', 7), F('parry', 'diamond', 3), F('remedy', 'heart', 5), F('arrowstorm', 'heart', 1), F('parry', 'heart', 9), F('strike', 'spade', 5), F('respite', 'heart', 4),
-    // 先锋 3 张
-    F('strike', 'club', 10), F('parry', 'heart', 7), F('respite', 'diamond', 8),
-    // 中坚 4 张
-    F('respite', 'heart', 6), F('windfall', 'heart', 3), F('respite', 'diamond', 11), F('windfall', 'diamond', 13),
-    // 大将 5 张
-    F('strike', 'diamond', 6), F('parry', 'club', 12), F('respite', 'club', 4), F('windfall', 'diamond', 9), F('parry', 'club', 13),
-    F('respite', 'club', 6), F('windfall', 'heart', 8),   // 先锋摸牌
-    F('strike', 'heart', 13), F('parry', 'diamond', 12),   // 你的摸牌阶段（第一阶段）
-    F('respite', 'spade', 13), F('windfall', 'club', 10),   // 中坚
-    F('strike', 'diamond', 11), F('respite', 'club', 3),   // 你
-    F('respite', 'club', 2), F('windfall', 'spade', 4),   // 大将
-  ];
-  for (let i = 0; i < 40; i++) FIEND_DRAWS.push(i % 3 === 0 ? F('strike', 'diamond', 2 + (i % 11)) : i % 3 === 1 ? F('respite', 'club', 2 + (i % 11)) : F('parry', 'diamond', 2 + (i % 11)));
+  // ── 第三课：三英 · 魔将（你：魔将尼禄；先锋克娄巴特拉，中坚贞德，大将希帕提娅）──
+  const FIEND_DRAWS = fill([
+    F('arrowstorm', 'heart', 1), F('invasion', 'spade', 7), F('grog', 'spade', 9), F('strike', 'club', 9), F('parry', 'diamond', 3), F('strike', 'spade', 5), F('respite', 'heart', 4), F('windfall', 'heart', 8),   // 你（魔将）8 张
+    F('strike', 'club', 10), F('respite', 'heart', 7), F('windfall', 'diamond', 8),   // 先锋 3 张
+    F('respite', 'heart', 6), F('windfall', 'heart', 3), F('respite', 'diamond', 11), F('windfall', 'diamond', 13),   // 中坚 4 张
+    F('respite', 'diamond', 6), F('windfall', 'club', 12), F('respite', 'club', 4), F('windfall', 'diamond', 9), F('respite', 'club', 13),   // 大将 5 张
+  ], 60);
   const colFiend = {
     id: 'colFiend', n: 4, ME: 0, colossus: true, roles: ['fiend', 'vanguard', 'mainstay', 'general'],
-    gameOpts: () => ({ players: 4, seed: 12, roles: ['fiend', 'vanguard', 'mainstay', 'general'], fixedRoles: true, mode: 'colossus', deckList: FIEND_DRAWS.slice().reverse(), noShuffle: true, noMulligan: true,
-      heroes: { 0: 'nero', 1: 'caesar', 2: 'joan', 3: 'napoleon' }, hpSet: { 0: 5, 2: 1 },
-      boostChoices: { menace: ['thunderclap', 'ether', 'frost'], vanguard: ['earth', 'dragon', 'gale'], mainstay: ['gale', 'serpent', 'falcon'], general: ['tiger', 'cloud', 'serpent'] } }),
-    agent: seat => seat === 1 ? new ScriptAgent({   // 先锋凯撒：第一个回合用【杀】打你
-      play: planPlay({ 1: [['strike', 0]] }), respond: () => null,
-      other: (g, me, req) => req.kind === 'chooseSkill' ? { pick: 'earth' } : req.kind === 'confirm' ? (req.reason === 'retreatDraw') : undefined,
-    }, 31) : seat === 3 ? new ScriptAgent({   // 大将拿破仑：用【杀】把你打到魔化
-      play: planPlay({ 1: [['strike', 0]] }), respond: () => null,
-      other: (g, me, req) => req.kind === 'chooseSkill' ? { pick: 'tiger' } : req.kind === 'confirm' ? (req.reason === 'retreatDraw') : undefined,
-    }, 33) : new ScriptAgent({   // 中坚贞德
-      play: () => null, respond: () => null,
-      other: (g, me, req) => req.kind === 'chooseSkill' ? { pick: 'gale' } : req.kind === 'confirm' ? (req.reason === 'retreatDraw') : undefined,
-    }, 32),
+    gameOpts: () => ({ players: 4, seed: 12, roles: ['fiend', 'vanguard', 'mainstay', 'general'], fixedRoles: true, mode: 'colossus', selectHeroes: true, deckList: FIEND_DRAWS.slice().reverse(), noShuffle: true,
+      fiendCands: ['nero', 'attila', 'vlad', 'matahari', 'rasputin'], heroCands: { 1: ['cleopatra', 'caesar', 'william', 'newton'], 2: ['joan', 'richard', 'davinci', 'lincoln'], 3: ['hypatia', 'charlemagne', 'galileo', 'darwin'] },
+      boostChoices: { menace: ['thunderclap', 'ether', 'frost'], vanguard: ['earth', 'dragon', 'gale'], mainstay: ['gale', 'serpent', 'cloud'], general: ['tiger', 'cloud', 'serpent'] } }),
+    agent: seat => {
+      const pk = { 1: ['cleopatra', 'earth'], 2: ['joan', 'gale'], 3: ['hypatia', 'tiger'] }[seat];
+      return new ScriptAgent({ play: seat === 1 ? planPlay({ 1: [['strike', 0]] }) : () => null, respond: () => null,
+        other: (g, me, req) => req.kind === 'chooseHero' ? { pick: pk[0] } : req.kind === 'chooseSkill' ? { pick: pk[1] } : req.kind === 'confirm' ? (req.reason === 'retreatDraw') : undefined }, 30 + seat);
+    },
   };
 
   const LESSONS = { council, colAlly, colFiend };
@@ -16179,102 +16154,105 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
   // 触发：log = 结算到这条记录时插话（动画暂停）；at = 轮到你做决定之前；都没有 = 紧接着上一步
   const build = id => {
     const S = []; const say = (title, text, o) => S.push(Object.assign({ type: 'say', title, text }, o || {})); const doit = (title, text, match, allow, hl, o) => S.push(Object.assign({ type: 'do', title, text, match, allow, hl }, o || {}));
+    // 右键（手机长按）查看详情：等你真的打开了对应的说明才继续
+    const peek = (title, text, hl, ok, o) => S.push(Object.assign({ type: 'peek', title, text, hl, ok }, o || {}));
+    const pkIn = sel => t => !!(t.peek && t.peek.src && t.peek.src.closest && t.peek.src.closest(sel));
+    const heroPick = (key, title, text) => doit(title, text, (g, req) => req.kind === 'chooseHero', any((t, el) => !!el.closest(`[data-hpk="${key}"]`), A.act('heroOk')), t => t.heroSel === key ? t.$('[data-act="heroOk"]') : t.$(`[data-hpk="${key}"]`), { modal: true });
+    const boostPick = (key, reason, title, text) => doit(title, text, (g, req) => req.kind === 'chooseSkill' && req.reason === reason, any((t, el) => !!el.closest(`[data-skpk="${key}"]`), A.act('skillOk')), t => t.skSel === key ? t.$('[data-act="skillOk"]') : t.$(`[data-skpk="${key}"]`), { modal: true });
+    const keep = (title, text) => doit(title, text, (g, req) => req.kind === 'mulligan', A.act('yes'), $q('[data-act="yes"]'));
+    const cardOf = (t, name, pred) => handCard(t, name, pred);
+    const odd = c => c.rank % 2 === 1, even = c => c.rank % 2 === 0;
+    const play = (me, k, name, pred, tg, title, text) => doit(title, text, (g, req) => isPlay(me, k)(g, req) && !used(g, me, name, k), any(A.card(name, pred), ...(tg != null ? [A.seat(tg)] : []), A.act('ok')), flow(t => cardOf(t, name, pred), tg));
+    const respond = (pat, title, text, extra) => doit(title, text, (g, req) => req.kind === 'respond' && (req.pattern || []).includes(pat) && (!extra || extra(g, req)), any(A.card(pat), A.act('ok')), flow(t => cardOf(t, pat), null));
+    const endPlay = (me, k, title, text) => doit(title, text, isPlay(me, k), A.act('end'), $q('[data-act="end"]'));
     if (id === 'council') {
       const ME = 0, OPP = 1;
-      say(B('你好，我是希帕提娅', 'Hi, I\'m Hypatia'), B('这一局我坐你旁边，陪你从头打一遍。你是阿基米德，对面是凯撒，一对一。别紧张，该看哪儿、点哪儿，我都会指给你。', 'I\'ll sit beside you for this game and walk you through it. You are Archimedes, and across the table is Caesar, one on one. Relax: I\'ll point out where to look and what to click.'), { log: LG.ty('battleStart') });
-      say(B('这是你', 'This Is You'), B('右下角是你的武将牌。牌边那排小太阳就是体力：阿基米德有 3 点，现在全亮着。体力掉到 0 就会濒死。', 'Your hero card sits at the bottom right. The row of little suns is your health: Archimedes has 3, all lit. Drop to 0 and you are dying.'), { hl: $q('.qx-dpor') });
-      say(B('这是凯撒', 'This Is Caesar'), B('他有 4 点体力。右上角那个问号是他的身份，现在还藏着。把他打到 0，这局你就赢了。', 'He has 4 health. The question mark is his role, still hidden. Knock him down to 0 and you win.'), { hl: $seat(OPP) });
-      say(B('轮到你了', 'Your Turn'), B('左下角这个标签告诉你现在走到哪一步。每个回合都按「准备 → 判定 → 摸牌 → 出牌 → 弃牌 → 结束」走一遍。前几步已经自动过完，你刚摸了两张牌，现在是出牌阶段。', 'This tag at the bottom left shows where you are. Every turn runs Prepare → Judge → Draw → Play → Discard → Finish. The first steps went by on their own; you just drew two cards and now it is your Play phase.'), { at: isPlay(ME, 1), hl: $q('.qx-dash>.qx-phase') });
-      say(B('你的手牌', 'Your Hand'), B('亮着的牌现在就能用，暗着的暂时不行。拿不准该干嘛，就看桌子中间那行提示。', 'Bright cards can be used right now; dim ones cannot. When in doubt, read the prompt in the middle of the table.'), { hl: $q('.qx-dhand') });
-      doit(B('出一张【杀】', 'Play a Strike'), B('先来最基本的。点【杀】，再点凯撒，最后点「出牌」。', 'Start with the basics. Click the Strike, click Caesar, then click Play.'), (g, req) => isPlay(ME, 1)(g, req) && !used(g, ME, 'strike', 1), any(A.card('strike'), A.seat(OPP), A.act('ok')), flow(t => handCard(t, 'strike'), OPP));
-      say(B('被他躲开了', 'He Dodged'), B('凯撒甩出一张【闪】。【闪】就是专门躲【杀】的，这一下没打中。以后别人杀你，你也这么躲。', 'Caesar threw down a Parry. A Parry exists to dodge a Strike, so that one missed. When someone strikes you, you can do the same.'), { log: LG.use(OPP, 'parry') });
-      say(B('一回合只能杀一次', 'One Strike per Turn'), B('注意你手里另一张【杀】暗下去了：一个出牌阶段只能用一张【杀】。其他牌没有这个限制，接着来。', 'See how your other Strike went dim? Only one Strike per Play phase. Other cards have no such limit, so let\'s keep going.'), { at: isPlay(ME, 1), hl: t => handCard(t, 'strike') });
-      doit(B('谋略牌', 'A Stratagem'), B('【天赐良机】是谋略牌：用了摸两张。它只能对自己用，所以不用选人。点它，再点「出牌」。', 'Windfall is a Stratagem: it draws you two cards. It only targets you, so there is no one to pick. Click it, then Play.'), (g, req) => isPlay(ME, 1)(g, req) && !used(g, ME, 'windfall', 1), any(A.card('windfall'), A.act('ok')), flow(t => handCard(t, 'windfall'), null));
-      say(B('他要作废你的牌！', 'He Wants to Cancel It!'), B('凯撒打出了【无懈可击】。谋略牌生效之前，谁都可以用它把这张牌作废。不过别慌……', 'Caesar played a Veto. Before a Stratagem takes effect, anyone can cancel it with a Veto. But don\'t worry…'), { log: LG.use(OPP, 'veto') });
-      doit(B('以牙还牙', 'Veto the Veto'), B('……你手里也有一张。【无懈可击】也能被另一张【无懈可击】作废。点它，点「出牌」。', '…you have one too. A Veto can itself be cancelled by another Veto. Click it, then Play.'), (g, req) => req.kind === 'respond' && (req.pattern || []).includes('veto'), any(A.card('veto'), A.act('ok')), flow(t => handCard(t, 'veto'), null));
-      say(B('成了', 'It Worked'), B('他的【无懈可击】被你抵掉，【天赐良机】照常生效，两张牌到手。', 'His Veto is cancelled, your Windfall goes through, and two cards land in your hand.'), { log: LG.ty('draw', l => l.seat === ME && l.reason === 'windfall') });
-      doit(B('收工', 'Wrap It Up'), B('这回合能做的都做完了，点「结束出牌」。', 'That\'s everything for this turn. Click End Play.'), isPlay(ME, 1), A.act('end'), $q('[data-act="end"]'));
-      say(B('弃牌阶段', 'Discard Phase'), B('出完牌就到弃牌：手牌不能比体力多。你 3 点体力、手里 5 张，得扔掉 2 张。', 'After playing comes discarding: you can\'t keep more cards than your health. You have 3 health and 5 cards, so 2 must go.'), { at: (g, req) => req.kind === 'chooseCards' && req.reason === 'phaseDiscard' });
-      doit(B('扔哪两张', 'Which Two'), B('留有用的：扔掉【杀】（这回合用不上了）和【铁索连环】。选中这两张，点「确定」。', 'Keep the useful ones: drop the Strike (no use this turn) and Chain Shot. Select both and click Confirm.'),
-        (g, req) => req.kind === 'chooseCards' && req.reason === 'phaseDiscard' && myTurns(g, ME) === 1, any(A.card('strike'), A.card('chainshot'), A.act('ok')),
-        t => { const sel = ((t.ui && t.ui.sel) || []).map(c => c && c.id != null ? c.id : c); const a = handCard(t, 'strike'), b = handCard(t, 'chainshot'); if (sel.length >= 2) return t.$('[data-act="ok"]'); return a && !sel.includes(+a.dataset.id) ? a : b; });
-      say(B('凯撒反击了', 'Caesar Strikes Back'), B('轮到凯撒，他上来就是一张【决斗】：你们轮流打出【杀】，谁先拿不出来，谁受 1 点伤害。可你手里已经没有【杀】了……', 'Caesar\'s turn, and he opens with a Duel: you take turns playing Strikes, and whoever runs out first takes 1 damage. And you have no Strikes left…'), { log: LG.use(OPP, 'duel') });
-      say(B('只好硬吃', 'Ouch'), B('掉了 1 点体力。顺便记一下：决斗里你是「打出」【杀】，不是「使用」，所以不占一回合一张【杀】的名额。', 'You lose 1 health. Worth knowing: in a Duel you play Strikes rather than use them, so it doesn\'t count toward your one Strike per turn.'), { log: LG.ty('damage', l => l.to === ME && l.card === 'duel'), hl: $q('.qx-dpor') });
-      doit(B('躲开它', 'Dodge It'), B('这回他是正经对你出【杀】了。点你的【闪】，再点「出牌」。', 'Now he uses a real Strike on you. Click your Parry, then Play.'), (g, req) => req.kind === 'respond' && (req.pattern || []).includes('parry') && turnNo(g) === 2, any(A.card('parry'), A.act('ok')), flow(t => handCard(t, 'parry'), null));
-      say(B('他给你下了个套', 'He Set a Trap'), B('凯撒最后在你身上放了张【流连忘返】，看你武将牌旁多出来的小图标。这是天兆牌：到你的判定阶段，要翻牌堆顶一张来「判定」，不是红桃，你整个出牌阶段就泡汤了。', 'Caesar\'s last card put Lotus Eaters on you; see the little icon by your hero. It\'s an Omen: in your Judge phase you flip the top card of the deck, and unless it\'s a Heart, you lose your whole Play phase.'), { log: LG.use(OPP, 'lotus'), hl: $q('.qx-myomks') });
-      say(B('判定', 'Judgment Time'), B('到你的判定阶段了。牌堆顶翻出来的这张叫天意牌……', 'Your Judge phase. The card flipped from the deck is the Fate card…'), { log: LG.ty('judge', l => l.seat === ME && l.reason === 'lotus') });
-      say(B('梅花，坏了？', 'A Club. Uh-oh?'), B('梅花，按理说你要跳过出牌了。但阿基米德的【聚光焚舟】可以在判定生效前，用一张手牌把天意牌换掉，这叫「改判」。', 'A Club, so you\'d skip your Play phase. But Archimedes\' Mirror can swap the Fate card for a card from your hand before it counts. That\'s called changing Fate.'), { at: (g, req) => req.kind === 'chooseCards' && req.reason === 'mirrorRetouch', hl: $q('.qx-dsk') });
-      doit(B('换成红桃', 'Swap In a Heart'), B('选红桃的【雅典娜之盾】，点「确定」。', 'Pick your Heart, Aegis, and click Confirm.'), (g, req) => req.kind === 'chooseCards' && req.reason === 'mirrorRetouch', any(A.card('aegis'), A.act('ok', 'multiOk')), t => { const sel = (t.ui && t.ui.sel) || []; return sel.length ? (t.$('[data-act="ok"]') || t.$('[data-act="multiOk"]')) : handCard(t, 'aegis'); });
-      say(B('躲过去了', 'Dodged It'), B('换成红桃，【流连忘返】失效。而且【聚光焚舟】让你把判定牌收回来，盾又回到你手里了。', 'Now it\'s a Heart, so Lotus Eaters fails. Mirror also lets you take the Fate card back, so the shield is in your hand again.'), { log: LG.ty('judgeResult', l => l.seat === ME && l.reason === 'lotus') });
-      doit(B('先回口血', 'Heal Up'), B('刚才决斗掉了 1 点。对自己用【药】能回 1 点：点【药】，点「出牌」。', 'The Duel cost you 1 health. A Remedy on yourself gets it back: click the Remedy, then Play.'), (g, req) => isPlay(ME, 2)(g, req) && !used(g, ME, 'remedy', 2), any(A.card('remedy'), A.act('ok')), flow(t => handCard(t, 'remedy'), null));
-      doit(B('穿上盾', 'Put On the Shield'), B('【雅典娜之盾】是防具，属于军备牌，用了就放进军备区，一直有效。点它，点「出牌」。', 'Aegis is armor, an Arsenal card. Use it and it goes into your arsenal area and stays there. Click it, then Play.'), (g, req) => isPlay(ME, 2)(g, req) && !used(g, ME, 'aegis', 2), any(A.card('aegis'), A.act('ok')), flow(t => handCard(t, 'aegis'), null));
-      say(B('军备区', 'Arsenal Area'), B('左下这四格就是军备区：武器、防具、两种战马各占一格。盾怎么用，等会儿你就知道了。', 'These four slots at the bottom left are your arsenal area: weapon, armor and two kinds of mounts. You\'ll see the shield in action soon.'), { log: LG.ty('equip', l => l.seat === ME), hl: $q('.qx-deq') });
-      doit(B('用技能', 'Use Your Skill'), B('右边亮起来的按钮是你的主动技【撬动乾坤】：选一名其他角色，把你们之中某人的体力改成两人体力之和的一半。点按钮，点凯撒，再点「确定」。', 'The glowing button on the right is your active skill, Lever: pick another character and set one of you to half your combined health. Click the button, click Caesar, then Confirm.'),
-        (g, req) => isPlay(ME, 2)(g, req) && !skillUsed(g, ME, 'lever', 2), any(A.skill('lever'), A.seat(OPP), A.act('ok')),
-        t => { const u = t.ui || {}; if (!u.active) return t.$('.qx-dsk [data-active*="lever"]'); if (!(u.targets || []).length) return $seat(OPP)(t); return t.$('[data-act="ok"]'); });
-      doit(B('选第 4 项', 'Pick Option 4'), B('你俩加起来 7 点。你已经满血了，所以选第 4 项：把凯撒的体力改成一半，向下取整。选它，点「确定」。', 'Together you have 7. You\'re already at full health, so pick option 4: set Caesar to half, rounded down. Select it and click Confirm.'),
-        (g, req) => req.kind === 'chooseOption' && req.reason === 'lever', A.act('csOk'), t => { const u = t.ui || {}; return (u.btn || []).includes(3) ? t.$('[data-act="csOk"]') : t.$('.qx-modal [data-opt="3"]'); });
-      say(B('4 变 3', 'Four Becomes Three'), B('凯撒直接变成 3 点体力。这不算伤害也不算回复：盾挡不住，「受到伤害后」的技能也不会触发。', 'Caesar is simply set to 3. That\'s neither damage nor healing: armor can\'t stop it, and nothing that reacts to damage goes off.'), { log: LG.ty('hpSet', l => l.seat === OPP), hl: $seat(OPP) });
-      doit(B('喝一口', 'Have a Drink'), B('【酒】让你这回合下一张【杀】伤害 +1，每回合只能喝一次。点【酒】，点「出牌」。', 'Grog gives your next Strike this turn +1 damage, once per turn. Click it, then Play.'), (g, req) => isPlay(ME, 2)(g, req) && !used(g, ME, 'grog', 2), any(A.card('grog'), A.act('ok')), flow(t => handCard(t, 'grog'), null));
-      doit(B('他没牌了', 'He\'s Empty-Handed'), B('凯撒一张手牌都没有，躲不了。点【杀】，点凯撒，「出牌」。', 'Caesar has no cards, so he can\'t dodge. Click the Strike, click Caesar, Play.'), (g, req) => isPlay(ME, 2)(g, req) && !used(g, ME, 'strike', 2), any(A.card('strike'), A.seat(OPP), A.act('ok')), flow(t => handCard(t, 'strike'), OPP));
-      say(B('两点！', 'Two Damage!'), B('喝过酒的【杀】打出 2 点，凯撒只剩 1 点了。', 'A Strike with Grog behind it hits for 2. Caesar is down to 1.'), { log: LG.ty('damage', l => l.to === OPP && l.n === 2), hl: $seat(OPP) });
-      doit(B('结束回合', 'End Your Turn'), B('点「结束出牌」。', 'Click End Play.'), isPlay(ME, 2), A.act('end'), $q('[data-act="end"]'));
-      say(B('他又来了', 'Here He Comes Again'), B('凯撒又对你出了【杀】，你手里没【闪】。别忘了你身上的盾……', 'Caesar strikes again, and you have no Parry. But remember your shield…'), { log: LG.use(OPP, 'strike', (l, g) => myTurns(g, OPP) === 2) });
-      doit(B('发动盾', 'Use the Shield'), B('需要出【闪】的时候，【雅典娜之盾】可以先判定一次，红色就算你出了【闪】。点「确定」。', 'When you need a Parry, Aegis lets you check Fate first; a red card counts as a Parry. Click Confirm.'), (g, req) => myTurns(g, OPP) === 2 && req.kind !== 'play' && req.kind !== 'respond', A.act('ok', 'yes'), t => t.$('[data-act="ok"]') || t.$('[data-act="yes"]'));
-      say(B('红色！', 'Red!'), B('判定是红色，算你出了【闪】，这一刀落空。【聚光焚舟】还把这张判定牌也送进了你手里。', 'The Fate card is red, so it counts as a Parry and the blow misses. Mirror slips that Fate card into your hand too.'), { log: LG.ty('judgeResult', l => l.seat === ME && l.reason === 'aegis') });
-      doit(B('最后一下', 'The Final Blow'), B('凯撒只剩 1 点体力，手里也没有能救命的牌。用【杀】收尾吧！', 'Caesar has 1 health and nothing to save himself with. Finish it with a Strike!'), (g, req) => isPlay(ME, 3)(g, req), any(A.card('strike'), A.seat(OPP), A.act('ok')), flow(t => handCard(t, 'strike'), OPP));
-      S.final = { title: B('赢了！', 'You Win!'), text: B('凯撒体力归零，没人救他，于是出局，亮出了焚卷人的身份。\n\n真正的议会局有五个人或八个人，你看不到别人的身份，得从他们怎么出牌去猜谁是朋友、谁是敌人。规则书里有每张牌、每位武将的详细说明，打的时候随时可以翻。', 'Caesar hit 0 with no one to save him, so he\'s out, revealing his role: Insurgent.\n\nA real Council game has five or eight players, and you can\'t see anyone\'s role; you have to read friends and foes from how they play. The rulebook covers every card and hero, and you can open it any time.') };
+      say(B('你好，我是希帕提娅', 'Hi, I\'m Hypatia'), B('这一局我坐你旁边，陪你从头到尾打一遍。整局和正式对局一模一样，只是牌堆我提前排好了。先从选将开始：点一下武将牌就能看到他的技能，右键还能看大图和详情。', 'I\'ll sit beside you for this whole game. It plays exactly like a real one; I\'ve just stacked the deck. We start by choosing a hero: click a card to see its skills, or right-click it for the full details.'), { at: (g, req) => req.kind === 'chooseHero' });
+      heroPick('hannibal', B('选汉尼拔', 'Pick Hannibal'), B('汉尼拔的技能简单粗暴：点数是单数的牌打别人，伤害直接变成 3 点。点他的武将牌，再点「确定」。', 'Hannibal is simple and brutal: when he hits someone with an odd-ranked card, it deals 3 damage. Click his card, then Confirm.'));
+      say(B('你是执笔者', 'You\'re the Chancellor'), B('身份牌发好了：你是「执笔者」，身份一开局就亮给所有人。对面的凯撒身份还藏着，他头上的问号就是。这一局把他打倒，你就赢了。', 'Roles are dealt: you are the Chancellor, revealed to everyone from the start. Caesar\'s role is still hidden, shown by the question mark. Knock him out and you win.'), { log: LG.ty('start'), hl: $seat(OPP) });
+      say(B('起始手牌', 'Starting Hand'), B('每人先摸 4 张。不满意可以点「换牌」放回去重摸，最多三次。这手牌不错，留着。', 'Everyone draws 4. If you don\'t like them you can redraw, up to three times. This hand is fine, so keep it.'), { at: (g, req) => req.kind === 'mulligan' });
+      keep(B('留下这手牌', 'Keep It'), B('点「保留」。', 'Click Keep.'));
+      say(B('轮到你了', 'Your Turn'), B('左下角的标签显示你走到了哪一步。每个回合都按「准备 → 判定 → 摸牌 → 出牌 → 弃牌 → 结束」走一遍。你刚摸了两张，现在是出牌阶段。', 'The tag at the bottom left shows where you are. Every turn runs Prepare → Judge → Draw → Play → Discard → Finish. You just drew two; now it\'s your Play phase.'), { at: isPlay(ME, 1), hl: $q('.qx-dash>.qx-phase') });
+      say(B('你手里的牌', 'Your Cards'), B('【杀】用来攻击；【闪】在别人杀你时躲开；【无懈可击】让一张谋略牌作废；【天赐良机】摸两张；【休养生息】让所有人各回 1 点体力；【药】回 1 点体力。亮着的牌现在就能用，暗着的不能。', 'Strike attacks; Parry dodges a Strike aimed at you; Veto cancels a Stratagem; Windfall draws two; Respite heals everyone 1; Remedy heals 1. Bright cards can be used now; dim ones can\'t.'), { hl: $q('.qx-dhand') });
+      peek(B('右键看说明', 'Right-Click for Details'), B('记不住也没关系：在任何一张牌上点右键（手机上长按），就会弹出它的完整说明。现在对【杀】点一下右键试试。', 'Don\'t worry about memorizing: right-click any card (long-press on a phone) to see its full text. Try right-clicking the Strike now.'), t => cardOf(t, 'strike'), pkIn('.qx-dhand'));
+      peek(B('武将也能看', 'Heroes Too'), B('武将牌也一样。在凯撒的武将牌上点右键，看看他有哪些技能。', 'The same works for heroes. Right-click Caesar\'s card to see his skills.'), $seat(OPP), pkIn(`.qx-st[data-seat="${OPP}"]`));
+      play(ME, 1, 'strike', null, OPP, B('出一张【杀】', 'Play a Strike'), B('点【杀】，点凯撒，再点「出牌」。这张是 8，双数，所以伤害就是普通的 1 点。', 'Click the Strike, click Caesar, then Play. It\'s an 8, an even rank, so it does the normal 1 damage.'));
+      say(B('被他躲开了', 'He Dodged'), B('凯撒甩出一张【闪】，这一下没打中。以后别人杀你，你也这么躲。', 'Caesar threw down a Parry, so that one missed. When someone strikes you, you can do the same.'), { log: LG.ty('parried', l => l.seat === OPP) });
+      play(ME, 1, 'windfall', null, null, B('谋略牌', 'A Stratagem'), B('【天赐良机】是谋略牌，用了摸两张。它只对自己用，不用选人：点它，再点「出牌」。', 'Windfall is a Stratagem that draws you two cards. It only targets you, so just click it, then Play.'));
+      say(B('他要作废你的牌！', 'He Wants to Cancel It!'), B('凯撒打出了【无懈可击】。谋略牌生效之前，谁都能用它让这张牌作废。不过别慌……', 'Caesar played a Veto. Before a Stratagem takes effect, anyone can cancel it with a Veto. But don\'t worry…'), { log: LG.use(OPP, 'veto') });
+      respond('veto', B('以牙还牙', 'Veto the Veto'), B('……你手里也有一张。【无懈可击】也能被另一张【无懈可击】作废。点它，点「出牌」。', '…you have one too, and a Veto can be cancelled by another Veto. Click it, then Play.'));
+      say(B('成了', 'It Worked'), B('【天赐良机】照常生效，摸到一张【杀】和一张【铁索连环】。新来的【杀】是暗的：一个出牌阶段只能用一张【杀】。', 'Windfall goes through: you draw a Strike and a Chain Shot. The new Strike is dim, because you can only use one Strike per Play phase.'), { log: LG.ty('draw', l => l.seat === ME && l.reason === 'windfall'), hl: t => cardOf(t, 'strike') });
+      endPlay(ME, 1, B('收工', 'Wrap It Up'), B('这回合能做的都做完了，点「结束出牌」。', 'That\'s all for this turn. Click End Play.'));
+      say(B('弃牌阶段', 'Discard Phase'), B('出完牌就到弃牌：手牌不能比体力多。你 4 点体力，手里 5 张，得扔 1 张。', 'After playing comes discarding: you can\'t keep more cards than your health. You have 4 health and 5 cards, so one must go.'), { at: (g, req) => req.kind === 'chooseCards' && req.reason === 'phaseDiscard' });
+      doit(B('扔掉铁索连环', 'Drop Chain Shot'), B('【铁索连环】能把角色连起来传导伤害，这局用不上。选它，点「确定」。', 'Chain Shot links characters so damage spreads; you won\'t need it here. Select it and click Confirm.'),
+        (g, req) => req.kind === 'chooseCards' && req.reason === 'phaseDiscard' && myTurns(g, ME) === 1, any(A.card('chainshot'), A.act('ok')), t => { const sel = ((t.ui && t.ui.sel) || []); return sel.length ? t.$('[data-act="ok"]') : cardOf(t, 'chainshot'); });
+      say(B('凯撒的决斗', 'Caesar\'s Duel'), B('轮到凯撒，他对你用了【决斗】：你们轮流打出【杀】，谁先拿不出来，谁受 1 点伤害。你手里正好有一张【杀】。', 'Caesar\'s turn, and he Duels you: you take turns playing Strikes, and whoever runs out first takes 1 damage. You happen to have a Strike.'), { at: (g, req) => req.kind === 'respond' && req.reason === 'duel' });
+      respond('strike', B('打出【杀】', 'Play the Strike'), B('点【杀】，点「出牌」。决斗里你是「打出」【杀】，不是「使用」，所以不占一回合一张的名额。', 'Click the Strike, then Play. In a Duel you play a Strike rather than use it, so it doesn\'t count toward your one per turn.'), (g, req) => req.reason === 'duel');
+      say(B('他拿不出来了', 'He\'s Out'), B('凯撒没【杀】可接，自己挨了 1 点伤害。', 'Caesar has no Strike to answer with, so he takes 1 damage himself.'), { log: LG.ty('damage', l => l.to === OPP && l.card === 'duel'), hl: $seat(OPP) });
+      respond('parry', B('躲开它', 'Dodge It'), B('这回他正经对你出【杀】了。点【闪】，点「出牌」。', 'Now he uses a real Strike on you. Click your Parry, then Play.'), (g, req) => g.current && g.current.seat === OPP);
+      say(B('他给你下了个套', 'He Set a Trap'), B('凯撒在你身上放了一张【流连忘返】，看手牌区左上方多出来的小图标。这是天兆牌：到你的判定阶段，要翻牌堆顶一张来判定，不是红桃，你整个出牌阶段就没了。', 'Caesar put Lotus Eaters on you; see the new little icon above the left of your hand. It\'s an Omen: in your Judge phase you flip the top card of the deck, and unless it\'s a Heart, you lose your whole Play phase.'), { log: LG.use(OPP, 'lotus'), hl: $q('.qx-myomks') });
+      peek(B('标记也能右键', 'Icons Too'), B('桌上的小图标、标记也一样：在它上面点右键，就能看到说明。试一下。', 'Little icons and tokens work the same way: right-click one to read about it. Give it a try.'), $q('.qx-myomks'), pkIn('.qx-myomks'));
+      say(B('判定：红桃', 'The Check: a Heart'), B('判定牌翻出来是红桃，【流连忘返】失效，你这回合照常出牌。', 'The Fate card is a Heart, so Lotus Eaters fails and you play normally this turn.'), { log: LG.ty('judgeResult', l => l.seat === ME && l.reason === 'lotus') });
+      peek(B('汉尼拔的本事', 'Hannibal\'s Trick'), B('你摸到了一张红桃 9 的【杀】。右键点你自己的武将牌，看看【阿尔卑斯】：单数点的牌打别人，伤害固定 3 点。9 正好是单数。', 'You drew a 9 of Hearts Strike. Right-click your own hero and read Alps: odd-ranked cards deal 3 damage to others. 9 is odd.'), $q('.qx-dpor'), pkIn('.qx-dpor'), { at: isPlay(ME, 2) });
+      play(ME, 2, 'strike', odd, OPP, B('单数的【杀】', 'An Odd Strike'), B('点这张 9 的【杀】，点凯撒，再点「出牌」。他已经没有【闪】了。', 'Click the 9 Strike, click Caesar, then Play. He has no Parry left.'));
+      say(B('3 点！', 'Three Damage!'), B('单数牌发威，一刀 3 点。凯撒体力归零，进入「濒死」：这时任何人都可以给他用【药】救回来。', 'The odd card hits for 3. Caesar drops to 0 and is dying: anyone may now save him with a Remedy.'), { log: LG.ty('dying', l => l.seat === OPP), hl: $seat(OPP) });
+      say(B('他自救了', 'He Saved Himself'), B('凯撒对自己用了【药】，回到 1 点体力。下回合再收拾他。', 'Caesar used a Remedy on himself and is back at 1 health. You\'ll finish him next turn.'), { log: LG.use(OPP, 'remedy') });
+      endPlay(ME, 2, B('结束出牌', 'End Your Play'), B('点「结束出牌」。', 'Click End Play.'));
+      say(B('挨了一下', 'You Got Hit'), B('凯撒这一刀你没【闪】可躲，掉了 1 点体力。', 'You had no Parry for that one and lost 1 health.'), { log: LG.ty('damage', l => l.to === ME), hl: $q('.qx-dpor') });
+      play(ME, 3, 'remedy', null, null, B('回口血', 'Heal Up'), B('出牌阶段可以对自己用【药】回 1 点。点【药】，点「出牌」。', 'In your Play phase you can use a Remedy on yourself to heal 1. Click it, then Play.'));
+      play(ME, 3, 'grog', null, null, B('喝一口', 'Have a Drink'), B('【酒】让你这回合下一张【杀】伤害 +1，每回合只能喝一次。点【酒】，点「出牌」。', 'Grog gives your next Strike this turn +1 damage, once per turn. Click it, then Play.'));
+      play(ME, 3, 'strike', odd, OPP, B('收尾', 'Finish It'), B('J 也是单数：3 点，再加【酒】的 1 点。点【杀】，点凯撒，「出牌」！', 'A Jack is odd too: 3 damage, plus 1 for the Grog. Click the Strike, click Caesar, Play!'));
+      S.final = { title: B('赢了！', 'You Win!'), text: B('凯撒倒下，亮出了焚卷人的身份。\n\n正式的议会局有五个人或八个人，大家的身份都藏着，得从出牌去猜谁是朋友、谁是敌人。记住：任何牌、武将、标记都能右键（手机长按）看说明；规则书里也有每张牌、每位武将的详细解释。', 'Caesar falls, revealing his role: Insurgent.\n\nA real Council game has five or eight players with hidden roles, so you read friend and foe from how people play. Remember: right-click (long-press on a phone) any card, hero or token for details, and the rulebook explains every card and hero.') };
     }
     if (id === 'colAlly') {
       const ME = 1, FI = 0, MS = 2, GE = 3;
-      say(B('欢迎来到三英模式', 'Welcome to Colossus Mode'), B('这次还是我，希帕提娅。三英模式是三个人联手打一个大魔头：三名盟军对一名魔将。这一课你当盟军，坐在先锋的位置上，用的是林肯。', 'It\'s me again, Hypatia. Colossus Mode is three against one: three Allies team up on a single Fiend. In this lesson you\'re an Ally in the Vanguard seat, playing Lincoln.'), { log: LG.ty('fiendMark') });
-      say(B('那个就是魔将', 'That\'s the Fiend'), B('座位被紫火吞没的就是魔将，这次是尼禄。魔将的身份一开局就是公开的，大家都知道该打谁。为了让这一课快一点，我让他从 6 点体力开始。', 'The seat swallowed by purple fire is the Fiend, Nero this time. Everyone knows who the Fiend is from the start. To keep the lesson short, I\'ve started him at 6 health.'), { log: LG.ty('heroChosen', l => l.seat === GE), hl: $seat(FI) });
-      say(B('你的队友', 'Your Teammates'), B('你坐在下方；右边是中坚伊丽莎白一世，上方是大将查理曼。查理曼只剩 1 点体力了，记住这件事，一会儿用得上。', 'You sit at the bottom; on your right is the Mainstay, Elizabeth I, and at the top the General, Charlemagne. Charlemagne has only 1 health left. Remember that; it matters later.'), { hl: $seat(GE) });
-      say(B('威慑技', 'Menace Skills'), B('魔将刚挑了一个「威慑技」：【劫火】，每个回合结束时烧体力最多的盟军一下。威慑技专门针对所有盟军，魔将变身之后也一直留着。', 'The Fiend just picked a Menace skill: Blaze, which burns the healthiest Ally at the end of each of his turns. Menace skills target all Allies, and the Fiend keeps them even after transforming.'), { log: LG.ty('boostPicked', l => l.seat === FI) });
-      say(B('轮到你挑阵法技', 'Your Formation Skill'), B('三名盟军各挑一个「阵法技」。阵法技不只帮你自己，而是让全体盟军都受益，所以挑的时候想想整个队伍。', 'Each Ally picks one Formation skill. A Formation skill doesn\'t just help you; it helps every Ally, so think about the whole team.'), { at: (g, req) => req.kind === 'chooseSkill' && req.reason === 'formationPick' });
-      doit(B('选【天覆】', 'Pick Heaven'), B('【天覆】：盟军的【杀】造成伤害时 +1。三个人的每一刀都更疼，打魔将最直接。点它，再点「确定」。', 'Heaven: every Ally\'s Strike deals +1 damage. All three of you hit harder, which is the most direct way to bring a Fiend down. Click it, then Confirm.'),
-        (g, req) => req.kind === 'chooseSkill' && req.reason === 'formationPick', any((t, el) => !!el.closest('[data-skpk="heaven"]'), A.act('skillOk')), t => t.skSel === 'heaven' ? t.$('[data-act="skillOk"]') : t.$('[data-skpk="heaven"]'), { modal: true });
-      say(B('起始手牌', 'Starting Hands'), B('大家起手的牌不一样多：先锋 3 张、中坚 4 张、大将 5 张，魔将一个人 8 张。他是一个人打三个，所以底子要厚。', 'Starting hands differ: Vanguard 3, Mainstay 4, General 5, and the Fiend a whopping 8. He\'s fighting three at once, so he starts loaded.'), { log: LG.ty('battleStart') });
-      doit(B('先锋先动', 'Vanguard Goes First'), B('三英模式由先锋先出手，现在是你的出牌阶段。先砍魔将一刀试试：点【杀】，点尼禄，再点「出牌」。', 'In Colossus Mode the Vanguard moves first, and it\'s your Play phase. Take a swing at the Fiend: click the Strike, click Nero, then Play.'), (g, req) => isPlay(ME, 1)(g, req) && !used(g, ME, 'strike', 1), any(A.card('strike'), A.seat(FI), A.act('ok')), flow(t => handCard(t, 'strike'), FI));
-      say(B('魔将也会躲', 'Fiends Dodge Too'), B('尼禄用【闪】躲开了。魔将的牌多，一两刀砍不中很正常，三个人轮流压上去才行。', 'Nero dodged with a Parry. With that many cards, a Fiend shrugs off a hit or two; it takes all three of you keeping up the pressure.'), { log: LG.use(FI, 'parry') });
-      doit(B('结束出牌', 'End Your Play'), B('这回合就到这儿，点「结束出牌」。', 'That\'s it for this turn. Click End Play.'), isPlay(ME, 1), A.act('end'), $q('[data-act="end"]'));
-      say(B('注意行动顺序', 'Watch the Turn Order'), B('看，你刚结束，紧接着就是魔将的回合。第一阶段的魔将，在每个盟军的回合之后都会行动一次，一轮下来他要动三次。', 'See? Right after you, it\'s the Fiend\'s turn. In stage one the Fiend takes a turn after every single Ally, so he acts three times a round.'), { log: LG.ty('turn', l => l.seat === FI), hl: $seat(FI) });
-      doit(B('他冲你来了', 'He\'s Coming for You'), B('尼禄对你出【杀】。点你的【闪】，点「出牌」。', 'Nero strikes at you. Click your Parry, then Play.'), (g, req) => req.kind === 'respond' && (req.pattern || []).includes('parry') && g.current && g.current.seat === FI, any(A.card('parry'), A.act('ok')), flow(t => handCard(t, 'parry'), null));
-      say(B('劫火', 'Blaze'), B('魔将回合结束，威慑技【劫火】发动了：体力最多的盟军挨 1 点火焰伤害。魔将每动一次就烧一次，一轮三次，这就是威慑技的压力。', 'The Fiend\'s turn ends and Blaze goes off: the healthiest Ally takes 1 fire damage. It fires every time he acts, three times a round. That\'s the pressure of a Menace skill.'), { log: LG.ty('skill', l => l.seat === FI && l.skill === 'blaze') });
-      say(B('又是魔将', 'The Fiend Again'), B('中坚伊丽莎白一世走完，魔将又动了一次。看出规律了吧：先锋、魔将、中坚、魔将、大将、魔将。', 'The Mainstay, Elizabeth I, finished, and the Fiend acts again. See the pattern? Vanguard, Fiend, Mainstay, Fiend, General, Fiend.'), { log: (l, g) => l.type === 'turn' && l.seat === FI && g.logs.slice(0, g.logs.indexOf(l)).filter(x => x.type === 'turn' && x.seat === FI).length === 1, hl: $seat(FI) });
-      say(B('阵法技发威', 'Formation at Work'), B('大将查理曼砍中了！你挑的【天覆】让这一刀多了 1 点。看，阵法技是你的，但队友的【杀】一样吃到加成。', 'The General, Charlemagne, lands a hit! Your Heaven adds 1 damage. The Formation skill is yours, but your teammates\' Strikes get the bonus too.'), { log: LG.ty('skill', l => l.skill === 'heaven') });
-      say(B('魔化！', 'Transformation!'), B('尼禄的体力掉到 4 以下，立刻「魔化」：正在进行的结算全部中止，他的天兆、横置、翻面、标记全部清掉，体力上限变成 4 并回满，换上第二阶段的武将牌。', 'Nero dropped to 4 or less and transforms on the spot: whatever was resolving stops, his omens, chains, flips and tokens are cleared, his max health becomes 4 and refills, and he switches to his stage-two card.'), { log: LG.ty('fiendShift'), hl: $seat(FI) });
-      say(B('变身技', 'Transform Skills'), B('魔化以后，他保留原来的技能，再加上新的「变身技」：【焚城劫火】和【烬灭无遗】。技能标签上写着「变身技」的，就是魔化后才有的。另外，魔化后从魔将开始新的一轮，之后四个人按座次正常轮流。', 'After transforming he keeps his old skills and gains Transform skills: Inferno and Ashes. Anything tagged "Transform" only appears after the change. A new round starts with the Fiend, and from now on all four take turns in seat order.'), { hl: $seat(FI) });
-      say(B('焚城劫火', 'Inferno'), B('新回合一开始，【焚城劫火】执行第 1 项：其他人各摸两张。别高兴太早，下一次就是让你们弃掉所有红色牌，第三次起每次烧所有人。', 'As his turn begins, Inferno does option 1: everyone else draws two. Don\'t celebrate yet: next time you all discard every red card, and from the third time on it burns everyone.'), { log: LG.ty('skill', l => l.skill === 'inferno') });
-      say(B('为什么魔将摸这么多', 'Why the Fiend Draws So Much'), B('他这个摸牌阶段一口气摸了 6 张。魔化后的魔将都有一条规矩叫「魔威滔天」：摸牌阶段额外摸 X 张，X 是场上还活着的角色数。人越多，他摸得越凶。', 'He just drew 6 in one Draw phase. Every transformed Fiend follows a rule called Dread: in the Draw phase he draws X extra, where X is the number of characters still in play. The more of you there are, the harder he draws.'), { log: LG.ty('draw', l => l.seat === FI && l.reason === 'phase' && l.n > 2) });
-      say(B('查理曼倒下了', 'Charlemagne Falls'), B('尼禄一刀砍向只剩 1 点体力的查理曼，没人救得了他。不过在三英模式里，盟军倒下不是出局，而是「撤退修整」。', 'Nero cuts down Charlemagne, who had just 1 health, and no one could save him. But in Colossus Mode a fallen Ally isn\'t out; he retreats to regroup.'), { log: LG.ty('death', l => l.seat === GE), hl: $seat(GE) });
-      say(B('撤退修整', 'Retreat and Regroup'), B('撤退的盟军弃掉所有牌，离开战场 6 轮；每轮轮到他时回 1 点体力或摸一张牌，满 6 轮就回来。修整期间他不能被当成目标，但他的阵法技照样给全队生效。其他盟军这时还可以各摸一张牌。', 'A retreating Ally discards everything and leaves the fight for 6 rounds; each round, when his turn comes, he heals 1 or draws a card, and after 6 rounds he comes back. Meanwhile no one can target him, but his Formation skill still works for the team. The other Allies may each draw a card right now.'));
-      say(B('怎么赢', 'How to Win'), B('盟军要做的，是在第二阶段把魔将打倒；魔将要做的，是让三名盟军同时处于撤退之中。所以别让队友扎堆倒下，互相照应着打。', 'The Allies win by bringing the Fiend down in stage two. The Fiend wins if all three Allies are retreating at the same time. So don\'t all fall together; look after each other.'), { at: (g, req) => req.player.seat === ME && g.fiendPhase === 2 });
-      S.final = { title: B('第一部分完成', 'Part One Done'), text: B('你已经会当盟军了：阵法技、魔将的行动顺序、威慑技、魔化和变身技、魔威滔天、撤退修整都见过了。\n\n下一部分换个位置：你来当魔将。', 'You know how to play an Ally now: Formation skills, the Fiend\'s turn order, Menace skills, transforming and Transform skills, Dread, and retreating.\n\nNext, switch sides: you play the Fiend.'), next: 'colFiend' };
+      say(B('三英模式', 'Colossus Mode'), B('又见面了。三英模式是三个人联手打一个大魔头：三名盟军对一名魔将。这一局你是盟军里的「先锋」。看，座位被紫火吞没的就是魔将，他先挑武将。', 'Hello again. Colossus Mode is three Allies against one Fiend. This game you\'re the Vanguard, one of the Allies. The seat swallowed by purple fire is the Fiend, who picks first.'), { log: LG.ty('fiendMark') });
+      say(B('轮到你选将', 'Your Pick'), B('魔将选了尼禄。现在轮到你，盟军都从四名候选里挑。', 'The Fiend took Nero. Now it\'s you: each Ally picks from four candidates.'), { at: (g, req) => req.kind === 'chooseHero' });
+      heroPick('hannibal', B('还是汉尼拔', 'Hannibal Again'), B('单数牌打 3 点，对付血厚的魔将最合适。点汉尼拔，再点「确定」。', 'Odd cards hit for 3, perfect against a Fiend with lots of health. Click Hannibal, then Confirm.'));
+      say(B('威慑技', 'Menace Skills'), B('武将选完后，魔将挑了一个「威慑技」：【劫火】，他每个回合结束时，烧体力最多的盟军 1 点。威慑技专门对付所有盟军。', 'With heroes chosen, the Fiend picked a Menace skill: Blaze, which burns the healthiest Ally for 1 at the end of each of his turns. Menace skills target all the Allies.'), { log: LG.ty('boostPicked', l => l.seat === FI) });
+      say(B('阵法技', 'Formation Skills'), B('三名盟军各挑一个「阵法技」。阵法技不只帮你自己，而是全体盟军都受益，挑的时候要想着整个队伍。', 'Each Ally picks a Formation skill. It helps every Ally, not just you, so think about the whole team.'), { at: (g, req) => req.kind === 'chooseSkill' && req.reason === 'formationPick' });
+      boostPick('heaven', 'formationPick', B('选【天覆】', 'Pick Heaven'), B('【天覆】：盟军的【杀】造成伤害时 +1，三个人的每一刀都更疼。点它，再点「确定」。', 'Heaven: every Ally\'s Strike deals +1 damage. Click it, then Confirm.'));
+      say(B('起手牌数不一样', 'Uneven Hands'), B('先锋 3 张、中坚 4 张、大将 5 张，魔将一个人 8 张：他一打三，底子要厚。照样可以换牌，这手留着就好。', 'Vanguard 3, Mainstay 4, General 5, and the Fiend a hefty 8, since he fights three at once. You may redraw as usual; this hand is fine.'), { at: (g, req) => req.kind === 'mulligan' });
+      keep(B('留下', 'Keep'), B('点「保留」。', 'Click Keep.'));
+      peek(B('先看看魔将', 'Size Up the Fiend'), B('三英模式由先锋先出手。动手前先右键尼禄的武将牌，看看他的技能和体力。', 'The Vanguard moves first. Before you act, right-click Nero\'s card to check his skills and health.'), $seat(FI), pkIn(`.qx-st[data-seat="${FI}"]`), { at: isPlay(ME, 1) });
+      play(ME, 1, 'strike', even, FI, B('砍他一刀', 'Take a Swing'), B('先用这张 8 的【杀】：点它，点尼禄，「出牌」。', 'Use the 8 Strike first: click it, click Nero, Play.'));
+      say(B('阵法技发威', 'The Formation at Work'), B('双数牌本来只有 1 点，【天覆】给它加了 1 点，打出 2 点。', 'An even card normally deals 1; Heaven adds 1, so it hits for 2.'), { log: LG.ty('damage', l => l.to === FI && l.from === ME) });
+      endPlay(ME, 1, B('结束出牌', 'End Your Play'), B('点「结束出牌」。', 'Click End Play.'));
+      say(B('注意行动顺序', 'Watch the Turn Order'), B('你刚结束，紧接着就是魔将的回合。第一阶段的魔将，在每个盟军的回合之后都会行动一次，一轮下来他要动三次。', 'Right after you, it\'s the Fiend\'s turn. In stage one the Fiend acts after every Ally, so three times a round.'), { log: LG.ty('turn', l => l.seat === FI), hl: $seat(FI) });
+      say(B('劫火', 'Blaze'), B('魔将回合一结束，【劫火】就烧了体力最多的盟军。他每动一次烧一次。', 'As the Fiend\'s turn ends, Blaze burns the healthiest Ally. It fires every time he acts.'), { log: LG.ty('damage', l => l.from === FI && l.nature === 'fire') });
+      say(B('伊丽莎白倒下了', 'Elizabeth Falls'), B('魔将连着两张【决斗】，伊丽莎白没【杀】可接，倒下了。不过在三英模式里，盟军倒下不是出局，而是「撤退修整」。', 'Two Duels in a row, and Elizabeth had no Strike to answer. She falls, but in Colossus Mode a fallen Ally isn\'t out; she retreats to regroup.'), { log: LG.ty('death', l => l.seat === MS), hl: $seat(MS) });
+      say(B('撤退修整', 'Retreat and Regroup'), B('撤退的盟军弃掉所有牌，离开战场 6 轮，每轮轮到她时回 1 点体力或摸一张牌，满 6 轮回来。修整期间谁也不能指定她，但她的阵法技照样给全队生效。其他盟军这时可以各摸一张牌。', 'A retreating Ally discards everything and sits out 6 rounds, healing 1 or drawing a card each time her turn comes; then she returns. No one can target her meanwhile, but her Formation skill still helps the team. The other Allies may each draw a card now.'));
+      say(B('魔化！', 'Transformation!'), B('查理曼砍中了，尼禄的体力掉到 4：他立刻「魔化」。正在进行的结算中止，他身上的状态和标记清空，体力上限变成 4 并回满，换上第二阶段的武将牌。', 'Charlemagne lands a hit and Nero drops to 4: he transforms on the spot. Whatever was resolving stops, his state and tokens clear, his max health becomes 4 and refills, and he switches to his stage-two card.'), { log: LG.ty('fiendShift'), hl: $seat(FI) });
+      peek(B('变身技', 'Transform Skills'), B('魔化后他保留原来的技能，还多了「变身技」。右键尼禄的武将牌，标着「变身技」的【焚城劫火】【烬灭无遗】就是新来的。从现在起由魔将先开新的一轮，四个人按座次轮流。', 'He keeps his old skills and gains Transform skills. Right-click Nero: Inferno and Ashes, tagged "Transform", are new. From now on the Fiend opens each round and all four go in seat order.'), $seat(FI), pkIn(`.qx-st[data-seat="${FI}"]`));
+      say(B('焚城劫火', 'Inferno'), B('新回合一开始，【焚城劫火】执行第 1 项：其他人各摸两张。下一次是让你们弃掉所有红色牌，第三次起每次烧所有人。', 'As his turn begins, Inferno does option 1: everyone else draws two. Next time you all discard every red card; from the third time on it burns everyone.'), { log: LG.ty('skill', l => l.skill === 'inferno') });
+      say(B('为什么魔将摸这么多', 'Why the Fiend Draws So Much'), B('他这个摸牌阶段摸了好几张。魔化后的魔将有一条规矩「魔威滔天」：摸牌阶段额外摸 X 张，X 是场上还在的角色数。', 'He drew a pile this Draw phase. A transformed Fiend follows Dread: in the Draw phase he draws X extra, X being the number of characters still in play.'), { log: LG.ty('draw', l => l.seat === FI && l.reason === 'phase' && l.n > 2) });
+      respond('parry', B('他冲你来了', 'He\'s Coming for You'), B('尼禄对你出【杀】。点【闪】，点「出牌」。', 'Nero strikes at you. Click a Parry, then Play.'), (g, req) => g.current && g.current.seat === FI);
+      say(B('决胜一击', 'The Deciding Blow'), B('尼禄只剩 4 点体力。你手里有【酒】和一张红桃 9 的【杀】：单数 3 点，加【酒】1 点，再加【天覆】1 点，正好 5 点。', 'Nero has 4 health left. You hold a Grog and a 9 of Hearts Strike: 3 for the odd rank, +1 Grog, +1 Heaven, 5 in all.'), { at: isPlay(ME, 2) });
+      play(ME, 2, 'grog', null, null, B('先喝酒', 'Drink First'), B('点【酒】，点「出牌」。', 'Click Grog, then Play.'));
+      play(ME, 2, 'strike', odd, FI, B('打倒他', 'Bring Him Down'), B('点 9 的【杀】，点尼禄，「出牌」！', 'Click the 9 Strike, click Nero, Play!'));
+      S.final = { title: B('盟军胜利！', 'The Allies Win!'), text: B('第二阶段的魔将倒下，盟军赢了。\n\n胜负条件：盟军击败魔将，或者到牌堆第四次洗牌时至少还有一名盟军没撤退，就算赢；魔将要在那之前让三名盟军同时处于撤退中。\n\n下一部分换个位置：你来当魔将。', 'The Fiend falls in stage two and the Allies win.\n\nThe Allies win by defeating the Fiend, or by still having someone in the fight when the deck would be shuffled for the fourth time; the Fiend must have all three Allies retreating at once before then.\n\nNext, switch sides: you play the Fiend.'), next: 'colFiend' };
     }
     if (id === 'colFiend') {
       const ME = 0, VA = 1, MS = 2, GE = 3;
-      say(B('这次你是魔将', 'This Time You\'re the Fiend'), B('欢迎到另一边来。这一课你是尼禄，一个人对付先锋凯撒、中坚贞德、大将拿破仑。同样为了节省时间，你从 5 点体力开始，贞德只剩 1 点。', 'Welcome to the other side. You\'re Nero, alone against the Vanguard Caesar, the Mainstay Joan and the General Napoleon. To save time you start at 5 health, and Joan is down to 1.'), { log: LG.ty('heroChosen', l => l.seat === GE) });
-      say(B('挑一个威慑技', 'Pick a Menace Skill'), B('魔将先挑威慑技。它对所有盟军起作用，变身后也一直保留。', 'The Fiend picks a Menace skill first. It works against every Ally and stays with you after you transform.'), { at: (g, req) => req.kind === 'chooseSkill' && req.reason === 'menacePick' });
-      doit(B('选【惊雷】', 'Pick Thunderclap'), B('【惊雷】：每个回合开始时，劈体力最少的盟军 1 点雷电伤害。你一轮要动三次，它就会劈三次。点它，再点「确定」。', 'Thunderclap: at the start of each of your turns, it deals 1 thunder damage to the weakest Ally. You act three times a round, so it strikes three times. Click it, then Confirm.'),
-        (g, req) => req.kind === 'chooseSkill' && req.reason === 'menacePick', any((t, el) => !!el.closest('[data-skpk="thunderclap"]'), A.act('skillOk')), t => t.skSel === 'thunderclap' ? t.$('[data-act="skillOk"]') : t.$('[data-skpk="thunderclap"]'), { modal: true });
-      say(B('他们的阵法技', 'Their Formation Skills'), B('三名盟军也各挑了一个阵法技，比如凯撒的【地载】让每个盟军回合结束时多摸一张。阵法技是全队共享的，你得把它们都考虑进去。', 'The three Allies each picked a Formation skill too; Caesar\'s Earth, for example, gives every Ally an extra card at the end of their turn. Formation skills are shared by the whole team, so keep them all in mind.'), { log: LG.ty('boostPicked', l => l.seat === GE) });
-      say(B('8 张起手', 'Eight Cards'), B('你一个人起手 8 张，盟军只有 3 到 5 张。一打三，家底就得厚。', 'You start with 8 cards; the Allies get 3 to 5. Fighting three at once, you need deep pockets.'), { log: LG.ty('battleStart'), hl: $q('.qx-dhand') });
-      say(B('凯撒先手', 'Caesar Goes First'), B('先锋凯撒先行动，他冲你来了。', 'The Vanguard, Caesar, moves first, and he\'s coming for you.'), { log: LG.use(VA, 'strike') });
-      doit(B('躲开', 'Dodge'), B('点【闪】，点「出牌」。', 'Click a Parry, then Play.'), (g, req) => req.kind === 'respond' && (req.pattern || []).includes('parry') && g.current && g.current.seat === VA, any(A.card('parry'), A.act('ok')), flow(t => handCard(t, 'parry'), null));
-      say(B('轮到你了', 'Your Turn'), B('凯撒一结束就轮到你。第一阶段的魔将在每名盟军之后都动一次，所以你一轮能动三次。', 'As soon as Caesar finishes, it\'s you. In stage one the Fiend acts after every Ally, so you get three turns a round.'), { log: LG.ty('turn', l => l.seat === ME) });
-      say(B('惊雷劈下', 'Thunderclap Strikes'), B('回合一开始，【惊雷】就劈中了体力最少的贞德。她只有 1 点体力，这一下直接倒了。', 'At the start of your turn, Thunderclap hits Joan, the weakest Ally. With just 1 health, she goes down.'), { log: LG.ty('skill', l => l.seat === ME && l.skill === 'thunderclap'), hl: $seat(MS) });
-      say(B('她只是撤退', 'She Only Retreats'), B('盟军倒下不会出局，而是撤退修整 6 轮，到时候带着恢复的体力回来。你的胜利条件是：让三名盟军同时处于撤退之中。', 'A fallen Ally isn\'t out; she retreats for 6 rounds and comes back with whatever she recovered. You win when all three Allies are retreating at the same time.'), { log: LG.ty('death', l => l.seat === MS) });
-      say(B('出牌', 'Your Play Phase'), B('先用【万箭齐发】：所有其他角色都得出【闪】，出不了就挨 1 点。一张牌打一群，魔将最喜欢这种。', 'Open with Arrowstorm: everyone else must play a Parry or take 1 damage. One card hitting the whole table is exactly what a Fiend wants.'), { at: isPlay(ME, 1) });
-      doit(B('万箭齐发', 'Arrowstorm'), B('点【万箭齐发】，点「出牌」。', 'Click Arrowstorm, then Play.'), (g, req) => isPlay(ME, 1)(g, req) && !used(g, ME, 'arrowstorm', 1), any(A.card('arrowstorm'), A.act('ok')), flow(t => handCard(t, 'arrowstorm'), null));
-      doit(B('再补一刀', 'Follow Up'), B('再用【杀】砍凯撒：点【杀】，点凯撒，「出牌」。', 'Now Strike Caesar: click the Strike, click Caesar, Play.'), (g, req) => isPlay(ME, 1)(g, req) && !used(g, ME, 'strike', 1), any(A.card('strike'), A.seat(VA), A.act('ok')), flow(t => handCard(t, 'strike'), VA));
-      doit(B('结束出牌', 'End Your Play'), B('点「结束出牌」。', 'Click End Play.'), isPlay(ME, 1), A.act('end'), $q('[data-act="end"]'));
-      say(B('修整中的回合', 'A Regrouping Turn'), B('轮到贞德了，可她在修整：这一轮她只回 1 点体力，不行动。她后面本该属于你的那个回合也一起跳过。', 'Joan\'s turn comes up, but she\'s regrouping: she just heals 1 and doesn\'t act. The Fiend turn that would follow hers is skipped too.'), { log: LG.ty('retreatTick', l => l.seat === MS), hl: $seat(MS) });
-      say(B('魔化！', 'You Transform!'), B('拿破仑砍中了你，体力掉到 4：你魔化了。结算中止，状态清空，体力上限变 4 并回满，换上第二阶段，还多了两个「变身技」。', 'Napoleon hits you and you drop to 4: you transform. Everything resolving stops, your state is cleared, your max health becomes 4 and refills, and you enter stage two with two new Transform skills.'), { log: LG.ty('fiendShift'), hl: $q('.qx-dpor') });
-      say(B('变身技', 'Transform Skills'), B('技能栏里标着「变身技」的【焚城劫火】和【烬灭无遗】，就是魔化后才得到的。从现在起由你先手开新的一轮，然后四个人按座次轮流，你一轮只动一次了。', 'Inferno and Ashes, tagged "Transform" in your skill bar, came with the change. From now on you open each round and all four go in seat order, so you act once a round.'), { hl: $q('.qx-dsk') });
-      say(B('焚城劫火', 'Inferno'), B('第一次发动，执行第 1 项：其他人各摸两张。这是先给甜头，后面两次就狠了。', 'First time, option 1: everyone else draws two. A taste of honey first; the next two are brutal.'), { log: LG.ty('skill', l => l.skill === 'inferno') });
-      say(B('魔威滔天', 'Dread'), B('这个摸牌阶段你摸了好几张。魔化后的魔将摸牌阶段额外摸 X 张，X 是场上还活着的角色数，撤退中的不算。你手里的牌就是一打三的底气。', 'You drew a pile this Draw phase. A transformed Fiend draws X extra in the Draw phase, where X is the number of characters in play; retreating Allies don\'t count. Those cards are what let you take on three.'), { log: LG.ty('draw', l => l.seat === ME && l.reason === 'phase' && l.n > 2), hl: $q('.qx-dhand') });
-      S.final = { title: B('教学完成', 'Tutorial Complete'), text: B('魔将这边你也会了：威慑技、一轮三动、撤退的规矩、魔化、变身技、魔威滔天。\n\n记住胜负：魔将在第二阶段被打倒，盟军赢；三名盟军同时在撤退中，魔将赢。去开一局真的吧！', 'Now you know the Fiend\'s side too: Menace skills, three turns a round, how retreat works, transforming, Transform skills and Dread.\n\nRemember the stakes: the Allies win if the Fiend falls in stage two; the Fiend wins if all three Allies are retreating at once. Go play a real game!') };
+      say(B('这次你是魔将', 'This Time You\'re the Fiend'), B('欢迎到另一边来。你的座位被紫火吞没了：你是魔将，一个人对付三名盟军。先挑一名魔将。', 'Welcome to the other side. Your seat is wreathed in purple fire: you\'re the Fiend, alone against three Allies. Pick your Fiend first.'), { at: (g, req) => req.kind === 'chooseHero' });
+      heroPick('nero', B('选尼禄', 'Pick Nero'), B('每个魔将都有两个阶段，选将时就能看到两个阶段的全部技能。点尼禄，再点「确定」。', 'Every Fiend has two stages, and you can see both stages\' skills while choosing. Click Nero, then Confirm.'));
+      say(B('挑威慑技', 'Pick a Menace Skill'), B('盟军也选好了武将。魔将先挑一个威慑技，它对所有盟军起作用，魔化后也一直保留。', 'The Allies have their heroes. As the Fiend you pick a Menace skill first; it works against every Ally and stays after you transform.'), { at: (g, req) => req.kind === 'chooseSkill' && req.reason === 'menacePick' });
+      boostPick('thunderclap', 'menacePick', B('选【惊雷】', 'Pick Thunderclap'), B('【惊雷】：你每个回合开始时，劈体力最少的盟军 1 点雷电伤害。你一轮要动三次，它就劈三次。点它，再点「确定」。', 'Thunderclap: at the start of each of your turns, it deals 1 thunder damage to the weakest Ally. You act three times a round, so it strikes three times. Click it, then Confirm.'));
+      say(B('8 张起手', 'Eight Cards'), B('你起手 8 张，盟军只有 3 到 5 张：一打三，家底要厚。这手很好，留着。', 'You start with 8 cards; the Allies get 3 to 5. Fighting three at once, you need deep pockets. This hand is great, keep it.'), { at: (g, req) => req.kind === 'mulligan' });
+      keep(B('留下', 'Keep'), B('点「保留」。', 'Click Keep.'));
+      say(B('先锋先手', 'The Vanguard Goes First'), B('三英模式由先锋先行动。克娄巴特拉冲你来了。', 'The Vanguard moves first, and Cleopatra is coming for you.'), { at: (g, req) => req.kind === 'respond' && (req.pattern || []).includes('parry') });
+      respond('parry', B('躲开', 'Dodge'), B('点【闪】，点「出牌」。', 'Click a Parry, then Play.'));
+      say(B('轮到你了', 'Your Turn'), B('第一阶段的魔将在每名盟军之后都行动一次，所以你一轮能动三次。回合一开始，【惊雷】先发动。', 'In stage one the Fiend acts after every Ally, so you get three turns a round. Your turn starts with Thunderclap.'), { at: (g, req) => req.kind === 'chooseTargets' && req.player.seat === ME });
+      doit(B('劈谁', 'Who Gets Hit'), B('三名盟军一样少，由你来选。点克娄巴特拉，再点「确定」。', 'All three are tied for least health, so you choose. Click Cleopatra, then Confirm.'), (g, req) => req.kind === 'chooseTargets' && req.player.seat === ME, any(A.seat(VA), A.act('ok')), t => ((t.ui && t.ui.targets) || []).length ? t.$('[data-act="ok"]') : $seat(VA)(t));
+      play(ME, 1, 'arrowstorm', null, null, B('万箭齐发', 'Arrowstorm'), B('【万箭齐发】：所有其他角色都得打出【闪】，拿不出就挨 1 点。一张牌打一桌，魔将最爱用。点它，点「出牌」。', 'Arrowstorm: everyone else must play a Parry or take 1. One card for the whole table is a Fiend\'s favorite. Click it, then Play.'));
+      play(ME, 1, 'invasion', null, null, B('铁蹄压境', 'Invasion'), B('【铁蹄压境】和它很像，只是要打出的是【杀】。他们手里都没有，再来一轮。', 'Invasion works the same way, except they must play a Strike. None of them has one. Again!'));
+      say(B('她只是撤退', 'She Only Retreats'), B('克娄巴特拉倒下了。盟军倒下不会出局，而是撤退修整 6 轮。你的胜利条件是：在牌堆第四次洗牌之前，让三名盟军同时处于撤退中。', 'Cleopatra falls. A fallen Ally isn\'t out; she retreats for 6 rounds. You win if, before the deck\'s fourth shuffle, all three Allies are retreating at once.'), { log: LG.ty('death', l => l.seat === VA), hl: $seat(VA) });
+      play(ME, 1, 'grog', null, null, B('喝一口', 'Have a Drink'), B('贞德只剩 1 点了。先喝【酒】，下一张【杀】伤害 +1。', 'Joan is down to 1. Drink a Grog so your next Strike deals +1.'));
+      play(ME, 1, 'strike', null, MS, B('砍贞德', 'Strike Joan'), B('点【杀】，点贞德，「出牌」。', 'Click a Strike, click Joan, Play.'));
+      endPlay(ME, 1, B('结束出牌', 'End Your Play'), B('只剩希帕提娅了，她也只有 1 点体力。点「结束出牌」。', 'Only Hypatia is left, with 1 health. Click End Play.'));
+      say(B('修整中的回合', 'A Regrouping Turn'), B('轮到贞德了，可她在修整：这一轮只回 1 点体力，不行动。她后面本该属于你的那个回合也一起跳过。', 'Joan\'s turn comes, but she\'s regrouping: she heals 1 and doesn\'t act. The Fiend turn after hers is skipped too.'), { log: LG.ty('retreatTick', l => l.seat === MS), hl: $seat(MS) });
+      say(B('最后一击', 'The Last Bolt'), B('希帕提娅的回合结束，又轮到你。回合一开始，【惊雷】劈向体力最少的她……', 'Hypatia\'s turn ends and it\'s you again. Thunderclap opens your turn, aimed at her…'), { log: (l, g) => l.type === 'skill' && l.skill === 'thunderclap' && g.logs.slice(0, g.logs.indexOf(l)).filter(x => x.type === 'skill' && x.skill === 'thunderclap').length === 1, hl: $seat(GE) });
+      S.final = { title: B('魔将胜利！', 'The Fiend Wins!'), text: B('三名盟军同时处于撤退中，魔将获胜。\n\n这一局你没被打到魔化。正式对局里，魔将体力掉到 4 以下就会魔化：换上第二阶段、获得变身技，摸牌阶段还会额外多摸。三英模式的规则书里写得很详细，去开一局真的吧！', 'All three Allies are retreating at once: the Fiend wins.\n\nYou never got pushed into transforming this time. In a real game, at 4 health or less the Fiend transforms: a stage-two card, Transform skills, and extra draws every Draw phase. The Colossus rulebook covers it all. Go play a real game!') };
     }
     return S;
   };
@@ -16282,7 +16260,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
   // ── 运行 ──
   Table.prototype.startTutorial = function (lesson) {
     this.tutLesson = lesson || 'council'; this.tutL = TU.lesson(this.tutLesson);
-    this.tutStarting = true; this.tutOn = true; this.tut = { i: 0, li: -1, S: build(this.tutLesson) };
+    this.tutStarting = true; this.tutOn = true; this.tut = { i: 0, li: -1, S: build(this.tutLesson), pend: null, pendAt: -1 };
     try { this.newGame(); } finally { this.tutStarting = false; } this.tutMount();
   };
   Table.prototype.tutClear = function () { this.tut = null; this.tutAllow = null; this.tutHl = null; clearInterval(this._tuIv); for (const n of this.root.querySelectorAll('.qx-tu,.qx-tuhole,.qx-tuhand,.qx-tuveil')) n.remove(); for (const g0 of this.root.querySelectorAll('.qx-tuglow')) g0.classList.remove('qx-tuglow'); };
@@ -16367,33 +16345,40 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
   // 从当前步骤往后：连续播放不需要触发条件的 say
   Table.prototype.tutChain = async function (tok) {
     while (this.tut && this.tut.i < this.tut.S.length) {
-      const st = this.tut.S[this.tut.i]; if (st.type !== 'say' || st.log || st.at) return;
-      this.tut.cur = st; await this.tutShow(st, true); if (tok !== this.token || !this.tut) return; this.tut.i++;
+      const st = this.tut.S[this.tut.i]; if ((st.type !== 'say' && st.type !== 'peek') || st.log || st.at) return;
+      this.tut.cur = st; if (st.type === 'peek') await this.tutPeek(st, tok); else await this.tutShow(st, true); if (tok !== this.token || !this.tut) return; this.tut.i++;
     }
   };
-  // 结算动画播到第 idx 条记录：轮到「log」触发的步骤就插话（动画停在这里，等你点继续）
-  Table.prototype.tutLogHook = async function (upto, tok) {
+  // 等你右键（手机长按）打开指定东西的说明
+  Table.prototype.tutPeek = function (st, tok) {
+    this.tutShow(st, false);
+    return new Promise(res => { const iv = setInterval(() => { if (tok !== this.token || !this.tut) { clearInterval(iv); res(); return; } let ok = false; try { ok = st.ok(this); } catch (e) {} if (ok) { clearInterval(iv); setTimeout(res, 900); } }, 150); });
+  };
+  // 结算动画播到第 idx 条记录：轮到「log」触发的步骤就插话。不在那一条记录的瞬间打断，而是等这件事的动画播完（下一件事开始前，或这一段结算播完）再开口
+  const BOUND = new Set(['turn', 'phase', 'use', 'play', 'damage', 'recover', 'judge', 'judgeResult', 'skill', 'death', 'dying', 'dyingEnd', 'fiendShift', 'draw', 'hpSet', 'discard', 'boostPicked', 'heroChosen', 'battleStart', 'start', 'regroupTurn', 'retreatTick', 'gameOver', 'omenShow', 'parried']);
+  Table.prototype.tutLogHook = async function (upto, tok, flush) {
     if (!this.tut || !this.g) return; const g = this.g;
+    const fire = async () => { const st = this.tut.pend; this.tut.pend = null; this.tut.cur = st; await this.tutShow(st, true); if (tok !== this.token || !this.tut) return false; this.tut.i++; await this.tutChain(tok); if (tok !== this.token || !this.tut) return false; { const b = this.$('.qx-tu'); if (b) b.classList.add('qx-tuidle'); } this.tutHl = null; this.tutPlace(); return true; };
     while (this.tut && this.tut.li < upto) {
       const idx = ++this.tut.li; const l = g.logs[idx]; if (!l) continue;
+      if (this.tut.pend && idx > this.tut.pendAt && BOUND.has(l.type)) { this.tut.li = idx - 1; if (!(await fire())) return; continue; }
+      if (this.tut.pend) continue;
       const st = this.tut.S[this.tut.i]; if (!st || st.type !== 'say' || !st.log) continue;
       let ok = false; try { ok = st.log(l, g); } catch (e) {}
-      if (!ok) continue;
-      this.tut.cur = st; await this.tutShow(st, true); if (tok !== this.token || !this.tut) return; this.tut.i++;
-      await this.tutChain(tok); if (tok !== this.token || !this.tut) return;
-      { const b = this.$('.qx-tu'); if (b) b.classList.add('qx-tuidle'); } this.tutHl = null; this.tutPlace();
+      if (ok) { this.tut.pend = st; this.tut.pendAt = idx; }
     }
+    if (flush && this.tut && this.tut.pend) await fire();
   };
   // 轮到你做决定之前：先放完该说的话，再停在需要你动手的那一步
   Table.prototype.tutBefore = async function (req, tok) {
     const g = this.g; if (!this.tut) return null;
-    if (this.tutLogHook) { await this.tutLogHook(g.logs.length - 1, tok); if (tok !== this.token || !this.tut) return null; }
+    if (this.tutLogHook) { await this.tutLogHook(g.logs.length - 1, tok, true); if (tok !== this.token || !this.tut) return null; }
     while (this.tut && this.tut.i < this.tut.S.length) {
       const st = this.tut.S[this.tut.i];
-      if (st.type === 'say') {
+      if (st.type === 'say' || st.type === 'peek') {
         if (st.log) break;
         if (st.at && !st.at(g, req)) break;
-        this.tut.cur = st; await this.tutShow(st, true); if (tok !== this.token || !this.tut) return null; this.tut.i++; continue;
+        this.tut.cur = st; if (st.type === 'peek') await this.tutPeek(st, tok); else await this.tutShow(st, true); if (tok !== this.token || !this.tut) return null; this.tut.i++; continue;
       }
       if (st.match(g, req)) { this.tut.cur = st; this.tutShow(st, false); return null; }
       break;
@@ -16407,7 +16392,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
     if (!this.tut) return; const st = this.tut.cur;
     if (st && st.type === 'do') { this.tut.i++; this.tut.cur = null; this.tutHl = null; this.tutPlace(); const b = this.$('.qx-tu'); if (b) b.classList.add('qx-tuidle'); }
   };
-  Table.prototype.tutOver = function () { if (!this.tut) return; this.tut.cur = null; this.tutHl = null; this.tutPlace(); this.tutShow('final', false); };
+  Table.prototype.tutOver = async function () { if (!this.tut) return; if (this.tutLogHook) { const tok = this.token; await this.tutLogHook(this.g.logs.length - 1, tok, true); if (!this.tut || tok !== this.token) return; } this.tut.cur = null; this.tutHl = null; this.tutPlace(); this.tutShow('final', false); };
   // 剧本走完：展示结束语（对局停在这里）
   Table.prototype.tutDone = function () { return !!(this.tut && this.tut.i >= this.tut.S.length); };
 })();
