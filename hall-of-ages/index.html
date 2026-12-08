@@ -1301,7 +1301,7 @@
         yield* this.useCard(actor, card, req.useTargets || [], { response: !req.effect, save: req.reason === 'save', for: p, req });
       } else {
         const real = card.subcards.filter(c => !c.virtual);
-        this.log('play', { seat: actor.seat, card: card.name, ids: real.map(c => c.id), reason: req.reason, virtual: !!card.virtual, skill: card.viaSkill || null });   // 转化打出：记录里写「将 X 当作 Y 打出」
+        this.log('play', { seat: actor.seat, card: card.name, ids: real.map(c => c.id), reason: req.reason, src: ['duel', 'arrowstorm', 'invasion'].includes(req.reason) && req.source != null && req.source !== actor.seat ? req.source : null, virtual: !!card.virtual, skill: card.viaSkill || null });   // 转化打出：记录里写「将 X 当作 Y 打出」
         if (real.length) yield* this.moveCards({ cards: real, to: 'process', by: actor.seat, reason: 'play' });
         yield* this.trigger('cardPlayed', { player: actor, card, req, for: p });
         yield* this.clearProcessing(real);
@@ -11862,9 +11862,9 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
         if (ty !== 'nullified' && ty !== 'retouch' && ty !== 'aborted') { const fb = () => { if (mult) this.capFollow(l); }; fb.isCapF = true; beats.push(fb); }   // 把技能的结果接到它那条播报后面
         if (ty === 'use' || ty === 'play') {
           const mv = byIds(l.ids);
-          let tg = ty === 'use' ? (l.targets || []).filter(s => s !== l.seat) : [];
+          let tg = ty === 'use' ? (l.targets || []).filter(s => s !== l.seat) : (l.src != null ? [l.src] : []);   // 响应【万箭齐发】【铁蹄入侵】、【决斗】里互相打出的【杀】：线连向对方
           if (l.card === 'veto' && !tg.length && vetoOf) { const vt = vetoOf.card === 'veto' ? vetoOf.from : (vetoOf.target != null ? vetoOf.target : vetoOf.from); if (vt != null && vt !== l.seat) tg = [vt]; }
-          const glow = l.card === 'veto' ? [] : tg.slice();
+          const glow = l.card === 'veto' || ty === 'play' ? [] : tg.slice();
           const isEq = D[l.card] && ['equip', 'omen'].includes(D[l.card].type) && ty === 'use' && mv.some(m => /^(e|j):/.test(m.k1));
           beats.push(async () => {
             if (mult && this.voCard) this.voCard(l);   // 念牌名 / 回血、上装备音效
