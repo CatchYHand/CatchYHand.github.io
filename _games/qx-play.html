@@ -1082,6 +1082,7 @@
         if (d.from && !d.from.dead) yield* this.trigger('damageCausing', d); // 造成伤害时
         if (d.prevented || d.amount <= 0) { this.log('damagePrevented', { to: to.seat }); return d; }
       }
+      if (!d.trueDmg) yield* this.trigger('damageTrue', d);   // 即将受到伤害（无论有没有来源）：可能被改为真实伤害（如【红颜祸水】）
       if (d.nature === 'normal' && d.from && d.from !== to && this.negBlocked(to, 'damage', d.from)) { d.prevented = true; this.log('damagePrevented', { to: to.seat }); return d; }   // 属性伤害不能被这样防止
       d.baseAmount = d.amount; // 传导伤害以此为准（来源一侧的加减已计入，受伤者一侧不计）
       yield* this.trigger('damageTaking', d); // 受到伤害时
@@ -5488,16 +5489,16 @@
   const liveSkills = t => t.skills.filter(id => { const s = E.SKILLS[id]; return s && !s.formation && !s.menace && !(t.nullSkills && t.nullSkills[id]); });
   S.glamour = {
     name: ['红颜祸水', 'GLAMOUR'], type: 'locked', locked: true, fiend: true,
-    desc: ['锁定技，当其他角色使用基本牌或谋略牌指定你为目标时，你令其也成为此牌的目标，然后若其即将因此牌受到伤害，你将此伤害改为真实伤害并令其随机一个未被无效的技能无效，直到其下个回合结束。', 'Compulsory skill. When another character uses a basic or Stratagem card that targets you, they also become a target of it. Whenever they would take damage from that card, the damage becomes true damage and one of their skills that is not nullified, chosen at random, is nullified until the end of their next turn.'],
+    desc: ['锁定技，当其他角色使用基本牌或谋略牌指定你为目标时，你令其也成为此牌的目标。当其他角色即将受到伤害时，你将此伤害改为真实伤害，并令其随机一个未被无效的技能无效，直到其下个回合结束。', 'Compulsory skill. When another character uses a basic or Stratagem card that targets you, they also become a target of it. Whenever another character is about to take damage, it becomes true damage, and one of their random non-nullified skills is nullified until the end of their next turn.'],
     triggers: {
       targeting: {
         optional: false,
         can: (g, o, d) => { const u = d.use; if (o.dead || !u.from || u.from === o || u.from.dead || u.opts.response || u.data.aborted || !basicOrStrat(u.card) || (E.CARD_DEFS[u.card.name] || {}).orderedTargets) return false; return u.targets.includes(o) && !u.targets.includes(u.from) && !(u.data.glamour || []).includes(u.from); },
         *on(g, o, d) { const u = d.use; (u.data.glamour = u.data.glamour || []).push(u.from); u.targets.push(u.from); g.log('aim', { seat: u.from.seat, targets: [u.from.seat] }); },
       },
-      damageCausing: {   // 即将因此牌受到伤害：改为真实伤害，并令其一个未被无效的技能无效
+      damageTrue: {   // 其他角色即将受到任何伤害（有没有来源都算）：改为真实伤害，并令其一个未被无效的技能无效
         optional: false,
-        can: (g, o, d) => { const u = d.use; return !o.dead && !!u && !!u.data.glamour && d.card === u.card && d.to === u.from && u.data.glamour.includes(d.to) && !d.to.dead && !d.trueDmg; },
+        can: (g, o, d) => !o.dead && !!d.to && d.to !== o && !d.to.dead && !d.trueDmg,
         *on(g, o, d) {
           d.nature = 'true'; d.trueDmg = true;
           const ids = liveSkills(d.to);
@@ -5952,14 +5953,17 @@
     // 由引擎在每个负面效果结算前调用；返回 true = 原效果不再结算
     *hook(g, o, kind, n, by) {
       const st = abyssOf(o);
-      const orig = { kind, n: NEG_NOVAL.includes(kind) ? 0 : n }; let cur = Object.assign({}, orig);
+      const orig = { kind, n: NEG_NOVAL.includes(kind) ? 0 : n }; let cur = Object.assign({}, orig); let opened = false;
       for (let guard = 0; guard < 50; guard++) {
         const rt = o.marks.abyssTurn && o.marks.abyssTurn.k === g.turnSeq ? o.marks.abyssTurn : (o.marks.abyssTurn = { k: g.turnSeq, used: 0 });
         const X = g.alive.length, left = Math.max(0, X - rt.used);
         const recorded = st.rec.includes(cur.kind);
-        const opts = [...(recorded ? [] : ['abyssOk']), ...(left > 0 ? ['abyssRefresh'] : []), 'abyssCancel'];
+        // 「确定」一直都在：未记录的效果 = 无效并记录；已记录的效果 = 直接承受。「取消」= 直接承受当前效果。
+        // 刷新次数用完时窗口不自动关闭（只是不能再刷新）；只有一开始就无事可做（已记录且没有刷新次数）时才不弹窗
+        const opts = ['abyssOk', ...(left > 0 ? ['abyssRefresh'] : []), 'abyssCancel'];
         let pick = 'abyssCancel';
-        if (opts.length > 1) { const a = yield* g.ask(o, { kind: 'chooseOption', options: opts, reason: 'abyss', skill: 'abyss', abyss: { orig: Object.assign({}, orig), cur: Object.assign({}, cur), recorded, left, X, rec: st.rec.slice(), used: st.used.slice(), tok: st.tok, by: by ? by.seat : null } }); pick = opts[Number.isInteger(a) && a >= 0 && a < opts.length ? a : opts.length - 1]; }
+        if (opened || !recorded || left > 0) { opened = true; const a = yield* g.ask(o, { kind: 'chooseOption', options: opts, reason: 'abyss', skill: 'abyss', abyss: { orig: Object.assign({}, orig), cur: Object.assign({}, cur), recorded, left, X, rec: st.rec.slice(), used: st.used.slice(), tok: st.tok, by: by ? by.seat : null } }); pick = opts[Number.isInteger(a) && a >= 0 && a < opts.length ? a : opts.length - 1]; }
+        if (pick === 'abyssOk' && recorded) pick = 'abyssCancel';
         if (pick === 'abyssOk') {
           g.log('skill', { seat: o.seat, skill: 'abyss' });
           st.rec.push(cur.kind); st.tok++;
@@ -5983,7 +5987,7 @@
     },
     ai: { option: (g, me, req) => {
       if (req.reason !== 'abyss') return undefined; const a = req.abyss; const o = req.options;
-      if (o.includes('abyssOk')) return o.indexOf('abyssOk');
+      if (!a.recorded) return o.indexOf('abyssOk');
       const c = a.cur; const deadly = (c.kind === 'damage' || c.kind === 'loseHp' || c.kind === 'maxHp') && c.n >= me.hp;
       const cheap = c.kind === 'chain' || (c.kind === 'discard' && c.n <= 1 && me.hand.length + me.equipList.length > 2);
       if (o.includes('abyssRefresh') && (deadly || !cheap)) return o.indexOf('abyssRefresh');
@@ -6096,9 +6100,9 @@
   const tjTok = (o, id) => (o.marks.tjTok && o.marks.tjTok[id]) || 0;
   const tjSpend = (g, o, id) => { o.marks.tjTok[id]--; g.log('tjTok', { seat: o.seat, skill: id, n: o.marks.tjTok[id], d: -1 }); };
   S.yang = {
-    name: ['乾阳之极', 'YANG'], type: 'locked', locked: true, derivedFrom: 'taiji',
-    desc: ['锁定技，当你获得此技能后，你获得 3 枚「阳」标记；当你失去此技能后，你弃置所有「阳」标记并摸等量的红色牌。当你失去红色牌后，你可以弃置 1 枚「阳」标记，令一名角色回复 1 点体力；若其未受伤，改为令其增加 1 点体力上限。',
-      'Compulsory skill. When you gain this skill, gain 3 Yang tokens; when you lose it, discard all your Yang tokens and draw that many red cards. After you lose red cards, you may discard 1 Yang token to have a character recover 1 health; if they are not injured, they gain 1 max health instead.'],
+    name: ['乾阳之极', 'YANG'], type: 'locked', locked: true, tagType: 'normal', derivedFrom: 'taiji',
+    desc: ['当你获得此技能后，你获得 3 枚「阳」标记；当你失去此技能后，你弃置所有「阳」标记并摸等量的红色牌。当你失去红色牌后，你可以弃置 1 枚「阳」标记，令一名角色回复 1 点体力；若其未受伤，改为令其增加 1 点体力上限。',
+      'When you gain this skill, gain 3 Yang tokens; when you lose it, discard all your Yang tokens and draw that many red cards. After you lose red cards, you may discard 1 Yang token to have a character recover 1 health; if they are not injured, they gain 1 max health instead.'],
     triggers: { afterMove: { optional: false, silent: true, can: (g, o, d) => !o.dead && lostColors(o, d).has('red') && tjTok(o, 'yang') > 0,
       *on(g, o) {
         const r = yield* g.chooseTargets(o, g.alive.slice(), 0, 1, 'yangTarget', { skill: 'yang', optional: true, n: tjTok(o, 'yang') }); if (!r || !r.length || o.dead) return; const t = r[0];
@@ -6108,9 +6112,9 @@
     ai: { targets: (g, me, req, A) => { if (req.reason !== 'yangTarget') return undefined; const c = req.options.map(s => g.p(s)).filter(t => A.rel(g, me, t) > 0.1 || t === me).sort((a, b) => (a.hp - a.maxHp) - (b.hp - b.maxHp) || a.hp - b.hp); return c.length ? [c[0].seat] : []; } },
   };
   S.yin = {
-    name: ['坤阴之极', 'YIN'], type: 'locked', locked: true, derivedFrom: 'taiji',
-    desc: ['锁定技，当你获得此技能后，你获得 3 枚「阴」标记；当你失去此技能后，你弃置所有「阴」标记并摸等量的黑色牌。当你失去黑色牌后，你可以弃置 1 枚「阴」标记，对一名角色造成 1 点雷电伤害；若其已受伤，改为令其减少 1 点体力上限。',
-      'Compulsory skill. When you gain this skill, gain 3 Yin tokens; when you lose it, discard all your Yin tokens and draw that many black cards. After you lose black cards, you may discard 1 Yin token to deal 1 thunder damage to a character; if they are injured, they lose 1 max health instead.'],
+    name: ['坤阴之极', 'YIN'], type: 'locked', locked: true, tagType: 'normal', derivedFrom: 'taiji',
+    desc: ['当你获得此技能后，你获得 3 枚「阴」标记；当你失去此技能后，你弃置所有「阴」标记并摸等量的黑色牌。当你失去黑色牌后，你可以弃置 1 枚「阴」标记，对一名角色造成 1 点雷电伤害；若其已受伤，改为令其减少 1 点体力上限。',
+      'When you gain this skill, gain 3 Yin tokens; when you lose it, discard all your Yin tokens and draw that many black cards. After you lose black cards, you may discard 1 Yin token to deal 1 thunder damage to a character; if they are injured, they lose 1 max health instead.'],
     triggers: { afterMove: { optional: false, silent: true, can: (g, o, d) => !o.dead && lostColors(o, d).has('black') && tjTok(o, 'yin') > 0,
       *on(g, o) {
         const r = yield* g.chooseTargets(o, g.alive.slice(), 0, 1, 'yinTarget', { skill: 'yin', optional: true, n: tjTok(o, 'yin') }); if (!r || !r.length || o.dead) return; const t = r[0];
@@ -6120,16 +6124,16 @@
     ai: { targets: (g, me, req, A) => { if (req.reason !== 'yinTarget') return undefined; const c = req.options.map(s => g.p(s)).filter(t => t !== me && A.rel(g, me, t) < 0.05).sort((a, b) => A.rel(g, me, a) - A.rel(g, me, b) || A.threat(g, me, b) - A.threat(g, me, a)); return c.length ? [c[0].seat] : []; } },
   };
   S.harmony = {
-    name: ['乾坤交泰', 'HARMONY'], type: 'locked', locked: true, derivedFrom: 'taiji',
-    desc: ['锁定技，当你获得此技能后，你获得 6 枚「和」标记；当你失去此技能后，你弃置所有「和」标记并摸等量的牌。当你失去黑色 / 红色牌后，你可以弃置 1 枚「和」标记，摸一张红色 / 黑色牌。',
-      'Compulsory skill. When you gain this skill, gain 6 Harmony tokens; when you lose it, discard all your Harmony tokens and draw that many cards. After you lose black / red cards, you may discard 1 Harmony token to draw a red / black card.'],
+    name: ['乾坤交泰', 'HARMONY'], type: 'locked', locked: true, tagType: 'normal', derivedFrom: 'taiji',
+    desc: ['当你获得此技能后，你获得 6 枚「和」标记；当你失去此技能后，你弃置所有「和」标记并摸等量的牌。当你失去黑色 / 红色牌后，你弃置 1 枚「和」标记，摸一张红色 / 黑色牌。',
+      'When you gain this skill, gain 6 Harmony tokens; when you lose it, discard all your Harmony tokens and draw that many cards. After you lose black / red cards, discard 1 Harmony token to draw a red / black card.'],
     triggers: { afterMove: { optional: false, silent: true, can: (g, o, d) => !o.dead && lostColors(o, d).size > 0 && tjTok(o, 'harmony') > 0,
       *on(g, o, d) {
         // 失去黑色牌 → 可以摸一张红色牌；失去红色牌 → 可以摸一张黑色牌。一次失去里两种颜色都有：两种各询问一次（每种各弃 1 枚标记）
         const cs = lostColors(o, d);
         for (const r of [...(cs.has('black') ? ['harmonyRed'] : []), ...(cs.has('red') ? ['harmonyBlack'] : [])]) {
           if (o.dead || tjTok(o, 'harmony') <= 0 || !o.skills.includes('harmony')) return;
-          if (!(yield* g.confirm(o, 'harmony', { reason: r, n: tjTok(o, 'harmony') }))) continue;
+          // 条件满足就自动发动（不再每次询问）
           g.log('skill', { seat: o.seat, skill: 'harmony' }); tjSpend(g, o, 'harmony');
           yield* tjDrawColor(g, o, 1, r === 'harmonyRed' ? 'red' : 'black', 'harmony');
         }
@@ -6511,8 +6515,8 @@
   };
   S.automata = {
     name: ['巧夺天工', 'AUTOMATA'], type: 'normal',
-    desc: ['游戏开始时 / 回合开始时 / 回合结束时，你可以创造两个 / 一个 / 一个机关技能（锁定技），并令一名角色获得之。场上至多同时存在七个机关技能，每名角色至多拥有五个。',
-      'At the start of the game / your turn / the end of your turn, you may create 2 / 1 / 1 Mechanism skill(s) (Compulsory) and give each to a character. At most 7 Mechanism skills can exist at once, and each character can have at most 5.'],
+    desc: ['游戏开始时 / 回合开始时 / 回合结束时，你可以创造两个 / 一个 / 一个机关技能，并令一名角色获得之。场上至多同时存在七个机关技能，每名角色至多拥有五个。',
+      'At the start of the game / your turn / the end of your turn, you may create 2 / 1 / 1 Mechanism skill(s) and give each to a character. At most 7 Mechanism skills can exist at once, and each character can have at most 5.'],
     triggers: {
       gameStart: { optional: false, silent: true, last: true, can: (g, o) => !o.dead, *on(g, o) { for (let k = 0; k < 2; k++) yield* S.automata.create(g, o); } },   // 游戏开始：创造两个，每个都单独询问是否发动
       turnStart: { optional: false, silent: true, can: (g, o, d) => d.player === o && !o.dead, *on(g, o) { yield* S.automata.create(g, o); } },
@@ -6618,7 +6622,9 @@
   const seekFits = (g, o, id, event, data) => {
     const d = S[id]; if (!d || o.skills.includes(id) || !seekAt(id, event)) return false;
     try {
-      if (event === 'play') { const a = d.active; if (!a) return false; const can = a.can ? a.can(g, o) : true; return !!can; }
+      if (event === 'play') {
+        if (d.viewAs && !d.active) { const was = o.skills.slice(); o.skills.push(id); try { return g.viewAsSkills(o, ['strike', 'fire_strike', 'remedy', 'grog'], { phase: true }).some(s => s.id === id); } finally { o.skills = was; } }   // 转化类技能（如【刺猬方阵】闪当杀）：手里有能转化成出牌阶段可用的牌才算
+        const a = d.active; if (!a) return false; const can = a.can ? a.can(g, o) : true; return !!can; }
       // 回合开始时 = 「回合开始时」或「准备阶段开始时」；结束阶段 = 「结束阶段开始时」或「回合结束时」（这些都还没错过）
       const tries = event === 'turnStart' ? [['turnStart', data], ['phaseStart', { player: o, phase: 'prepare' }]]
         : event === 'finish' ? [['phaseStart', { player: o, phase: 'finish' }], ['turnEnd', { player: o }]] : [[event, data]];
@@ -6630,11 +6636,12 @@
   // 每个技能真正「发动」的时机（逐个对照技能描述人工确认，不靠触发器自动推断：很多技能在其他时机有用于记录次数的内部触发器，那不算发动）
   // turnStart = 你的回合开始时 / 准备阶段开始时；finish = 你的结束阶段开始时 / 回合结束时；damaged = 当你受到伤害后；play = 出牌阶段的主动技
   // 以后新增武将：在技能定义里写 seekAt: [...]，或补进这张表
+  // 不收录：【时光回溯】（回合开始时记录、回合结束时才回溯，发现的技能在准备阶段结束时就失去了，回溯永远发生不了）
   const SEEK_AT = {
-    turnStart: ['redemption', 'slumber', 'telescope', 'enlighten', 'destiny', 'inferno', 'coronation', 'inevitable', 'eternity', 'cuckoo', 'ambition', 'lupa', 'apotheosis', 'tribute', 'roar', 'mandate', 'automata'],
+    turnStart: ['preach', 'redemption', 'slumber', 'telescope', 'enlighten', 'destiny', 'inferno', 'coronation', 'inevitable', 'eternity', 'cuckoo', 'ambition', 'lupa', 'apotheosis', 'tribute', 'roar', 'mandate', 'automata'],
     finish: ['pearl', 'telescope', 'favor', 'vendetta', 'overhang', 'aquila', 'automata'],
     damaged: ['divert', 'narrows', 'unchain', 'vengeance', 'calling', 'trade', 'exile', 'ravage', 'wrath', 'centralize', 'forbear', 'treason', 'purge', 'frenzy', 'pillage', 'mandate'],
-    play: ['vici', 'allure', 'lever', 'lecture', 'proof', 'anoint', 'domesday', 'alliance', 'journal', 'codex', 'invert', 'scheme', 'fireship', 'volley', 'emancipate', 'address', 'lamp', 'laurel', 'coil', 'intrigue', 'marrow', 'beguile', 'dominion', 'slander', 'purge', 'charm'],
+    play: ['schiltron', 'reform', 'eppur', 'vici', 'allure', 'lever', 'lecture', 'proof', 'anoint', 'domesday', 'alliance', 'journal', 'codex', 'invert', 'scheme', 'fireship', 'volley', 'emancipate', 'address', 'lamp', 'laurel', 'coil', 'intrigue', 'marrow', 'beguile', 'dominion', 'slander', 'purge', 'charm'],
   };
   const seekAt = (id, ev) => { const d = S[id]; return !!d && ((d.seekAt && d.seekAt.includes(ev)) || SEEK_AT[ev].includes(id)); };
   E.SEEK_AT = SEEK_AT;
@@ -6716,15 +6723,17 @@
   PROMPT_TEXT.truenameTarget = ['窃名御神：选择一名其他角色，其摸十张牌，然后进行一个由你操控的额外回合。', 'Truename: choose another character. They draw 10 cards, then take an extra turn controlled by you.'];
   S.ankh = {
     name: ['神息还生', 'ANKH'], type: 'locked', locked: true,
-    desc: ['锁定技，你的体力上限始终为 1，对你体力上限的变更均无效。当你进入濒死状态时，你随机使用所有角色手牌与牌堆中的【药】或【酒】，直到你脱离濒死状态。',
-      'Compulsory skill. Your max health is always 1; any change to your max health has no effect. When you enter the dying state, you use random Remedies or Grogs from every character\'s hand and the deck until you are no longer dying.'],
+    desc: ['锁定技，你的体力上限始终为 1，对你体力上限的变更均无效。当你进入濒死状态时，你随机使用【药】或【酒】，直到你脱离濒死状态：优先使用你手牌中的，其次是其他角色手牌中的，最后是牌堆中的。',
+      'Compulsory skill. Your max health is always 1; any change to your max health has no effect. When you enter the dying state, you use random Remedies or Grogs until you are no longer dying: first from your hand, then from other characters\' hands, then from the deck.'],
     mods: { maxHpLock: (g, o, v, p) => p === o ? true : v, maxHpFix: (g, o, v, p) => p === o ? 1 : v },
     triggers: { enterDying: { optional: false, can: (g, o, d) => d.player === o && !o.dead && o.hp <= 0,
       *on(g, o) {
         for (let k = 0; k < 60 && !o.dead && o.hp <= 0 && !g.over; k++) {
-          const pool = [];
-          for (const q of g.alive) for (const c of q.hand) if (c.name === 'remedy' || c.name === 'grog') pool.push(c);
-          for (const c of g.deck) if (c.name === 'remedy' || c.name === 'grog') pool.push(c);
+          // 优先级：自己的手牌 → 其他角色的手牌 → 牌堆（同一层内随机）
+          const ok = c => c.name === 'remedy' || c.name === 'grog';
+          let pool = o.hand.filter(ok);
+          if (!pool.length) for (const q of g.alive) if (q !== o) for (const c of q.hand) if (ok(c)) pool.push(c);
+          if (!pool.length) pool = g.deck.filter(ok);
           if (!pool.length) { g.log('ankhNone', { seat: o.seat }); return; }
           const c = pool[Math.floor(g.rand() * pool.length)];
           const from = c.loc && c.loc.zone === 'hand' ? c.loc.seat : null;
@@ -9862,12 +9871,16 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
   const BOW = { t1: [414, 90], t2: [383, 1162], nock: [105, 559], W: 1254 };   // 长弓：两端弦扣、拉满时的搭箭点（原图坐标）
   // 音效：用 Web Audio 现场合成（不需要音频文件），和动画的时间点对齐
   class QXSfx {
-    constructor() { this.ctx = null; this.on = true; try { this.on = localStorage.getItem('qx-sfx') !== '0'; } catch (e) {} }
+    constructor() { this.ctx = null; this.on = true; this.vv = 1; this.ve = 1;
+      try { this.on = localStorage.getItem('qx-sfx') !== '0'; const a = parseFloat(localStorage.getItem('qx-vol-v')), b = parseFloat(localStorage.getItem('qx-vol-e')); if (a >= 0 && a <= 1) this.vv = a; if (b >= 0 && b <= 1) this.ve = b; } catch (e) {} }
     set(v) { this.on = v; try { localStorage.setItem('qx-sfx', v ? '1' : '0'); } catch (e) {} }
+    // 音量：vv = 语音（武将台词、报牌名），ve = 音效（出牌、受伤、装备、动画音效）
+    vol(k, v) { if (k === 'v') this.vv = v; else this.ve = v; try { localStorage.setItem(k === 'v' ? 'qx-vol-v' : 'qx-vol-e', String(v)); } catch (e) {} this.applyVol(); }
+    applyVol() { if (this.mg) this.mg.gain.value = 1.2 * this.ve; }
     ensure() {
       if (!this.on || typeof window === 'undefined') return null;
       const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
-      if (!this.ctx) { try { this.ctx = new AC(); } catch (e) { return null; } this.master = this.ctx.createGain(); this.master.gain.value = 1.2; const cp = this.ctx.createDynamicsCompressor(); cp.threshold.value = -10; cp.knee.value = 4; cp.ratio.value = 12; cp.attack.value = .002; cp.release.value = .12; this.master.connect(cp); cp.connect(this.ctx.destination); /* 军备特效音和语音、受伤音效响度一致（约 -21 dB），压缩器防止削波 */ }
+      if (!this.ctx) { try { this.ctx = new AC(); } catch (e) { return null; } this.master = this.ctx.createGain(); this.mg = this.master; this.master.gain.value = 1.2 * this.ve; const cp = this.ctx.createDynamicsCompressor(); cp.threshold.value = -10; cp.knee.value = 4; cp.ratio.value = 12; cp.attack.value = .002; cp.release.value = .12; this.master.connect(cp); cp.connect(this.ctx.destination); /* 军备特效音和语音、受伤音效响度一致（约 -21 dB），压缩器防止削波 */ }
       if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
       return this.ctx;
     }
@@ -10037,7 +10050,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
           <button class="qx-navnew" data-act="new">${t('newGame')}</button>
           <div class="qx-navtools">
             <button class="qx-navbtn qx-rulebtn" data-act="rules">${t('rules')}</button>
-            <button class="qx-navbtn qx-sfxbtn" data-act="sfx">${t(this.sfx && this.sfx.on ? 'sfxOn' : 'sfxOff')}</button>
+            <button class="qx-navbtn qx-sfxbtn" data-act="sfx">${this.sndLabel ? this.sndLabel() : t('sfxOn')}</button>
             <button class="qx-navbtn qx-fullbtn" data-act="full">${t(this.root && this.root.classList.contains('qx-full') ? 'fullExit' : 'fullOn')}</button>
           </div>
         </div>
@@ -10378,7 +10391,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       if (el.dataset.act === 'again') { this.newGame(); return; }
       if (el.dataset.recf != null) { this.recF = el.dataset.recf; this.renderRec(true); return; }
       if (el.dataset.act === 'autoOrder') { const v = !this.autoOrder(); try { localStorage.setItem('qx-autoOrder', v ? '1' : '0'); } catch (e) {} this._autoOrder = v; el.textContent = this.T.t(v ? 'autoOrderOn' : 'autoOrderOff'); return; }   // 冲突技能排序：开 = 同一时机的多个技能按技能栏从上到下自动依次询问；关 = 手动选择发动哪个
-      if (el.dataset.act === 'sfx') { this.sfx.set(!this.sfx.on); el.textContent = this.T.t(this.sfx.on ? 'sfxOn' : 'sfxOff'); if (this.sfx.on) this.sfx.ensure(); return; }
+      if (el.dataset.act === 'sfx') { if (this.sndPanel) this.sndPanel(el); return; }
       if (!u) return;
       const me = g.p(this.me); const k = u.req.kind;
       // 弹窗里的牌 / 选项 / 武将：统一走询问框架的「按钮」
@@ -11073,6 +11086,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       const tilt = ((p.seat * 37) % 9 - 4) || 3; const out = side === 'l' ? 'translate(-6px,0)' : side === 'r' ? 'translate(6px,0)' : 'translate(0,-6px)';
       return `<div class="${cls.join(' ')}" data-seat="${p.seat}" style="left:${x}px;top:${y}px;width:${w}px;--die:${out} rotate(${tilt}deg)">
         ${this.seatCardHTML(p, w, true, side)}
+        ${this.ctrlFx ? this.ctrlFx('seat', p, w, h) : ''}
         ${pkI >= 0 ? `<div class="qx-pkb" style="top:${Math.round(h * 0.25)}px">${u.targets.length > 1 ? `<i>${pkI + 1}</i>` : ''}${esc(this.T.t('pickedTag'))}</div>` : ''}
         ${(() => { const t0 = !p.dead && this.thinkBars && this.thinkBars[p.seat]; return `<div class="qx-think${t0 ? ' qx-on' : ''}" style="top:${h + 2}px;width:${w}px"><i${t0 ? ` style="animation-delay:-${Date.now() - t0}ms"` : ''}></i></div>`; })()}
         <div class="qx-sfoot" style="top:${h + 6}px;width:${w}px">${this.phaseHTML(p)}${side ? '' : `<div class="qx-omks">${this.omensHTML(p)}</div>`}</div>
@@ -11293,7 +11307,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       const phase = this.phaseHTML(me);
       const meSel = u && this.seatSelectable(me) ? ' qx-sel' : ''; const mePicked = u && u.targets.includes(me) ? ' qx-picked' : '';
       const dimMe = this.targeting() && !meSel ? ' qx-dim' : '';
-      morph(dash, `${phase}${this.heroShown(me) ? this.skMarksHTML(me, 'dash') : ''}
+      morph(dash, `${this.ctrlFx ? this.ctrlFx('dashPre', me) : ''}${phase}${this.heroShown(me) ? this.skMarksHTML(me, 'dash') : ''}
         <div class="qx-deq">${slots}</div>
         <div class="qx-dhand" style="width:${n ? Math.round(cw + step * (n - 1)) : 0}px">${handHTML}</div>
         <div class="qx-dsep qx-dsep1"></div><div class="qx-dsep qx-dsep2"></div>${asmHTML ? `<div class="qx-dsep qx-dsep3"></div><div class="qx-dsk qx-dsk2"${skills.filter(col2).length > 5 ? ' data-scroll="1"' : ''}>${asmHTML}</div>` : ''}
@@ -11302,7 +11316,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
           ${this.seatCardHTML(me, 160, false)}
           ${mePicked ? `<div class="qx-pkb">${u.targets.length > 1 ? `<i>${u.targets.indexOf(me) + 1}</i>` : ''}${esc(this.T.t('pickedTag'))}</div>` : ''}
           ${(() => { const t0 = !me.dead && this.thinkBars && this.thinkBars[me.seat]; return t0 ? `<div class="qx-think qx-on qx-dthink"><i style="animation-delay:-${Date.now() - t0}ms"></i></div>` : ''; })()}
-        </div>`);
+        </div>${this.ctrlFx ? this.ctrlFx('dashPost', me) : ''}`);
       this.applyAimed(); this.reHide(); this.skAlign(); this.fitNames(); this.syncSnakes(); this.handSpread();
     }
     // 手牌挤得很密时：鼠标所在的牌浮到最上面，左右两边的牌分别往两侧让开，给它留出位置。
@@ -13565,9 +13579,9 @@ window.QX_OPT_ART={"alliance": "data:image/webp;base64,UklGRhAkAABXRUJQVlA4WAoAA
       : card(zh ? '即将受到' : 'Incoming', a.cur, 'qx-ab-cur qx-ab-solo qx-s-' + curSt, curSt);
     const gain = !a.recorded
       ? `<div class="qx-abgain qx-abgain-ok">${tokImg()}<span>${esc(zh ? '确定：此效果无效，记录并获得 1 枚「潜渊」' : 'Confirm: nullify, record and gain 1 Dragon Scale')}</span></div>`
-      : `<div class="qx-abgain qx-abgain-no">${tokImg()}<span>${esc(zh ? '此效果已记录，不能获得「潜渊」' : 'Already recorded: no Dragon Scale')}</span></div>`;
+      : `<div class="qx-abgain qx-abgain-no">${tokImg()}<span>${esc(zh ? '此效果已记录，不能获得「潜渊」；确定 / 取消：直接承受此效果' : 'Already recorded: no Dragon Scale. Confirm / Cancel: take this effect')}</span></div>`;
     const bt = (k, lab, cls, dis) => `<button class="qx-dbt ${cls}" data-abopt="${k}"${dis ? ' disabled' : ''}>${esc(lab)}</button>`;
-    const foot = (o.includes('abyssOk') ? bt('abyssOk', zh ? '确定' : 'Confirm', 'qx-primary qx-abok') : '')
+    const foot = bt('abyssOk', zh ? '确定' : 'Confirm', 'qx-primary qx-abok')
       + bt('abyssRefresh', (zh ? '刷新' : 'Refresh') + (zh ? `（${a.left}）` : ` (${a.left})`), 'qx-abref', !o.includes('abyssRefresh'))
       + bt('abyssCancel', zh ? '取消' : 'Cancel', 'qx-cancel');
     const by = a.by != null && a.by !== this.me ? this.who(a.by) : '';
@@ -14134,18 +14148,26 @@ window.QX_OPT_ART={"alliance": "data:image/webp;base64,UklGRhAkAABXRUJQVlA4WAoAA
       if (tok === this.token) this.render();
     } finally { done(); this._swBusy = null; }
   };
-  // 操控提示条：你正在操控谁 / 谁正在操控你
+  // 操控效果（不再用顶部提示条）：被操控角色的手牌区上沿换成伊西丝的青绿色光线，手牌区底下缭绕青绿烟雾；
+  // 场上被操控角色的武将牌上一层淡淡的烟雾（装备仍看得清）；AI 操控你时，你的手牌区再蒙一层暗色并写明谁在操控
+  const SMK = n => [...Array(n)].map((_, i) => `<i style="--d:${(-i * 1.9).toFixed(1)}s;--x:${(8 + (i * 37) % 84)}%;--y:${(20 + (i * 53) % 60)}%"></i>`).join('');
+  P.ctrlFx = function (kind, p, w, h) {
+    const c = this.ctrlView; if (!c || !this.g || !p || p.seat !== c.seat) return '';
+    const home = this.homeSeat();
+    if (kind === 'dashPre') return `<div class="qx-csmk qx-csmk-d" data-mk="csmk" aria-hidden="true">${SMK(9)}</div>`;
+    if (kind === 'seat') return `<div class="qx-csmk qx-csmk-s" data-mk="csmk" aria-hidden="true" style="width:${Math.round(w * 124 / 152)}px;height:${Math.round(w * 165 / 152)}px">${SMK(5)}</div>`;
+    if (kind === 'dashPost' && c.seat === home && c.by !== home) {
+      const zh = this.lang === 'zh'; const q = this.g.p(c.by); const nm = q && q.hero ? this.T.heroName(q.hero) : '';
+      return `<div class="qx-cveil" data-mk="cveil"><span>${zh ? `${nm}正在操控你的回合……` : `${nm} is controlling your turn…`}</span></div>`;
+    }
+    return '';
+  };
   P.ctrlBarSync = function () {
-    const st = this.$('.qx-stage'); if (!st) return; let el = st.querySelector('.qx-ctrlbar');
-    const c = this.ctrlView; const home = this.homeSeat();
-    if (!c || !this.g || (c.by !== home && c.seat !== home)) { if (el) el.remove(); this.root.classList.remove('qx-ctrling'); return; }
-    const zh = this.lang === 'zh', T = this.T; const nm = s => { const p = this.g.p(s); return p && p.hero ? T.heroName(p.hero) : ''; };
-    const txt = c.by === home ? (zh ? `你正在操控${nm(c.seat)}的回合` : `You control ${nm(c.seat)}'s turn`) : (zh ? `${nm(c.by)}正在操控你的回合` : `${nm(c.by)} controls your turn`);
-    const html = `<svg class="qx-cbank" viewBox="0 0 24 36" aria-hidden="true"><defs><linearGradient id="qxAnkG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff2c4"/><stop offset=".45" stop-color="#f2c862"/><stop offset="1" stop-color="#b9852c"/></linearGradient></defs><path fill="url(#qxAnkG)" fill-rule="evenodd" d="M12 1.2c-4.1 0-6.6 3.3-6.6 7.1 0 3 1.6 5.6 3.7 7.6H2.6c-.9 0-1.4.5-1.4 1.3v1.7c0 .8.5 1.3 1.4 1.3h7.1l-1.2 13.2c-.1.7.4 1.4 1.2 1.4h4.6c.8 0 1.3-.7 1.2-1.4l-1.2-13.2h7.1c.9 0 1.4-.5 1.4-1.3v-1.7c0-.8-.5-1.3-1.4-1.3h-6.5c2.1-2 3.7-4.6 3.7-7.6 0-3.8-2.5-7.1-6.6-7.1Zm0 3.1c-2 0-3.2 1.8-3.2 4 0 2.3 1.4 4.6 3.2 6.3 1.8-1.7 3.2-4 3.2-6.3 0-2.2-1.2-4-3.2-4Z"/></svg><b>${esc(T.skillName('truename'))}</b><i></i><span>${esc(txt)}</span>`;
-    if (!el) { el = document.createElement('div'); el.className = 'qx-ctrlbar'; st.appendChild(el); el.animate([{ opacity: 0, transform: 'translate(-50%,-12px)' }, { opacity: 1, transform: 'translate(-50%,0)' }], { duration: 420, easing: 'ease-out' }); }
-    if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
-    el.style.left = (this.bw() / 2) + 'px';
-    this.root.classList.toggle('qx-ctrling', c.by === home);
+    const st = this.$('.qx-stage'); if (!st) return; const old = st.querySelector('.qx-ctrlbar'); if (old) old.remove();
+    const c = this.ctrlView; const home = this.homeSeat(); const dash = this.$('.qx-dash');
+    const on = !!(c && this.g && this.me === c.seat);
+    if (dash) dash.classList.toggle('qx-ctrld', on);
+    this.root.classList.toggle('qx-ctrling', !!(c && this.g && c.by === home));
   };
   const orend = P.render; P.render = function () { const r = orend.apply(this, arguments); try { this.ctrlBarSync(); } catch (e) { console.error(e); } return r; };
   const obeat = P.godBeat; P.godBeat = function (l, beats, mult) {
@@ -14160,10 +14182,17 @@ window.QX_OPT_ART={"alliance": "data:image/webp;base64,UklGRhAkAABXRUJQVlA4WAoAA
 #qx .qx-crring{position:absolute;inset:0;border-radius:50%;border:3px solid rgba(246,212,120,.85);box-shadow:0 0 30px rgba(64,214,200,.55),inset 0 0 30px rgba(246,212,120,.4)}
 #qx .qx-crring i{position:absolute;left:50%;top:0;width:3px;height:16px;margin-left:-1.5px;background:linear-gradient(#ffe7a3,#40d6c8);transform-origin:50% 210px;border-radius:2px}
 #qx .qx-crank{position:absolute;left:50%;top:50%;transform:translate(-50%,-54%);font:400 150px/1 "Noto Sans Symbols","Segoe UI Symbol",serif;color:#ffe29a;text-shadow:0 0 18px rgba(64,214,200,.95),0 0 40px rgba(246,212,120,.8)}
-#qx .qx-ctrlbar{position:absolute;top:6px;transform:translateX(-50%);z-index:44;display:flex;align-items:center;gap:10px;padding:6px 18px 6px 12px;border-radius:20px;background:linear-gradient(90deg,rgba(10,52,56,.92),rgba(22,40,60,.92));border:1px solid rgba(246,212,120,.85);box-shadow:0 0 16px rgba(64,214,200,.5);font:600 14px/1.2 "Noto Serif SC",Georgia,serif;color:#f6eed2;white-space:nowrap;pointer-events:none}
-#qx .qx-ctrlbar b,#qx .qx-ctrlbar span{display:block;line-height:20px}#qx .qx-ctrlbar b{color:#ffd978;font-weight:900;letter-spacing:.06em}#qx .qx-ctrlbar i{width:1px;height:14px;background:rgba(246,212,120,.6)}
-#qx .qx-ctrlbar .qx-cbank{width:13px;height:20px;flex:none;filter:drop-shadow(0 0 3px rgba(64,214,200,.95)) drop-shadow(0 0 1px rgba(0,0,0,.6))}
-#qx.qx-l-en .qx-ctrlbar{font:600 14px/1.2 Georgia,serif}#qx.qx-l-en .qx-ctrlbar b{font:700 15.5px/20px Cinzel,Georgia,serif;letter-spacing:.04em}
+#qx .qx-dash.qx-ctrld,#qx .qx-dash.qx-ctrld.qx-cur{border-top-color:#40d6c8;box-shadow:0 -1px 0 rgba(64,214,200,.35),0 -6px 18px -4px rgba(64,214,200,.75)}
+#qx .qx-csmk{position:absolute;pointer-events:none;overflow:hidden}
+#qx .qx-csmk-d{left:214px;top:0;width:826px;height:100%;-webkit-mask:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent);mask:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent)}
+#qx .qx-csmk-s{left:0;top:0;border-radius:7px}
+#qx .qx-csmk i{position:absolute;left:var(--x);top:var(--y);width:300px;height:150px;margin:-75px 0 0 -150px;border-radius:50%;background:radial-gradient(closest-side,rgba(70,225,210,.42),rgba(40,170,170,.18) 55%,rgba(40,170,170,0));filter:blur(10px);animation:qxcsmk 17s ease-in-out infinite;animation-delay:var(--d)}
+#qx .qx-csmk-s i{width:130px;height:100px;margin:-50px 0 0 -65px;filter:blur(8px);background:radial-gradient(closest-side,rgba(60,215,200,.38),rgba(30,150,150,.16) 55%,rgba(30,150,150,0))}
+@keyframes qxcsmk{0%{transform:translate(-30px,18px) scale(.75) rotate(0deg);opacity:0}20%{opacity:1}50%{transform:translate(26px,-10px) scale(1.15) rotate(40deg);opacity:.85}80%{opacity:.9}100%{transform:translate(-30px,18px) scale(.75) rotate(80deg);opacity:0}}
+#qx .qx-cveil{position:absolute;left:214px;top:6px;width:826px;height:calc(100% - 12px);z-index:30;pointer-events:none;background:rgba(6,14,16,.62);border-radius:8px;display:flex;align-items:center;justify-content:center;animation:qxcveil .5s ease-out both}
+#qx .qx-cveil span{font:700 22px/1.3 "Noto Serif SC",Georgia,serif;color:#cdf5ef;letter-spacing:.08em;text-shadow:0 0 12px rgba(64,214,200,.9),0 1px 2px #000}
+#qx.qx-l-en .qx-cveil span{font:700 21px/1.3 Cinzel,Georgia,serif;letter-spacing:.04em}
+@keyframes qxcveil{from{opacity:0}to{opacity:1}}
 #qx.qx-ctrling .qx-dpor .qx-por{box-shadow:0 0 0 2px rgba(64,214,200,.9),0 0 18px 4px rgba(64,214,200,.55)}`;
     document.head.appendChild(st); }
 })();
@@ -14868,6 +14897,100 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
     tubman: [
       B('四项都执行过后，重新全部可选。', 'Once all four have been used, all four become available again.'),
     ],
+    // ── 神将 ──
+    gilgamesh: [
+      B('「发现」：随机给出三个此时能发动的技能（不足三个就全部给出），你从中选一个获得。', '"Discover": you are offered three random skills that can be used right now (all of them if there are fewer) and gain the one you pick.'),
+      B('能被发现的是所有武将（含神将、魔将）的技能，但执笔技、阵法技、威慑技、机关技能和衍生技除外。【溯时归元】也不会出现：回溯要到回合结束时才发生，那时发现的技能已经失去了。', 'Any hero\'s skill can be discovered, Ascendants and Fiends included, except Chancellor, Formation, Menace, Mechanism and derived skills. Rewind never appears either: its rewind happens at the end of the turn, after the discovered skill is already gone.'),
+      B('【永生夙愿】获得的技能是永久的。', 'A skill gained through Immortal is kept for good.'),
+    ],
+    laozi: [
+      B('三个衍生技能同一时间只会有一个：体力值与已损失体力值的大小关系一变，就换成对应的那个。', 'Only one of the three derived skills exists at a time: whenever health versus lost health changes, it switches to the matching one.'),
+      B('衍生技能条件满足时自动发动：【乾坤交泰】直接弃标记摸牌；【乾阳之极】【坤阴之极】直接让你选目标，不选就不发动。', 'The derived skills fire on their own when their condition is met: Harmony spends a token and draws right away; Yang and Yin go straight to choosing a target, and choosing none skips it.'),
+      B('交换体力值不算受到伤害，也不算回复体力。', 'Swapping health is neither damage nor recovery.'),
+    ],
+    zeus: [
+      B('「偷取」：对方失去这一项，由你获得；偷来的技能是你的，对方不再拥有。', '"Steal": they lose it and you gain it. A stolen skill becomes yours and they no longer have it.'),
+      B('五项对同一名角色各限一次，已经对其用过的项会变灰。', 'Each of the five options works once per character; used ones are greyed out for that character.'),
+    ],
+    genghis: [
+      B('「军备技能」指军备牌上写的效果。武器的攻击范围不算技能，不会获得；战马的距离 +1 / −1 算技能，多匹战马可以叠加。', '"Arsenal skills" are the effects printed on Arsenal cards. A weapon\'s attack range is not a skill and is not gained; a mount\'s +1 / −1 distance is, and several mounts stack.'),
+    ],
+    isis: [
+      B('「可以指定任意角色为目标」：平时只能对自己使用的牌也可以指定别人，例如军备牌可以装备进别人的军备区（替换原有的），【酒】【药】可以给别人用；同时没有距离和次数限制。', '"May target any characters": cards that normally affect only their user can be aimed at others too. An Arsenal card can be equipped into someone else\'s arsenal area (replacing what is there), and Grog or a Remedy can be given to another character. There are no distance or usage limits either.'),
+      B('被操控的回合里，该角色的所有决定都由你做出。', 'During the controlled turn you make every decision for that character.'),
+    ],
+    zhaoyun: [
+      B('负面效果共八种：受到伤害、失去体力、减少体力上限、弃置牌、横置、翻面、失去技能、技能无效。', 'There are eight negative effects: taking damage, losing health, losing max health, discarding cards, being chained, being flipped, losing a skill, and having a skill nullified.'),
+      B('「数值为 1」：刷新出来的新效果一律按 1 计，例如 3 点伤害刷新成失去体力，只失去 1 点（横置、翻面没有数值）。', '"Value 1": a refreshed effect always has value 1. For example, 3 damage refreshed into health loss costs only 1 health. Chaining and flipping have no value.'),
+      B('【九霄龙吟】：对方执行的效果数值 = 这一次弃置的标记数；你自己设成的 X = 历次弃置的标记总数，会越用越大。', 'Ascension: the effects use the number of tokens discarded this time, while your own X is the total discarded over the whole game, so it keeps growing.'),
+      B('刷新次数用完时窗口不会关闭。「取消」= 直接承受当前效果；效果已被记录时，「确定」也是直接承受。', 'The window stays open when refreshes run out. Cancel takes the current effect; if it is already recorded, Confirm takes it too.'),
+    ],
+    jazari: [
+      B('机关技能的创造：随机给出三个时机、三个对象、三个效果，各选一个拼成一个新技能；「当……时 / 后」类的时机还会随机带上每回合 1～3 次的次数限制。', 'Creating a Mechanism skill: you are offered three timings, three subjects and three effects, and combine one of each. "When / after…" timings also come with a random limit of 1–3 times per turn.'),
+      B('机关技能都是锁定技。', 'Every Mechanism skill is Compulsory.'),
+    ],
+    augustus: [
+      B('不能标记为「狼」的牌：【无懈可击】、【驱虎吞狼】和天兆牌。', 'These cannot be marked as Wolves: Veto, Cat\'s Paw and Omen cards.'),
+      B('视为使用「狼」没有距离限制；只能对自己使用的牌（如【天赐良机】）改为由目标执行效果。', 'Wolves are used with no distance limit. A card that normally targets only its user (such as Windfall) takes effect on the target instead.'),
+      B('「鹰」在任意角色的回合结束时，从任何区域回到你手里。', 'Eagles return to your hand from any area at the end of every turn.'),
+    ],
+    guanyu: [
+      B('「所有技能无效」包括锁定技、觉醒技、限定技在内的全部技能；「威」被弃置时恢复。', '"All skills nullified" covers every skill, Compulsory, Awakening and Limited skills included. They return when the Majesty token is discarded.'),
+    ],
+    merlin: [
+      B('「回溯」：记录后才进入其区域的牌置入弃牌堆，失去的牌回到原位；体力、体力上限和技能改回记录时的状态。回溯过程中不触发任何技能。', '"Rewind": cards that entered their areas after the record go to the discard pile and lost cards return to where they were; health, max health and skills go back to the recorded state. Nothing triggers during a rewind.'),
+      B('「真实伤害」：受伤的角色在受到伤害时、受到伤害后、因此濒死和死亡时，其技能都不能发动；真实伤害不会通过铁索传导。', '"True damage": the damaged character\'s skills cannot trigger when taking it, after taking it, or while dying or dying from it. True damage does not pass along chains.'),
+    ],
+    // ── 魔将 ──
+    nero: [
+      B('【魔策乱政】随机选中的角色可能是你自己。', 'Intrigue may pick you.'),
+      B('【焚城劫火】第一次执行第 1 项，第二次第 2 项，之后每次都执行第 3 项。', 'Inferno does option 1 the first time, option 2 the second, and option 3 every time after that.'),
+    ],
+    attila: [
+      B('【纵酒狂欢】视为使用的【酒】可以叠加：连续使用两张谋略牌后，下一张【杀】伤害 +2。', 'Revel\'s Grogs stack: after two Stratagems, your next Strike deals +2.'),
+    ],
+    vlad: [
+      B('【血月晦影】只对普通【杀】生效，【火杀】【雷杀】不算；体力上限最多的角色有多名时随机选一名。', 'Bloodmoon works only against a plain Strike, not Fire or Thunder Strikes. If several characters tie for the most max health, one is chosen at random.'),
+    ],
+    matahari: [
+      B('【倾国祸世】的新目标完全随机，不看距离，也可能是使用者自己。', 'Havoc\'s extra target is fully random, ignores distance, and may be the user.'),
+      B('【七纱魔舞】额外结算时，目标需要再次响应。', 'When Veils makes a card resolve again, the target must respond again.'),
+    ],
+    rasputin: [
+      B('【三劫天谴】看的是你最近连续使用的三张牌：类型（基本、谋略、军备、天兆）各不相同就生效，生效后重新计数。', 'Thrice looks at the last three cards you used in a row: if their types (Basic, Stratagem, Arsenal, Omen) all differ, it fires, then the count starts over.'),
+    ],
+    ivan: [
+      B('「冠」越多，摸牌、攻击范围和【杀】的次数越多，但手牌上限越低。', 'More Crowns mean more draws, range and Strikes, but a lower hand limit.'),
+      B('【夺魂追命】加给自己的伤害可以累加，受到一次伤害后清零。', 'Pursuit\'s penalty on you stacks and clears after you next take damage.'),
+    ],
+    timur: [
+      B('【难逃一死】三项效果同一时间只生效一项，桌上的图标显示当前是哪一项。', 'Only one of Inevitable\'s three effects is active at a time; the icon on the table shows which.'),
+    ],
+    qinshihuang: [
+      B('【唯朕独尊】【千秋万代】的改变都是永久的；数值为 0 的项不能被选。', 'Changes from Supremacy and Eternity are permanent; a value at 0 cannot be chosen.'),
+    ],
+    cesare: [
+      B('【睚眦必报】的次数从魔化后开始计算，魔化前受到的伤害不算。', 'Vendetta counts only damage taken after the transformation.'),
+    ],
+    mary: [
+      B('【火刑血宴】摸到的牌左上角有血滴标记；本回合再用出这张牌时，使用者失去 1 点体力。', 'Cards drawn through Pyre carry a blood drop; using one of them again this turn costs its user 1 health.'),
+    ],
+    tokugawa: [
+      B('【兼收并蓄】获得的技能只保留到你的下个回合开始前。', 'Assimilate\'s skills last only until the start of your next turn.'),
+    ],
+    anlushan: [
+      B('【悖逆反骨】在额外回合内不会触发，所以不会无限循环。', 'Treason does not trigger during your extra turn, so it cannot loop forever.'),
+    ],
+    olympias: [
+      B('【斩草除根】：在你的回合内，手牌比你少的其他角色体力降到 0 时直接死亡，不能求药。', 'Eradicate: during your turn, another character with fewer cards than you dies at 0 health without a chance to be saved.'),
+    ],
+    messalina: [
+      B('魔化后，其他角色受到的所有伤害（有没有来源都算）都会变成真实伤害，并令其一个技能无效。', 'After the transformation, every damage another character takes, with or without a source, becomes true damage and nullifies one of their skills.'),
+    ],
+    pizarro: [
+      B('【巧取豪夺】从其他角色的手牌和军备区里随机拿，拿到谁、各拿几张都是随机的。', 'Pillage takes at random from other characters\' hands and arsenal areas; whose cards and how many from each are random.'),
+      B('【野心勃勃】体力已满时，加体力改为加体力上限。', 'Ambition: if your health is full, the health boost goes to max health instead.'),
+    ],
   };
   const LORD_NOTES = {
     rally: [B('转化或视为使用的牌不是实体牌，不能获得。', 'A converted card, or one treated as used, is not physical and cannot be gained.')],
@@ -15111,8 +15234,16 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
       + sub(x('最高原则', 'The Golden Rule'), p(x('规则书与牌面或技能描述冲突时，以牌面和技能描述为准；牌面与技能冲突时，以技能为准。', 'When this rulebook disagrees with a card or skill, the card or skill wins; when a card disagrees with a skill, the skill wins.'))));
 
     // 游戏牌
+    // 军备牌分三类：武器 / 防具 / 坐骑，每类开头先说这一类是做什么的
+    const arsenalSubs = keys => {
+      const sb = k => k === 'destrier' || k === 'charger' ? 'mount' : (E.CARD_DEFS[k] || {}).sub;
+      const grp = (key, title, intro) => { const ks = keys.filter(k => sb(k) === key); return ks.length ? `<div class="qx-rbarsub">${sub(title, `<p class="qx-rbarint">${intro}</p>`)}${ks.map(cardBlock).join('')}</div>` : ''; };
+      return grp('weapon', x('武器', 'Weapons'), x('放进武器栏。武器会扩大你的攻击范围（牌上标着的数字），让【杀】能打到更远的角色；没有武器时攻击范围是 1。大多数武器还带有自己的特殊效果。', 'Goes into the weapon slot. A weapon extends your attack range (the number printed on it), so your Strikes can reach characters farther away; without one your range is 1. Most weapons also have an effect of their own.'))
+        + grp('armor', x('防具', 'Armor'), x('放进防具栏，在你成为【杀】的目标或受到伤害时保护你，例如让某些【杀】无效，或减少受到的伤害。「无视防具」的效果可以绕过它。', 'Goes into the armor slot and protects you when a Strike targets you or you take damage, for example by voiding certain Strikes or reducing damage. Effects that "ignore armor" get past it.'))
+        + grp('mount', x('坐骑', 'Mounts'), x('分两种，可以同时各装备一匹。进击战马：你计算与其他角色的距离 −1，更容易打到别人；守御战马：其他角色计算与你的距离 +1，别人更难打到你。', 'There are two kinds, and you can have one of each. A Charger makes your distance to others −1, so you reach them more easily; a Destrier makes others\' distance to you +1, so you are harder to reach.'));
+    };
     C('cards', x('游戏牌', 'Game Cards'), p(x('下面依次介绍每一张游戏牌。左边是大图和桌上显示的小卡，右边是效果和补充说明。', 'Each card is shown below with its full art and the small card you see on the table, followed by its effect and notes.')),
-      CARD_GROUPS.map(([id, title, keys]) => ({ id: 'c-' + id, title: title[L], body: (id === 'arsenal' ? p(x('军备牌使用后放进你的军备区，一直生效到被替换或失去。军备区里武器、防具、守御战马、进击战马各只能放一张；装备同类的新牌时，旧的置入弃牌堆。', 'An Arsenal card goes into your arsenal area when used and works until it is replaced or lost. You can hold one weapon, one armor, one Destrier and one Charger; equipping a new card of the same kind discards the old one.')) : id === 'omen' ? p(x('天兆牌使用后放进目标的天兆区，在其判定阶段进行天意判定决定是否生效，然后弃置（【达摩克利斯之剑】除外）。判定前可以用【无懈可击】抵消。', 'An Omen goes into the target\'s omen area. In their Judge phase they invoke Fate to see whether it takes effect, and then it is discarded (except Damocles). It can be vetoed before the check.')) : '') + keys.map(cardBlock).join('') })));
+      CARD_GROUPS.map(([id, title, keys]) => ({ id: 'c-' + id, title: title[L], body: (id === 'arsenal' ? p(x('军备牌使用后放进你的军备区，一直生效到被替换或失去。军备区里武器、防具、守御战马、进击战马各只能放一张；装备同类的新牌时，旧的置入弃牌堆。', 'An Arsenal card goes into your arsenal area when used and works until it is replaced or lost. You can hold one weapon, one armor, one Destrier and one Charger; equipping a new card of the same kind discards the old one.')) : id === 'omen' ? p(x('天兆牌使用后放进目标的天兆区，在其判定阶段进行天意判定决定是否生效，然后弃置（【达摩克利斯之剑】除外）。判定前可以用【无懈可击】抵消。', 'An Omen goes into the target\'s omen area. In their Judge phase they invoke Fate to see whether it takes effect, and then it is discarded (except Damocles). It can be vetoed before the check.')) : '') + (id === 'arsenal' ? arsenalSubs(keys) : keys.map(cardBlock).join('')) })));
 
     // 术语
     C('terms', x('技能与术语', 'Skills and Terms'),
@@ -15186,13 +15317,14 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
     const FIENDS = Object.keys(E.HEROES).filter(k => E.HEROES[k].fiend === 1);
     // 座位示意：四个座位，魔将的下家依次是先锋、中坚、大将；圆圈里是起始手牌数
     const seatsFig = () => {
-      const S = [['fiend', 8], ['vanguard', 3], ['mainstay', 4], ['general', 5]], cx = 170, cy = 120, R = 84;
-      const pos = i => { const a = (-90 - i * 90) * Math.PI / 180; return [cx + R * Math.cos(a), cy + R * Math.sin(a)]; };
-      let s = `<svg viewBox="0 0 340 250"><circle class="qx-rb3tab" cx="${cx}" cy="${cy}" r="46"/><text class="qx-rb3tabt" x="${cx}" y="${cy + 5}">${esc(x('桌面', 'Table'))}</text>`;
-      s += `<path class="qx-rb3arc" d="M${cx - 60},${cy - 60} A85,85 0 0 0 ${cx - 60},${cy + 60}" marker-end="url(#qxRb3Ar)"/><defs><marker id="qxRb3Ar" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#c9a032"/></marker></defs>`;
-      S.forEach(([r, n], i) => { const [px, py] = pos(i); const f = r === 'fiend';
-        s += `<g class="qx-rb3seat${f ? ' qx-rb3f' : ''}"><circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="30"/><text x="${px.toFixed(1)}" y="${(py - 3).toFixed(1)}" class="qx-rb3sr">${ROLE1(r)}</text><text x="${px.toFixed(1)}" y="${(py + 14).toFixed(1)}" class="qx-rb3sn">${esc(x(`${n} 张`, `${n} cards`))}</text></g>`; });
-      return `<figure class="qx-rb3fig">${s}</svg><figcaption>${esc(x('魔将坐在上方：下家（左边）是先锋，对家（下边）是中坚，上家（右边）是大将。圆圈里是起始手牌数。', 'The Fiend sits at the top. The Vanguard sits on its left (next in turn), the Mainstay opposite and the General on its right. Each circle shows the starting hand size.'))}</figcaption></figure>`;
+      // 一张方桌，四个座位按行动顺序（逆时针）排开：魔将在上、先锋在左、中坚在下、大将在右；每个座位：身份徽章、名字、起始手牌（牌背 × 张数）、行动顺序编号
+      const S = [['fiend', 8, 'top'], ['vanguard', 3, 'left'], ['mainstay', 4, 'bottom'], ['general', 5, 'right']];
+      const back = this.asset('seatgen/art/ui-heroback.webp');
+      const seat = ([r, n, side], i) => `<div class="qx-rbsf-seat qx-rbsf-${side}${r === 'fiend' ? ' qx-rbsf-fiend' : ''}"><i class="qx-rbsf-no">${i + 1}</i><img class="qx-rbsf-badge" src="${this.asset('seat/badge-' + r + '.png')}" alt=""><b>${ROLE1(r)}</b><span class="qx-rbsf-hand"><em style="background-image:url(${back})"></em><em style="background-image:url(${back})"></em><em style="background-image:url(${back})"></em><small>× ${n}</small></span></div>`;
+      const arr = (d, cls) => `<path class="qx-rbsf-arr${cls || ''}" d="${d}" marker-end="url(#qxRbsfA${cls ? 'd' : ''})"/>`;
+      const svg = `<svg class="qx-rbsf-svg" viewBox="0 0 380 320" aria-hidden="true"><defs><marker id="qxRbsfA" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#e2bc62"/></marker><marker id="qxRbsfAd" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="rgba(226,188,98,.45)"/></marker></defs>
+        ${arr('M150,70 Q92,78 86,118')}${arr('M86,202 Q92,244 150,252')}${arr('M230,252 Q288,244 294,202')}${arr('M294,118 Q288,78 230,70', ' qx-rbsf-arrd')}</svg>`;
+      return `<figure class="qx-rb3fig qx-rbsf"><div class="qx-rbsf-box">${svg}<div class="qx-rbsf-table"><span>${esc(x('桌面', 'Table'))}</span><small>${esc(x('逆时针轮流行动', 'Turns go counter-clockwise'))}</small></div>${S.map(seat).join('')}</div><figcaption>${esc(x('魔将坐在上方，先行动；接着依次是先锋（左）、中坚（下）、大将（右）。牌背旁的数字是起始手牌数。', 'The Fiend sits at the top and acts first, followed by the Vanguard (left), the Mainstay (bottom) and the General (right). The number by the card backs is the starting hand size.'))}</figcaption></figure>`;
     };
     // 牌堆变化：被换掉的牌 → 换上的牌（花色点数不变）
     const deckFig = () => {
@@ -15228,7 +15360,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
       const sk = id => { const d = E.SKILLS[id]; if (!d || d.hidden) return ''; const tg = this.skTagText(d), tgk = this.skTagKey(d);
         return `<div class="qx-rbsk"><div class="qx-hvskh">${this.hvPlaque('fiend', T.skillName(id))}<i class="qx-tg qx-tg-${tgk}">${esc(tg)}</i>${this.skTag2(tgk, 'qx-tg ')}${this.rbVo ? this.rbVo('sk', id) : ''}</div><p>${esc(T.skillDesc(id))}</p></div>`; };
       const gy = (FA.yy || {}).gy1; const hp = Array.from({ length: h1.hp }, (_, i) => `<img src="${gy}"${i >= h1.hp - 4 ? ' class="qx-rb2hp"' : ''} alt="">`).join('');   // 从右数 4 枚是红色：魔化后（第二阶段）的体力
-      return `<div class="qx-rbhero qx-rb3fd" id="qxrb-h-${k}"><div class="qx-rb3flw"><div class="qx-rb3fl" data-rb3fl title="${esc(x('点击翻面', 'Click to flip'))}"><div class="qx-rb3fli"><img src="${this.heroSrc(k)}" alt="" loading="lazy"><img src="${this.heroSrc(k2)}" alt="" loading="lazy"></div></div><small>${esc(x('点击武将牌翻面', 'Click the card to flip'))}</small></div><div class="qx-rbhtxt"><div class="qx-rbhh"><b class="qx-rb3n1">${esc(T.heroName(k))}</b><b class="qx-rb3n2">${esc(T.heroName(k2))}</b><em class="qx-rb3n1">${esc(T.heroTitle(k))}</em><em class="qx-rb3n2">${esc(T.heroTitle(k2))}</em>${this.rbVo ? `<span class="qx-rbvos">${this.rbVo('tr', k)}${this.rbVo('death', k)}</span>` : ''}<span class="qx-rbhp qx-rb3hp" title="${esc(x(`第一阶段体力 ${h1.hp}`, `Stage one: ${h1.hp} health`))}">${hp}</span></div>${s1.map(sk).join('')}${s2.map(sk).join('')}</div></div>`;
+      return `<div class="qx-rbhero qx-rb3fd" id="qxrb-h-${k}"><div class="qx-rb3flw"><div class="qx-rb3fl" data-rb3fl title="${esc(x('点击翻面', 'Click to flip'))}"><div class="qx-rb3fli"><img src="${this.heroSrc(k)}" alt="" loading="lazy"><img src="${this.heroSrc(k2)}" alt="" loading="lazy"></div></div><small>${esc(x('点击武将牌翻面', 'Click the card to flip'))}</small></div><div class="qx-rbhtxt"><div class="qx-rbhh"><b class="qx-rb3n1">${esc(T.heroName(k))}</b><b class="qx-rb3n2">${esc(T.heroName(k2))}</b><em class="qx-rb3n1">${esc(T.heroTitle(k))}</em><em class="qx-rb3n2">${esc(T.heroTitle(k2))}</em>${this.rbVo ? `<span class="qx-rbvos">${this.rbVo('tr', k)}${this.rbVo('death', k)}</span>` : ''}<span class="qx-rbhp qx-rb3hp" title="${esc(x(`第一阶段体力 ${h1.hp}`, `Stage one: ${h1.hp} health`))}">${hp}</span></div>${s1.map(sk).join('')}${s2.map(sk).join('')}${ul(HERO_NOTES[k])}</div></div>`;
     };
 
     C('intro', x('游戏简介', 'Introduction'),
@@ -15323,7 +15455,11 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
       const f3 = e.target.closest('[data-rb3fl]'); if (f3) { const on = f3.classList.toggle('qx-on'); f3.closest('.qx-rb3fd').classList.toggle('qx-on', on); return; }
       const fl = e.target.closest('[data-rbflip]'); if (fl) { fl.classList.toggle('qx-on'); return; }
       const fb = e.target.closest('[data-rbflipb]'); if (fb) { const f = fb.closest('.qx-rbfw').querySelector('[data-rbflip]'); f.classList.toggle('qx-on'); return; }
-      const zb = e.target.closest('[data-rbzoom]'); if (zb) { const f0 = zb.closest('.qx-rbfw').querySelector('[data-rbflip]'); const z = document.createElement('div'); z.className = 'qx-rbz'; z.innerHTML = `<div class="qx-rbzin qx-rbfw">${zb.closest('.qx-rbfw').innerHTML}</div>`; const zf = z.querySelector('[data-rbflip]'); zf.classList.toggle('qx-on', f0.classList.contains('qx-on')); z.querySelector('.qx-rbfbtns').innerHTML = `<button data-rbflipb>${this.lang === 'en' ? 'Flip' : '翻面'}</button><button data-rbzx>${this.lang === 'en' ? 'Close' : '关闭'}</button>`; o.appendChild(z); return; }
+      const zb = e.target.closest('[data-rbzoom]'); if (zb) {   // 查看大图：两面并排、同样大小，不翻面
+        const f0 = zb.closest('.qx-rbfw').querySelector('[data-rbflip]'); const fr = f0.querySelector('.qx-rbfront'), bk = f0.querySelector('.qx-rbback'); const en = this.lang === 'en';
+        const z = document.createElement('div'); z.className = 'qx-rbz';
+        z.innerHTML = `<div class="qx-rbz2"><div class="qx-rbz2row"><div class="qx-rbz2c"><div class="qx-rbface qx-rbz2f">${fr ? fr.innerHTML : ''}</div><small>${en ? 'On the table' : '桌上的样子'}</small></div><div class="qx-rbz2c"><div class="qx-rbface qx-rbz2f">${bk ? bk.innerHTML : ''}</div><small>${en ? 'Full card' : '完整牌面'}</small></div></div><button data-rbzx>${en ? 'Close' : '关闭'}</button></div>`;
+        o.appendChild(z); return; }
       if (e.target.closest('[data-rbzx]') || e.target.classList.contains('qx-rbz')) { const z = o.querySelector('.qx-rbz'); if (z) z.remove(); return; }
       const a = e.target.closest('[data-rbgo]'); if (a) { const s = o.querySelector('#qxrb-' + a.dataset.rbgo); if (s) sc.scrollTo({ top: s.offsetTop - 8, behavior: 'smooth' }); }
     });
@@ -15478,7 +15614,11 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
 #qx .qx-rbbig{position:relative;width:190px;aspect-ratio:750/1140;border-radius:8px;overflow:hidden;box-shadow:0 6px 18px rgba(0,0,0,.6);flex:none}
 #qx .qx-rbbig>img:first-child{width:100%;height:100%;display:block}
 #qx .qx-rbsms{display:flex;flex-direction:column;gap:6px}
-#qx .qx-rbfw{flex:none;display:flex;flex-direction:column;align-items:center;gap:6px}#qx .qx-rbflip{width:200px;aspect-ratio:750/1140;perspective:1200px;cursor:pointer}#qx .qx-rbfin{position:relative;width:100%;height:100%;transition:transform .6s cubic-bezier(.4,.1,.3,1);transform-style:preserve-3d}#qx .qx-rbflip.qx-on .qx-rbfin{transform:rotateY(180deg)}#qx .qx-rbface{position:absolute;inset:0;border-radius:9px;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden;box-shadow:0 6px 18px rgba(0,0,0,.6);container-type:inline-size}#qx .qx-rbface>img:first-child{width:100%;height:100%;display:block;object-fit:fill}#qx .qx-rbback{transform:rotateY(180deg)}#qx .qx-rbfbtns{display:flex;gap:6px}#qx .qx-rbfbtns button{padding:3px 12px;border-radius:999px;cursor:pointer;font:600 12px sans-serif;color:#f3e2bd;background:rgba(20,16,12,.8);border:1px solid rgba(222,180,100,.5)}#qx .qx-rbfbtns button:hover{background:rgba(60,44,24,.95)}#qx .qx-rbfsm .qx-rbflip{width:200px}#qx .qx-rbmrow figure{margin:0;text-align:center}#qx .qx-rbz{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;background:rgba(4,3,2,.82)}#qx .qx-rbzin .qx-rbflip{width:min(52vh,420px)}#qx .qx-rbzin .qx-rbfbtns button{font-size:14px;padding:6px 18px}
+#qx .qx-rbfw{flex:none;display:flex;flex-direction:column;align-items:center;gap:6px}#qx .qx-rbflip{width:200px;aspect-ratio:750/1140;perspective:1200px;cursor:pointer}#qx .qx-rbfin{position:relative;width:100%;height:100%;transition:transform .6s cubic-bezier(.4,.1,.3,1);transform-style:preserve-3d}#qx .qx-rbflip.qx-on .qx-rbfin{transform:rotateY(180deg)}#qx .qx-rbface{position:absolute;inset:0;border-radius:9px;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden;box-shadow:0 6px 18px rgba(0,0,0,.6);container-type:inline-size}#qx .qx-rbface>img:first-child{width:100%;height:100%;display:block;object-fit:fill}#qx .qx-rbback{transform:rotateY(180deg)}#qx .qx-rbfbtns{display:flex;gap:6px}#qx .qx-rbfbtns button{padding:3px 12px;border-radius:999px;cursor:pointer;font:600 12px sans-serif;color:#f3e2bd;background:rgba(20,16,12,.8);border:1px solid rgba(222,180,100,.5)}#qx .qx-rbfbtns button:hover{background:rgba(60,44,24,.95)}#qx .qx-rbfsm .qx-rbflip{width:200px}#qx .qx-rbmrow figure{margin:0;text-align:center}#qx .qx-rbz{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;background:rgba(4,3,2,.82)}#qx .qx-rbz2{display:flex;flex-direction:column;align-items:center;gap:14px}#qx .qx-rbz2row{display:flex;gap:34px;align-items:flex-start}
+#qx .qx-rbz2c{display:flex;flex-direction:column;align-items:center;gap:8px}#qx .qx-rbz2c small{font:600 14px/1.2 'Noto Serif SC',Georgia,serif;color:#cdb680;letter-spacing:.08em}
+#qx .qx-rbface.qx-rbz2f{position:relative;inset:auto;width:min(44vh,430px);aspect-ratio:750/1140;backface-visibility:visible;-webkit-backface-visibility:visible;transform:none}
+#qx .qx-rbz2>button{padding:7px 26px;border-radius:999px;cursor:pointer;font:600 14px sans-serif;color:#f3e2bd;background:rgba(20,16,12,.85);border:1px solid rgba(222,180,100,.6)}
+#qx .qx-rbzin .qx-rbflip{width:min(52vh,420px)}#qx .qx-rbzin .qx-rbfbtns button{font-size:14px;padding:6px 18px}
 #qx .qx-rbsmw{position:relative;width:76px;border-radius:5px;overflow:hidden;container-type:inline-size}#qx .qx-rbsm{width:76px;border-radius:5px;display:block;box-shadow:0 3px 8px rgba(0,0,0,.5)}
 #qx .qx-rbtxt{min-width:0;flex:1}
 #qx .qx-rbch{display:flex;align-items:baseline;flex-wrap:wrap;gap:10px;margin-bottom:6px}
@@ -15631,6 +15771,21 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
 #qx .qx-mpkback:hover{background:rgba(60,44,24,.95)}
 @media (max-width:700px){#qx .qx-mpkrow{flex-direction:column;align-items:center}#qx .qx-mpkc{width:280px;height:200px}}
 /* 三英模式规则书 */
+#qx .qx-rbsf .qx-rbsf-box{position:relative;width:380px;height:320px;margin:0 auto}
+#qx .qx-rbsf-svg{position:absolute;inset:0;width:100%!important;height:100%}
+#qx .qx-rbsf-arr{fill:none;stroke:#e2bc62;stroke-width:2.2;stroke-linecap:round}#qx .qx-rbsf-arrd{stroke:rgba(226,188,98,.45);stroke-dasharray:4 5}
+#qx .qx-rbsf-table{position:absolute;left:125px;top:112px;width:130px;height:96px;border-radius:18px;background:radial-gradient(ellipse at 50% 40%,#4a3a22,#2a2014 75%);border:1px solid rgba(226,188,98,.55);box-shadow:inset 0 0 18px rgba(0,0,0,.6),0 4px 14px rgba(0,0,0,.45);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+#qx .qx-rbsf-table span{font:700 15px/1 'Noto Serif SC',Georgia,serif;color:#e8d3a0;letter-spacing:.2em}#qx .qx-rbsf-table small{font-size:11px;color:#a8946a}
+#qx .qx-rbsf-seat{position:absolute;width:108px;display:flex;flex-direction:column;align-items:center;gap:2px}
+#qx .qx-rbsf-top{left:136px;top:0}#qx .qx-rbsf-bottom{left:136px;top:214px}#qx .qx-rbsf-left{left:2px;top:104px}#qx .qx-rbsf-right{left:270px;top:104px}
+#qx .qx-rbsf-badge{width:50px;height:50px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.6))}
+#qx .qx-rbsf-seat b{font:700 14px/1.2 'Noto Serif SC',Georgia,serif;color:#f0dca4}#qx .qx-rbsf-fiend b{color:#d7b4ff}
+#qx .qx-rbsf-no{position:absolute;left:18px;top:0;width:18px;height:18px;border-radius:50%;background:#c9a032;color:#1a140c;font:700 11px/18px sans-serif;font-style:normal;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.6)}#qx .qx-rbsf-fiend .qx-rbsf-no{background:#a777e0}
+#qx .qx-rbsf-hand{display:flex;align-items:center;height:26px}#qx .qx-rbsf-hand em{width:17px;height:24px;border-radius:3px;background:center/cover;border:1px solid rgba(226,188,98,.6);margin-left:-8px;box-shadow:0 1px 3px rgba(0,0,0,.6)}
+#qx .qx-rbsf-hand em:first-child{margin-left:0;transform:rotate(-10deg)}#qx .qx-rbsf-hand em:nth-child(3){transform:rotate(10deg)}
+#qx .qx-rbsf-hand small{margin-left:6px;font:700 13px/1 Georgia,serif;color:#e8d3a0}
+#qx .qx-rbrow>.qx-rbsf{width:380px}
+#qx .qx-rbarsub{margin-top:18px}#qx .qx-rbarsub>h4{margin-top:4px}#qx .qx-rbarint{padding:8px 12px;border-radius:6px;background:rgba(226,188,98,.06);border:1px solid rgba(226,188,98,.2)}
 #qx .qx-rb3fig{margin:10px 0 14px;text-align:center}
 #qx .qx-rb3fig figcaption{font-size:13px;color:#b8a678;margin-top:6px;line-height:1.5}
 #qx .qx-rb3fig svg{width:360px;max-width:100%}
@@ -16015,8 +16170,34 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
   const FOLLOW = new Set(['anoint']);   // 一次发动、稍后才结算完的技能（如查理曼【四方来朝】阶段结束时交还牌）：后续结算不再说话，只在发动时说
   const heroKey = h => (h || '').replace(/_fiend$/, '');
   P.voOn = function () { return !!(this.sfx && this.sfx.on); };
+  P.voGain = function (kind) { const S = this.sfx; if (!S) return 1; return (kind === 'sfx' || kind === 'csfx') ? S.ve : S.vv; };   // 语音 / 音效两路音量
+  // 顶栏「音量」按钮：弹出两条音量滑杆 + 静音开关（关掉时立即停掉正在播放的声音）
+  P.sndLabel = function () { const zh = this.lang === 'zh', S = this.sfx; return S && !S.on ? (zh ? '音量：静音' : 'Sound: Muted') : (zh ? '音量' : 'Sound'); };
+  P.sndPanel = function (btn) {
+    if (this._sndP) { this._sndP.remove(); this._sndP = null; return; }
+    const zh = this.lang === 'zh', S = this.sfx; const el = document.createElement('div'); el.className = 'qx-sndp';
+    const row = (k, a, b) => `<label class="qx-sndr"><span class="qx-sndk"><b>${a}</b><i>${b}</i></span><input type="range" min="0" max="100" step="5" data-vol="${k}" value="${Math.round((k === 'v' ? S.vv : S.ve) * 100)}"><em>${Math.round((k === 'v' ? S.vv : S.ve) * 100)}</em></label>`;
+    el.innerHTML = `${row('v', zh ? '语音' : 'Voice', zh ? '武将台词、报牌名' : 'Hero lines, card callouts')}${row('e', zh ? '音效' : 'Effects', zh ? '出牌、受伤、装备、技能动画' : 'Cards, damage, equipment, skill effects')}
+      <button class="qx-navbtn qx-sndmute${S.on ? '' : ' qx-on'}" data-sndmute>${S.on ? (zh ? '全部静音' : 'Mute all') : (zh ? '取消静音' : 'Unmute')}</button>`;
+    const r = btn.getBoundingClientRect(), R = this.root.getBoundingClientRect();
+    el.style.top = Math.round(r.bottom - R.top + 6) + 'px'; el.style.right = Math.max(8, Math.round(R.right - r.right)) + 'px';
+    el.addEventListener('input', e => { const i = e.target.closest('[data-vol]'); if (!i) return; const v = (+i.value) / 100; S.vol(i.dataset.vol, v); i.nextElementSibling.textContent = i.value; this.voVolSync(); });
+    el.addEventListener('change', e => { const i = e.target.closest('[data-vol]'); if (i && S.on && +i.value > 0) { S.ensure(); this.voPlay(i.dataset.vol === 'v' ? `voice/narrator_m_strike.mp3` : 'sfx/equip_weapon.mp3', i.dataset.vol === 'v' ? 'card' : 'sfx'); } });   // 松开滑杆时试听一下
+    el.addEventListener('click', e => { e.stopPropagation(); if (e.target.closest('[data-sndmute]')) { S.set(!S.on); if (!S.on) { if (this.voStop) this.voStop(); } else S.ensure(); btn.textContent = this.sndLabel(); this._sndP.remove(); this._sndP = null; this.sndPanel(btn); } });
+    this.root.appendChild(el); this._sndP = el;
+    const off = e => { if (!this._sndP) { document.removeEventListener('pointerdown', off, true); return; } if (!this._sndP.contains(e.target) && !btn.contains(e.target)) { this._sndP.remove(); this._sndP = null; document.removeEventListener('pointerdown', off, true); } };
+    setTimeout(() => document.addEventListener('pointerdown', off, true), 0);
+  };
+  P.voVolSync = function () { const V = this._vo; if (!V) return; for (const a of V.live) if (a._vk) a.volume = Math.min(1, (VOL[a._vk] || 1) * this.voGain(a._vk)); };
+  if (typeof document !== 'undefined' && !document.getElementById('qx-snd-style')) { const st = document.createElement('style'); st.id = 'qx-snd-style';
+    st.textContent = `#qx .qx-sndp{position:absolute;z-index:120;width:300px;padding:12px 14px 12px;border-radius:10px;background:linear-gradient(#2a2114,#1a140c);border:1px solid #8a6f3a;box-shadow:0 8px 28px rgba(0,0,0,.6);color:#eadfc2}
+#qx .qx-sndr{display:grid;grid-template-columns:1fr 34px;grid-template-rows:auto auto;align-items:center;column-gap:8px;margin-bottom:10px;cursor:default}
+#qx .qx-sndk{grid-column:1/3;display:flex;align-items:baseline;gap:8px}#qx .qx-sndk b{font-size:14px;color:#f3d88f}#qx .qx-sndk i{font-style:normal;font-size:11.5px;color:#a8987a}
+#qx .qx-sndr input{width:100%;accent-color:#d6ad55;cursor:pointer}#qx .qx-sndr em{font-style:normal;font-size:12px;text-align:right;color:#d8c9a4}
+#qx .qx-sndmute{width:100%;padding:6px 0}#qx .qx-sndmute.qx-on{background:#5a2a18;border-color:#b0603a}`;
+    document.head.appendChild(st); }
   P.voPlay = function (file, kind, seat, skill) {
-    if (!this.voOn() || typeof Audio === 'undefined') return null;
+    if (!this.voOn() || typeof Audio === 'undefined') return null; const gk = this.voGain(kind); if (gk <= 0) return null;
     this._vo = this._vo || { live: new Set(), seat: {} };
     // 同一名角色：念牌名时还在说话就不念；同一技能的上一句没说完就不再说（不打断）；两个不同技能的台词可以稍有重叠；阵亡 / 变身打断一切；不同角色之间互不影响
     if (seat != null && kind !== 'sfx') { const cur = (this._vo.seat[seat] || []).filter(x => !x.ended && !x.paused); this._vo.seat[seat] = cur;
@@ -16025,8 +16206,8 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
       for (const x of cur) if (kind === 'card' || !skill || !x._sk) { try { x.pause(); } catch (e) {} this._vo.live.delete(x); } }
     if (this.lang === 'zh' && file.startsWith('voice/') && ZH_PENDING.has(file.slice(6).split('_')[0])) return null;   // 中文配音还没做好的武将：中文界面不播英文台词
     if (this.lang === 'zh' && file.startsWith('voice/')) file = 'voice_zh/' + file.slice(6);   // 中文界面：中文配音
-    if ((kind === 'sfx' || kind === 'csfx') && file.startsWith('sfx/') && !this._voPaused) { const r = this.sfxBuf(file, VOL[kind] || 1); if (r) return r; }   // 音效：预先解码好，立即播放（和动画同步，没有加载延迟）
-    const a = new Audio(this.asset(file)); a.volume = VOL[kind] || 1; a.preload = 'auto'; a._sk = skill || null;
+    if ((kind === 'sfx' || kind === 'csfx') && file.startsWith('sfx/') && !this._voPaused) { const r = this.sfxBuf(file, (VOL[kind] || 1) * gk); if (r) return r; }   // 音效：预先解码好，立即播放（和动画同步，没有加载延迟）
+    const a = new Audio(this.asset(file)); a.volume = Math.min(1, (VOL[kind] || 1) * gk); a._vk = kind; a.preload = 'auto'; a._sk = skill || null;
     const V = this._vo; V.live.add(a); if (seat != null && kind !== 'sfx') { V.seat[seat] = (V.seat[seat] || []).filter(x => (!x.ended && !x.paused) || x._voHold); V.seat[seat].push(a); }
     a.addEventListener('ended', () => V.live.delete(a));
     if (this._voPaused) { a._voHold = true; return a; }
