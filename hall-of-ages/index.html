@@ -2532,7 +2532,7 @@
   // ── 凯撒 ──
   H.caesar = { faction: 'classical', hp: 4, gender: 'male', skills: ['rubicon', 'vici'], name: ['凯撒', 'Caesar'], title: ['独裁官', 'The Dictator'], rating: 6 };
   S.rubicon = {
-    name: ['破釜沉舟', 'RUBICON'], type: 'limited',
+    name: ['孤注一掷', 'RUBICON'], type: 'limited',
     desc: ['限定技，当你使用【杀】造成伤害后，若你的手牌数大于体力上限，你可以将体力上限调整至与你的手牌数相同，然后回复体力至体力上限。', 'Limited skill. After your {Strike} deals damage, if you have more cards in hand than your max health, you may set your max health equal to your hand size, then recover to full health.'],
     triggers: { damageDone: {
       can: (g, o, d) => d.from === o && isStrike(d.card) && !o.skillState.rubicon && o.hand.length > o.maxHp && !o.dead,
@@ -2541,7 +2541,7 @@
   };
   S.vici = {
     name: ['兵贵神速', 'VICI'], type: 'normal',
-    desc: ['出牌阶段限一次，你可以减 1 点体力上限并摸三张牌，然后视为使用一张无距离限制的【杀】。当你以此法造成伤害时，你令该技能视为未发动过。若你已发动过【破釜沉舟】，改为摸一张牌。', 'Once per Play phase, you may lose 1 max health and draw 3, then you are treated as using a {Strike} with no distance limit. If that {Strike} deals damage, this skill counts as unused. Once you have used Rubicon, draw 1 instead of 3.'],
+    desc: ['出牌阶段限一次，你可以减 1 点体力上限并摸三张牌，然后视为使用一张无距离限制的【杀】。当你以此法造成伤害时，你令该技能视为未发动过。若你已发动过【孤注一掷】，改为摸一张牌。', 'Once per Play phase, you may lose 1 max health and draw 3, then you are treated as using a {Strike} with no distance limit. If that {Strike} deals damage, this skill counts as unused. Once you have used Rubicon, draw 1 instead of 3.'],
     active: {
       cards: { min: 0, max: 0 },
       targets: { min: 1, max: (g, p) => g.maxTargets(p, V('strike', [])), filter: (g, p, t, sel) => t !== p && !sel.includes(t) && g.targetAllowed(p, t, V('strike', [])) },
@@ -2550,7 +2550,7 @@
       *use(g, p, cards, targets) {
         p.phaseState.vici = true;
         yield* g.changeMaxHp(p, -1); if (p.dead) return;
-        yield* g.draw(p, p.skillState.rubicon ? 1 : 3, 'vici');   // 【破釜沉舟】发动过之后改为摸一张
+        yield* g.draw(p, p.skillState.rubicon ? 1 : 3, 'vici');   // 【孤注一掷】发动过之后改为摸一张
         const live = targets.filter(t => !t.dead); if (!live.length) return;
         // 视为使用的杀不计入出牌阶段的杀次数
         const u = yield* g.useCard(p, V('strike', [], { viaSkill: 'vici' }), live, { noCount: true, ignoreDistance: true });
@@ -14779,7 +14779,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
       B('转化或视为使用的【杀】不是实体牌，造成伤害时只摸一张。', 'A converted Strike, or one treated as used, is not physical, so it draws only 1.'),
     ],
     caesar: [
-      B('发动过【破釜沉舟】之后，【兵贵神速】仍然减体力上限，但只摸一张牌。', 'After Rubicon has been used, Vici still costs 1 max health but draws only 1.'),
+      B('发动过【孤注一掷】之后，【兵贵神速】仍然减体力上限，但只摸一张牌。', 'After Rubicon has been used, Vici still costs 1 max health but draws only 1.'),
       B('【兵贵神速】只在以此法使用的【杀】造成伤害时重置，本阶段可以再次发动。', 'Vici resets only when its own Strike deals damage; then it can be used again this phase.'),
     ],
     hannibal: [
