@@ -1131,6 +1131,7 @@
             const pats = q === p ? ['remedy', 'grog'] : ['remedy'];
             const r = yield* this.askRespond(q, { pattern: pats, mode: 'use', reason: 'save', target: p.seat, useTargets: [p], effect: true });
             if (!r) break;
+            if (!p.dead && p.hp > 0 && q !== p) data.savedBy = q;   // 用【药】令其脱离濒死的其他角色（如【薪火相传】）
           }
           if (p.dead || p.hp > 0) break;
         }
@@ -1138,7 +1139,7 @@
       p.dying = false; p._trueDying = false; this.log('dyingEnd', { seat: p.seat });   // 界面：濒死特效（「救我……」）随之撤掉
       if (p.dead) return;
       if (p.hp <= 0) { p._dyingQ = null; yield* this.die(p, info ? info.source : null, info); return; }
-      yield* this.trigger('leaveDying', { player: p });
+      yield* this.trigger('leaveDying', { player: p, savedBy: data.savedBy || null });
       // 脱离濒死后，再依次检查濒死期间被搁置的技能是否仍满足条件
       const q = p._dyingQ || []; p._dyingQ = null;
       for (const it of q) {
@@ -3120,8 +3121,8 @@
   };
   S.suzerain = {
     name: ['恩威并施', 'SUZERAIN'], type: 'normal',
-    desc: ['出牌阶段限 X 次（X 为存活的其他角色数且至多为 2），且对每名其他角色限一次，你可以弃置一张手牌，然后令一名其他角色进行一次天意判定：若结果为：1. 黑色，你令其摸两张牌或弃置两张牌；2. 方片，你摸一张牌；3. 红桃，你翻面。',
-      'Up to X times per Play phase (X is the number of other living characters, at most 2), once per other character: you may discard a card from your hand and have another character invoke Fate: if it is: 1. black, you have them draw 2 or discard 2; 2. a Diamond, you draw 1; 3. a Heart, you flip your hero card.'],
+    desc: ['出牌阶段限 X 次（X 为存活的其他角色数且至多为 2），且对每名其他角色限一次，你可以弃置一张手牌，然后令一名其他角色进行一次天意判定，若结果为：1. 黑色，你令其摸两张牌或弃置两张牌；2. 方片，你摸一张牌；3. 红桃，你翻面，然后摸三张牌。',
+      'Up to X times per Play phase (X is the number of other living characters, at most 2), once per other character: you may discard a card from your hand and have another character invoke Fate. If it is: 1. black, you have them draw 2 or discard 2; 2. a Diamond, you draw 1; 3. a Heart, you flip your hero card, then draw 3.'],
     active: {
       cards: { min: 1, max: 1, filter: (g, p, c) => c.loc.zone === 'hand' },
       targets: { min: 1, max: 1, filter: (g, p, t) => t !== p && !(p.phaseState.suzT || []).includes(t.seat) },
@@ -3135,7 +3136,7 @@
             if (t.dead) return; const k = yield* g.chooseOption(p, ['suzDraw', 'suzDiscard'], 'suzerainOpt', { skill: 'suzerain', target: t.seat });
             if (k === 0) yield* g.draw(t, 2, 'suzerain'); else yield* g.askDiscard(t, 2, 2, 'he', 'suzerainDiscard', null, { skill: 'suzerain', target: p.seat });
           } else if (c.suit === 'diamond') { if (!p.dead) yield* g.draw(p, 1, 'suzerain'); }
-          else if (c.suit === 'heart') { if (!p.dead) yield* g.setFaceDown(p, !p.faceDown, p); }
+          else if (c.suit === 'heart') { if (!p.dead) yield* g.setFaceDown(p, !p.faceDown, p); if (!p.dead) yield* g.draw(p, 3, 'suzerain'); }
         });
       },
     },
@@ -4557,11 +4558,11 @@
   };
   S.coil = {
     name: ['电闪雷鸣', 'COIL'], type: 'normal',
-    desc: ['摸牌阶段，你可以少摸一张牌并令至多 X 名角色横置（X 为你的体力值）；出牌阶段限一次，你可以对一名处于横置状态的角色造成 2 点雷电伤害。', 'In your Draw phase, you may draw one fewer card to chain up to X characters (X = your health). Once per Play phase, you may deal 2 thunder damage to a chained character.'],
+    desc: ['摸牌阶段，你可以少摸一张牌并令至多 X 名角色横置（X 为你已损失的体力值 +1）；出牌阶段限一次，你可以对一名处于横置状态的角色造成 2 点雷电伤害。', 'In your Draw phase, you may draw one fewer card to chain up to X characters (X = your lost health + 1). Once per Play phase, you may deal 2 thunder damage to a chained character.'],
     triggers: { drawCount: {
       can: (g, o, d) => d.player === o && !d.replaced && d.n > 0 && g.alive.some(t => !t.chained),
       *on(g, o, d) {
-        d.n -= 1; const n = Math.max(0, o.hp);
+        d.n -= 1; const n = Math.max(0, o.maxHp - o.hp) + 1;   // X 为已损失的体力值 +1
         const ts = yield* g.chooseTargets(o, g.alive.filter(t => !t.chained), 0, n, 'coilChain', { skill: 'coil', n });
         for (const t of ts) yield* g.setChained(t, true, o);
       },
@@ -4722,22 +4723,17 @@
   // ── 革新主公技：号召 ──
   // 复原：已翻面的角色翻回正面，已横置的角色重置
   const restorable = q => !q.dead && (q.faceDown || q.chained);
-  S.uprise = {
-    name: ['拨乱反正', 'UPRISE'], type: 'lord',
-    desc: ['执笔技，出牌阶段限一次，你可以令一名角色复原（翻回正面并重置）。', 'Chancellor skill. Once per Play phase, you may restore a character (turn them face up and unchain them).'],
-    active: {
-      cards: { min: 0, max: 0 }, targets: { min: 1, max: 1, filter: (g, p, t) => restorable(t) },
-      can: (g, p) => !p.phaseState.uprise && g.alive.some(restorable),
-      valid: (g, p, cards, targets) => !cards.length && targets.length === 1 && restorable(targets[0]),
-      *use(g, p, cards, targets) {
-        p.phaseState.uprise = true; const t = targets[0];
-        if (t.faceDown) { t.faceDown = false; g.log('flip', { seat: t.seat, faceDown: false }); }
-        if (t.chained) { t.chained = false; g.log('chain', { seat: t.seat, on: false }); }
-      },
+  // 革新执笔技：其他角色用【药】救回你之后，你再回复 1 点体力（每回合限一次）
+  S.kindle = {
+    name: ['薪火相传', 'KINDLE'], type: 'lord',
+    desc: ['执笔技，每回合限一次，当其他角色使用【药】令你脱离濒死状态后，你回复 1 点体力。', 'Chancellor skill. Once per turn, after another character\'s {Remedy} brings you out of the dying state, you recover 1 health.'],
+    triggers: {
+      leaveDying: { optional: false,
+        can: (g, o, d) => d.player === o && !!d.savedBy && d.savedBy !== o && !o.dead && o.hp < o.maxHp && o.skillState.kindle !== (g.turnSeq || 0),
+        *on(g, o) { o.skillState.kindle = g.turnSeq || 0; yield* g.recover(o, 1, o); } },
     },
-    ai: { play: (g, me, inst, A) => { const val = q => A.rel(g, me, q) * ((q.faceDown ? 3 : 0) + (q.chained ? 1 : 0)); const c = g.alive.filter(restorable).sort((a, b) => val(b) - val(a)); return c.length && val(c[0]) > 0.3 ? [{ score: 1 + val(c[0]) * 0.3, ans: { action: 'skill', skill: inst.key, targets: [c[0].seat] } }] : []; } },
   };
-  E.Game.lordSkills.revolution = 'uprise';
+  E.Game.lordSkills.revolution = 'kindle';
 
 
   // ═════════════ 魔将（3 打 1）═════════════
@@ -9694,6 +9690,11 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
 #qx .qx-mkpkin b{font-size:14px;color:#fff1cc;letter-spacing:.06em}
 @keyframes qxTokBump{0%{transform:scale(1) rotate(0)}25%{transform:scale(1.28) rotate(-18deg);filter:brightness(1.6) drop-shadow(0 0 8px #ffd77a)}55%{transform:scale(.94) rotate(10deg)}100%{transform:scale(1) rotate(0);filter:none}}
 #qx .qx-skmk.qx-tokbumpOn{animation:qxTokBump .8s ease-out both}
+@keyframes qxTokSpin{0%{transform:rotate(0) scale(1)}15%{transform:rotate(-20deg) scale(1.08);filter:brightness(1.5) drop-shadow(0 0 10px #ffd77a)}85%{transform:rotate(360deg) scale(1.08);filter:brightness(1.5) drop-shadow(0 0 10px #ffd77a)}100%{transform:rotate(360deg) scale(1)}}
+@keyframes qxTokNum{0%,40%{opacity:0;scale:.4}70%{opacity:1;scale:1.25}100%{opacity:1;scale:1}}
+#qx .qx-skmk.qx-tok-switchSk.qx-tokbumpOn{animation:none}
+#qx .qx-skmk.qx-tok-switchSk.qx-tokbumpOn i{animation:qxTokSpin .8s cubic-bezier(.45,0,.3,1) both;animation-delay:inherit}
+#qx .qx-skmk.qx-tok-switchSk.qx-tokbumpOn .qx-tokn{animation:qxTokNum .8s ease-out both;animation-delay:inherit}
 #qx .qx-mkpkin .qx-mksrc{font-size:11px;color:#d8c08a;opacity:.9}
 #qx .qx-mk-limited span{color:#ff9a8a}#qx .qx-mk-awaken span{color:#9cc0ff}#qx .qx-mkdone span{color:#bdb3a0}
 #qx .qx-peek{position:fixed;left:0;top:0;z-index:200;pointer-events:none;display:flex;gap:12px;align-items:flex-start;opacity:0;transform:scale(.96);transition:opacity .14s ease,transform .14s ease}
@@ -10035,7 +10036,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
 #qx .qx-skmk-limited i{background:linear-gradient(315deg,#a8120a 0%,#e0301a 34%,#ff7a1a 58%,#ffd24a 82%,#fff3a0 100%);filter:drop-shadow(0 3px 0 rgba(0,0,0,.55)) drop-shadow(0 0 10px rgba(255,120,40,.65))}
 #qx .qx-skmk-awaken i{background:linear-gradient(180deg,#d8fbff 0%,#5fd8ff 38%,#1d8fe8 72%,#0d4fb8 100%);filter:drop-shadow(0 3px 0 rgba(0,0,0,.55)) drop-shadow(0 0 12px rgba(60,200,255,.75))}
 #qx .qx-skmk.qx-skmoff{filter:grayscale(1) brightness(.78) contrast(1.05)}
-#qx .qx-skmk.qx-tok-switchSk .qx-tokn{right:auto;bottom:auto;left:50%;top:50%;transform:translate(-50%,-52%);font-size:92px}
+#qx .qx-skmk.qx-tok-switchSk .qx-tokn{right:auto;bottom:auto;left:50%;top:50%;transform:translate(-48%,-45%);font-size:92px}
 #qx .qx-skmk.qx-tokplain i{filter:drop-shadow(0 3px 0 rgba(0,0,0,.55)) drop-shadow(0 0 10px rgba(255,190,90,.35))}
 #qx .qx-skmk.qx-skmnow{animation:qxskmpop 1.1s ease-out}
 @keyframes qxskmpop{0%{transform:scale(.7);filter:grayscale(1) brightness(2)}45%{transform:scale(1.25);filter:grayscale(0) brightness(1.6)}100%{transform:none;filter:none}}
@@ -14649,7 +14650,8 @@ window.QX_OPT_ART={"alliance": "data:image/webp;base64,UklGRhAkAABXRUJQVlA4WAoAA
     lever0: 'leverUp', lever2: 'leverUp', lever1: 'leverDown', lever3: 'leverDown', lectureSwapHand: 'swapHand', lectureSwapEquip: 'swapEquip', lecture1: 'lecture1', lecture2: 'swapHand',
     ransomTake: 'ransomTake', ransomDiscard: 'ransomDiscard', allianceMe: 'alliance', allianceThem: 'alliance', redeem0: 'redeem0', redeem1: 'redeem1', redeem2: 'redeem2', redeem3: 'redeem3',
     rr0: 'gordianNoParry', rr1: 'rrNull', rr2: 'rrRedirect', rr3: 'heal', regroupHeal: 'heal', regroupDraw: 'draw1', discardHand: 'discard1', letDraw: 'letDraw', tragedyStop: 'tragedyStop',
-    ravageDiscard: 'ravageDiscard', ravageStrike: 'ravageStrike', marrowLose: 'marrowLose', marrowHeal: 'marrowHeal', beguileHand: 'beguileHand', beguileSkill: 'beguileSkill' };
+    ravageDiscard: 'ravageDiscard', ravageStrike: 'ravageStrike', marrowLose: 'marrowLose', marrowHeal: 'marrowHeal', beguileHand: 'beguileHand', beguileSkill: 'beguileSkill',
+    suzDraw: 'suzDraw', suzDiscard: 'suzDiscard', ambush1: 'ambush1', ambush2: 'ambush2' };
   const SHORT = { gordianNoParry: ['不可闪避', 'Unstoppable'], gordianPlus: ['伤害 +1', '+1 Damage'], defianceDiscard: ['弃置牌', 'Discard'], defianceEnd: ['结束出牌', 'End Play'], vengeanceDiscardAll: ['弃置手牌', 'Discard Hand'], vengeanceDiscard: ['弃置手牌', 'Discard Hand'], vengeanceDamage: ['随机伤害', 'Random Damage'],
     lever0: ['你 · 向上取整', 'You · Round Up'], lever1: ['你 · 向下取整', 'You · Round Down'], lever2: ['其 · 向上取整', 'Them · Round Up'], lever3: ['其 · 向下取整', 'Them · Round Down'],
     lectureSwapHand: ['交换手牌', 'Swap Hands'], lectureSwapEquip: ['交换军备', 'Swap Arsenal'], lecture1: ['各交一张', 'One From Each'], lecture2: ['交换', 'Swap'],
@@ -14657,7 +14659,8 @@ window.QX_OPT_ART={"alliance": "data:image/webp;base64,UklGRhAkAABXRUJQVlA4WAoAA
     redeem0: ['体力最多', 'Most Health'], redeem1: ['手牌最多', 'Most Cards'], redeem2: ['装满军备', 'Full Arsenal'], redeem3: ['涤罪升天', 'Ascend'],
     rr0: ['不可闪避', 'Unstoppable'], rr1: ['此杀无效', 'Nullify'], rr2: ['转向自己', 'Redirect'], rr3: ['结算后回复', 'Heal After'], regroupHeal: ['回复体力', 'Recover'], regroupDraw: ['摸一张牌', 'Draw 1'],
     discardHand: ['弃一张手牌', 'Discard 1'], letDraw: ['令其摸牌', 'They Draw'], tragedyStop: ['落幕', 'Curtain'],
-    ravageDiscard: ['弃置军备', 'Discard Arsenal'], ravageStrike: ['承受一杀', 'Take a Strike'], marrowLose: ['吸髓', 'Drain'], marrowHeal: ['炼魄', 'Temper'], beguileHand: ['夺其手牌', 'Take Hand'], beguileSkill: ['夺其技能', 'Take Skills'] };
+    ravageDiscard: ['弃置军备', 'Discard Arsenal'], ravageStrike: ['承受一杀', 'Take a Strike'], marrowLose: ['吸髓', 'Drain'], marrowHeal: ['炼魄', 'Temper'], beguileHand: ['夺其手牌', 'Take Hand'], beguileSkill: ['夺其技能', 'Take Skills'],
+    suzDraw: ['摸两张牌', 'Draw 2'], suzDiscard: ['弃两张牌', 'Discard 2'], ambush1: ['丢盔弃甲', 'Disarmed'], ambush2: ['俯首归降', 'Submit'] };
   const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
   P.optIconHTML = function (key, i, th) {
     const ART = window.QX_OPT_ART || {}; const k = ICON[key]; const src = k && ART[k];
@@ -15367,7 +15370,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
     rally: [B('转化或视为使用的牌不是实体牌，不能获得。', 'A converted card, or one treated as used, is not physical and cannot be gained.')],
     escort: [B('其他角色替你打出的【闪】视为由你使用或打出。', 'A Parry someone plays for you counts as yours.')],
     patron: [B('其他角色按座次依次选择，每有一人同意你就摸一张。', 'The others choose in seat order, and you draw 1 for each who agrees.')],
-    uprise: [B('背面朝上的翻至正面朝上，横置的重置；两者都不是时没有效果。', 'A face-down character turns face up and a chained one is unchained; otherwise nothing happens.')],
+    kindle: [B('只有其他角色使用的【药】令你脱离濒死时才发动；自己使用【药】或【酒】脱离濒死不算。', 'Only triggers when another character\'s Remedy saves you; saving yourself with a Remedy or Grog does not count.')],
   };
   // 武将后来才会获得的技能（规则书里也列出，用特殊的牌匾颜色区分）
   const LATER_SKILLS = { barbarossa: ['resurgence'], laozi: ['yang', 'yin', 'harmony'] };   // 衍生技（derivedFrom）：用另一种颜色的牌匾，标注由哪个技能获得
@@ -16997,8 +17000,10 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
   const MARK = {
     death: '<g transform="translate(6 6)"><circle r="5.6" fill="#2a0c0c" stroke="currentColor" stroke-width=".9"/><path d="M-2.6 -.6a2.6 2.6 0 1 1 5.2 0c0 1.2-.6 1.7-1 2v1.1h-3.2v-1.1c-.4-.3-1-.8-1-2z" fill="#e9d6c0"/><circle cx="-1.05" cy="-.5" r=".75" fill="#2a0c0c"/><circle cx="1.05" cy="-.5" r=".75" fill="#2a0c0c"/></g>',
     tr: '<g transform="translate(6 6)"><circle r="5.6" fill="#24103a" stroke="currentColor" stroke-width=".9"/><path d="M0 -3.6c1.2 1.5 2.6 2.4 2.6 4.3A2.6 2.6 0 0 1 0 3.4 2.6 2.6 0 0 1-2.6.7c0-1.1.6-1.9 1.2-2.5.1 1 .6 1.6 1.2 1.8C-.3-1.4-.4-2.4 0-3.6z" fill="#d79bff"/></g>' };
+  const LORD_PENDING = new Set(['kindle']);   // 新的执笔技，语音最后统一生成
   P.rbVo = function (type, key) {
     const zh = this.lang === 'zh'; let files = [], tip = '';
+    if (type === 'lord' && LORD_PENDING.has(key)) return '';   // 还没录语音的执笔技：不放喇叭
     if (type === 'lord') {   // 执笔技：男声、女声各两句，各自一组并排
       const g1 = (sex, lab, nm) => `<span class="qx-rbvog"><i class="qx-rbvosx qx-rbvosx-${sex}" aria-label="${nm}">${lab}</i>` + [1, 2].map(i => { const tp = (zh ? `播放执笔技语音（${nm}）` : `Play Chancellor line (${nm})`) + ' ' + i; return `<button type="button" class="qx-rbvo qx-rbvo-sk" data-rbvo="voice/lord_${sex}_${key}${i}.mp3" aria-label="${tp}"><svg viewBox="0 0 22 22" aria-hidden="true"><g transform="translate(11 11) scale(.92) translate(-10.2 -12)">${SPK}</g></svg><sub>${i}</sub></button>`; }).join('') + '</span>';
       return g1('m', '♂', zh ? '男声' : 'male') + g1('f', '♀', zh ? '女声' : 'female');
@@ -17041,7 +17046,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
   P.voSkill = function (l, srcLog) {
     const d = E.SKILLS[l.skill] || {};
     if ((E.FORMATIONS || []).includes(l.skill) || d.formation || (E.MENACES || []).includes(l.skill) || d.menace) return;   // 阵法技 / 威慑技：不播音效
-    const lord = d.type === 'lord';   // 执笔技（主公技）：通用声音，按武将性别，男女各两句
+    const lord = d.type === 'lord'; if (lord && LORD_PENDING.has(l.skill)) return;   // 执笔技（主公技）：通用声音，按武将性别，男女各两句
     const v = lord ? null : VO.sk[l.skill]; if (!v && !lord) return;
     // 一次发动 = 一整段结算：从发动到这段结算结束（桌面清理 / 换阶段 / 换回合），同一角色的同一技能只说一次；之后结算里因它摸牌、获得牌等都不再重复
     const src = srcLog || l; const g = this.g; let win = null;
@@ -17061,7 +17066,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
   P.voShift = function (seat) { const p = this.g && this.g.p(seat); const h = p && heroKey(p.hero); if (h && VO.tr.includes(h)) this.voPlay(`voice/${h}_transform.mp3`, 'voice', seat); };
   // 用牌 / 打出：念牌名（按武将性别），药是回血音效，军备按种类（武器 / 防具 / 防御马 / 进攻马）
   // 没有单独「发动」记录、但效果确实发生了的技能（锁定技、转化技、补牌等），在效果发生时补播台词
-  const hasLines = (sk) => !!VO.sk[sk] || (E.SKILLS[sk] || {}).type === 'lord';
+  const hasLines = (sk) => !!VO.sk[sk] || ((E.SKILLS[sk] || {}).type === 'lord' && !LORD_PENDING.has(sk));
   const owns = (p, sk) => p && (p.skills || []).includes(sk);
   // 每条结算记录：带着技能名（reason）的摸牌、获得、移动、失去体力等，只要这个技能属于相关角色，就补播它的台词（同一次结算只说一次）
   P.voLog = function (l) {
