@@ -712,6 +712,16 @@
       else if (zone === 'equip') { p.equips[slot] = card; card.loc = { zone: 'equip', seat: p.seat, slot }; }
       else throw new Error('bad zone ' + zone);
     }
+    blOn() { return this.inPlay && !this._blBusy && !this.over && this.alive.some(q => this.skillList(q).some(s => s.id === 'chiaroscuro')); }
+    *loseTrig(cs) {
+      const lose = new Map(); for (const c of cs) { const l = c.loc; if (!lose.has(l.seat)) lose.set(l.seat, []); lose.get(l.seat).push(c); }
+      this._blBusy = true; try { for (const q of this.sortBySeat([...lose.keys()].map(sv => this.players[sv]))) { if (!q.dead) yield* this.trigger('beforeLose', { player: q, cards: lose.get(q.seat).slice() }); } } finally { this._blBusy = false; }
+    }
+    // 「失去牌之前」的时机提前到使用 / 打出 / 弃置的日志之前：先询问，界面才不会先播出牌动画
+    *preLose(cards) {
+      if (!this.blOn()) return; const cs = (cards || []).filter(c => c && !c.virtual && c.loc && c.loc.seat != null && ['hand', 'equip'].includes(c.loc.zone) && !c._blPre); if (!cs.length) return;
+      yield* this.loseTrig(cs); for (const c of cs) c._blPre = true;
+    }
     // moves: [{cards, to, toPlayer, slot, reason, by}]
     *moveCards(moves, opts) {
       moves = [].concat(moves);
@@ -724,10 +734,9 @@
           for (const sv of Object.keys(own)) { const ow = this.players[+sv]; if (yield* this.negHook(ow, 'discard', own[sv].length, m.by != null ? this.players[m.by] : null)) m.cards = m.cards.filter(c => !own[sv].includes(c)); }
         }
       }
-      if (this.inPlay && !this._blBusy && !this.over && this.alive.some(q => this.skillList(q).some(s => s.id === 'chiaroscuro'))) {   // 【光影双生】：角色失去牌之前
-        const lose = new Map();
-        for (const m of moves) for (const c of m.cards) { const l = c && !c.virtual && c.loc; if (!l || l.seat == null || !['hand', 'equip'].includes(l.zone)) continue; if (m.to === l.zone && m.toPlayer && m.toPlayer.seat === l.seat) continue; if (!lose.has(l.seat)) lose.set(l.seat, []); lose.get(l.seat).push(c); }
-        if (lose.size) { this._blBusy = true; try { for (const q of this.sortBySeat([...lose.keys()].map(sv => this.players[sv]))) { if (!q.dead) yield* this.trigger('beforeLose', { player: q, cards: lose.get(q.seat).slice() }); } } finally { this._blBusy = false; } }
+      if (this.blOn()) {   // 【光影双生】：角色失去牌之前（已经在使用 / 打出 / 弃置之前问过的牌不再重复）
+        const cs = []; for (const m of moves) for (const c of m.cards) { const l = c && !c.virtual && c.loc; if (!l || l.seat == null || !['hand', 'equip'].includes(l.zone) || c._blPre) continue; if (m.to === l.zone && m.toPlayer && m.toPlayer.seat === l.seat) continue; cs.push(c); }
+        if (cs.length) yield* this.loseTrig(cs);
       }
       for (const m of moves) {
         if (m.to === 'hand' && m.toPlayer && this.inPlay) m.cards = m.cards.filter(c => { const l = c && !c.virtual && c.loc; if (!l || l.zone !== 'hand' || l.seat === m.toPlayer.seat) return true; const ow = this.players[l.seat]; if (!ow || ow.dead || !this.q('handSealed', false, ow, m.toPlayer)) return true; this.log('sealedGain', { seat: ow.seat, to: m.toPlayer.seat }); return false; });   // 【神秘主义】其他角色不能获得你的手牌
@@ -741,6 +750,7 @@
             if (pr && !pr.dead && c.loc && c.loc.zone === 'process' && c.procOwner === pr.seat && ['use', 'play'].includes(c.procReason)) { to = 'hand'; toP = pr; rsn = 'pressBack'; c.printLock = this.turnSeq || 0; this.log('pressBack', { seat: pr.seat, card: c.id }); }
             else { to = 'void'; toP = null; rsn = 'pressVoid'; this.log('pressVoid', { seat: c.printedBy, card: c.id }); }
           }
+          delete c._blPre;
           const from = this.detach(c);
           this.attach(c, to, toP, m.slot);
           c.procOwner = to === 'process' ? (m.by != null ? m.by : (from && from.seat != null ? from.seat : null)) : null;
@@ -842,6 +852,7 @@
     *discard(p, cards, reason) {
       if (!cards.length) return;
       if (yield* this.discardReplaced(p, cards, p, reason)) return;
+      yield* this.preLose(cards);
       this.log('discard', { seat: p.seat, cards: cards.map(c => c.id) });
       yield* this.moveCards({ cards, to: 'discard', reason: reason || 'discard', by: p.seat });
       yield* this.trigger('discarded', { player: p, cards, reason });
@@ -1347,6 +1358,7 @@
         yield* this.useCard(actor, card, req.useTargets || [], { response: !req.effect, save: req.reason === 'save', for: p, req });
       } else {
         const real = card.subcards.filter(c => !c.virtual);
+        if (real.length) yield* this.preLose(real);
         this.log('play', { seat: actor.seat, card: card.name, ids: real.map(c => c.id), reason: req.reason, src: ['duel', 'arrowstorm', 'invasion'].includes(req.reason) && req.source != null && req.source !== actor.seat ? req.source : null, virtual: !!card.virtual, skill: card.viaSkill || null });   // 转化打出：记录里写「将 X 当作 Y 打出」
         if (real.length) yield* this.moveCards({ cards: real, to: 'process', by: actor.seat, reason: 'play' });
         yield* this.trigger('cardPlayed', { player: actor, card, req, for: p });
@@ -1495,6 +1507,7 @@
       use.fromHand = !card.virtual && real.length > 0 && real.every(c => c.loc && c.loc.zone === 'hand' && c.loc.seat === from.seat);   // 使用的是手牌里的牌（不含转化）
       let tridentFx = false;   // 三叉戟：目标数超过了不带三叉戟时的上限
       if (family(card) === 'strike' && use.targets.length > 1 && from.equips.weapon && from.equips.weapon.name === 'trident') { const w = from.equips.weapon; from.equips.weapon = null; const m0 = this.maxTargets(from, card); from.equips.weapon = w; tridentFx = use.targets.length > m0; }
+      if (real.length) yield* this.preLose(real);
       this.log('use', { seat: from.seat, card: card.name, ids: real.map(c => c.id), targets: use.targets.map(t => t.seat), virtual: !!card.virtual, skill: card.viaSkill || null, top: this.useDepth === 1 && card.name !== 'veto' });   // top：最外层的一次用牌（界面：整件事结算完之前桌上的牌都不暗）
       if (tridentFx) this.log('equipVfx', { seat: from.seat, key: 'trident' });
       if (real.length) yield* this.moveCards({ cards: real, to: 'process', by: from.seat, reason: 'use', place: d.type === 'omen' || d.type === 'equip' });   // place：之后要放进装备区 / 天兆区的牌（「失去牌后」的技能等它放好再询问）
@@ -2228,7 +2241,7 @@
     type: 'stratagem', targets: { min: 1, max: 1, filter: (g, p, t) => t !== p && (hasCards(t, 'hej') || g.q('handHidden', false, t)) }, freeFilter: (g, p, t) => hasCards(t, 'hej') || g.q('handHidden', false, t),   // 【神秘主义】看不到手牌数：没有牌也能被选为目标（拆不到东西）
     *effect(g, use, t) {
       const c = yield* g.chooseCardOf(use.from, t, 'hej', 'sabotage');
-      if (c && !(yield* g.discardReplaced(t, [c], use.from, 'sabotage'))) { g.log('discardOf', { by: use.from.seat, seat: t.seat, card: c.id }); yield* g.moveCards({ cards: [c], to: 'discard', by: use.from.seat, reason: 'sabotage' }); yield* g.trigger('discarded', { player: t, cards: [c], by: use.from, reason: 'sabotage' }); }
+      if (c && !(yield* g.discardReplaced(t, [c], use.from, 'sabotage'))) { yield* g.preLose([c]); g.log('discardOf', { by: use.from.seat, seat: t.seat, card: c.id }); yield* g.moveCards({ cards: [c], to: 'discard', by: use.from.seat, reason: 'sabotage' }); yield* g.trigger('discarded', { player: t, cards: [c], by: use.from, reason: 'sabotage' }); }
     },
   };
   const canTake = (g, p, t) => g.cardsIn(t, 'hej').some(c => !g.q('protectCard', false, c, p, t, 'pilfer'));   // 【神秘主义】的手牌不能被拿走：只有手牌时不能成为目标
@@ -4825,10 +4838,10 @@
         x = Math.max(0, Math.min(mx, Number.isInteger(x) ? x : 0));
         if (x > 0) { yield* g.changeMaxHp(p, -x, 'quixote', p); if (p.dead) return; yield* g.draw(p, x, 'quixote'); }
         if (p.dead || t.dead) return;
-        yield* g.useCard(p, E.virtualCard('duel', [], { viaSkill: 'quixote' }), [t], { noVeto: true, quixote: true });
+        g.qxDuel = p.seat; try { yield* g.useCard(p, E.virtualCard('duel', [], { viaSkill: 'quixote' }), [t], { noVeto: true, quixote: true }); } finally { g.qxDuel = null; }
       },
     },
-    viewAs: { patterns: ['strike'], as: 'strike', count: 1, zones: 'h', can: (g, p, ctx) => !!(ctx && ctx.reason === 'duel' && ctx.use && ctx.use.opts && ctx.use.opts.quixote && ctx.use.from === p) },
+    viewAs: { patterns: ['strike'], as: 'strike', count: 1, zones: 'h', locked: true, filter: (g, p) => g.qxDuel === p.seat, can: (g, p, ctx) => g.qxDuel === p.seat && !!(ctx && ctx.reason === 'duel' && ctx.use && ctx.use.opts && ctx.use.opts.quixote && ctx.use.from === p) },   // 【骑士幻梦】的【决斗】中：所有手牌都视为【杀】
     triggers: { damaged: { optional: false, silent: true, noCue: true,
       can: (g, o, d) => d.use && d.use.opts && d.use.opts.quixote && d.use.from === o && d.to && d.to !== o,
       *on(g, o, d) {
@@ -4864,7 +4877,8 @@
         can: (g, o, d) => d.phase === 'play' && d.player && d.player !== o && !d.player.dead && !o.dead && g.inAttackRange(o, d.player),
         *on(g, o, d) {
           const t = d.player;
-          const a = yield* g.ask(o, { kind: 'chooseOption', options: KANUN_KEYS.slice(), reason: 'kanun', skill: 'kanun', optional: true, target: t.seat });
+          if (!(yield* g.confirm(o, 'kanun', { reason: 'kanunAsk', target: t.seat }))) return;
+          const a = yield* g.ask(o, { kind: 'chooseOption', options: KANUN_KEYS.slice(), reason: 'kanun', skill: 'kanun', target: t.seat });
           if (a == null || !Number.isInteger(a) || a < 0 || a > 3) return;
           const suit = KANUN_SUIT[KANUN_KEYS[a]];
           t.marks.kanun = { by: o.seat, suit, hit: false, turn: turnNo(g) };
@@ -4883,9 +4897,10 @@
         } },
       turnStart: { optional: false, silent: true, noCue: true, can: (g, o, d) => !!(d.player && d.player.marks && d.player.marks.kanun && d.player.marks.kanun.by === o.seat), *on(g, o, d) { delete d.player.marks.kanun; } },
     },
-    ai: { option: (g, me, req, A) => {
+    ai: { confirm: (g, me, req, A) => { if (req.reason !== 'kanunAsk') return undefined; const t = g.p(req.target); return !!t && A.rel(g, me, t) < -0.15; },
+      option: (g, me, req, A) => {
       if (req.reason !== 'kanun') return undefined; const t = g.p(req.target);
-      if (!t || A.rel(g, me, t) > -0.15) return null;
+      if (!t) return 0;
       const cnt = { spade: 0, heart: 1, club: 0, diamond: 0 }; for (const c of t.equipList) cnt[c.suit] = (cnt[c.suit] || 0) + 1;
       const best = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0]; return KANUN_KEYS.indexOf(Object.keys(KANUN_SUIT).find(k => KANUN_SUIT[k] === best));
     } },
@@ -4913,8 +4928,8 @@
         if (p.dead || t.dead || !t.hand.length || !p.hand.length) return;
         if (!(yield* g.confirm(p, 'siege', { reason: 'siegePindian', target: t.seat }))) return;
         const r = yield* g.pindian(p, t, 'siege'); if (r) yield* g.clearProcessing([r.ca, r.cb]);
-        if (!r || !r.win || p.dead || t.dead || !g.cardsIn(t, 'he').length) return;
-        const c2 = yield* g.chooseCardOf(p, t, 'he', 'siegeWin', { skill: 'siege', target: t.seat }); if (!c2) return;
+        if (!r || !r.win || p.dead || t.dead || !g.cardsIn(t, 'hej').length) return;
+        const c2 = yield* g.chooseCardOf(p, t, 'hej', 'siegeWin', { skill: 'siege', target: t.seat }); if (!c2) return;
         yield* g.gainCards(p, [c2], 'siege', t);
         p.phaseState.siegeAgain = t.seat; g.log('siegeAgain', { seat: p.seat, target: t.seat });
         yield* siegeUse(g, p, t, c2);
@@ -4944,8 +4959,8 @@
   const chUsed = (g, o) => { let u = o.skillState.chiaroUsed; if (!u || u.t !== turnNo(g)) u = o.skillState.chiaroUsed = { t: turnNo(g), s: [false, false] }; return u; };
   S.chiaroscuro = {
     name: ['光影双生', 'CHIAROSCURO'], type: 'switch', switchSkill: true,
-    desc: ['转换技，①当你失去牌前，你可以摸 X 张牌（X 为当前回合角色手牌中与这些牌花色相同的牌数），每回合限一次；②当其他角色失去牌前，你可以摸 Y 张牌（Y 为你手牌中与这些牌花色相同的牌数），每回合限一次。',
-      'Switch skill. ① Before you lose cards, you may draw X (X is the number of cards in the current player\'s hand that share a suit with those cards), once per turn; ② Before another character loses cards, you may draw Y (Y is the number of cards in your hand that share a suit with those cards), once per turn.'],
+    desc: ['①当你失去牌前，你可以摸 X 张牌（X 为当前回合角色手牌中与这些牌花色相同的牌数），每回合限一次；②当其他角色失去牌前，你可以摸 Y 张牌（Y 为你手牌中与这些牌花色相同的牌数），每回合限一次。',
+      '① Before you lose cards, you may draw X (X is the number of cards in the current player\'s hand that share a suit with those cards), once per turn; ② Before another character loses cards, you may draw Y (Y is the number of cards in your hand that share a suit with those cards), once per turn.'],
     triggers: { beforeLose: { optional: false, silent: true, noCue: true,
       can: (g, o, d) => { if (o.dead || !d.player) return false; const st = o.skillState.chiaroscuro ? 1 : 0; if (chUsed(g, o).s[st]) return false; return chN(g, o, d) > 0; },
       *on(g, o, d) {
@@ -4958,40 +4973,30 @@
       } } },
     ai: { confirm: (g, me, req) => (req.reason === 'chiaro1' || req.reason === 'chiaro2') ? true : undefined },
   };
+  const dmcFind = g => g.discardPile.find(c => c.name === 'damocles') || g.deck.find(c => c.name === 'damocles') || null;
+  const dmcOk = t => !t.dead && !t.judgeZone.some(c => (c.omenAs || c.name) === 'damocles');
+  const isDmc = c => !!c && (c.name === 'damocles' || c.omenAs === 'damocles');
   S.judith = {
     name: ['以画明志', 'JUDITH'], type: 'normal',
-    desc: ['其他角色的出牌阶段开始时，你可以摸两张牌，然后交给其两张牌。若如此做，此阶段结束时，若其于此阶段内没有杀死过角色，你失去 1 点体力。',
-      'At the start of another character\'s Play phase, you may draw 2, then give them 2 cards. If you do, at the end of that phase, if they did not kill any character during the phase, you lose 1 health.'],
+    desc: ['当你使用【闪】时，你可以将牌堆或弃牌堆里的一张【达摩克利斯之剑】置入一名角色的天兆区。当你受到【达摩克利斯之剑】造成的伤害时，你可以防止此伤害。',
+      'When you use a {Parry}, you may put a {Damocles} from the deck or the discard pile into a character\'s omen area. When a {Damocles} would deal damage to you, you may prevent it.'],
     triggers: {
-      phaseStart: { optional: false, silent: true, noCue: true,
-        can: (g, o, d) => d.phase === 'play' && d.player && d.player !== o && !d.player.dead && !o.dead,
-        *on(g, o, d) {
-          const t = d.player;
-          if (!(yield* g.confirm(o, 'judith', { reason: 'judithAsk', target: t.seat }))) return;
+      cardUsing: { optional: false, silent: true, noCue: true,
+        can: (g, o, d) => d.use.from === o && !o.dead && d.use.card && d.use.card.name === 'parry' && !!dmcFind(g) && g.alive.some(dmcOk),
+        *on(g, o) {
+          const cands = g.alive.filter(dmcOk); if (!cands.length || !dmcFind(g)) return;
+          const [t] = yield* g.chooseTargets(o, cands, 0, 1, 'judithTarget', { skill: 'judith' }); if (!t || !dmcOk(t)) return;
+          const c = dmcFind(g); if (!c) return;
           g.log('skill', { seat: o.seat, skill: 'judith', targets: [t.seat] });
-          yield* g.draw(o, 2, 'judith'); if (o.dead || t.dead) return;
-          const n = Math.min(2, g.cardsIn(o, 'he').length);
-          if (n > 0) { const cs = yield* g.chooseOwnCards(o, n, n, 'he', 'judithGive', null, { skill: 'judith', target: t.seat }); if (cs && cs.length) yield* g.gainCards(t, cs, 'judith', o); }
-          t.marks.judith = { by: o.seat, L0: g.logs.length };
+          c.omenAs = 'damocles'; g.log('judithPlace', { seat: o.seat, target: t.seat, card: c.id, from: c.loc && c.loc.zone });
+          yield* g.moveCards({ cards: [c], to: 'judge', toPlayer: t, reason: 'judith', by: o.seat });
         } },
-      phaseEnd: { optional: false, silent: true, noCue: true,
-        can: (g, o, d) => d.phase === 'play' && d.player && d.player.marks && d.player.marks.judith && d.player.marks.judith.by === o.seat,
-        *on(g, o, d) {
-          const t = d.player; const m = t.marks.judith; delete t.marks.judith;
-          const killed = g.logs.slice(m.L0).some(l => l.type === 'death' && l.killer === t.seat);
-          if (killed || o.dead) return;
-          g.log('judithFail', { seat: o.seat, target: t.seat });
-          yield* g.loseHp(o, 1, 'judith', o);
-        } },
-      turnStart: { optional: false, silent: true, noCue: true, can: (g, o, d) => !!(d.player && d.player.marks && d.player.marks.judith && d.player.marks.judith.by === o.seat), *on(g, o, d) { delete d.player.marks.judith; } },
+      damageTaking: { can: (g, o, d) => d.to === o && !o.dead && isDmc(d.card) && d.amount > 0 && !d.prevented,
+        *on(g, o, d) { d.prevented = true; g.log('judithShield', { seat: o.seat }); } },
     },
     ai: {
-      confirm: (g, me, req, A) => {
-        if (req.reason !== 'judithAsk') return undefined; const t = g.p(req.target);
-        if (!t || A.rel(g, me, t) < 0.4 || me.hp <= 2) return false;
-        return g.alive.some(v => v !== t && A.rel(g, t, v) < -0.15 && v.hp <= 1);   // 队友有机会斩杀残血的敌人时才押注
-      },
-      cards: (g, me, req, A) => { if (req.reason !== 'judithGive') return undefined; const t = g.p(req.target); const opts = req.options.map(id => g.card(id)); const pri = c => (isStrike(c) ? 0 : c.name === 'duel' ? 1 : c.name === 'grog' ? 2 : 5); return opts.sort((a, b) => pri(a) - pri(b)).slice(0, req.min).map(c => c.id); },
+      targets: (g, me, req, A) => { if (req.reason !== 'judithTarget') return undefined; const e = req.options.map(s => g.p(s)).filter(t => A.rel(g, me, t) < -0.15).sort((a, b) => A.threat(g, me, b) - A.threat(g, me, a)); return e.length ? [e[0].seat] : (req.options.includes(me.seat) ? [me.seat] : []); },
+      confirm: (g, me, req) => (req.skill === 'judith' && req.event === 'damageTaking') ? true : undefined,
     },
   };
 
@@ -5016,8 +5021,8 @@
     siegeUse: ['兵临城下：是否立即对{t}使用获得的【{c}】？', 'Siege: immediately use the {c} you took on {t}?'],
     chiaro1: ['光影双生①：是否摸 {n} 张牌？', 'Chiaroscuro ①: draw {n}?'],
     chiaro2: ['光影双生②：{t}即将失去牌，是否摸 {n} 张牌？', 'Chiaroscuro ②: {t} is about to lose cards. Draw {n}?'],
-    judithAsk: ['以画明志：是否摸两张牌并交给{t}两张牌？（此阶段其没有杀死角色，你失去 1 点体力）', 'Judith: draw 2 and give {t} 2 cards? (If they kill no one this phase, you lose 1 health.)'],
-    judithGive: ['以画明志：交给{t}两张牌。', 'Judith: give {t} 2 cards.'],
+    judithTarget: ['以画明志：可以选择一名角色，将一张【达摩克利斯之剑】置入其天兆区。', "Judith: you may choose a character and put a {Damocles} into their omen area."],
+    kanunAsk: ['是否对{t}发动【明法审令】？', 'Use Kanun on {t}?'],
   });
 
   // ═════════════ 革新 Revolution ═════════════
@@ -8424,7 +8429,8 @@ formlockedTag: ['阵法技', 'Formation skill'], formactiveTag: ['阵法技', 'F
         case 'kanunSet': return ['', zh ? `${S(e.seat)}为${S(e.target)}的出牌阶段颁布律令：${{ spade: '♠', heart: '♥', club: '♣', diamond: '♦' }[e.suit] || ''}` : `${S(e.seat)} decrees ${{ spade: '♠', heart: '♥', club: '♣', diamond: '♦' }[e.suit] || ''} for ${S(e.target)}'s Play phase`];
         case 'kanunHit': return ['', zh ? `${S(e.target)}的 ${{ spade: '♠', heart: '♥', club: '♣', diamond: '♦' }[e.suit] || ''} 牌进入了弃牌堆，触犯了律令` : `A ${{ spade: '♠', heart: '♥', club: '♣', diamond: '♦' }[e.suit] || ''} card of ${S(e.target)}'s went to the discard pile: the decree is broken`];
         case 'siegeAgain': return ['', zh ? `${S(e.seat)}拼点获胜，本阶段可以再次对${S(e.target)}发动【兵临城下】` : `${S(e.seat)} won and may use Siege on ${S(e.target)} again this phase`];
-        case 'judithFail': return ['', zh ? `${S(e.target)}本阶段没有杀死角色，${S(e.seat)}失去 1 点体力` : `${S(e.target)} killed no one this phase: ${S(e.seat)} loses 1 health`];
+        case 'judithPlace': return ['', zh ? `${S(e.seat)}从${e.from === 'deck' ? '牌堆' : '弃牌堆'}取出【${N('damocles')}】，置入${S(e.target)}的天兆区` : `${S(e.seat)} puts a ${N('damocles')} from the ${e.from === 'deck' ? 'deck' : 'discard pile'} into ${S(e.target)}'s omen area`];
+        case 'judithShield': return ['', zh ? `${S(e.seat)}防止了【${N('damocles')}】的伤害` : `${S(e.seat)} prevents the ${N('damocles')} damage`];
         case 'edictAccept': return ['', zh ? `${S(e.seat)}接受了【紫袍之律】：伤害 -1` : `${S(e.seat)} accepts Edict: damage -1`];
         case 'tyrannyCant': return ['', zh ? `${S(e.seat)}无法交出两张手牌（其中至少一张为谋略牌）` : `${S(e.seat)} cannot give 2 cards from their hand with a Stratagem among them`];
         case 'nightshadeHit': return ['', zh ? `${S(e.seat)}跳过本回合的出牌阶段` : `${S(e.seat)} skips their Play phase this turn`];
@@ -10552,17 +10558,19 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
 #qx .qx-pic.qx-mcard.qx-dim{filter:brightness(.4);cursor:default}
 #qx .qx-mcards{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
 /* 【活字印刷】印刷牌：错版重影、油墨流光、边缘铅字压痕；本回合用过后墨迹干涸 */
-#qx .qx-card.qx-printed{filter:drop-shadow(3px 2px 0 rgba(16,12,30,.55)) drop-shadow(-1.5px -1px 0 rgba(52,84,160,.42))}
+#qx .qx-card.qx-printed{filter:grayscale(.42) sepia(.14) contrast(1.04) drop-shadow(3px 2px 0 rgba(16,12,30,.55)) drop-shadow(-1.5px -1px 0 rgba(52,84,160,.42))}
+#qx .qx-hslot .qx-pic.qx-printed.qx-dim{filter:grayscale(.42) sepia(.14) brightness(.42) drop-shadow(3px 2px 0 rgba(16,12,30,.55)) drop-shadow(-1.5px -1px 0 rgba(52,84,160,.42))}
+#qx .qx-card.qx-printed.qx-prdry{filter:grayscale(.85) sepia(.3) brightness(.78) contrast(.88) drop-shadow(3px 2px 0 rgba(16,12,30,.55)) drop-shadow(-1.5px -1px 0 rgba(52,84,160,.42))}
+#qx .qx-hslot .qx-pic.qx-printed.qx-prdry.qx-dim{filter:grayscale(.85) sepia(.3) brightness(.4) contrast(.88) drop-shadow(3px 2px 0 rgba(16,12,30,.55)) drop-shadow(-1.5px -1px 0 rgba(52,84,160,.42))}
 #qx .qx-card .qx-prghost{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit;transform:translate(3px,2px);opacity:.3;mix-blend-mode:multiply;pointer-events:none;z-index:1}
 #qx .qx-card .qx-predge{position:absolute;inset:0;border-radius:inherit;padding:4%;pointer-events:none;z-index:2;opacity:.26;padding:3.2%;background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='26' height='12'><text x='1' y='9' font-family='serif' font-size='9' font-weight='bold' fill='%23140c22'>aGxR</text></svg>") 0 0/9px 4px;-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
 #qx .qx-card .qx-prsheen{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none;z-index:3;background:linear-gradient(118deg,transparent 40%,rgba(18,14,34,.34) 45.5%,rgba(185,205,255,.55) 48.8%,rgba(255,255,255,.3) 49.6%,rgba(18,14,34,.3) 53%,transparent 58%) no-repeat;background-size:260% 100%;animation:qxprsheen 5s ease-in-out infinite}
 @keyframes qxprsheen{0%,40%{background-position:110% 0}90%,100%{background-position:-10% 0}}
 #qx .qx-card .qx-prdent{display:none}
-#qx .qx-card.qx-prdry>img:first-child{filter:grayscale(.75) brightness(.85) sepia(.35) contrast(.85)}
 #qx .qx-card.qx-prdry .qx-prsheen{animation:none;opacity:0}
 #qx .qx-card.qx-prdry .qx-prdent{display:block;position:absolute;right:7%;top:30%;width:34%;aspect-ratio:1;border-radius:50%;z-index:3;pointer-events:none;background:radial-gradient(circle at 60% 62%,rgba(255,240,210,.22),rgba(0,0,0,0) 45%),radial-gradient(circle at 40% 38%,rgba(0,0,0,.45),rgba(0,0,0,0) 62%);box-shadow:inset 2px 2px 4px rgba(0,0,0,.55),inset -1px -1px 2px rgba(255,235,200,.25)}
 #qx .qx-card.qx-prfresh{animation:qxprfresh2 1.4s ease-out both}
-@keyframes qxprfresh2{from{filter:drop-shadow(7px 5px 0 rgba(16,12,30,.75)) drop-shadow(-3px -2px 0 rgba(52,84,160,.6)) contrast(1.2) brightness(.82)}to{filter:drop-shadow(3px 2px 0 rgba(16,12,30,.55)) drop-shadow(-1.5px -1px 0 rgba(52,84,160,.42))}}
+@keyframes qxprfresh2{from{filter:grayscale(.42) sepia(.14) drop-shadow(7px 5px 0 rgba(16,12,30,.75)) drop-shadow(-3px -2px 0 rgba(52,84,160,.6)) contrast(1.2) brightness(.82)}to{filter:grayscale(.42) sepia(.14) contrast(1.04) drop-shadow(3px 2px 0 rgba(16,12,30,.55)) drop-shadow(-1.5px -1px 0 rgba(52,84,160,.42))}}
 #qx .qx-prfx{position:absolute;pointer-events:none}
 #qx .qx-prfx>.qx-card{width:100%!important;height:100%!important;margin:0!important}
 #qx .qx-prplaten{position:absolute;pointer-events:none;border-radius:5px;background:linear-gradient(180deg,#6b4a2a 0,#4a3018 9%,#2a2a30 10%,#4b4b55 22%,#2e2e36 60%,#1c1c22 100%);box-shadow:0 6px 14px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.18),inset 0 -3px 6px rgba(0,0,0,.6)}
@@ -12479,7 +12487,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       const playLit = myPlay && (!u || u.req.kind === 'play') && this._playLit && this._playLit.k === g.turnSeq ? this._playLit.ids : null;
       const handHTML = hand.map((c, i) => {
         let cls = 'qx-hc2';
-        const lit0 = noDim || (playLit && playLit.has(c.id));
+        const lit0 = noDim || (playLit && playLit.has(c.id)) || g.qxDuel === me.seat;   // 【骑士幻梦】的【决斗】中所有手牌都视为【杀】，一直亮着
         if (u) { if (u.sel.includes(c)) cls += ' qx-picked'; else if (this.cardSelectable(c)) cls += ' qx-sel'; else if (!lit0) cls += ' qx-dim'; } else if (!lit0) cls += ' qx-dim';   // 只有现在能用 / 能打出的牌是亮的；回合外、等待中、修整中都是暗的
         // 锁定的转化（如演化：闪视为酒）：这张牌在你手里时，牌面下方一直标着「当作酒」
         const la = this.lockedAs(me, c); let ch = this.cardHTML(c, cls); if (la) ch = ch.replace(/<\/div>$/, `<div class="qx-astag qx-hastag">${esc(t('asCard', { c: T.cardName(la) }))}</div></div>`);
@@ -16161,7 +16169,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
     artemisia: [
       B('失去牌包括使用、打出、弃置、交给别人等，牌从手牌或军备区离开都算。', 'Losing cards covers using, playing, discarding and giving them away: any card leaving your hand or arsenal.'),
       B('失去的牌有几种花色，就把这几种花色都算上（同一种花色只算一次）。X 或 Y 为 0 时不询问。①②各自每回合限一次。', 'Every suit among the lost cards counts (each suit once). If X or Y is 0, you are not asked. ① and ② are each once per turn.'),
-      B('交给的两张牌可以是刚摸到的。其在出牌阶段中阵亡时，此阶段没有正常结束，你不失去体力。', 'The 2 cards you give can be the ones you just drew. If they die during the phase, it does not end normally and you lose no health.'),
+      B('【以画明志】可以放给任何没有【达摩克利斯之剑】的角色，包括你自己；牌堆和弃牌堆里都没有时不能发动。', 'Judith can place it on any character who has no Damocles, yourself included; if neither the deck nor the discard pile has one, it cannot be used.'),
     ],
     leif: [
       B('交换座位后，距离、相邻和行动顺序都按新位置计算；本轮已经行动过的角色不会再行动，还没行动的照常轮到。三英模式的回合顺序不变。', 'After the swap, distance, neighbors and turn order all follow the new seats; anyone who has already acted this round will not act again, and anyone who has not still gets a turn. In All for One the turn order does not change.'),
