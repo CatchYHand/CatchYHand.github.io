@@ -3861,7 +3861,7 @@
   };
 
   // ── 萨拉丁 ──
-  H.saladin = Object.assign({ faction: 'medieval', hp: 4, gender: 'male', skills: ['lure', 'magnanimity'], name: ['萨拉丁', 'Saladin'], title: ['仁义苏丹', 'The Chivalrous Sultan'], rating: 7 }, NEWART('saladin'));
+  H.saladin = Object.assign({ faction: 'medieval', hp: 3, gender: 'male', skills: ['lure', 'magnanimity'], name: ['萨拉丁', 'Saladin'], title: ['仁义苏丹', 'The Chivalrous Sultan'], rating: 7 }, NEWART('saladin'));
   S.lure = {
     name: ['诱敌深入', 'LURE'], type: 'normal',
     desc: ['当你需要使用【闪】时，若你背面朝上，你可以翻至正面朝上，视为使用之。当你使用【闪】响应其他角色对你使用的【杀】时，你可以弃置至少一张手牌，然后其弃置等量的牌（不足则全部弃置）。当你失去最后的手牌后，你可以将手牌摸至体力上限，然后翻面。',
@@ -3962,7 +3962,7 @@
   };
 
   // ── 宾根的希尔德加德 ──
-  H.hildegard = Object.assign({ faction: 'medieval', hp: 3, gender: 'female', skills: ['mystic', 'canticle'], name: ['希尔德加德', 'Hildegard'], title: ['莱茵河的女先知', 'The Sibyl of the Rhine'], rating: 7 }, NEWART('hildegard'));
+  H.hildegard = Object.assign({ faction: 'medieval', hp: 4, gender: 'female', skills: ['mystic', 'canticle'], name: ['希尔德加德', 'Hildegard'], title: ['莱茵河的女先知', 'The Sibyl of the Rhine'], rating: 7 }, NEWART('hildegard'));
   // 会让别人拿走（或看到）手牌的选牌：这些情况下【神秘主义】的手牌不能被选中
   const MYSTIC_GAIN = new Set(['pilfer', 'schiltron', 'tradeTake', 'scheme', 'railroadTake', 'coronationTake', 'slanderTake', 'slanderMove']);
   S.mystic = {
@@ -4018,8 +4018,8 @@
   };
   S.canticle = {
     name: ['曲诉衷肠', 'CANTICLE'], type: 'normal',
-    desc: ['出牌阶段，当你使用或打出牌时，若此牌的花色是你于此阶段内使用或打出过的：第一种花色，你可以摸一张牌；第二种花色，你可以弃置一名其他角色的一张牌；第三种花色，你可以移动场上的一张牌；第四种花色，你可以对一名其他角色造成 1 点伤害。',
-      'During your Play phase, when you use or play a card, if its suit is the first suit you have used or played this phase, you may draw 1; if the second, you may discard one card of another character; if the third, you may move a card on the field; if the fourth, you may deal 1 damage to another character.'],
+    desc: ['出牌阶段，当你使用或打出的牌结算完毕后，若此牌的花色是你于此阶段内使用或打出过的：第一种花色，你可以摸一张牌；第二种花色，你可以弃置一名其他角色的一张牌；第三种花色，你可以移动场上的一张牌；第四种花色，你可以对一名其他角色造成 1 点伤害。',
+      'During your Play phase, after a card you use or play finishes resolving, if its suit is the first suit you have used or played this phase, you may draw 1; if the second, you may discard one card of another character; if the third, you may move a card on the field; if the fourth, you may deal 1 damage to another character.'],
     triggers: {
       cardUsing: { optional: false, silent: true, noCue: true, can: (g, o, d) => d.use.from === o && g.current === o && g.phase === 'play', *on(g, o, d) { yield* cantNote(g, o, d.use.card); } },
       cardPlayed: { optional: false, silent: true, noCue: true, can: (g, o, d) => d.player === o && g.current === o && g.phase === 'play', *on(g, o, d) { yield* cantNote(g, o, d.card); } },
@@ -15617,6 +15617,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
     hildegard: [
       B('别人看到你的手牌数是「?」。', 'Others see your hand size as "?".'), B('【探囊取物】等获得手牌的效果不能选择你的手牌，你只有手牌时不能成为目标；【釜底抽薪】等弃置效果可以，随机弃一张。', 'Effects that take cards (such as Pilfer) cannot pick from your hand, and you cannot be their target if you only have cards in hand; discarding effects (such as Sabotage) still work, on a random card.'),
       B('转化的牌按转化后的花色算；视为使用的牌没有花色，不计入。', 'Converted cards count with the suit they have after conversion; cards treated as used have no suit and do not count.'), B('每一档都可以不发动，但跳过的那一档也算用掉了。', 'Each step is optional, but a step you skip is still used up.'),
+      B('在这张牌完全结算完后才询问（例如装备牌已经装上之后）；如果是在另一张牌的结算中打出的（例如【决斗】中打出【杀】），等那张牌也结算完后再询问。', 'You are asked only after the card has fully resolved (after equipment is in place, for example); a card played in the middle of another card (a Strike in a Duel, say) waits until that card has resolved too.'),
     ],
     leif: [
       B('交换座位后，距离、相邻和行动顺序都按新位置计算；本轮已经行动过的角色不会再行动，还没行动的照常轮到。三英模式的回合顺序不变。', 'After the swap, distance, neighbors and turn order all follow the new seats; anyone who has already acted this round will not act again, and anyone who has not still gets a turn. In All for One the turn order does not change.'),
