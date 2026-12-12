@@ -5550,7 +5550,7 @@
     },
     mods: {
       forbid: (g, o, v, p, c) => { const st = dwSt(g, o); if (!st || !p || p === o || p.dead || !c) return v; return (c.color === st.color && g.distance(o, p) === 1) ? true : v; },
-      strikeFreeAny: (g, o, v, p, card) => { const st = dwSt(g, o); return (st && p === o && st.name === 'strike' && dwKey(card) === 'strike') ? true : v; },
+      strikeLimit: (g, o, v, p) => { const st = dwSt(g, o); return (st && p === o && st.name === 'strike') ? Infinity : v; },   // 展示的是【杀】（含火杀、雷杀）：本回合使用【杀】无次数限制
       grogLimit: (g, o, v, p, card) => { const st = dwSt(g, o); return (st && p === o && st.name === 'grog') ? 99 : v; },
     },
     triggers: { damageCausing: { optional: false, silent: true, noCue: true,
@@ -5589,6 +5589,7 @@
         *on(g, o, d) {
           const c = g.current; (c.turnState.engineAsked = c.turnState.engineAsked || new Set()).add(o.seat);
           const X = c.turnState.usedN || 0;
+          if (!(yield* g.confirm(o, 'engine', { reason: 'engineAsk', target: c.seat, to: d.to.seat, n: X }))) return;
           const a = yield* g.ask(o, { kind: 'chooseOption', options: ['engineUp', 'engineDown'], reason: 'engine', skill: 'engine', optional: true, target: c.seat, to: d.to.seat, n: X });
           if (a == null || !Number.isInteger(a) || a < 0 || a > 1) return;
           let cs = yield* g.chooseOwnCards(o, 2, 2, 'he', 'engineDiscard', null, { skill: 'engine', distinctSuit: true });
@@ -5605,6 +5606,7 @@
       damaged: { optional: false, silent: true, noCue: true, can: (g, o, d) => !!g.current && d.from === g.current && !g.current.turnState.dmgDealt, *on(g) { g.current.turnState.dmgDealt = true; } },   // 记下：当前回合角色本回合已经造成过伤害
     },
     ai: {
+      confirm: (g, me, req, A) => { if (req.reason !== 'engineAsk') return undefined; const o = S.engine.ai.option(g, me, Object.assign({}, req, { reason: 'engine' }), A); return o === 0 || o === 1; },
       option: (g, me, req, A) => {
         if (req.reason !== 'engine') return undefined; const c = g.p(req.target), t = g.p(req.to);
         const up = A.rel(g, me, c) > 0.15 && A.rel(g, me, t) < -0.15, dn = A.rel(g, me, t) > 0.15 && A.rel(g, me, c) < 0.15;
@@ -5622,6 +5624,7 @@
       can: (g, o, d) => d.phase === 'play' && d.player && !d.player.dead && !o.dead && d.player.wounded && g.cardsIn(d.player, 'he').length > 0,
       *on(g, o, d) {
         const t = d.player; const X = t.maxHp - t.hp; if (X <= 0) return;
+        if (!(yield* g.confirm(o, 'legacy', { reason: 'legacyAsk', target: t.seat, n: X }))) return;
         const nm = yield* g.ask(o, { kind: 'pickName', skill: 'legacy', reason: 'legacyName', options: ['remedy', 'feast'], optional: true, target: t.seat, n: X });
         if (nm !== 'remedy' && nm !== 'feast') return;
         const cs = yield* g.chooseCardsOf(o, t, 'he', X, 'legacyPick', { skill: 'legacy', target: t.seat, cardName: nm });
@@ -5630,7 +5633,8 @@
         const vc = E.virtualCard(nm, cs, { viaSkill: 'legacy' });
         yield* g.useCard(t, vc, g.autoTargets(t, vc) || [t]);
       } } },
-    ai: { pickName: (g, me, req, A) => {
+    ai: { confirm: (g, me, req, A) => { if (req.reason !== 'legacyAsk') return undefined; return S.legacy.ai.pickName(g, me, { skill: 'legacy', target: req.target, n: req.n }, A) != null; },
+      pickName: (g, me, req, A) => {
       if (req.skill !== 'legacy') return undefined; const t = g.p(req.target);
       if (A.rel(g, me, t) > 0.3) return 'remedy';
       if (A.rel(g, me, t) < -0.3 && req.n >= 2) return 'feast';
@@ -5654,12 +5658,14 @@
       can: (g, o, d) => d.phase === 'play' && d.player && !d.player.dead && !o.dead && rsNames(g, d.player, g.nextAlive(d.player)).length > 0,
       *on(g, o, d) {
         const t = d.player, nx = g.nextAlive(t); const names = rsNames(g, t, nx); if (!names.length) return;
+        if (!(yield* g.confirm(o, 'redshirts', { reason: 'redshirtsAsk', target: t.seat, to: nx.seat }))) return;
         const nm = yield* g.ask(o, { kind: 'pickName', skill: 'redshirts', reason: 'redshirtsName', options: names, optional: true, target: t.seat, to: nx.seat });
         if (!names.includes(nm)) return;
         g.log('skill', { seat: o.seat, skill: 'redshirts', targets: [t.seat] });
         yield* g.useCard(t, E.virtualCard(nm, [], { viaSkill: 'redshirts' }), [nx], { noCount: true, ignoreDistance: true });
       } } },
-    ai: { pickName: (g, me, req, A) => {
+    ai: { confirm: (g, me, req, A) => { if (req.reason !== 'redshirtsAsk') return undefined; return S.redshirts.ai.pickName(g, me, { skill: 'redshirts', target: req.target, to: req.to, options: rsNames(g, g.p(req.target), g.p(req.to)) }, A) != null; },
+      pickName: (g, me, req, A) => {
       if (req.skill !== 'redshirts') return undefined; const t = g.p(req.target), nx = g.p(req.to);
       const rn = A.rel(g, me, nx), rt = A.rel(g, me, t);
       if (rn < -0.15 && req.options.includes('strike')) return 'strike';
@@ -5749,9 +5755,9 @@
     ai: { cards: (g, me, req, A) => { if (req.reason !== 'homewardPick') return undefined; const os = req.options.map(id => g.card(id)); const cnt = {}; for (const c of os) cnt[c.suit] = (cnt[c.suit] || 0) + 1; const ps = c => (c.suit === 'spade' || c.suit === 'club' ? 1 : 0) - A.keep(g, me, c) * 0.2; return [os.sort((a, b) => ps(b) - ps(a))[0].id]; } },
   };
   S.revolutionary = {
-    name: ['革命之火', 'REVOLUTIONARY'], type: 'normal',
+    name: ['革命之火', 'REVOLUTION'], type: 'normal',
     desc: ['出牌阶段限一次，你可以将「魂」交给一名其他角色，令其失去 3 点体力；若你已对其发动过【革命之火】，改为令其失去 1 点体力。',
-      'Once per Play phase, you may give your Soul to another character; they lose 3 health. If you have used Revolutionary on them before, they lose 1 health instead.'],
+      'Once per Play phase, you may give your Soul to another character; they lose 3 health. If you have used Revolution on them before, they lose 1 health instead.'],
     active: {
       cards: { min: 0, max: 0 }, targets: { min: 1, max: 1, filter: (g, p, t) => t !== p && !t.dead },
       can: (g, p) => !p.phaseState.revolutionary && !!soulOf(p),
@@ -5776,13 +5782,16 @@
   });
   Object.assign(PROMPT_TEXT, {
     delawareShow: ['夜渡奇袭：展示一张手牌（本回合与你距离为 1 的角色不能使用或打出这种颜色的牌，你使用同名牌无次数限制且伤害 +1）。', 'Delaware: reveal a card from your hand (this turn, characters at distance 1 cannot use or play cards of its color; your cards with its name have no limit and deal +1 damage to them).'],
+    engineAsk: ['是否发动【分析引擎】？（{t}即将于本回合首次造成伤害）', 'Use Engine? ({t} is about to deal damage for the first time this turn.)'],
+    legacyAsk: ['是否对{t}发动【传世之作】？（选择其 {n} 张牌当作【药】或【联军盛宴】使用）', 'Use Legacy on {t}? ({n} of their cards are used as a {Remedy} or a {Feast}.)'],
+    redshirtsAsk: ['是否发动【赤衫燎原】，令{t}视为对其下家使用一张【杀】或【探囊取物】？', 'Use Redshirts to have {t} be treated as using a {Strike} or a {Pilfer} on the next character?'],
     engineOpt: ['分析引擎：{t}即将首次造成伤害，弃置两张花色不同的牌，选择一项：', 'Engine: {t} is about to deal damage for the first time. Discard 2 cards of different suits and choose:'],
     engineDiscard: ['分析引擎：弃置两张花色不同的牌。', 'Engine: discard 2 cards of different suits.'],
     engineLose: ['分析引擎：你须弃置 {n} 张牌。', 'Engine: you must discard {n} cards.'],
     legacyName: ['传世之作：{t}已受伤，选择其 {n} 张牌当作【药】或【联军盛宴】使用。', "Legacy: {t} is wounded. Choose {n} of their cards to be used as a {Remedy} or a {Feast}."],
     legacyPick: ['传世之作：选择{t}的 {n} 张牌，当作【{c}】使用。', "Legacy: choose {n} of {t}'s cards to be used as {c}."],
-    redshirtsName: ['赤衫燎原：可以令{t}视为对其下家使用一张【杀】或【探囊取物】。', 'Redshirts: you may have {t} be treated as using a {Strike} or a {Pilfer} on the next character.'],
-    teanoAsk: ['功成弗居：是否弃置{t}的一张牌，然后弃置你的一张牌（颜色相同则【{c}】对你无效）？', "Teano: discard one of {t}'s cards, then one of yours (if the colors match, {c} has no effect on you)?"],
+    redshirtsName: ['赤衫燎原：选择{t}视为对其下家使用的牌。', 'Redshirts: choose what {t} is treated as using on the next character.'],
+    teanoAsk: ['是否发动【功成弗居】？（弃置{t}的一张牌，然后弃置你的一张牌；颜色相同则【{c}】对你无效）', "Use Teano? (Discard one of {t}'s cards, then one of yours; if the colors match, {c} has no effect on you.)"],
     teanoDiscard: ['功成弗居：弃置{t}的一张牌。', "Teano: discard one of {t}'s cards."],
     teanoSelf: ['功成弗居：弃置你的一张牌（与刚才那张颜色相同则此牌对你无效）。', 'Teano: discard one of your cards (if it matches the color, the card has no effect on you).'],
     candlesticks: ['银烛渡罪：可以对雨果使用一张【杀】。', 'Candlesticks: you may use a {Strike} on Victor Hugo.'],
@@ -12533,7 +12542,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     pileBtnHTML(p) {
       if (this.pileView && this.pileView.seat === p.seat) { const pv = this.pileView, cs = (p.piles && p.piles[pv.k]) || []; const box = pv.el.querySelector('.qx-mcards'); const html = cs.map(c => this.cardHTML(c, 'qx-mcard')).join(''); if (!cs.length) setTimeout(() => this.closePileView(), 0); else if (box && box.dataset.h !== html) { box.innerHTML = html; box.dataset.h = html; } }   // 窗口开着时牌有变化：跟着更新
       const ks = Object.keys(p.piles || {}).filter(k => p.piles[k].length); if (!ks.length) return '';
-      return `<div class="qx-piles">${ks.map(k => `<button class="qx-pilebtn" data-pilev="${p.seat}|${k}">${esc(this.T.t('pile_' + k))}<b>(${p.piles[k].length})</b></button>`).join('')}</div>`;
+      return `<div class="qx-piles">${ks.map(k => `<button class="qx-pilebtn" data-pilev="${p.seat}|${k}"><i class="qx-pileico"><i></i><i></i></i><span>${esc(this.T.t('pile_' + k))}</span><b>${p.piles[k].length}</b></button>`).join('')}</div>`;
     }
     openPileView(seat, k) {
       this.closePileView(); const g = this.g; const p = g.p(seat); const cs = (p && p.piles && p.piles[k]) || []; if (!cs.length) return;
@@ -14706,9 +14715,10 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
         const grp = [['basic', zh ? '基本牌' : 'Basic Cards'], ['stratagem', zh ? '谋略牌' : 'Stratagems']];
         const typeOf = nm => (D[nm] || {}).type === 'stratagem' ? 'stratagem' : 'basic';
         const rows = grp.map(([ty, lab]) => { const ns = req.options.filter(nm => typeOf(nm) === ty); if (!ns.length) return ''; const per = Math.ceil(ns.length / Math.ceil(ns.length / 10));   /* 一行放不下时平均分成几行（11 张 = 6 + 5），不留一个尾巴 */ return `<div class="qx-pnRow"><div class="qx-pnLab">${esc(lab)}</div><div class="qx-pnCards" style="display:grid;grid-template-columns:repeat(${per},auto);justify-content:start">${ns.map(nm => `<div class="qx-pnCell${B.includes(nm) ? ' qx-pnSel' : ''}" data-opt="${nm}">${this.cardHTML({ name: nm, suit: '', rank: 0 }, 'qx-mcard' + (B.includes(nm) ? ' qx-picked' : '')).replace(/data-zoom="[^"]*"/, '').replace('draggable="false">', 'draggable="false">' + this.rsClean(nm))}<span>${esc(T.cardName(nm))}</span></div>`).join('')}</div></div>`; }).join('');
+        const rowsFew = req.options.length <= 3 ? `<div class="qx-pnRow qx-pnFew"><div class="qx-pnCards" style="display:flex;justify-content:center;width:100%;gap:36px">${req.options.map(nm => `<div class="qx-pnCell${B.includes(nm) ? ' qx-pnSel' : ''}" data-opt="${nm}">${this.cardHTML({ name: nm, suit: '', rank: 0 }, 'qx-mcard' + (B.includes(nm) ? ' qx-picked' : '')).replace(/data-zoom="[^"]*"/, '').replace('draggable="false">', 'draggable="false">' + this.rsClean(nm))}<span>${esc(T.cardName(nm))}</span></div>`).join('')}</div></div>` : null;   // 只有两三个选项：并排一行，不分组
         const tt = T.skillName(req.skill); const sb = T.prompt(req.reason, this.pvars(req)) || '';
         const foot2 = btn('csOk', t('confirm'), B.length === 1, 'qx-primary') + (req.optional ? btn('skip', t('cancel'), true, 'qx-cancel') : '');
-        this.showModal(`<div class="qx-box qx-pnbox"><div class="qx-mtitle"><i></i><span>${esc(tt)}</span><i></i></div><div class="qx-msub">${esc(sb.replace(/^[^：:]*[：:]\s*/, ''))}</div>${rows}<div class="qx-mfoot">${foot2}</div></div>`); return;
+        this.showModal(`<div class="qx-box qx-pnbox"><div class="qx-mtitle"><i></i><span>${esc(tt)}</span><i></i></div><div class="qx-msub">${esc(sb.replace(/^[^：:]*[：:]\s*/, ''))}</div>${rowsFew || rows}<div class="qx-mfoot">${foot2}</div></div>`); return;
       } else if (k === 'statPick') {   // 【唯朕独尊】【千秋万代】：三项数值的选择窗口
         const zh = this.lang === 'zh'; const B = u.btn || []; const n = req.count || 1;
         const meP = g.p(req.me), oth = req.other != null ? g.p(req.other) : null;
@@ -15025,9 +15035,16 @@ window.QX_FIEND_ART = {"hero": {"nero-zh": "fiend/nero-zh.webp", "nero-en": "fie
 #qx .qx-mkpkin.qx-mk-token b{text-align:center}
 #qx .qx-mkpkin.qx-mk-token span{text-align:left;line-height:1.5}
 #qx .qx-sc .qx-piles{position:absolute;left:196px;top:34px;z-index:8;display:flex;flex-direction:column;gap:16px;align-items:flex-start}
-#qx .qx-sc .qx-pilebtn{font:900 78px/1 'Noto Serif SC',Georgia,serif;color:#fbe7b0;background:linear-gradient(180deg,#5a4428,#2a1c0e);border:6px solid #d2a84e;border-radius:22px;padding:12px 28px 14px;box-shadow:0 6px 14px rgba(0,0,0,.7);cursor:pointer;letter-spacing:.04em}
-#qx .qx-sc .qx-pilebtn b{font:900 68px/1 Georgia,serif;color:#ffe49a;margin-left:8px}
+#qx .qx-sc .qx-pilebtn{display:flex;align-items:center;gap:20px;font:900 70px/1 'Noto Serif SC',Georgia,serif;color:#fbe7b0;background:linear-gradient(180deg,rgba(84,44,24,.96) 0%,rgba(46,22,12,.96) 55%,rgba(26,12,6,.96) 100%);border:5px solid #d2a84e;border-radius:20px;padding:14px 18px 14px 20px;box-shadow:0 10px 22px rgba(0,0,0,.75),inset 0 0 0 4px rgba(0,0,0,.5),inset 0 4px 0 rgba(255,228,160,.28);cursor:pointer;letter-spacing:.06em;text-shadow:0 3px 4px rgba(0,0,0,.8)}
+#qx .qx-sc .qx-pilebtn>span{padding-top:4px}
+#qx .qx-sc .qx-pileico{position:relative;width:70px;height:88px;flex:none;display:block}
+#qx .qx-sc .qx-pileico>i{position:absolute;left:6px;top:4px;width:54px;height:76px;border-radius:9px;border:4px solid #8a6424;background:linear-gradient(160deg,#f6e6bf 0%,#d8b878 60%,#b98f4f 100%);box-shadow:0 3px 6px rgba(0,0,0,.6)}
+#qx .qx-sc .qx-pileico>i:first-child{transform:rotate(-14deg) translate(-6px,4px);filter:brightness(.78)}
+#qx .qx-sc .qx-pileico>i:last-child{transform:rotate(8deg) translate(8px,0)}
+#qx .qx-sc .qx-pileico>i:last-child::after{content:'';position:absolute;inset:12px 10px;border:3px solid rgba(138,100,36,.6);border-radius:5px}
+#qx .qx-sc .qx-pilebtn b{display:grid;place-items:center;min-width:78px;height:78px;padding:0 10px;margin-left:4px;border-radius:40px;font:900 54px/1 Georgia,serif;color:#3a2208;text-shadow:none;background:radial-gradient(circle at 35% 30%,#fff2c2 0%,#e8c065 45%,#a8771f 100%);box-shadow:0 3px 6px rgba(0,0,0,.65),inset 0 -4px 0 rgba(90,55,10,.45)}
 #qx .qx-sc .qx-pilebtn:hover{filter:brightness(1.15)}
+#qx .qx-dpor .qx-sc .qx-piles{top:auto;bottom:230px}
 #qx .qx-pilemodal{z-index:125}
 #qx .qx-box.qx-pilebox{min-height:0;width:auto;min-width:300px;max-width:min(92vw,820px);padding:12px 22px 14px}
 #qx .qx-box.qx-pilebox .qx-mfoot{margin-top:10px}
@@ -16462,7 +16479,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
     chopin: [
       B('「回合结束时」指你自己的回合结束时。「魂」正面朝上放在武将牌上，所有人都能看到它的花色。', '"At the end of your turn" means your own turn. The Soul lies face up on your hero card, so everyone can see its suit.'),
       B('没有花色的牌（如转化后无花色、视为使用的牌）不受「魂」的影响。', 'Cards with no suit (converted or treated-as cards without one) are not affected by the Soul.'),
-      B('【革命之火】对每名角色第一次失去 3 点体力，之后每次失去 1 点。', 'Revolutionary makes each character lose 3 health the first time, and 1 health each time after that.'),
+      B('【革命之火】对每名角色第一次失去 3 点体力，之后每次失去 1 点。', 'Revolution makes each character lose 3 health the first time, and 1 health each time after that.'),
     ],
     leif: [
       B('交换座位后，距离、相邻和行动顺序都按新位置计算；本轮已经行动过的角色不会再行动，还没行动的照常轮到。三英模式的回合顺序不变。', 'After the swap, distance, neighbors and turn order all follow the new seats; anyone who has already acted this round will not act again, and anyone who has not still gets a turn. In All for One the turn order does not change.'),
