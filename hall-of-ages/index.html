@@ -609,7 +609,13 @@
     nextAlive(p) { const k0 = this.posOf(p); for (let i = 1; i <= this.n; i++) { const q = this.atPos(k0 + i); if (!q.dead) return q; } return null; }
     prevAlive(p) { const k0 = this.posOf(p); for (let i = 1; i <= this.n; i++) { const q = this.atPos(k0 - i); if (!q.dead) return q; } return null; }
     // 交换两名角色的位置（座位号不变，只改座次表）
-    swapSeats(a, b) { const i = this.posOf(a), j = this.posOf(b); [this.pos[i], this.pos[j]] = [this.pos[j], this.pos[i]]; this.log('seatSwap', { a: a.seat, b: b.seat, pos: this.pos.slice() }); }
+    swapSeats(a, b) { const i = this.posOf(a), j = this.posOf(b); [this.pos[i], this.pos[j]] = [this.pos[j], this.pos[i]]; (this.posHist = this.posHist || []).push({ at: this.logs.length, pos: this.pos.slice() }); this.log('seatSwap', { a: a.seat, b: b.seat, pos: this.pos.slice() }); }
+    // 座位号：执笔者（三英模式为魔将）永远是一号位，其下家二号位……阵亡的角色也算。pos 不给时用当前座次表
+    anchorSeat() { const a = this.players.find(p => p.role === 'chancellor' || p.role === 'fiend'); return a ? a.seat : 0; }
+    seatNoIn(pos, seat) { const n = this.n; const i = pos.indexOf(seat), k = pos.indexOf(this.anchorSeat()); return (i < 0 || k < 0) ? seat + 1 : ((i - k) % n + n) % n + 1; }
+    seatNo(p) { return this.seatNoIn(this.pos, typeof p === 'number' ? p : p.seat); }
+    posAtLog(idx) { let pos = this.players.map((_, i) => i); for (const h of this.posHist || []) { if (h.at <= idx) pos = h.pos; else break; } return pos; }   // 第 idx 条记录时的座次表（记录里的座位号按当时的）
+    seatNoAt(seat, idx) { return this.seatNoIn(this.posAtLog(idx), seat); }
     // 从 start 起按座次的存活角色（start 若已死亡则从其下家起）
     // 按行动顺序排列一组角色：从当前回合角色开始逆时针（当前回合角色自己排第一）
     orderBySeat(list) { const ord = this.seatOrderFrom(this.current || this.players[0], true); return list.slice().sort((a, b) => ord.indexOf(a) - ord.indexOf(b)); }
@@ -903,8 +909,12 @@
       return out;
     }
     *chooseCardOf(p, t, zones, reason, extra) {
-      let opts = this.cardsIn(t, zones).filter(c => !this.q('protectCard', false, c, p, t, reason)); if (extra && extra.filter) opts = opts.filter(extra.filter); if (!opts.length) return null;
-      const a = yield* this.ask(p, Object.assign({ kind: 'chooseCard', target: t.seat, zones, options: opts.map(c => c.id), reason }, extra || {}));
+      let opts = this.cardsIn(t, zones).filter(c => !this.q('protectCard', false, c, p, t, reason)); if (extra && extra.filter) opts = opts.filter(extra.filter);
+      // 【神秘主义】：别人看不到其手牌数。手牌为空、而这次选牌又不是要拿走手牌时，手牌区照样可以选（选了什么都不发生），免得暴露「没有手牌」
+      const blind = zones.includes('h') && p !== t && !t.hand.length && this.q('handHidden', false, t) && !this.q('protectCard', false, { loc: { zone: 'hand', seat: t.seat } }, p, t, reason);
+      if (!opts.length && !blind) return null;
+      const a = yield* this.ask(p, Object.assign({ kind: 'chooseCard', target: t.seat, zones, options: opts.map(c => c.id).concat(blind ? [-1] : []), reason }, extra || {}));
+      if (a === -1 || (blind && !opts.length)) return null;
       let c = this.cards[a];
       if (!c || !opts.includes(c)) c = opts[0];
       // 选手牌时只决定"手牌中的某张"——由暗牌随机替代，避免偷看
@@ -1535,7 +1545,7 @@
         } else {
           // 额外结算（如独白）：同一张牌对目标再完整结算一次
           for (let pass = 0; pass <= (use.data.extraResolve || 0); pass++) {
-          if (pass > 0) { if (this.over || use.from.dead) break; use.nullified = new Set(); this.log('resolveAgain', { seat: use.from.seat, card: card.name, targets: use.targets.filter(t => !t.dead).map(t => t.seat) }); }
+          if (pass > 0) { if (this.over || use.from.dead) break; use.nullified = new Set(use.data.permNull || []);   /* permNull：对其整张牌都无效（如【严防死守】），额外结算也一样无效 */ this.log('resolveAgain', { seat: use.from.seat, card: card.name, targets: use.targets.filter(t => !t.dead).map(t => t.seat) }); }
           for (const t of use.targets.slice()) {
             if (this.over || this.srcCut(use.from)) break;   // 使用者在结算途中死亡：剩余目标不再结算
             if (t.dead && !d.allowDeadTarget) continue;
@@ -2200,7 +2210,7 @@
     },
   };
   CARD_DEFS.sabotage = {
-    type: 'stratagem', targets: { min: 1, max: 1, filter: (g, p, t) => t !== p && hasCards(t, 'hej') }, freeFilter: (g, p, t) => hasCards(t, 'hej'),
+    type: 'stratagem', targets: { min: 1, max: 1, filter: (g, p, t) => t !== p && (hasCards(t, 'hej') || g.q('handHidden', false, t)) }, freeFilter: (g, p, t) => hasCards(t, 'hej') || g.q('handHidden', false, t),   // 【神秘主义】看不到手牌数：没有牌也能被选为目标（拆不到东西）
     *effect(g, use, t) {
       const c = yield* g.chooseCardOf(use.from, t, 'hej', 'sabotage');
       if (c && !(yield* g.discardReplaced(t, [c], use.from, 'sabotage'))) { g.log('discardOf', { by: use.from.seat, seat: t.seat, card: c.id }); yield* g.moveCards({ cards: [c], to: 'discard', by: use.from.seat, reason: 'sabotage' }); yield* g.trigger('discarded', { player: t, cards: [c], by: use.from, reason: 'sabotage' }); }
@@ -3025,18 +3035,14 @@
   };
   S.hemlock = {
     name: ['恪守原则', 'HEMLOCK'], type: 'locked', locked: true,
-    desc: ['锁定技，当你进入濒死状态时，你须立即选择一名其他角色并令其进行一次天意判定：若结果不为【药】或【酒】，其失去 X 点体力（X 为其体力值 −1），然后你立即死亡。',
-      'Compulsory skill. When you enter the dying state, you must choose another character; they invoke Fate: unless it is a {Remedy} or a {Grog}, they lose X health (X is their health minus 1). Then you die at once.'],
-    triggers: { enterDying: {
-      can: (g, o, d) => d.player === o && !o.dead,
-      *on(g, o, d) {
-        d.noSave = true;   // 拒绝被救：不再求药，结算完立即死亡
-        const cands = g.alive.filter(q => q !== o);
-        if (cands.length) {
-          const [t] = yield* g.chooseTargets(o, cands, 1, 1, 'hemlockTarget', { skill: 'hemlock' });
-          if (t && !t.dead) yield* g.judge(t, 'hemlock', function* (c) { if (c.name !== 'remedy' && c.name !== 'grog' && !t.dead && t.hp > 1) yield* g.loseHp(t, t.hp - 1, 'hemlock', o); });
-        }
-        if (!o.dead && o.hp > 0) o.hp = 0;
+    desc: ['锁定技，当你死亡时，你须选择一名其他角色并令其进行一次天意判定：若结果不为【药】或【酒】，其失去 X 点体力（X 为其体力值 -1）。',
+      'Compulsory skill. When you die, you must choose another character; they invoke Fate: unless it is a {Remedy} or a {Grog}, they lose X health (X is their health minus 1).'],
+    triggers: { death: { allowDead: true,
+      can: (g, o, d) => d.player === o && g.alive.some(q => q !== o),
+      *on(g, o) {
+        const cands = g.alive.filter(q => q !== o); if (!cands.length) return;
+        const [t] = yield* g.chooseTargets(o, cands, 1, 1, 'hemlockTarget', { skill: 'hemlock' });
+        if (t && !t.dead) yield* g.judge(t, 'hemlock', function* (c) { if (c.name !== 'remedy' && c.name !== 'grog' && !t.dead && t.hp > 1) yield* g.loseHp(t, t.hp - 1, 'hemlock', o); });
       },
     } },
     ai: { targets: (g, me, req, A) => { const c = req.options.map(s => g.p(s)).sort((a, b) => (A.rel(g, me, a) - A.rel(g, me, b)) || (b.hp - a.hp)); return [c[0].seat]; } },
@@ -3269,364 +3275,13 @@
     elenchusDiscard: ['刨根问底：可以弃置一张手牌（与展示的牌比较类别）。', 'Elenchus: you may discard a card from your hand to compare types.'],
     elenchusNull: ['刨根问底：选择{t}的一个非锁定技，本回合内无效。', "Elenchus: choose one of {t}'s non-Compulsory skills to switch off this turn."],
     elenchusAgain: ['刨根问底：是否继续追问{t}？', 'Elenchus: question {t} again?'],
-    hemlockTarget: ['恪守原则：选择一名其他角色进行判定。', 'Hemlock: choose another character to perform a judgement.'],
+    hemlockTarget: ['恪守原则：选择一名其他角色，令其进行天意判定。', 'Hemlock: choose another character to invoke Fate.'],
     fragments0: ['是否发动【抒情残篇】①，摸一张牌？', 'Use Fragments ①: draw 1?'], fragments1: ['是否发动【抒情残篇】②，令一名角色弃置一张牌？', 'Use Fragments ②: make a character discard 1?'],
     fragmentsTarget: ['抒情残篇：选择一名角色弃置一张牌。', 'Fragments: choose a character to discard 1 card.'], fragmentsDiscard: ['抒情残篇：请弃置一张牌。', 'Fragments: discard 1 card.'],
     longingTarget: ['念念不忘：选择一名其他角色。', 'Longing: choose another character.'], longingDiscard: ['念念不忘：请弃置一张牌。', 'Longing: discard 1 card.'],
     clemencyTargets: ['宽仁厚德：选择任意个目标各摸一张牌。', 'Clemency: choose any number of targets to draw 1 each.'],
     suzerainOpt: ['恩威并施：判定为黑色，选择一项：', 'Suzerain: the result is black. Choose one:'], suzerainDiscard: ['恩威并施：请弃置两张牌。', 'Suzerain: discard 2 cards.'],
     ambushOpt: ['伏兵四起：伤害被防止，请选择一项：', 'Ambush: the damage is prevented. Choose one:'],
-  });
-
-  // ═════════════ 中古 · 新武将（2026-12）═════════════
-  const isFem = p => !!(p && H[p.hero] && H[p.hero].gender === 'female');
-  const effSrcOf = g => { const S = g._srcSt || []; for (let i = S.length - 1; i >= 0; i--) if (S[i].p) return S[i].p; return null; };   // 当前结算的效果来源（使用牌的角色 / 发动技能的角色）
-  const turnNo = g => g.turnSeq || 0;
-  // 在一张牌结算途中触发的询问：等这张牌结算完再问（同【抒情残篇】）
-  const laterQ = function* (g, fn) { if (g.useDepth > 0 && !g.responding) { g.afterUse = g.afterUse || []; g.afterUse.push(fn); } else yield* fn(); };
-
-  // ── 狄奥多拉 ──
-  H.theodora = Object.assign({ faction: 'medieval', hp: 3, gender: 'female', skills: ['bulwark', 'edict'], name: ['狄奥多拉', 'Theodora'], title: ['紫袍女皇', 'The Purple Empress'], rating: 7 }, NEWART('theodora'));
-  S.bulwark = {
-    name: ['严防死守', 'BULWARK'], type: 'locked', locked: true,
-    desc: ['锁定技，其他角色使用基本牌或谋略牌指定你为目标后，若你本局游戏没有使用过与此牌同名的牌，此牌对你无效。',
-      'Compulsory skill. After another character uses a Basic card or Stratagem targeting you, if you have not used a card with the same name this game, it has no effect on you.'],
-    triggers: {
-      cardUsing: { optional: false, silent: true, noCue: true, can: (g, o, d) => d.use.from === o && !!d.use.card,
-        *on(g, o, d) { const u = (o.skillState.bulwark = o.skillState.bulwark || []); if (!u.includes(d.use.card.name)) u.push(d.use.card.name); } },
-      becameTarget: { optional: false,
-        can: (g, o, d) => d.target === o && !o.dead && d.use.from && d.use.from !== o && ['basic', 'stratagem'].includes(cType(d.use.card)) && !(o.skillState.bulwark || []).includes(d.use.card.name) && !d.use.nullified.has(o) && !d.use.data.aborted,
-        *on(g, o, d) { d.use.nullified.add(o); g.log('nullified', { seat: o.seat, card: d.use.card.name }); } },
-    },
-  };
-  S.edict = {
-    name: ['紫袍之律', 'EDICT'], type: 'normal',
-    desc: ['当你对女性角色造成伤害时，你可以令双方各摸一张牌，然后令此伤害 -1；当你受到女性角色造成的伤害时，你可以摸一张牌，然后其可以摸一张牌并令此伤害 -1。',
-      'When you deal damage to a female character, you may have both of you draw 1, then reduce the damage by 1. When a female character deals damage to you, you may draw 1; then she may draw 1 and reduce the damage by 1.'],
-    triggers: {
-      damageCausing: { can: (g, o, d) => d.from === o && d.to && d.to !== o && !d.to.dead && isFem(d.to) && d.amount > 0 && !d.prevented,
-        *on(g, o, d) { yield* g.draw(o, 1, 'edict'); if (!d.to.dead) yield* g.draw(d.to, 1, 'edict'); d.amount -= 1; if (d.amount <= 0) d.prevented = true; } },
-      damageTaking: { can: (g, o, d) => d.to === o && d.from && d.from !== o && !d.from.dead && isFem(d.from) && d.amount > 0 && !d.prevented,
-        *on(g, o, d) {
-          yield* g.draw(o, 1, 'edict'); const f = d.from; if (o.dead || f.dead) return;
-          if (yield* g.confirm(f, 'edict', { reason: 'edictAccept', target: o.seat, n: d.amount })) { g.log('edictAccept', { seat: f.seat, target: o.seat }); yield* g.draw(f, 1, 'edict'); d.amount -= 1; if (d.amount <= 0) d.prevented = true; }
-        } },
-    },
-    ai: { confirm: (g, me, req, A) => {
-      if (req.reason === 'edictAccept') { const t = g.p(req.target); return A.rel(g, me, t) > 0.2; }   // 对友方手下留情
-      if (req.skill !== 'edict') return undefined;
-      if (req.event === 'damageTaking') return true;
-      if (req.event === 'damageCausing') { const tg = g.alive.find(q => q !== me && isFem(q) && req.data && req.data.to === q.seat); return tg ? A.rel(g, me, tg) > 0.2 : false; }
-      return undefined;
-    } },
-  };
-
-  // ── 萨拉丁 ──
-  H.saladin = Object.assign({ faction: 'medieval', hp: 4, gender: 'male', skills: ['lure', 'magnanimity'], name: ['萨拉丁', 'Saladin'], title: ['仁义苏丹', 'The Chivalrous Sultan'], rating: 7 }, NEWART('saladin'));
-  S.lure = {
-    name: ['诱敌深入', 'LURE'], type: 'normal',
-    desc: ['当你需要使用【闪】时，若你背面朝上，你可以翻至正面朝上，视为使用之。当你使用【闪】响应其他角色对你使用的【杀】时，你可以弃置至少一张手牌，然后其弃置等量的牌（不足则全部弃置）。当你失去最后的手牌后，你可以将手牌摸至体力上限，然后翻面。',
-      'When you need to use a {Parry} while face down, you may turn face up and be treated as using one. When you use a {Parry} against another character\'s {Strike}, you may discard at least one card from your hand; they then discard as many cards (all, if they have fewer). After you lose the last card in your hand, you may draw up to your max health, then flip your hero card.'],
-    triggers: {
-      askResponse: { can: (g, o, d) => d.player === o && o.faceDown && !d.result && d.req.mode === 'use' && d.req.pattern.includes('parry'),
-        *on(g, o, d) { yield* g.setFaceDown(o, false, o); d.result = E.virtualCard('parry', [], { viaSkill: 'lure' }); } },
-      strikeParried: { can: (g, o, d) => d.target === o && !o.dead && d.use.from && d.use.from !== o && !d.use.from.dead && o.hand.length > 0,
-        *on(g, o, d) {
-          const f = d.use.from; const cs = yield* g.askDiscard(o, 1, o.hand.length, 'h', 'lureDiscard', null, { skill: 'lure', target: f.seat });
-          const n = (cs && cs.length) || 0; if (!n || f.dead) return;
-          yield* g.askDiscard(f, n, n, 'he', 'lurePay', null, { skill: 'lure', target: o.seat, n });
-        } },
-      afterMove: { optional: false, silent: true, noCue: true,
-        can: (g, o, d) => !o.dead && o.hand.length === 0 && o.maxHp > 0 && !o.marks.lureBusy && d.moves.some(m => m.from && m.from.seat === o.seat && m.from.zone === 'hand' && !(m.toSeat === o.seat && m.to === 'hand')),
-        *on(g, o) {
-          yield* laterQ(g, function* () {
-            if (o.dead || o.hand.length > 0 || o.marks.lureBusy) return;
-            if (!(yield* g.confirm(o, 'lure', { reason: 'lureRefill', n: o.maxHp }))) return;
-            g.log('skill', { seat: o.seat, skill: 'lure' }); o.marks.lureBusy = true;
-            try { yield* g.draw(o, o.maxHp, 'lure'); } finally { o.marks.lureBusy = false; }
-            if (!o.dead) yield* g.setFaceDown(o, !o.faceDown, o);
-          });
-        } },
-    },
-    ai: {
-      confirm: (g, me, req, A) => {
-        if (req.reason === 'lureRefill') return g.current !== me || me.faceDown || g.phase !== 'play';   // 自己出牌阶段打空手牌时翻面会跳过下回合：只在回合外或已背面时发动
-        if (req.skill === 'lure' && req.event === 'askResponse') return true;
-        if (req.skill === 'lure' && req.event === 'strikeParried') { const f = g.current; return !!f && f !== me && A.rel(g, me, f) < -0.15 && me.hand.length >= 1; }
-        return undefined;
-      },
-      cards: (g, me, req, A) => {
-        if (req.reason === 'lureDiscard') { const f = g.p(req.target); const fn = g.cardsIn(f, 'he').length; const vals = req.options.map(id => g.card(id)).sort((a, b) => A.keep(g, me, a) - A.keep(g, me, b)); const k = Math.max(1, Math.min(fn, vals.filter(c => A.keep(g, me, c) < 3).length || 1)); return vals.slice(0, k).map(c => c.id); }
-        return undefined;
-      },
-    },
-  };
-  S.magnanimity = {
-    name: ['宽宏大量', 'MAGNANIMITY'], type: 'normal',
-    desc: ['每回合限一次，当其他角色处于濒死状态时，若你有手牌，你可以将所有手牌交给该角色，然后令其回复 1 点体力。',
-      'Once per turn, when another character is dying, if you have cards in hand, you may give them your whole hand, then they recover 1 health.'],
-    triggers: { enterDying: {
-      can: (g, o, d) => d.player && d.player !== o && !d.player.dead && !o.dead && o.hand.length > 0 && o.skillState.magnanimity !== turnNo(g),
-      *on(g, o, d) { o.skillState.magnanimity = turnNo(g); const t = d.player; yield* g.gainCards(t, o.hand.slice(), 'magnanimity', o); if (!t.dead) yield* g.recover(t, 1, o); },
-    } },
-    ai: { confirm: (g, me, req, A) => { if (req.skill !== 'magnanimity') return undefined; const t = g.alive.find(q => q.dying); return !!t && A.rel(g, me, t) > 0.45; } },
-  };
-
-  // ── 扬·杰士卡 ──
-  H.zizka = Object.assign({ faction: 'medieval', hp: 3, gender: 'male', skills: ['unbeaten', 'blindside'], name: ['扬·杰士卡', 'Jan Žižka'], title: ['盲眼统帅', 'The Blind General'], rating: 7 }, NEWART('zizka'));
-  // 被弃置的牌的来源：别人直接弃置你的牌 → 那个人；你被别人的效果要求弃置自己的牌 → 当前结算的效果来源
-  const unbDiscSrc = (g, o, d) => {
-    for (const m of d.moves) {
-      if (!m.from || m.from.seat !== o.seat || !['hand', 'equip'].includes(m.from.zone) || m.to !== 'discard') continue;
-      const by = m.by != null && m.by !== o.seat ? g.p(m.by) : effSrcOf(g);
-      if (by && by !== o && !by.dead) return by;
-    }
-    return null;
-  };
-  S.unbeaten = {
-    name: ['百战百胜', 'UNBEATEN'], type: 'normal',
-    desc: ['每回合限一次，当你受到伤害后或弃置牌后，若来源不为你，你可以令来源执行相同的效果，数值改为其能执行的最大值（伤害：你对其造成等同于其体力值的伤害；弃牌：其弃置所有牌）。若有角色因此进入濒死状态，你摸三张牌。',
-      'Once per turn, after you take damage or lose cards to discarding, if the source is not you, you may make the source suffer the same, at the most it can take (damage: you deal damage equal to their health; discarding: they discard all their cards). If anyone enters the dying state this way, you draw 3.'],
-    triggers: {
-      damaged: { can: (g, o, d) => d.to === o && !o.dead && d.from && d.from !== o && !d.from.dead && d.from.hp > 0 && o.skillState.unbeaten !== turnNo(g) && !o.marks.unbBusy,
-        *on(g, o, d) {
-          o.skillState.unbeaten = turnNo(g); const t = d.from; const L0 = g.logs.length; o.marks.unbBusy = true;
-          try { yield* g.damage({ from: o, to: t, amount: Math.max(1, t.hp), nature: 'normal' }); } finally { o.marks.unbBusy = false; }
-          if (!o.dead && g.logs.slice(L0).some(l => l.type === 'dying' && l.seat === t.seat)) yield* g.draw(o, 3, 'unbeaten');
-        } },
-      afterMove: { optional: false, silent: true, noCue: true,
-        can: (g, o, d) => { if (o.dead || o.marks.unbBusy || o.skillState.unbeaten === turnNo(g)) return false; const t = unbDiscSrc(g, o, d); if (t) o.marks.unbT = t.seat; return !!t; },
-        *on(g, o, d) {
-          const t = unbDiscSrc(g, o, d) || (o.marks.unbT != null ? g.p(o.marks.unbT) : null); if (!t) return;
-          yield* laterQ(g, function* () {
-            if (o.dead || t.dead || o.skillState.unbeaten === turnNo(g) || !g.cardsIn(t, 'he').length) return;
-            if (!(yield* g.confirm(o, 'unbeaten', { reason: 'unbeatenDisc', target: t.seat }))) return;
-            o.skillState.unbeaten = turnNo(g); g.log('skill', { seat: o.seat, skill: 'unbeaten', targets: [t.seat] }); o.marks.unbBusy = true;
-            try { yield* g.discard(t, g.cardsIn(t, 'he'), 'unbeaten'); } finally { o.marks.unbBusy = false; }
-          });
-        } },
-    },
-    ai: { confirm: (g, me, req, A) => {
-      if (req.reason === 'unbeatenDisc') return A.rel(g, me, g.p(req.target)) < 0.2;
-      if (req.skill === 'unbeaten' && req.event === 'damaged') { const t = g.current && g.current !== me ? g.current : null; const src = g.alive.filter(q => q !== me).find(q => req.data && req.data.from === q.seat) || t; return !src || A.rel(g, me, src) < 0.2; }
-      return undefined;
-    } },
-  };
-  S.blindside = {
-    name: ['独目难支', 'BLINDSIDE'], type: 'locked', locked: true,
-    desc: ['锁定技，你从牌堆底摸牌，你的判定牌也从牌堆底翻开；其他角色与你的距离始终为 1。', 'Compulsory skill. You draw from the bottom of the deck, and your Fate cards are also turned from the bottom. Other characters are always at distance 1 from you.'],
-    mods: {
-      drawBottom: (g, o, v, p) => p === o ? true : v,
-      distanceToMe: (g, o, v, b, a) => (b === o && a !== o) ? 1 : v,
-    },
-  };
-
-  // ── 宾根的希尔德加德 ──
-  H.hildegard = Object.assign({ faction: 'medieval', hp: 3, gender: 'female', skills: ['mystic', 'canticle'], name: ['希尔德加德', 'Hildegard'], title: ['莱茵河的女先知', 'The Sibyl of the Rhine'], rating: 7 }, NEWART('hildegard'));
-  // 会让别人拿走（或看到）手牌的选牌：这些情况下【神秘主义】的手牌不能被选中
-  const MYSTIC_GAIN = new Set(['pilfer', 'schiltron', 'tradeTake', 'scheme', 'railroadTake', 'coronationTake', 'slanderTake', 'slanderMove']);
-  S.mystic = {
-    name: ['神秘主义', 'MYSTIC'], type: 'locked', locked: true,
-    desc: ['锁定技，其他角色看不到你的手牌数，不能观看也不能获得你的手牌。', 'Compulsory skill. Other characters cannot see how many cards you hold, and cannot look at or take cards from your hand.'],
-    mods: {
-      handSealed: (g, o, v, ow, to) => (ow === o && to !== o) ? true : v,
-      protectCard: (g, o, v, c, by, t, reason) => (t === o && by && by !== o && c.loc && c.loc.zone === 'hand' && c.loc.seat === o.seat && MYSTIC_GAIN.has(reason)) ? true : v,
-      handHidden: (g, o, v, p) => p === o ? true : v,
-    },
-  };
-  const CANT_SUITS = ['spade', 'heart', 'club', 'diamond'];
-  const cantSrc = (g, o) => g.alive.filter(a => a.equipList.length || a.judgeZone.length).filter(a => cantCards(g, o, a).length);
-  const cantDest = (g, o, c, from) => g.alive.filter(b => b !== from && (c.loc.zone === 'equip' ? !b.equips[(E.CARD_DEFS[c.name] || {}).sub] : !b.judgeZone.some(x => (x.omenAs || x.name) === (c.omenAs || c.name))));
-  const cantCards = (g, o, a) => g.cardsIn(a, 'ej').filter(c => !g.q('protectCard', false, c, o, a, 'canticleMove') && cantDest(g, o, c, a).length);
-  const cantDisc = (g, o) => g.alive.filter(t => t !== o && g.cardsIn(t, 'he').some(c => !g.q('protectCard', false, c, o, t, 'canticleDiscard')));
-  const cantRun = function* (g, o, k) {
-    if (o.dead) return;
-    if (k === 1) { if (!(yield* g.confirm(o, 'canticle', { reason: 'canticle1' }))) return; g.log('skill', { seat: o.seat, skill: 'canticle', k }); yield* g.draw(o, 1, 'canticle'); return; }
-    if (k === 2) {
-      const cands = cantDisc(g, o); if (!cands.length) return;
-      const [t] = yield* g.chooseTargets(o, cands, 0, 1, 'canticle2', { skill: 'canticle' }); if (!t) return;
-      g.log('skill', { seat: o.seat, skill: 'canticle', targets: [t.seat], k });
-      const c = yield* g.chooseCardOf(o, t, 'he', 'canticleDiscard', { skill: 'canticle', target: t.seat }); if (!c) return;
-      if (!(yield* g.discardReplaced(t, [c], o, 'canticle'))) { g.log('discardOf', { by: o.seat, seat: t.seat, card: c.id }); yield* g.moveCards({ cards: [c], to: 'discard', by: o.seat, reason: 'canticle' }); yield* g.trigger('discarded', { player: t, cards: [c], by: o, reason: 'canticle' }); }
-      return;
-    }
-    if (k === 3) {
-      const srcs = cantSrc(g, o); if (!srcs.length) return;
-      const [a] = yield* g.chooseTargets(o, srcs, 0, 1, 'canticle3', { skill: 'canticle' }); if (!a) return;
-      const c = yield* g.chooseCardOf(o, a, 'ej', 'canticleMove', { skill: 'canticle', target: a.seat, filter: x => cantDest(g, o, x, a).length > 0, visible: true }); if (!c) return;
-      const dests = cantDest(g, o, c, a); if (!dests.length) return;
-      const [b] = yield* g.chooseTargets(o, dests, 1, 1, 'canticle3To', { skill: 'canticle', card: c.id, from: a.seat }); if (!b) return;
-      g.log('skill', { seat: o.seat, skill: 'canticle', targets: [a.seat, b.seat], k });
-      if (c.loc.zone === 'equip') yield* g.moveCards({ cards: [c], to: 'equip', toPlayer: b, slot: (E.CARD_DEFS[c.name] || {}).sub, reason: 'canticle', by: o.seat });
-      else yield* g.moveCards({ cards: [c], to: 'judge', toPlayer: b, reason: 'canticle', by: o.seat });
-      return;
-    }
-    if (k === 4) {
-      const cands = g.alive.filter(t => t !== o); if (!cands.length) return;
-      const [t] = yield* g.chooseTargets(o, cands, 0, 1, 'canticle4', { skill: 'canticle' }); if (!t) return;
-      g.log('skill', { seat: o.seat, skill: 'canticle', targets: [t.seat], k });
-      yield* g.damage({ from: o, to: t, amount: 1 });
-    }
-  };
-  const cantNote = function* (g, o, card) {
-    if (o.dead || g.current !== o || g.phase !== 'play' || !card) return;
-    const suit = card.suit; if (!CANT_SUITS.includes(suit)) return;   // 视为使用的牌没有花色，不计入
-    const L = (o.phaseState.canticle = o.phaseState.canticle || []); if (L.includes(suit)) return;
-    L.push(suit); const k = L.length; g.log('canticleNote', { seat: o.seat, suit, k });
-    yield* cantRun(g, o, k);
-  };
-  S.canticle = {
-    name: ['曲诉衷肠', 'CANTICLE'], type: 'normal',
-    desc: ['出牌阶段，当你使用或打出牌时，若此牌的花色是你于此阶段内使用或打出过的：第一种花色，你可以摸一张牌；第二种花色，你可以弃置一名其他角色的一张牌；第三种花色，你可以移动场上的一张牌；第四种花色，你可以对一名其他角色造成 1 点伤害。',
-      'During your Play phase, when you use or play a card whose suit is the first suit you have used or played this phase, you may draw 1; the second, you may discard one card of another character; the third, you may move a card on the field; the fourth, you may deal 1 damage to another character.'],
-    triggers: {
-      cardUsing: { optional: false, silent: true, noCue: true, can: (g, o, d) => d.use.from === o && g.current === o && g.phase === 'play', *on(g, o, d) { yield* cantNote(g, o, d.use.card); } },
-      cardPlayed: { optional: false, silent: true, noCue: true, can: (g, o, d) => d.player === o && g.current === o && g.phase === 'play', *on(g, o, d) { yield* cantNote(g, o, d.card); } },
-    },
-    ai: {
-      confirm: (g, me, req) => req.reason === 'canticle1' ? true : undefined,
-      targets: (g, me, req, A) => {
-        const os = (req.options || []).map(s => g.p(s));
-        if (req.reason === 'canticle2' || req.reason === 'canticle4') { const e = os.filter(t => A.rel(g, me, t) < -0.15).sort((a, b) => A.threat(g, me, b) - A.threat(g, me, a)); return e.length ? [e[0].seat] : []; }
-        if (req.reason === 'canticle3') {   // 先拿敌人身上的军备，或把友方身上的天兆挪走
-          const sc = t => (A.rel(g, me, t) < -0.15 ? t.equipList.length : 0) + (A.rel(g, me, t) > 0.15 ? t.judgeZone.length * 2 : 0);
-          const c = os.filter(t => sc(t) > 0).sort((a, b) => sc(b) - sc(a)); return c.length ? [c[0].seat] : [];
-        }
-        if (req.reason === 'canticle3To') { const c = g.card(req.card); const judge = c && c.loc && c.loc.zone === 'judge'; const s = os.slice().sort((a, b) => judge ? A.rel(g, me, a) - A.rel(g, me, b) : A.rel(g, me, b) - A.rel(g, me, a)); return [s[0].seat]; }
-        return undefined;
-      },
-    },
-  };
-
-  // ── 莱夫·埃里克松 ──
-  H.leif = Object.assign({ faction: 'medieval', hp: 3, gender: 'male', skills: ['voyage', 'lucky'], name: ['莱夫·埃里克松', 'Leif Erikson'], title: ['幸运的航海家', 'The Lucky Voyager'], rating: 7 }, NEWART('leif'));
-  S.voyage = {
-    name: ['扬帆远航', 'VOYAGE'], type: 'normal',
-    desc: ['出牌阶段限一次，你可以弃置两张红色牌并与一名其他角色交换座位，然后对与你相邻的角色各造成 1 点伤害。', 'Once per Play phase, you may discard two red cards and swap seats with another character, then deal 1 damage to each character next to you.'],
-    active: {
-      cards: { min: 2, max: 2, zones: 'he', filter: (g, p, c) => c.color === 'red' }, targets: { min: 1, max: 1, filter: (g, p, t) => t !== p && !t.dead },
-      can: (g, p) => !p.phaseState.voyage && g.alive.length > 1 && g.cardsIn(p, 'he').filter(c => c.color === 'red').length >= 2,
-      valid: (g, p, cards, targets) => cards.length === 2 && cards.every(c => c.color === 'red') && targets.length === 1 && targets[0] !== p,
-      *use(g, p, cards, targets) {
-        p.phaseState.voyage = true; const t = targets[0];
-        yield* g.discard(p, cards, 'voyage'); if (p.dead || t.dead) return;
-        g.swapSeats(p, t);
-        const nb = [g.prevAlive(p), g.nextAlive(p)].filter((q, i, a) => q && q !== p && a.indexOf(q) === i);
-        for (const q of g.sortBySeat(nb)) { if (p.dead) break; if (!q.dead) yield* g.damage({ from: p, to: q, amount: 1 }); }
-      },
-    },
-    ai: { play(g, me, inst, A) {
-      if (me.phaseState.voyage) return []; const reds = g.cardsIn(me, 'he').filter(c => c.color === 'red'); if (reds.length < 2) return [];
-      const keep = reds.filter(c => !['remedy', 'parry'].includes(c.name)); const use = (keep.length >= 2 ? keep : reds).sort((a, b) => A.keep(g, me, a) - A.keep(g, me, b)).slice(0, 2);
-      let best = null, bv = 0;
-      for (const t of g.alive) {   // 换过去之后两侧的角色：敌人越多越好，友方扣分
-        if (t === me) continue; const save = g.pos.slice(); g.pos = save.slice(); const i = g.posOf(me), j = g.posOf(t); [g.pos[i], g.pos[j]] = [g.pos[j], g.pos[i]];
-        const nb = [g.prevAlive(me), g.nextAlive(me)].filter((q, k, a) => q && q !== me && a.indexOf(q) === k); g.pos = save;
-        const v = nb.reduce((s, q) => s + (A.rel(g, me, q) < -0.15 ? 1.2 : A.rel(g, me, q) > 0.15 ? -1.5 : 0.2), 0);
-        if (v > bv) { bv = v; best = t; }
-      }
-      return best && bv >= 1.2 ? [{ score: 1 + bv, ans: { action: 'skill', skill: inst.key, cardIds: use.map(c => c.id), targets: [best.seat] } }] : [];
-    } },
-  };
-  const LUCKY_NAMES = ['strike', 'fire_strike', 'thunder_strike', 'remedy', 'grog', 'windfall', 'duel', 'sabotage', 'pilfer', 'catspaw', 'invasion', 'arrowstorm', 'respite', 'feast', 'greekfire', 'chainshot'];
-  const luckyNames = (g, p) => {
-    const used = p.phaseState.lucky || [];
-    return LUCKY_NAMES.filter(nm => {
-      const d = E.CARD_DEFS[nm]; if (!d || used.includes(d.type)) return false;
-      const vc = E.virtualCard(nm, []);
-      if (d.canUse && !d.canUse(g, p, vc, {})) return false;
-      if (g.strikeOverLimit && g.strikeOverLimit(p, vc)) return false;
-      const auto = g.autoTargets(p, vc);
-      return auto ? g.canUseCard(p, vc, [], {}) : g.targetCandidates(p, vc, []).length > 0;
-    });
-  };
-  const luckyR = (g, o) => { let st = o.skillState.luckyR; if (!st || st.t !== turnNo(g)) st = o.skillState.luckyR = { t: turnNo(g), n: 0 }; return st; };
-  const LUCKY_PAT = ['strike', 'fire_strike', 'thunder_strike', 'parry', 'remedy', 'grog', 'veto'];
-  // 亮出牌堆顶的牌当作 name 使用 / 打出：类别不同则于结算前失去 1 点体力。返回虚拟牌（失败返回 null）
-  const luckyReveal = function* (g, o, name) {
-    const [top] = g.takeTop(1); g.log('reveal', { cards: [top.id], reason: 'lucky', seat: o.seat });
-    if (cType(top) !== cType({ name })) { g.log('luckyMiss', { seat: o.seat, card: top.id, as: name }); yield* g.loseHp(o, 1, 'lucky', o); }
-    if (o.dead) { yield* g.clearProcessing([top]); return null; }
-    return E.virtualCard(name, [top], { viaSkill: 'lucky' });
-  };
-  S.lucky = {
-    name: ['天选之人', 'LUCKY'], type: 'normal',
-    desc: ['出牌阶段基本牌和谋略牌各限一次；或每回合限三次，当你于濒死状态外需要使用或打出基本牌或谋略牌时；你可以亮出牌堆顶的牌，当作此牌使用或打出。若这张牌原本的类别与当作的牌不同，你于此牌结算前失去 1 点体力。',
-      'Once each for a Basic card and a Stratagem during your Play phase, or up to three times per turn when you need to use or play a Basic card or Stratagem while not dying: you may reveal the top card of the deck and use or play it as that card. If its own type differs, you lose 1 health before it resolves.'],
-    active: {
-      quietStart: true, cards: { min: 0, max: 0 }, targets: { min: 0, max: 0 },
-      can: (g, p) => luckyNames(g, p).length > 0,
-      valid: (g, p, cards, targets) => !cards.length && !targets.length,
-      *use(g, p) {
-        let nm, tg;
-        for (;;) {
-          const names = luckyNames(g, p); if (!names.length) return;
-          const a = yield* g.ask(p, { kind: 'pickName', skill: 'lucky', reason: 'luckyName', options: names, optional: true });
-          if (a == null || !names.includes(a)) return;   // 取消：不发动
-          nm = a; const vc = E.virtualCard(nm, []); tg = null;
-          if (!g.autoTargets(p, vc)) {
-            const spec = E.CARD_DEFS[nm].targets; const min = spec.min == null ? 1 : spec.min, max = g.maxTargets(p, vc); tg = [];
-            for (let i = 0; i < max; i++) {
-              const cand = g.targetCandidates(p, vc, tg); if (!cand.length) break;
-              const pick = yield* g.chooseTargets(p, cand, i < min ? 1 : 0, 1, 'luckyTarget', { skill: 'lucky', cardName: nm, canBack: true, k: i + 1 });
-              if (pick === E.Game.BACK) { tg = 'back'; break; } if (!pick.length) break; tg.push(pick[0]);
-            }
-            if (tg === 'back') continue;
-            if (tg.length < min || !g.canUseCard(p, vc, tg, {})) return;
-          }
-          break;
-        }
-        (p.phaseState.lucky = p.phaseState.lucky || []).push(E.CARD_DEFS[nm].type);
-        g.log('skill', { seat: p.seat, skill: 'lucky', active: true, targets: (tg || []).map(t => t.seat), top: !g.useDepth });
-        const vc = yield* luckyReveal(g, p, nm); if (!vc) return;
-        const live = tg ? tg.filter(t => !t.dead) : null; if (tg && !live.length) { yield* g.clearProcessing(vc.subcards); return; }
-        yield* g.useCard(p, vc, live, { phase: true });
-      },
-    },
-    mods: { respondVia: (g, o, v, p, pats) => (p === o && !o.dead && !o.dying && luckyR(g, o).n < 3 && pats.some(x => LUCKY_PAT.includes(x))) ? true : v },
-    triggers: { askResponse: { optional: false, silent: true, noCue: true,
-      can: (g, o, d) => d.player === o && !o.dead && !o.dying && !d.result && luckyR(g, o).n < 3 && d.req.pattern.some(x => LUCKY_PAT.includes(x)),
-      *on(g, o, d) {
-        const pats = d.req.pattern.filter(x => LUCKY_PAT.includes(x)); const nm = pats.includes('parry') ? 'parry' : pats[0];
-        if (!(yield* g.confirm(o, 'lucky', { reason: 'luckyResp', as: nm, cardName: nm, why: d.req.reason, target: d.req.target != null ? d.req.target : (d.req.source != null ? d.req.source : null), n: 3 - luckyR(g, o).n }))) return;
-        luckyR(g, o).n++; g.log('skill', { seat: o.seat, skill: 'lucky' });
-        const vc = yield* luckyReveal(g, o, nm); if (vc) d.result = vc;
-      } } },
-    ai: {
-      play(g, me, inst, A) {   // 出牌阶段：没有手牌可用时，赌一把牌堆顶
-        if (me.hp <= 1) return []; const ns = luckyNames(g, me); if (!ns.length) return [];
-        const want = ['windfall', 'strike', 'duel', 'sabotage', 'pilfer', 'invasion', 'arrowstorm'].find(n => ns.includes(n)); if (!want) return [];
-        if (E.family(E.virtualCard(want, [])) === 'strike' && !g.alive.some(t => t !== me && A.rel(g, me, t) < -0.15 && g.inAttackRange(me, t))) return [];
-        return [{ score: me.hp >= 3 ? 1.1 : 0.6, ans: { action: 'skill', skill: inst.key, cardIds: [], targets: [] } }];
-      },
-      pickName: (g, me, req, A) => { if (req.skill !== 'lucky') return undefined; return ['windfall', 'strike', 'duel', 'sabotage', 'pilfer', 'invasion', 'arrowstorm'].find(n => req.options.includes(n)) || req.options[0]; },
-      targets: (g, me, req, A) => { if (req.reason !== 'luckyTarget') return undefined; const os = req.options.map(s => g.p(s)); const bad = E.CARD_DEFS[req.cardName] && ['remedy', 'windfall'].includes(req.cardName); const s = os.slice().sort((a, b) => bad ? A.rel(g, me, b) - A.rel(g, me, a) : A.rel(g, me, a) - A.rel(g, me, b)); return s.length ? [s[0].seat] : []; },
-      confirm: (g, me, req, A) => {
-        if (req.reason !== 'luckyResp') return undefined;
-        if (req.as === 'veto') return false;   // 无懈可击交给正常的牌
-        if (req.as === 'remedy') { const t = req.target != null ? g.p(req.target) : null; return !!t && A.rel(g, me, t) > 0.5 && me.hp >= 2; }
-        if (me.hand.some(c => E.matches(c, [req.as]))) return false;   // 手里有就用手里的
-        return me.hp >= 2 || req.as === 'parry';
-      },
-    },
-  };
-
-  Object.assign(PROMPT_TEXT, {
-    edictAccept: ['紫袍之律：是否摸一张牌，并令对{t}造成的伤害 -1？', 'Edict: draw 1 and reduce your damage to {t} by 1?'],
-    lureDiscard: ['诱敌深入：弃置至少一张手牌，{t}将弃置等量的牌。', 'Lure: discard at least one card from your hand; {t} discards as many.'],
-    lurePay: ['诱敌深入：你须弃置 {n} 张牌（不足则全部弃置）。', 'Lure: discard {n} cards (all, if you have fewer).'],
-    lureRefill: ['诱敌深入：是否将手牌摸至 {n} 张，然后翻面？', 'Lure: draw up to {n} cards, then flip your hero card?'],
-    unbeatenDisc: ['百战百胜：是否令{t}弃置所有牌？', 'Unbeaten: make {t} discard all their cards?'],
-    canticle1: ['曲诉衷肠（第一种花色）：是否摸一张牌？', 'Canticle (first suit): draw 1?'],
-    canticle2: ['曲诉衷肠（第二种花色）：可以选择一名其他角色，弃置其一张牌。', 'Canticle (second suit): you may choose another character and discard one of their cards.'],
-    canticleDiscard: ['曲诉衷肠：弃置{t}的一张牌。', "Canticle: discard one of {t}'s cards."],
-    canticle3: ['曲诉衷肠（第三种花色）：可以选择一名角色，移动其军备区或天兆区里的一张牌。', 'Canticle (third suit): you may choose a character and move a card from their arsenal or omen area.'],
-    canticleMove: ['曲诉衷肠：选择{t}要移动的牌。', "Canticle: choose which of {t}'s cards to move."],
-    canticle3To: ['曲诉衷肠：选择这张牌移到哪名角色的对应区域。', 'Canticle: choose whose matching area receives the card.'],
-    canticle4: ['曲诉衷肠（第四种花色）：可以对一名其他角色造成 1 点伤害。', 'Canticle (fourth suit): you may deal 1 damage to another character.'],
-    luckyName: ['天选之人：选择要当作哪张牌使用（亮出牌堆顶的牌）。', 'Lucky: choose which card to use (the top card of the deck is revealed).'],
-    luckyTarget: ['天选之人：为【{c}】选择目标。', 'Lucky: choose targets for {c}.'],
-    luckyResp: ['天选之人：是否亮出牌堆顶的牌当作【{c}】？（本回合还可以 {n} 次）', 'Lucky: reveal the top card and use it as {c}? ({n} left this turn)'],
   });
 
   // ═════════════ 中古 Medieval ═════════════
@@ -4161,6 +3816,360 @@
   PROMPT_TEXT.escortAsk = ['勤王护驾：是否替{t}打出一张【闪】？', 'Escort: play a {Parry} on behalf of {t}?'];
   E.Game.lordSkills.medieval = 'escort';
 
+
+  // ═════════════ 中古 · 新武将（2026-12）═════════════
+  const isFem = p => !!(p && (p.gender === 'female' || (H[p.hero] && H[p.hero].gender === 'female')));
+  const effSrcOf = g => { const S = g._srcSt || []; for (let i = S.length - 1; i >= 0; i--) if (S[i].p) return S[i].p; return null; };   // 当前结算的效果来源（使用牌的角色 / 发动技能的角色）
+  const turnNo = g => g.turnSeq || 0;
+  // 在一张牌结算途中触发的询问：等这张牌结算完再问（同【抒情残篇】）
+  const laterQ = function* (g, fn) { if (g.useDepth > 0 && !g.responding) { g.afterUse = g.afterUse || []; g.afterUse.push(fn); } else yield* fn(); };
+
+  // ── 狄奥多拉 ──
+  H.theodora = Object.assign({ faction: 'medieval', hp: 3, gender: 'female', skills: ['bulwark', 'edict'], name: ['狄奥多拉', 'Theodora'], title: ['紫袍女皇', 'The Purple Empress'], rating: 7 }, NEWART('theodora'));
+  S.bulwark = {
+    name: ['严防死守', 'BULWARK'], type: 'locked', locked: true,
+    desc: ['锁定技，其他角色使用基本牌或谋略牌指定你为目标后，若你本局游戏没有使用过与此牌同名的牌，此牌对你无效。',
+      'Compulsory skill. After another character uses a basic card or Stratagem targeting you, if you have never used a card of the same name this game, it has no effect on you.'],
+    triggers: {
+      cardUsing: { optional: false, silent: true, noCue: true, can: (g, o, d) => d.use.from === o && !!d.use.card,
+        *on(g, o, d) { const u = (o.skillState.bulwark = o.skillState.bulwark || []); if (!u.includes(d.use.card.name)) u.push(d.use.card.name); } },
+      becameTarget: { optional: false,
+        can: (g, o, d) => d.target === o && !o.dead && d.use.from && d.use.from !== o && ['basic', 'stratagem'].includes(cType(d.use.card)) && !(o.skillState.bulwark || []).includes(d.use.card.name) && !d.use.nullified.has(o) && !d.use.data.aborted,
+        *on(g, o, d) { d.use.nullified.add(o); (d.use.data.permNull = d.use.data.permNull || new Set()).add(o); g.log('nullified', { seat: o.seat, card: d.use.card.name }); } },
+    },
+  };
+  S.edict = {
+    name: ['紫袍之律', 'EDICT'], type: 'normal',
+    desc: ['当你对女性角色造成伤害时，你可以令双方各摸一张牌，然后令此伤害 -1；当你受到女性角色造成的伤害时，你可以摸一张牌，然后其可以摸一张牌并令此伤害 -1。',
+      'When you deal damage to a female character, you may have both of you draw 1, then reduce the damage by 1. When a female character deals damage to you, you may draw 1; then she may draw 1 and reduce the damage by 1.'],
+    triggers: {
+      damageCausing: { can: (g, o, d) => d.from === o && d.to && d.to !== o && !d.to.dead && isFem(d.to) && d.amount > 0 && !d.prevented,
+        *on(g, o, d) { yield* g.draw(o, 1, 'edict'); if (!d.to.dead) yield* g.draw(d.to, 1, 'edict'); d.amount -= 1; if (d.amount <= 0) d.prevented = true; } },
+      damageTaking: { can: (g, o, d) => d.to === o && d.from && d.from !== o && !d.from.dead && isFem(d.from) && d.amount > 0 && !d.prevented,
+        *on(g, o, d) {
+          yield* g.draw(o, 1, 'edict'); const f = d.from; if (o.dead || f.dead) return;
+          if (yield* g.confirm(f, 'edict', { reason: 'edictAccept', target: o.seat, n: d.amount })) { g.log('edictAccept', { seat: f.seat, target: o.seat }); yield* g.draw(f, 1, 'edict'); d.amount -= 1; if (d.amount <= 0) d.prevented = true; }
+        } },
+    },
+    ai: { confirm: (g, me, req, A) => {
+      if (req.reason === 'edictAccept') { const t = g.p(req.target); return A.rel(g, me, t) > 0.2; }   // 对友方手下留情
+      if (req.skill !== 'edict') return undefined;
+      if (req.event === 'damageTaking') return true;
+      if (req.event === 'damageCausing') { const tg = g.alive.find(q => q !== me && isFem(q) && req.data && req.data.to === q.seat); return tg ? A.rel(g, me, tg) > 0.2 : false; }
+      return undefined;
+    } },
+  };
+
+  // ── 萨拉丁 ──
+  H.saladin = Object.assign({ faction: 'medieval', hp: 4, gender: 'male', skills: ['lure', 'magnanimity'], name: ['萨拉丁', 'Saladin'], title: ['仁义苏丹', 'The Chivalrous Sultan'], rating: 7 }, NEWART('saladin'));
+  S.lure = {
+    name: ['诱敌深入', 'LURE'], type: 'normal',
+    desc: ['当你需要使用【闪】时，若你背面朝上，你可以翻至正面朝上，视为使用之。当你使用【闪】响应其他角色对你使用的【杀】时，你可以弃置至少一张手牌，然后其弃置等量的牌（不足则全部弃置）。当你失去最后的手牌后，你可以将手牌摸至体力上限，然后翻面。',
+      'When you need to use a {Parry} while face down, you may turn face up and be treated as using one. When you use a {Parry} in response to another character\'s {Strike} on you, you may discard at least one card from your hand; they then discard that many cards (all, if they have fewer). After you lose the last card in your hand, you may draw until your hand equals your max health, then flip your hero card.'],
+    triggers: {
+      askResponse: { can: (g, o, d) => d.player === o && o.faceDown && !d.result && d.req.mode === 'use' && d.req.pattern.includes('parry'),
+        *on(g, o, d) { yield* g.setFaceDown(o, false, o); d.result = E.virtualCard('parry', [], { viaSkill: 'lure' }); } },
+      strikeParried: { can: (g, o, d) => d.target === o && !o.dead && d.use.from && d.use.from !== o && !d.use.from.dead && o.hand.length > 0,
+        *on(g, o, d) {
+          const f = d.use.from; const cs = yield* g.askDiscard(o, 1, o.hand.length, 'h', 'lureDiscard', null, { skill: 'lure', target: f.seat });
+          const n = (cs && cs.length) || 0; if (!n || f.dead) return;
+          yield* g.askDiscard(f, n, n, 'he', 'lurePay', null, { skill: 'lure', target: o.seat, n });
+        } },
+      afterMove: { optional: false, silent: true, noCue: true,
+        can: (g, o, d) => !o.dead && o.hand.length === 0 && o.maxHp > 0 && !o.marks.lureBusy && d.moves.some(m => m.from && m.from.seat === o.seat && m.from.zone === 'hand' && !(m.toSeat === o.seat && m.to === 'hand')),
+        *on(g, o) {
+          yield* laterQ(g, function* () {
+            if (o.dead || o.hand.length > 0 || o.marks.lureBusy) return;
+            if (!(yield* g.confirm(o, 'lure', { reason: 'lureRefill', n: o.maxHp }))) return;
+            g.log('skill', { seat: o.seat, skill: 'lure' }); o.marks.lureBusy = true;
+            try { yield* g.draw(o, o.maxHp, 'lure'); } finally { o.marks.lureBusy = false; }
+            if (!o.dead) yield* g.setFaceDown(o, !o.faceDown, o);
+          });
+        } },
+    },
+    ai: {
+      confirm: (g, me, req, A) => {
+        if (req.reason === 'lureRefill') return g.current !== me || me.faceDown || g.phase !== 'play';   // 自己出牌阶段打空手牌时翻面会跳过下回合：只在回合外或已背面时发动
+        if (req.skill === 'lure' && req.event === 'askResponse') return true;
+        if (req.skill === 'lure' && req.event === 'strikeParried') { const f = g.current; return !!f && f !== me && A.rel(g, me, f) < -0.15 && me.hand.length >= 1; }
+        return undefined;
+      },
+      cards: (g, me, req, A) => {
+        if (req.reason === 'lureDiscard') { const f = g.p(req.target); const fn = g.cardsIn(f, 'he').length; const vals = req.options.map(id => g.card(id)).sort((a, b) => A.keep(g, me, a) - A.keep(g, me, b)); const k = Math.max(1, Math.min(fn, vals.filter(c => A.keep(g, me, c) < 3).length || 1)); return vals.slice(0, k).map(c => c.id); }
+        return undefined;
+      },
+    },
+  };
+  S.magnanimity = {
+    name: ['宽宏大量', 'MAGNANIMITY'], type: 'normal',
+    desc: ['每回合限一次，当其他角色处于濒死状态时，若你有手牌，你可以将所有手牌交给该角色，然后令其回复 1 点体力。',
+      'Once per turn, when another character is dying, if you have cards in hand, you may give them your whole hand, then they recover 1 health.'],
+    triggers: { enterDying: {
+      can: (g, o, d) => d.player && d.player !== o && !d.player.dead && !o.dead && o.hand.length > 0 && o.skillState.magnanimity !== turnNo(g),
+      *on(g, o, d) { o.skillState.magnanimity = turnNo(g); const t = d.player; yield* g.gainCards(t, o.hand.slice(), 'magnanimity', o); if (!t.dead) yield* g.recover(t, 1, o); },
+    } },
+    ai: { confirm: (g, me, req, A) => { if (req.skill !== 'magnanimity') return undefined; const t = g.alive.find(q => q.dying); return !!t && A.rel(g, me, t) > 0.45; } },
+  };
+
+  // ── 扬·杰士卡 ──
+  H.zizka = Object.assign({ faction: 'medieval', hp: 3, gender: 'male', skills: ['unbeaten', 'blindside'], name: ['扬·杰士卡', 'Jan Zizka'], title: ['盲眼统帅', 'The Blind General'], rating: 7 }, NEWART('zizka'));
+  // 被弃置的牌的来源：别人直接弃置你的牌 → 那个人；你被别人的效果要求弃置自己的牌 → 当前结算的效果来源
+  const unbDiscSrc = (g, o, d) => {
+    for (const m of d.moves) {
+      if (!m.from || m.from.seat !== o.seat || !['hand', 'equip'].includes(m.from.zone) || m.to !== 'discard') continue;
+      const by = m.by != null && m.by !== o.seat ? g.p(m.by) : effSrcOf(g);
+      if (by && by !== o && !by.dead) return by;
+    }
+    return null;
+  };
+  S.unbeaten = {
+    name: ['百战百胜', 'UNBEATEN'], type: 'normal',
+    desc: ['每回合限一次，当你受到伤害后，或你的牌被弃置后，若来源不为你，你可以令来源执行相同的效果，且数值改为其能执行的最大值（伤害：你对其造成等同于其体力值的伤害；弃置：其弃置所有牌）。若有角色因此进入濒死状态，你摸三张牌。',
+      'Once per turn, after you take damage, or after cards of yours are discarded, if the source is not you, you may make the source suffer the same effect at the most it can take (damage: you deal damage to them equal to their health; discarding: they discard all their cards). If any character enters the dying state this way, you draw 3.'],
+    triggers: {
+      damaged: { can: (g, o, d) => d.to === o && !o.dead && d.from && d.from !== o && !d.from.dead && d.from.hp > 0 && o.skillState.unbeaten !== turnNo(g) && !o.marks.unbBusy,
+        *on(g, o, d) {
+          o.skillState.unbeaten = turnNo(g); const t = d.from; const L0 = g.logs.length; o.marks.unbBusy = true;
+          try { yield* g.damage({ from: o, to: t, amount: Math.max(1, t.hp), nature: 'normal' }); } finally { o.marks.unbBusy = false; }
+          if (!o.dead && g.logs.slice(L0).some(l => l.type === 'dying' && l.seat === t.seat)) yield* g.draw(o, 3, 'unbeaten');
+        } },
+      afterMove: { optional: false, silent: true, noCue: true,
+        can: (g, o, d) => { if (o.dead || o.marks.unbBusy || o.skillState.unbeaten === turnNo(g)) return false; const t = unbDiscSrc(g, o, d); if (t) o.marks.unbT = t.seat; return !!t; },
+        *on(g, o, d) {
+          const t = unbDiscSrc(g, o, d) || (o.marks.unbT != null ? g.p(o.marks.unbT) : null); if (!t) return;
+          yield* laterQ(g, function* () {
+            if (o.dead || t.dead || o.skillState.unbeaten === turnNo(g) || !g.cardsIn(t, 'he').length) return;
+            if (!(yield* g.confirm(o, 'unbeaten', { reason: 'unbeatenDisc', target: t.seat }))) return;
+            o.skillState.unbeaten = turnNo(g); g.log('skill', { seat: o.seat, skill: 'unbeaten', targets: [t.seat] }); o.marks.unbBusy = true;
+            try { yield* g.discard(t, g.cardsIn(t, 'he'), 'unbeaten'); } finally { o.marks.unbBusy = false; }
+          });
+        } },
+    },
+    ai: { confirm: (g, me, req, A) => {
+      if (req.reason === 'unbeatenDisc') return A.rel(g, me, g.p(req.target)) < 0.2;
+      if (req.skill === 'unbeaten' && req.event === 'damaged') { const t = g.current && g.current !== me ? g.current : null; const src = g.alive.filter(q => q !== me).find(q => req.data && req.data.from === q.seat) || t; return !src || A.rel(g, me, src) < 0.2; }
+      return undefined;
+    } },
+  };
+  S.blindside = {
+    name: ['独目难支', 'BLINDSIDE'], type: 'locked', locked: true,
+    desc: ['锁定技，你从牌堆底摸牌，你进行天意判定时也从牌堆底翻开天意牌；其他角色与你的距离始终为 1。',
+      'Compulsory skill. You draw from the bottom of the deck, and when you invoke Fate, your Fate card is also turned from the bottom. Other characters are always at distance 1 from you.'],
+    mods: {
+      drawBottom: (g, o, v, p) => p === o ? true : v,
+      distanceToMe: (g, o, v, b, a) => (b === o && a !== o) ? 1 : v,
+    },
+  };
+
+  // ── 宾根的希尔德加德 ──
+  H.hildegard = Object.assign({ faction: 'medieval', hp: 3, gender: 'female', skills: ['mystic', 'canticle'], name: ['希尔德加德', 'Hildegard'], title: ['莱茵河的女先知', 'The Sibyl of the Rhine'], rating: 7 }, NEWART('hildegard'));
+  // 会让别人拿走（或看到）手牌的选牌：这些情况下【神秘主义】的手牌不能被选中
+  const MYSTIC_GAIN = new Set(['pilfer', 'schiltron', 'tradeTake', 'scheme', 'railroadTake', 'coronationTake', 'slanderTake', 'slanderMove']);
+  S.mystic = {
+    name: ['神秘主义', 'MYSTIC'], type: 'locked', locked: true,
+    desc: ['锁定技，其他角色看不到你的手牌数，不能观看也不能获得你的手牌。', 'Compulsory skill. Other characters cannot see how many cards you hold, and cannot look at or take cards from your hand.'],
+    mods: {
+      handSealed: (g, o, v, ow, to) => (ow === o && to !== o) ? true : v,
+      protectCard: (g, o, v, c, by, t, reason) => (t === o && by && by !== o && c.loc && c.loc.zone === 'hand' && c.loc.seat === o.seat && MYSTIC_GAIN.has(reason)) ? true : v,
+      handHidden: (g, o, v, p) => p === o ? true : v,
+    },
+  };
+  const CANT_SUITS = ['spade', 'heart', 'club', 'diamond'];
+  const cantSrc = (g, o) => g.alive.filter(a => a.equipList.length || a.judgeZone.length).filter(a => cantCards(g, o, a).length);
+  const cantDest = (g, o, c, from) => g.alive.filter(b => b !== from && (c.loc.zone === 'equip' ? !b.equips[(E.CARD_DEFS[c.name] || {}).sub] : !b.judgeZone.some(x => (x.omenAs || x.name) === (c.omenAs || c.name))));
+  const cantCards = (g, o, a) => g.cardsIn(a, 'ej').filter(c => !g.q('protectCard', false, c, o, a, 'canticleMove') && cantDest(g, o, c, a).length);
+  const cantDisc = (g, o) => g.alive.filter(t => t !== o && g.cardsIn(t, 'he').some(c => !g.q('protectCard', false, c, o, t, 'canticleDiscard')));
+  const cantRun = function* (g, o, k) {
+    if (o.dead) return;
+    if (k === 1) { if (!(yield* g.confirm(o, 'canticle', { reason: 'canticle1' }))) return; g.log('skill', { seat: o.seat, skill: 'canticle', k }); yield* g.draw(o, 1, 'canticle'); return; }
+    if (k === 2) {
+      const cands = cantDisc(g, o); if (!cands.length) return;
+      const [t] = yield* g.chooseTargets(o, cands, 0, 1, 'canticle2', { skill: 'canticle' }); if (!t) return;
+      g.log('skill', { seat: o.seat, skill: 'canticle', targets: [t.seat], k });
+      const c = yield* g.chooseCardOf(o, t, 'he', 'canticleDiscard', { skill: 'canticle', target: t.seat }); if (!c) return;
+      if (!(yield* g.discardReplaced(t, [c], o, 'canticle'))) { g.log('discardOf', { by: o.seat, seat: t.seat, card: c.id }); yield* g.moveCards({ cards: [c], to: 'discard', by: o.seat, reason: 'canticle' }); yield* g.trigger('discarded', { player: t, cards: [c], by: o, reason: 'canticle' }); }
+      return;
+    }
+    if (k === 3) {
+      const srcs = cantSrc(g, o); if (!srcs.length) return;
+      const [a] = yield* g.chooseTargets(o, srcs, 0, 1, 'canticle3', { skill: 'canticle' }); if (!a) return;
+      const c = yield* g.chooseCardOf(o, a, 'ej', 'canticleMove', { skill: 'canticle', target: a.seat, filter: x => cantDest(g, o, x, a).length > 0, visible: true }); if (!c) return;
+      const dests = cantDest(g, o, c, a); if (!dests.length) return;
+      const [b] = yield* g.chooseTargets(o, dests, 1, 1, 'canticle3To', { skill: 'canticle', card: c.id, from: a.seat }); if (!b) return;
+      g.log('skill', { seat: o.seat, skill: 'canticle', targets: [a.seat, b.seat], k });
+      if (c.loc.zone === 'equip') yield* g.moveCards({ cards: [c], to: 'equip', toPlayer: b, slot: (E.CARD_DEFS[c.name] || {}).sub, reason: 'canticle', by: o.seat });
+      else yield* g.moveCards({ cards: [c], to: 'judge', toPlayer: b, reason: 'canticle', by: o.seat });
+      return;
+    }
+    if (k === 4) {
+      const cands = g.alive.filter(t => t !== o); if (!cands.length) return;
+      const [t] = yield* g.chooseTargets(o, cands, 0, 1, 'canticle4', { skill: 'canticle' }); if (!t) return;
+      g.log('skill', { seat: o.seat, skill: 'canticle', targets: [t.seat], k });
+      yield* g.damage({ from: o, to: t, amount: 1 });
+    }
+  };
+  const cantNote = function* (g, o, card) {
+    if (o.dead || g.current !== o || g.phase !== 'play' || !card) return;
+    const suit = card.suit; if (!CANT_SUITS.includes(suit)) return;   // 视为使用的牌没有花色，不计入
+    const L = (o.phaseState.canticle = o.phaseState.canticle || []); if (L.includes(suit)) return;
+    L.push(suit); const k = L.length; g.log('canticleNote', { seat: o.seat, suit, k });
+    const run = function* () { yield* cantRun(g, o, k); };
+    if (g.useDepth > 0) { g.afterUse = g.afterUse || []; g.afterUse.push(run); } else yield* run();   // 等这张牌整个结算完（如军备牌放进军备区、【决斗】打完）再询问
+  };
+  S.canticle = {
+    name: ['曲诉衷肠', 'CANTICLE'], type: 'normal',
+    desc: ['出牌阶段，当你使用或打出牌时，若此牌的花色是你于此阶段内使用或打出过的：第一种花色，你可以摸一张牌；第二种花色，你可以弃置一名其他角色的一张牌；第三种花色，你可以移动场上的一张牌；第四种花色，你可以对一名其他角色造成 1 点伤害。',
+      'During your Play phase, when you use or play a card, if its suit is the first suit you have used or played this phase, you may draw 1; if the second, you may discard one card of another character; if the third, you may move a card on the field; if the fourth, you may deal 1 damage to another character.'],
+    triggers: {
+      cardUsing: { optional: false, silent: true, noCue: true, can: (g, o, d) => d.use.from === o && g.current === o && g.phase === 'play', *on(g, o, d) { yield* cantNote(g, o, d.use.card); } },
+      cardPlayed: { optional: false, silent: true, noCue: true, can: (g, o, d) => d.player === o && g.current === o && g.phase === 'play', *on(g, o, d) { yield* cantNote(g, o, d.card); } },
+    },
+    ai: {
+      confirm: (g, me, req) => req.reason === 'canticle1' ? true : undefined,
+      targets: (g, me, req, A) => {
+        const os = (req.options || []).map(s => g.p(s));
+        if (req.reason === 'canticle2' || req.reason === 'canticle4') { const e = os.filter(t => A.rel(g, me, t) < -0.15).sort((a, b) => A.threat(g, me, b) - A.threat(g, me, a)); return e.length ? [e[0].seat] : []; }
+        if (req.reason === 'canticle3') {   // 先拿敌人身上的军备，或把友方身上的天兆挪走
+          const sc = t => (A.rel(g, me, t) < -0.15 ? t.equipList.length : 0) + (A.rel(g, me, t) > 0.15 ? t.judgeZone.length * 2 : 0);
+          const c = os.filter(t => sc(t) > 0).sort((a, b) => sc(b) - sc(a)); return c.length ? [c[0].seat] : [];
+        }
+        if (req.reason === 'canticle3To') { const c = g.card(req.card); const judge = c && c.loc && c.loc.zone === 'judge'; const s = os.slice().sort((a, b) => judge ? A.rel(g, me, a) - A.rel(g, me, b) : A.rel(g, me, b) - A.rel(g, me, a)); return [s[0].seat]; }
+        return undefined;
+      },
+    },
+  };
+
+  // ── 莱夫·埃里克松 ──
+  H.leif = Object.assign({ faction: 'medieval', hp: 3, gender: 'male', skills: ['voyage', 'lucky'], name: ['莱夫·埃里克松', 'Leif Erikson'], title: ['幸运的航海家', 'The Lucky Voyager'], rating: 7 }, NEWART('leif'));
+  S.voyage = {
+    name: ['扬帆远航', 'VOYAGE'], type: 'normal',
+    desc: ['出牌阶段限一次，你可以弃置两张红色牌并与一名其他角色交换座位，然后对与你相邻的角色各造成 1 点伤害。',
+      'Once per Play phase, you may discard two red cards and swap seats with another character, then deal 1 damage to each character next to you.'],
+    active: {
+      cards: { min: 2, max: 2, zones: 'he', filter: (g, p, c) => c.color === 'red' }, targets: { min: 1, max: 1, filter: (g, p, t) => t !== p && !t.dead },
+      can: (g, p) => !p.phaseState.voyage && g.alive.length > 1 && g.cardsIn(p, 'he').filter(c => c.color === 'red').length >= 2,
+      valid: (g, p, cards, targets) => cards.length === 2 && cards.every(c => c.color === 'red') && targets.length === 1 && targets[0] !== p,
+      *use(g, p, cards, targets) {
+        p.phaseState.voyage = true; const t = targets[0];
+        yield* g.discard(p, cards, 'voyage'); if (p.dead || t.dead) return;
+        g.swapSeats(p, t);
+        const nb = [g.prevAlive(p), g.nextAlive(p)].filter((q, i, a) => q && q !== p && a.indexOf(q) === i);
+        for (const q of g.sortBySeat(nb)) { if (p.dead) break; if (!q.dead) yield* g.damage({ from: p, to: q, amount: 1 }); }
+      },
+    },
+    ai: { play(g, me, inst, A) {
+      if (me.phaseState.voyage) return []; const reds = g.cardsIn(me, 'he').filter(c => c.color === 'red'); if (reds.length < 2) return [];
+      const keep = reds.filter(c => !['remedy', 'parry'].includes(c.name)); const use = (keep.length >= 2 ? keep : reds).sort((a, b) => A.keep(g, me, a) - A.keep(g, me, b)).slice(0, 2);
+      let best = null, bv = 0;
+      for (const t of g.alive) {   // 换过去之后两侧的角色：敌人越多越好，友方扣分
+        if (t === me) continue; const save = g.pos.slice(); g.pos = save.slice(); const i = g.posOf(me), j = g.posOf(t); [g.pos[i], g.pos[j]] = [g.pos[j], g.pos[i]];
+        const nb = [g.prevAlive(me), g.nextAlive(me)].filter((q, k, a) => q && q !== me && a.indexOf(q) === k); g.pos = save;
+        const v = nb.reduce((s, q) => s + (A.rel(g, me, q) < -0.15 ? 1.2 : A.rel(g, me, q) > 0.15 ? -1.5 : 0.2), 0);
+        if (v > bv) { bv = v; best = t; }
+      }
+      return best && bv >= 1.2 ? [{ score: 1 + bv, ans: { action: 'skill', skill: inst.key, cardIds: use.map(c => c.id), targets: [best.seat] } }] : [];
+    } },
+  };
+  const LUCKY_NAMES = ['strike', 'fire_strike', 'thunder_strike', 'remedy', 'grog', 'windfall', 'duel', 'sabotage', 'pilfer', 'catspaw', 'invasion', 'arrowstorm', 'respite', 'feast', 'greekfire', 'chainshot'];
+  const luckyNames = (g, p) => {
+    const used = p.phaseState.lucky || [];
+    return LUCKY_NAMES.filter(nm => {
+      const d = E.CARD_DEFS[nm]; if (!d || used.includes(d.type)) return false;
+      const vc = E.virtualCard(nm, []);
+      if (d.canUse && !d.canUse(g, p, vc, { phase: true })) return false;   // 出牌阶段的次数限制照常（如【酒】每回合一次、【杀】每阶段一次）
+      if (g.strikeOverLimit && g.strikeOverLimit(p, vc)) return false;
+      const auto = g.autoTargets(p, vc);
+      return auto ? g.canUseCard(p, vc, [], { phase: true }) : g.targetCandidates(p, vc, []).length > 0;
+    });
+  };
+  const luckyR = (g, o) => { let st = o.skillState.luckyR; if (!st || st.t !== turnNo(g)) st = o.skillState.luckyR = { t: turnNo(g), n: 0 }; return st; };
+  const LUCKY_PAT = ['strike', 'fire_strike', 'thunder_strike', 'parry', 'remedy', 'grog', 'veto'];
+  // 亮出牌堆顶的牌当作 name 使用 / 打出：类别不同则于结算前失去 1 点体力。返回虚拟牌（失败返回 null）
+  const luckyReveal = function* (g, o, name) {
+    const [top] = g.takeTop(1); g.log('reveal', { cards: [top.id], reason: 'lucky', seat: o.seat });
+    if (cType(top) !== cType({ name })) { g.log('luckyMiss', { seat: o.seat, card: top.id, as: name }); yield* g.loseHp(o, 1, 'lucky', o); }
+    if (o.dead) { yield* g.clearProcessing([top]); return null; }
+    return E.virtualCard(name, [top], { viaSkill: 'lucky' });
+  };
+  S.lucky = {
+    name: ['天选之人', 'LUCKY'], type: 'normal',
+    desc: ['出牌阶段，你可以亮出牌堆顶的牌，当作一张基本牌或谋略牌使用（基本牌和谋略牌各限一次）；每回合限三次，当你于濒死状态外需要使用或打出基本牌或谋略牌时，你可以亮出牌堆顶的牌，当作此牌使用或打出。以此法使用或打出的牌，若其原本的类别与当作的牌不同，你于此牌结算前失去 1 点体力。',
+      'During your Play phase, you may reveal the top card of the deck and use it as a basic card or Stratagem (once each for a basic card and a Stratagem). Up to three times per turn, when you need to use or play a basic card or Stratagem while not in the dying state, you may reveal the top card of the deck and use or play it as that card. If a card used or played this way is of a different type from what it is used as, you lose 1 health before it resolves.'],
+    active: {
+      quietStart: true, cards: { min: 0, max: 0 }, targets: { min: 0, max: 0 },
+      can: (g, p) => luckyNames(g, p).length > 0,
+      valid: (g, p, cards, targets) => !cards.length && !targets.length,
+      *use(g, p) {
+        let nm, tg;
+        for (;;) {
+          const names = luckyNames(g, p); if (!names.length) return;
+          const a = yield* g.ask(p, { kind: 'pickName', skill: 'lucky', reason: 'luckyName', options: names, optional: true });
+          if (a == null || !names.includes(a)) return;   // 取消：不发动
+          nm = a; const vc = E.virtualCard(nm, []); tg = null;
+          if (!g.autoTargets(p, vc)) {
+            const spec = E.CARD_DEFS[nm].targets; const min = spec.min == null ? 1 : spec.min, max = g.maxTargets(p, vc); tg = [];
+            for (let i = 0; i < max; i++) {
+              const cand = g.targetCandidates(p, vc, tg); if (!cand.length) break;
+              const pick = yield* g.chooseTargets(p, cand, i < min ? 1 : 0, 1, 'luckyTarget', { skill: 'lucky', cardName: nm, canBack: true, k: i + 1 });
+              if (pick === E.Game.BACK) { tg = 'back'; break; } if (!pick.length) break; tg.push(pick[0]);
+            }
+            if (tg === 'back') continue;
+            if (tg.length < min || !g.canUseCard(p, vc, tg, { phase: true })) return;
+          }
+          break;
+        }
+        (p.phaseState.lucky = p.phaseState.lucky || []).push(E.CARD_DEFS[nm].type);
+        g.log('skill', { seat: p.seat, skill: 'lucky', active: true, targets: (tg || []).map(t => t.seat), top: !g.useDepth });
+        const vc = yield* luckyReveal(g, p, nm); if (!vc) return;
+        const live = tg ? tg.filter(t => !t.dead) : null; if (tg && !live.length) { yield* g.clearProcessing(vc.subcards); return; }
+        yield* g.useCard(p, vc, live, { phase: true });
+      },
+    },
+    mods: { respondVia: (g, o, v, p, pats) => (p === o && !o.dead && !o.dying && luckyR(g, o).n < 3 && pats.some(x => LUCKY_PAT.includes(x))) ? true : v },
+    triggers: { askResponse: { optional: false, silent: true, noCue: true,
+      can: (g, o, d) => d.player === o && !o.dead && !o.dying && !d.result && luckyR(g, o).n < 3 && d.req.pattern.some(x => LUCKY_PAT.includes(x)),
+      *on(g, o, d) {
+        const pats = d.req.pattern.filter(x => LUCKY_PAT.includes(x)); const nm = pats.includes('parry') ? 'parry' : pats[0];
+        if (!(yield* g.confirm(o, 'lucky', { reason: 'luckyResp', as: nm, cardName: nm, why: d.req.reason, vetoOf: d.req.vetoOf, target: d.req.target != null ? d.req.target : (d.req.source != null ? d.req.source : null), n: 3 - luckyR(g, o).n }))) return;
+        luckyR(g, o).n++; g.log('skill', { seat: o.seat, skill: 'lucky' });
+        const vc = yield* luckyReveal(g, o, nm); if (vc) d.result = vc;
+      } } },
+    ai: {
+      play(g, me, inst, A) {   // 出牌阶段：没有手牌可用时，赌一把牌堆顶
+        if (me.hp <= 1) return []; const ns = luckyNames(g, me); if (!ns.length) return [];
+        const want = ['windfall', 'strike', 'duel', 'sabotage', 'pilfer', 'invasion', 'arrowstorm'].find(n => ns.includes(n)); if (!want) return [];
+        if (E.family(E.virtualCard(want, [])) === 'strike' && !g.alive.some(t => t !== me && A.rel(g, me, t) < -0.15 && g.inAttackRange(me, t))) return [];
+        return [{ score: me.hp >= 3 ? 1.1 : 0.6, ans: { action: 'skill', skill: inst.key, cardIds: [], targets: [] } }];
+      },
+      pickName: (g, me, req, A) => { if (req.skill !== 'lucky') return undefined; return ['windfall', 'strike', 'duel', 'sabotage', 'pilfer', 'invasion', 'arrowstorm'].find(n => req.options.includes(n)) || req.options[0]; },
+      targets: (g, me, req, A) => { if (req.reason !== 'luckyTarget') return undefined; const os = req.options.map(s => g.p(s)); const bad = E.CARD_DEFS[req.cardName] && ['remedy', 'windfall'].includes(req.cardName); const s = os.slice().sort((a, b) => bad ? A.rel(g, me, b) - A.rel(g, me, a) : A.rel(g, me, a) - A.rel(g, me, b)); return s.length ? [s[0].seat] : []; },
+      confirm: (g, me, req, A) => {
+        if (req.reason !== 'luckyResp') return undefined;
+        if (req.as === 'veto') return false;   // 无懈可击交给正常的牌
+        if (req.as === 'remedy') { const t = req.target != null ? g.p(req.target) : null; return !!t && A.rel(g, me, t) > 0.5 && me.hp >= 2; }
+        if (me.hand.some(c => E.matches(c, [req.as]))) return false;   // 手里有就用手里的
+        return me.hp >= 2 || req.as === 'parry';
+      },
+    },
+  };
+
+  Object.assign(PROMPT_TEXT, {
+    edictAccept: ['紫袍之律：是否摸一张牌，并令对{t}造成的伤害 -1？', 'Edict: draw 1 and reduce your damage to {t} by 1?'],
+    lureDiscard: ['诱敌深入：弃置至少一张手牌，{t}将弃置等量的牌。', 'Lure: discard at least one card from your hand; {t} discards as many.'],
+    lurePay: ['诱敌深入：你须弃置 {n} 张牌（不足则全部弃置）。', 'Lure: discard {n} cards (all, if you have fewer).'],
+    lureRefill: ['诱敌深入：是否将手牌摸至 {n} 张，然后翻面？', 'Lure: draw up to {n} cards, then flip your hero card?'],
+    unbeatenDisc: ['百战百胜：是否令{t}弃置所有牌？', 'Unbeaten: make {t} discard all their cards?'],
+    canticle1: ['曲诉衷肠（第一种花色）：是否摸一张牌？', 'Canticle (first suit): draw 1?'],
+    canticle2: ['曲诉衷肠（第二种花色）：可以选择一名其他角色，弃置其一张牌。', 'Canticle (second suit): you may choose another character and discard one of their cards.'],
+    canticleDiscard: ['曲诉衷肠：弃置{t}的一张牌。', "Canticle: discard one of {t}'s cards."],
+    canticle3: ['曲诉衷肠（第三种花色）：可以选择一名角色，移动其军备区或天兆区里的一张牌。', 'Canticle (third suit): you may choose a character and move a card from their arsenal or omen area.'],
+    canticleMove: ['曲诉衷肠：选择{t}要移动的牌。', "Canticle: choose which of {t}'s cards to move."],
+    canticle3To: ['曲诉衷肠：选择这张牌移到哪名角色的对应区域。', 'Canticle: choose whose matching area receives the card.'],
+    canticle4: ['曲诉衷肠（第四种花色）：可以对一名其他角色造成 1 点伤害。', 'Canticle (fourth suit): you may deal 1 damage to another character.'],
+    luckyName: ['天选之人：选择要当作哪张牌使用（亮出牌堆顶的牌）。', 'Lucky: choose which card to use (the top card of the deck is revealed).'],
+    luckyTarget: ['天选之人：为【{c}】选择目标。', 'Lucky: choose targets for {c}.'],
+    luckyResp: ['天选之人：是否亮出牌堆顶的牌当作【{c}】？（本回合还可以 {n} 次）', 'Lucky: reveal the top card and use it as {c}? ({n} left this turn)'],
+  });
 
   // ═════════════ 文艺 Renaissance ═════════════
   Object.assign(OPTION_TEXT, {
@@ -7779,7 +7788,7 @@
     discardOpt: ['弃置一张手牌', 'Discard a Card'], letDraw: ['令对方摸一张牌', 'Let Them Draw'],
     chooseHero: ['选择武将', 'Choose Your Hero'], freePick: ['点将', 'Pick Any Hero'], freePickBack: ['返回候选', 'Back to Choices'], freePickTitle: ['点将：选择任意武将', 'Pick Any Hero'], refresh: ['换一个', 'Swap'], pickHero: ['选这个', 'Pick'],
     sovIs: ['执笔者是 {h}', 'The Chancellor is {h}'], hpN: ['体力 {n}', 'Health {n}'], hpNow: ['体力 {h}/{m}', 'Health {h}/{m}'], used: ['已发动', 'Used'],
-    lordTag: ['执笔技', 'Chancellor skill'], lockedTag: ['锁定技', 'Compulsory skill'], chooseOne: ['请选择一项', 'Choose one'], activeTag: ['主动技', 'Active skill'], limitedTag: ['限定技', 'Limited skill'], switchTag: ['转换技', 'Switching skill'], handHidden: ['手牌数不可见（神秘主义）', 'Hand size hidden (Mystic)'], mysticPick: ['手牌不可见：随机选一张', 'Hidden hand: one at random'], mysticSealed: ['神秘主义：不能获得这些手牌', 'Mystic: these cannot be taken'], mysticNone: ['手牌不可见', 'Hand hidden'], awakenTag: ['觉醒技', 'Awakening skill'],
+    lordTag: ['执笔技', 'Chancellor skill'], lockedTag: ['锁定技', 'Compulsory skill'], chooseOne: ['请选择一项', 'Choose one'], activeTag: ['主动技', 'Active skill'], limitedTag: ['限定技', 'Limited skill'], switchTag: ['转换技', 'Switching skill'], handHidden: ['手牌数不可见（神秘主义）', 'Hand size hidden (Mystic)'], mysticHide: ['手牌不可见', 'Hand hidden'], mysticPick: ['随机选择一张', 'One at random'], mysticSealed: ['不能获得', 'Cannot be taken'], awakenTag: ['觉醒技', 'Awakening skill'],
     pickSkill: ['{k}：请选择{c}{tg}。', '{k}: choose {c}{tg}.'], nCards: ['{n} 张牌', '{n} card(s)'], nTargets: ['{n} 名角色', '{n} character(s)'], and: ['和', ' and '],
   };
 
@@ -8695,7 +8704,7 @@ class SmartAgent {
   }
   chooseCard(g, me, req) {
     const T = g.p(req.target); const r = rel(g, me, T);
-    const cs = req.options.map(id => g.card(id));
+    const cs = req.options.filter(id => id !== -1).map(id => g.card(id)); if (!cs.length) return req.options[0];   // -1：【神秘主义】空手牌区（选了什么都不发生）
     const score = (c) => {
       const z = c.loc.zone, n = c.omenAs || c.name;
       if (z === 'judge') { const bad = ['lotus', 'blockade'].includes(n); return r > 0 ? (bad ? 10 : 1) : (bad ? -5 : 0.5); }
@@ -10976,7 +10985,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     }
 
     // 无懈可击询问所针对的「原始效果」（无懈可击的无懈可击一路往回找到那张锦囊）
-    vetoRoot(req) { if (!req || req.kind !== 'respond' || req.reason !== 'veto') return null; let v = req.vetoOf; for (let i = 0; v && v.card === 'veto' && v.of && i < 20; i++) v = v.of; return v && v.uid != null ? v : null; }
+    vetoRoot(req) { if (!req || !((req.kind === 'respond' && req.reason === 'veto') || (req.kind === 'confirm' && req.reason === 'luckyResp' && req.as === 'veto'))) return null; let v = req.vetoOf; for (let i = 0; v && v.card === 'veto' && v.of && i < 20; i++) v = v.of; return v && v.uid != null ? v : null; }
     // ── 人类决策 ──
     autoOrder() { if (this._autoOrder == null) { let v = null; try { v = localStorage.getItem('qx-autoOrder'); } catch (e) {} this._autoOrder = v !== '0'; } return this._autoOrder; }
     humanDecide(req) {
@@ -11778,7 +11787,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
         <div class="qx-sart">${art}</div>${this.dSt(p, 'drunk') && !dead ? '<i class="qx-drunkfx"></i>' + this.grogBadge() : ''}${this.dSt(p, 'dying') && !dead ? `<i class="qx-dyingtx">${this.lang === 'zh' ? '救我……' : 'Save Me...'}</i>` : ''}${this.dSt(p, 'faceDown') && !dead ? `<img class="qx-fdback" src="${this.asset('seatgen/art/ui-heroback.webp')}" alt="" draggable="false">` : ''}
         <img class="qx-sfr" src="${this.asset(p.faction === 'fiend' || (this.fiendMarked && this.g.colossus && p.role === 'fiend') ? 'seatgen/frame-fiend.webp' : p.faction === 'god' && shown ? 'seatgen/frame-god.webp' : 'seatgen/frame.webp')}"${this.fmkSeat === p.seat ? ' style="opacity:0"' : ''} alt="" draggable="false">
         ${cfg ? `<div class="qx-sstrip" style="background:${cfg.strip}"></div>${cfg.emblem ? `<img class="qx-semb" src="${this.asset(cfg.emblem)}" alt="" draggable="false">` : ''}${this.nameHTML(p, cfg)}` : ''}
-        ${!this.g.players.every(q => q.hero) ? '' : (() => { const rn = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'][p.seat + 1] || String(p.seat + 1); const wide = { VII: 104, VIII: 104 }[rn]; return `<div class="qx-sno"><svg viewBox="0 0 112 104"><text x="56" y="82" text-anchor="middle"${wide ? ` textLength="${wide}" lengthAdjust="spacingAndGlyphs"` : ''}>${esc(rn)}</text></svg></div>`; })()}${this.idDealt === false ? '' : this.mysticHidden(p) ? `<div class="qx-shc qx-shcmy" data-tip="${esc(t('handHidden'))}"><i class="qx-mymist"></i><b>?</b></div>` : `<div class="qx-shc" data-tip="${esc(t('hand'))}">${this.dHandN(p)}</div>`}
+        ${!this.g.players.every(q => q.hero) ? '' : (() => { const sn = this.seatNum(p); const rn = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'][sn] || String(sn); const wide = { VII: 104, VIII: 104 }[rn]; return `<div class="qx-sno"><svg viewBox="0 0 112 104"><text x="56" y="82" text-anchor="middle"${wide ? ` textLength="${wide}" lengthAdjust="spacingAndGlyphs"` : ''}>${esc(rn)}</text></svg></div>`; })()}${this.idDealt === false ? '' : this.mysticHidden(p) ? `<div class="qx-shc qx-shcmy" data-tip="${esc(t('handHidden'))}"><i class="qx-mymist"></i><b>?</b></div>` : `<div class="qx-shc" data-tip="${esc(t('hand'))}">${this.dHandN(p)}</div>`}
         <div class="qx-srail" data-hp="${hpv}" data-max="${p.maxHp}">${(dead && !this.regrouping(p)) || !shown ? '' : this.starsHTML(p, hpv, hpv)}</div>
         ${bars}
         ${dead ? '' : this.badgeHTML(p)}
@@ -12228,8 +12237,9 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     voyageFx(l, mult) {
       const g = this.g; const stEl = s => this.$(`.qx-st[data-seat="${s}"]`);
       const before = {}; for (const p of g.players) { const e = stEl(p.seat); if (e) before[p.seat] = this.rel(e); }
+      const oldPos = this.dPos().slice(); this.snoPos = oldPos;   // 座位号先保持旧的，船到了再刷新
       this.dispPos = l.pos.slice(); this.renderTable();
-      if (!mult) return sleep(0);
+      if (!mult) { this.snoPos = null; this.renderTable(); return sleep(0); }
       const after = {}; for (const p of g.players) { const e = stEl(p.seat); if (e) after[p.seat] = this.rel(e); }
       const D = Math.max(1100, 1900 * mult), fx = this.$('.qx-fx'); const ART = (window.QX_NEW_ART && window.QX_NEW_ART.vfx) || {};
       // 其他人（如果座次表整体转动，例如和你换了座位）：平滑滑到新位置
@@ -12237,7 +12247,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       for (const sv of Object.keys(after)) { const s = +sv; if (s === rider || !before[s]) continue; const dx = before[s].x - after[s].x, dy = before[s].y - after[s].y; if (Math.abs(dx) + Math.abs(dy) < 2) continue;
         const e = stEl(s); if (e) e.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }], { duration: D * .85, delay: D * .08, easing: 'cubic-bezier(.45,.05,.25,1)', fill: 'backwards' });
         if (s === other && ART.wake) this.wakeTrail(before[s], after[s], D * .85, D * .08, .55, fx, ART.wake); }
-      const A = before[rider], B = after[rider]; if (!A || !B) return sleep(D);
+      const A = before[rider], B = after[rider]; if (!A || !B) return sleep(D).then(() => this.renumberFx(oldPos));
       // 长船：沿一条略带弧度的航线行驶，船身随浪起伏；莱夫的武将牌立在船上一起走
       const ca = { x: A.x + A.w / 2, y: A.y + A.h / 2 }, cb = { x: B.x + B.w / 2, y: B.y + B.h / 2 };
       const mid = { x: (ca.x + cb.x) / 2, y: (ca.y + cb.y) / 2 }; const len = Math.hypot(cb.x - ca.x, cb.y - ca.y) || 1;
@@ -12257,7 +12267,17 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       const ce = stEl(rider); let rc = null;   // 武将牌复制一份放到特效层（在船的上面），原来的先藏起来
       if (ce) { rc = ce.cloneNode(true); rc.classList.add('qx-vrider'); rc.querySelectorAll('img').forEach(im => { im.style.animation = 'none'; }); rc.style.left = B.x + 'px'; rc.style.top = B.y + 'px'; rc.style.zIndex = 41; fx.appendChild(rc); ce.style.visibility = 'hidden'; rc.animate(kfC, { duration: D, easing: 'linear', fill: 'both' }); this.voyHide = rider; }
       if (ART.wake) this.wakeTrail(A, B, D, 0, 1, fx, ART.wake, P, ease, left);
-      return sleep(D + 80).then(() => { this.voyHide = null; ship.remove(); if (rc) rc.remove(); const e2 = stEl(rider); if (e2) e2.style.visibility = ''; if (ce) ce.style.visibility = ''; });
+      return sleep(D + 80).then(() => { this.voyHide = null; ship.remove(); if (rc) rc.remove(); const e2 = stEl(rider); if (e2) e2.style.visibility = ''; if (ce) ce.style.visibility = ''; return this.renumberFx(oldPos); });
+    }
+    // 换座位后刷新座位号：号码变了的座位，号码牌翻转一下换成新号
+    renumberFx(oldPos) {
+      const g = this.g; this.snoPos = null; this.renderTable(); this.renderRec && this.renderRec(true);
+      for (const p of g.players) {
+        if (g.seatNoIn(oldPos, p.seat) === g.seatNoIn(this.dPos(), p.seat)) continue;
+        const e = this.$(`.qx-st[data-seat="${p.seat}"] .qx-sno`) || (p.seat === this.me ? this.$('.qx-dpor .qx-sno') : null); if (!e) continue;
+        e.animate([{ transform: 'rotateY(90deg) scale(1.3)', filter: 'brightness(2.2) drop-shadow(0 0 10px #ffd76a)', offset: 0 }, { transform: 'rotateY(0) scale(1.25)', filter: 'brightness(1.8) drop-shadow(0 0 10px #ffd76a)', offset: .45 }, { transform: 'none', filter: 'none' }], { duration: 700, easing: 'ease-out' });
+      }
+      return sleep(500);
     }
     // 沿航线不断冒出的浪花：从船尾泛起，拉长后淡去
     wakeTrail(A, B, D, delay, alpha, fx, src, P, ease, left) {
@@ -12467,6 +12487,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     }
     dKey(id) { return this.disp ? this.disp.get(id) : null; }
     dPos() { const g = this.g; if (!this.dispPos || this.dispPos.length !== g.n) this.dispPos = (g.pos || g.players.map((_, i) => i)).slice(); return this.dispPos; }   // 显示中的座次表（动画播到换座位那一步才更新）
+    seatNum(p) { return this.g.seatNoIn(this.snoPos || this.dPos(), p.seat); }   // 座位号（显示中的座次表；换座位动画播完才换成新号码）
     dPosOf(p) { const i = this.dPos().indexOf(p.seat); return i < 0 ? p.seat : i; }
     dAtPos(k) { const n = this.g.n; return this.g.p(this.dPos()[((k % n) + n) % n]); }
     mysticHidden(p) { return !!(p && !p.dead && p.seat !== this.me && this.g && this.g.q('handHidden', false, p)); }   // 【神秘主义】：别人操作时看不到其手牌数
@@ -13718,6 +13739,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
         const h = this.confirmHint(req);
         if (D[req.skill]) { text = h ? t('askEquipDo', { k: T.cardName(req.skill), h }) : t('confirmEquip', { c: T.cardName(req.skill) }); btns = btn('yes', t('confirm'), true, 'qx-primary') + btn('no', t('cancel')); }
         else { text = (req.reason && T.prompt(req.reason, this.pvars(req))) || (h ? t('askSkillDo', { k: T.skillName(req.skill), h }) : t('askSkill', { k: T.skillName(req.skill) })); btns = btn('yes', t('confirm'), true, 'qx-primary') + btn('no', t('cancel')); }
+        if (req.reason === 'luckyResp' && req.as === 'veto') { const rt = this.vetoRoot(req); if (rt && rt.uid != null) btns += btn('noVetoRound', t('noVetoRound', { c: T.cardName('veto') }), true, 'qx-cancel qx-novr'); }   // 【天选之人】当【无懈可击】：也可以本轮都不出
       } else {
         text = t('option');
       }
@@ -13778,19 +13800,19 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       const dk = `<div class="qx-recstat"><span>${esc(t('recDeck'))}</span><b>${g.deck.length}</b></div><div class="qx-recstat"><span>${esc(t('recShuffle'))}</span><b>${g.colossus ? `${shuf}/3` : shuf}</b></div>`;
       const dd = box.querySelector('.qx-recdeck'); if (dd && dd.dataset.k !== dk) { dd.dataset.k = dk; dd.innerHTML = dk; }
       const F = this.recF || 'all';
-      const fh = `<button data-recf="all" class="${F === 'all' ? 'qx-on' : ''}">${esc(t('recAll'))}</button>` + g.players.map(p => `<button data-recf="${p.seat}" class="${F === String(p.seat) ? 'qx-on' : ''}${p.dead ? ' qx-rfdead' : ''}">${ROM[p.seat]}</button>`).join('');
+      const fh = `<button data-recf="all" class="${F === 'all' ? 'qx-on' : ''}">${esc(t('recAll'))}</button>` + g.players.slice().sort((a, b) => this.seatNum(a) - this.seatNum(b)).map(p => `<button data-recf="${p.seat}" class="${F === String(p.seat) ? 'qx-on' : ''}${p.dead ? ' qx-rfdead' : ''}">${ROM[this.seatNum(p) - 1]}</button>`).join('');   // 按现在的座位号排；筛选的是这个人
       const ff = box.querySelector('.qx-recflt'); if (ff && ff.dataset.k !== fh) { ff.dataset.k = fh; ff.innerHTML = fh; ff.style.setProperty('--qx-rn', g.players.length); }   // 「全部」独占一行，座位号按人数平分第二行
       const lg = box.querySelector('.qx-reclog'); if (!lg) return;
       lg.dataset.f = F;
-      const name = s => { const p = g.p(s); return p && p.hero ? T.heroName(p.hero) : t('seat', { n: s + 1 }); };
+      const name = s => { const p = g.p(s); return p && p.hero ? T.heroName(p.hero) : t('seat', { n: g.seatNo(s) }); };
       let add = ''; this.recIdx = this.recIdx || 0;
       const lim = this.recUpto != null ? Math.min(this.recUpto, g.logs.length) : g.logs.length;
       for (; this.recIdx < lim; this.recIdx++) {
         const l = g.logs[this.recIdx];
-        if (l.type === 'turn') { this.recTurn = l.seat; add += `<div class="qx-recsep" data-t="${l.seat}"><i></i><span>${ROM[l.seat] || ''} ${esc(t('recTurn', { s: name(l.seat) }))}</span><i></i></div>`; continue; }
+        if (l.type === 'turn') { this.recTurn = l.seat; add += `<div class="qx-recsep" data-t="${l.seat}"><i></i><span>${ROM[g.seatNoAt(l.seat, this.recIdx) - 1] || ''} ${esc(t('recTurn', { s: name(l.seat) }))}</span><i></i></div>`; continue; }
         const r = T.logLine(g, l, -1, name); if (!r || !r[1] || r[0] === 'turn') continue;
         const who = [l.seat, l.from, l.by, l.type === 'damage' ? l.to : null].filter(x => x != null && x >= 0); const actor = who.length ? who[0] : null;
-        add += `<div class="qx-rl${r[0] ? ' qx-l-' + r[0] : ''}" data-t="${this.recTurn != null ? this.recTurn : ''}">${actor != null ? `<b class="qx-rsn">${ROM[actor]}</b>` : '<b class="qx-rsn qx-rsys">◆</b>'}<span>${esc(T.ub(r[1]))}</span></div>`;
+        add += `<div class="qx-rl${r[0] ? ' qx-l-' + r[0] : ''}" data-t="${this.recTurn != null ? this.recTurn : ''}">${actor != null ? `<b class="qx-rsn">${ROM[g.seatNoAt(actor, this.recIdx) - 1]}</b>` : '<b class="qx-rsn qx-rsys">◆</b>'}<span>${esc(T.ub(r[1]))}</span></div>`;
       }
       const atEnd = lg.scrollHeight - lg.scrollTop - lg.clientHeight < 30;
       if (add) lg.insertAdjacentHTML('beforeend', add);
@@ -13837,14 +13859,15 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
         title = key ? t(key, { t: this.who(req.target) }) : (T.prompt(req.reason, this.pvars(req)) || t('c_generic', { t: this.who(req.target) }));
         const n = req.count || 1; const vw = this.view(); const B = u.btn || [];
         if (n > 1) sub = t('pickN', { n });
-        const opts = req.options.map(id => g.card(id));
+        const opts = req.options.filter(id => id !== -1).map(id => g.card(id)); const blindOpt = req.options.includes(-1);   // -1：【神秘主义】空手牌区也能选
         let hand = opts.filter(c => c.loc.zone === 'hand'); const eqs = opts.filter(c => c.loc.zone === 'equip'), js = opts.filter(c => c.loc.zone === 'judge');
         if (!req.visible && hand.length > 1) {   // 背面朝上的手牌：窗口里的顺序随机打乱（这次选择内固定），第几张不对应对方手里的第几张
           if (!req._shuf || req._shuf.length !== hand.length) { const a = hand.map(c => c.id); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } req._shuf = a; }
           const ord = new Map(req._shuf.map((id, i) => [id, i])); hand = hand.slice().sort((a, b) => (ord.get(a.id) ?? 0) - (ord.get(b.id) ?? 0)); }
         const pk = id => B.includes(id) ? ' qx-picked' : (vw && !vw.buttons.has(id) ? ' qx-dim' : '');
         const tgP = g.p(req.target); const myst = (req.zones || '').includes('h') && this.mysticHidden(tgP);   // 【神秘主义】：看不到张数；能弃置时只显示一张「?」（随机弃一张），不能拿时整块不可选
-        const handHTML = myst ? `<div class="qx-mymask${hand.length ? pk(hand[0].id) : ' qx-mymoff'}"${hand.length ? ` data-opt="${hand[0].id}"` : ''}><i class="qx-mymist"></i><b>?</b><span>${esc(t(hand.length ? 'mysticPick' : tgP.hand.length ? 'mysticSealed' : 'mysticNone'))}</span></div>`
+        const mOpt = hand.length ? hand[0].id : blindOpt ? -1 : null;
+        const handHTML = myst ? `<div class="qx-mymask${mOpt != null ? pk(mOpt) : ' qx-mymoff'}"${mOpt != null ? ` data-opt="${mOpt}"` : ''}><i class="qx-mymist"></i><b>?</b><span>${esc(t('mysticHide'))}</span><span>${esc(t(mOpt != null ? 'mysticPick' : 'mysticSealed'))}</span></div>`
           : hand.map(c => req.visible ? card(c, `data-opt="${c.id}"`, pk(c.id)) : `<div class="qx-mback${pk(c.id)}" data-opt="${c.id}"><img src="${this.backSrc('game')}" alt=""></div>`).join('');
         const ov = hand.length > 7 ? Math.max(-72, Math.floor((700 - 100) / (hand.length - 1)) - 108) : 0;
         const rowH = (lab, inner) => `<div class="qx-crow"><div class="qx-clab">${esc(lab)}</div><div class="qx-cards qx-nowrap" style="--ov:${ov}px">${inner || `<span class="qx-cnone">—</span>`}</div></div>`;
@@ -14123,11 +14146,11 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     showGameOver() {
       const g = this.g, T = this.T, t = T.t; if (!g.result) return;
       const w = g.result.winners; const me = g.p(this.me); const res = !w.length ? 'tie' : this.isWinner(me) ? 'win' : 'lose';
-      const c0 = (g.players.find(p => p.role === 'chancellor') || g.players[0]).seat; const order = g.players.map((_, i) => g.players[(c0 + i) % g.players.length]);   // 从执笔者起按座次，阵亡的也列出
+      const c0 = (g.players.find(p => p.role === 'chancellor') || g.players[0]).seat; const order = g.players.slice().sort((a, b) => g.seatNo(a) - g.seatNo(b)); void c0;   // 按座位号（从执笔者 / 魔将起），阵亡的也列出
       const rows = order.map(p => {
         const h = E.HEROES[p.hero] || {}; const cfg = this.factionCfg(h.faction); const won = this.isWinner(p); const r = !w.length ? 'tie' : won ? 'win' : 'lose';
         return `<tr class="qx-gvr${p.seat === this.me ? ' qx-gvme' : ''}${p.dead ? ' qx-gvdead' : ''}">
-          <td><div class="qx-gvh"><i class="qx-gvstrip" style="background:${cfg.strip}"></i><div class="qx-gvpic">${p.hero ? `<img src="${this.seatArtSrc(p.hero)}" alt="" draggable="false">` : ''}</div><div class="qx-gvnm"><b>${esc(p.hero ? T.heroName(p.hero) : t('seat', { n: p.seat + 1 }))}</b><span>${p.seat === this.me ? `<em class="qx-gvyou">${esc(t('you'))}</em>` : ''}${p.dead ? `<em class="qx-gvded">${esc(t('dead'))}</em>` : ''}</span></div></div></td>
+          <td><div class="qx-gvh"><i class="qx-gvstrip" style="background:${cfg.strip}"></i><div class="qx-gvpic">${p.hero ? `<img src="${this.seatArtSrc(p.hero)}" alt="" draggable="false">` : ''}</div><div class="qx-gvnm"><b>${esc(p.hero ? T.heroName(p.hero) : t('seat', { n: g.seatNo(p) }))}</b><span>${p.seat === this.me ? `<em class="qx-gvyou">${esc(t('you'))}</em>` : ''}${p.dead ? `<em class="qx-gvded">${esc(t('dead'))}</em>` : ''}</span></div></div></td>
           <td class="qx-gvtt">${esc(p.hero ? T.heroTitle(p.hero) : '')}</td>
           <td><div class="qx-gvrole qx-gvrole-${p.role}"><img src="${this.asset('seat/badge-' + p.role + '.png')}" alt="" draggable="false"><b>${esc(T.role(p.role))}</b></div></td>
           <td><span class="qx-gvres qx-gvres-${r}">${esc(t(r === 'win' ? 'gvWin' : r === 'lose' ? 'gvLose' : 'gvDraw'))}</span></td></tr>`;
