@@ -2731,6 +2731,8 @@
     } },
     mods: { protectCard: (g, o, v, c, by) => (c.loc && c.loc.zone === 'equip' && c.loc.seat === o.seat && (c.loc.slot === 'plus' || c.loc.slot === 'minus') && by !== o) ? true : v },
   };
+  E.Game.judgeOk.hemlock = c => c.name !== 'remedy' && c.name !== 'grog';   // 恪守原则：不为药或酒则生效（打勾）
+  E.Game.judgeOk.suzerain = () => true;   // 恩威并施：任何结果都有效果（全部打勾）
   E.Game.judgeOk.vengeance = c => c.suit !== 'heart';   // 血誓：不为红桃时伤害来源要受罚，生效
   E.Game.judgeOk.nightshade = c => c.suit !== 'heart';   // 鸩毒扰梦：不为红桃则跳过出牌阶段，生效
   E.Game.judgeOk.nether = c => c.suit === 'spade';   // 幽冥：黑桃则翻面
@@ -2953,7 +2955,7 @@
   S.elenchus = {
     name: ['刨根问底', 'ELENCHUS'], type: 'normal',
     desc: ['出牌阶段限一次，你可以展示一名其他角色的随机一张手牌，然后你可以弃置一张手牌，若这两张牌的类别：1. 不同，则你令其一个非锁定技于本回合内无效，并对其造成 1 点伤害；2. 相同，你获得其展示的牌，并可以对其重复此流程。',
-      'Once per Play phase, you may reveal a random card from another character\'s hand, then you may discard a card from your hand. If the two cards are of: 1. different types, one of their non-Compulsory skills has no effect this turn and you deal 1 damage to them; 2. the same type, you take the revealed card and may repeat this process on them.'],
+      'Once per Play phase, you may show a random card from another character\'s hand, then you may discard a card from your hand. If the two cards are of: 1. different types, choose one of their non-Compulsory skills: it has no effect this turn, and you deal 1 damage to them; 2. the same type, you take the shown card and may repeat this process on them.'],
     active: {
       cards: { min: 0, max: 0 },
       targets: { min: 1, max: 1, filter: (g, p, t) => t !== p && t.hand.length > 0 },
@@ -3002,8 +3004,8 @@
   };
   S.hemlock = {
     name: ['恪守原则', 'HEMLOCK'], type: 'locked', locked: true,
-    desc: ['锁定技，当你进入濒死状态时，你须立即选择一名其他角色并令其进行一次判定，若判定结果不为【药】或【酒】，其失去 X 点体力（X 为其体力值 −1），然后你立即死亡。',
-      'Compulsory skill. When you enter the dying state, you must choose another character to perform a judgement. Unless the result is a {Remedy} or a {Grog}, they lose X health (X is their health minus 1). Then you die at once.'],
+    desc: ['锁定技，当你进入濒死状态时，你须立即选择一名其他角色并令其进行一次天意判定：若结果不为【药】或【酒】，其失去 X 点体力（X 为其体力值 −1），然后你立即死亡。',
+      'Compulsory skill. When you enter the dying state, you must choose another character; they invoke Fate: unless it is a {Remedy} or a {Grog}, they lose X health (X is their health minus 1). Then you die at once.'],
     triggers: { enterDying: {
       can: (g, o, d) => d.player === o && !o.dead,
       *on(g, o, d) {
@@ -3023,8 +3025,8 @@
   H.sappho = Object.assign({ faction: 'classical', hp: 3, gender: 'female', skills: ['fragments', 'longing'], name: ['萨福', 'Sappho'], title: ['第十位缪斯', 'The Tenth Muse'], rating: 7 }, NEWART('sappho'));
   S.fragments = {
     name: ['抒情残篇', 'FRAGMENTS'], type: 'switch', switchSkill: true,
-    desc: ['转换技，当你失去手牌后，你可以：①摸一张牌；②令一名角色弃置一张牌。（每次失去只触发一次，无论失去几张）',
-      'Switching skill. After you lose cards from your hand, you may: ① draw 1; ② make a character discard 1 card. (Once per loss, however many cards.)'],
+    desc: ['当你失去手牌后，你可以：①摸一张牌；②令一名角色弃置一张牌。（每次失去只触发一次，无论失去几张）',
+      'After you lose cards from your hand, you may: ① draw 1; ② make a character discard a card. (Once per loss, however many cards.)'],
     triggers: { afterMove: {
       optional: false, silent: true,
       can: (g, o, d) => !o.dead && !o.marks.fragBusy && d.moves.some(m => m.from && m.from.seat === o.seat && m.from.zone === 'hand' && !(m.toSeat === o.seat && m.to === 'hand')),
@@ -3053,14 +3055,14 @@
   };
   const longingGo = function* (g, o, t) {
     o.skillState.longing = true; o.marks.longing = t.seat; t.marks.longingBy = o.seat;
-    g.log('skill', { seat: o.seat, skill: 'longing', targets: [t.seat] });
+    g.log('skill', { seat: o.seat, skill: 'longing', targets: [t.seat], quiet: true });   // 大横幅 / 语音只在发动（选人）时播一次；这条只画指向目标的线
     yield* g.changeMaxHp(t, 1, 'longing', o); if (!t.dead) yield* g.recover(t, 1, o);
   };
   const longingT = (g, o) => { const s = o.marks && o.marks.longing; const t = s != null ? g.p(s) : null; return t && !t.dead ? t : null; };
   S.longing = {
     name: ['念念不忘', 'LONGING'], type: 'limited',
     desc: ['限定技，游戏开始时或出牌阶段，你可以选择一名其他角色，令其加 1 点体力上限并回复 1 点体力。若如此做，每当其摸牌后，你弃置一张牌；每当其失去牌后，你摸一张牌（均按次数计）。当你死亡时，其获得【抒情残篇】。',
-      'Limited skill. At the start of the game or during your Play phase, you may choose another character: they gain 1 max health and recover 1. If you do, each time they draw, you discard 1 card; each time they lose cards, you draw 1 (once per occasion). When you die, they gain Fragments.'],
+      'Limited skill. At the start of the game or during your Play phase, you may choose another character: they gain 1 max health and recover 1. If you do, each time they draw, you discard a card; each time they lose cards, you draw 1 (once per occasion). When you die, they gain Fragments.'],
     active: {
       cards: { min: 0, max: 0 },
       targets: { min: 1, max: 1, filter: (g, p, t) => t !== p },
@@ -3073,13 +3075,13 @@
         can: (g, o) => !o.skillState.longing && g.alive.length > 1,
         *on(g, o) { const [t] = yield* g.chooseTargets(o, g.alive.filter(q => q !== o), 1, 1, 'longingTarget', { skill: 'longing' }); if (t) yield* longingGo(g, o, t); },
       },
-      drawn: { optional: false, silent: true, can: (g, o, d) => !o.dead && longingT(g, o) === d.player && g.cardsIn(o, 'he').length > 0,
-        *on(g, o) { g.log('skill', { seat: o.seat, skill: 'longing' }); yield* g.askDiscard(o, 1, 1, 'he', 'longingDiscard', null, { skill: 'longing' }); } },
-      afterMove: { optional: false, silent: true,
+      drawn: { optional: false, silent: true, noCue: true, can: (g, o, d) => !o.dead && longingT(g, o) === d.player && g.cardsIn(o, 'he').length > 0,
+        *on(g, o) { g.log('skill', { seat: o.seat, skill: 'longing', quiet: true }); yield* g.askDiscard(o, 1, 1, 'he', 'longingDiscard', null, { skill: 'longing' }); } },
+      afterMove: { optional: false, silent: true, noCue: true,
         can: (g, o, d) => { const t = longingT(g, o); return !o.dead && !!t && d.moves.some(m => m.from && m.from.seat === t.seat && ['hand', 'equip'].includes(m.from.zone) && !(m.toSeat === t.seat && ['hand', 'equip'].includes(m.to))); },
-        *on(g, o) { g.log('skill', { seat: o.seat, skill: 'longing' }); yield* g.draw(o, 1, 'longing'); } },
-      death: { optional: false, silent: true, allowDead: true, can: (g, o, d) => d.player === o && !!longingT(g, o),
-        *on(g, o) { const t = longingT(g, o); g.log('skill', { seat: o.seat, skill: 'longing', targets: [t.seat] }); g.gainSkill(t, 'fragments'); } },
+        *on(g, o) { g.log('skill', { seat: o.seat, skill: 'longing', quiet: true }); yield* g.draw(o, 1, 'longingDraw'); } },
+      death: { optional: false, silent: true, noCue: true, allowDead: true, can: (g, o, d) => d.player === o && !!longingT(g, o),
+        *on(g, o) { const t = longingT(g, o); g.log('skill', { seat: o.seat, skill: 'longing', targets: [t.seat], quiet: true }); g.gainSkill(t, 'fragments'); } },
     },
     ai: {
       play(g, me, inst, A) { if (me.skillState.longing) return []; const c = g.alive.filter(t => t !== me && A.rel(g, me, t) > 0.5).sort((a, b) => (a.hp / a.maxHp) - (b.hp / b.maxHp)); return c.length ? [{ score: 1.6, ans: { action: 'skill', skill: inst.key, targets: [c[0].seat] } }] : []; },
@@ -3118,8 +3120,8 @@
   };
   S.suzerain = {
     name: ['恩威并施', 'SUZERAIN'], type: 'normal',
-    desc: ['出牌阶段限 X 次（X 为存活的其他角色数且至多为 2），且对每名其他角色限一次，你可以弃置一张手牌，然后令一名其他角色判定，若结果为：1. 黑色，你令其摸两张牌或弃置两张牌；2. 方片，你摸一张牌；3. 红桃，你翻面。',
-      'Up to X times per Play phase (X is the number of other living characters, at most 2), once per other character: you may discard a card from your hand and have another character perform a judgement. If it is: 1. black, you have them draw 2 or discard 2; 2. a Diamond, you draw 1; 3. a Heart, you flip your hero card.'],
+    desc: ['出牌阶段限 X 次（X 为存活的其他角色数且至多为 2），且对每名其他角色限一次，你可以弃置一张手牌，然后令一名其他角色进行一次天意判定：若结果为：1. 黑色，你令其摸两张牌或弃置两张牌；2. 方片，你摸一张牌；3. 红桃，你翻面。',
+      'Up to X times per Play phase (X is the number of other living characters, at most 2), once per other character: you may discard a card from your hand and have another character invoke Fate: if it is: 1. black, you have them draw 2 or discard 2; 2. a Diamond, you draw 1; 3. a Heart, you flip your hero card.'],
     active: {
       cards: { min: 1, max: 1, filter: (g, p, c) => c.loc.zone === 'hand' },
       targets: { min: 1, max: 1, filter: (g, p, t) => t !== p && !(p.phaseState.suzT || []).includes(t.seat) },
@@ -3155,7 +3157,7 @@
   S.ambush = {
     name: ['伏兵四起', 'AMBUSH'], type: 'normal',
     desc: ['当你于出牌阶段内使用【杀】或【决斗】对其他角色造成伤害时，你可以防止此伤害，然后令该角色选择一项：1. 弃置军备区里的所有牌并失去 1 点体力；2. 加 2 点体力上限并回复 2 点体力，然后失去所有技能。每名角色每个选项各限一次。',
-      'When your {Strike} or {Duel} would deal damage to another character during your Play phase, you may prevent it; they then choose one: 1. discard every card in their arsenal and lose 1 health; 2. gain 2 max health and recover 2, then lose all of their skills. Each option once per character.'],
+      'When your {Strike} or {Duel} deals damage to another character during your Play phase, you may prevent it; they then choose one: 1. discard every card in their arsenal and lose 1 health; 2. gain 2 max health and recover 2, then lose all of their skills. Each option once per character.'],
     triggers: { damageCausing: {
       can: (g, o, d) => d.from === o && d.to && d.to !== o && !d.to.dead && g.current === o && g.phase === 'play' && !!d.card && (isStrike(d.card) || d.card.name === 'duel') && ambushLeft(o, d.to).length > 0,
       *on(g, o, d) {
@@ -3194,7 +3196,7 @@
   S.feud = {
     name: ['同族之怨', 'FEUD'], type: 'locked', locked: true,
     desc: ['锁定技，当你受到伤害时，若此伤害：1. 为非属性伤害且不大于 1，你防止之；2. 不小于 2，此伤害 +1。',
-      'Compulsory skill. When you would take damage: 1. if it is non-elemental and 1 or less, prevent it; 2. if it is 2 or more, it gets +1.'],
+      'Compulsory skill. When you take damage: 1. if it is non-elemental and 1 or less, prevent it; 2. if it is 2 or more, it gets +1.'],
     triggers: { damageTaking: { silent: true,
       can: (g, o, d) => d.to === o && !o.dead && ((d.nature === 'normal' && d.amount <= 1) || d.amount >= 2),
       *on(g, o, d) { g.log('skill', { seat: o.seat, skill: 'feud' }); if (d.nature === 'normal' && d.amount <= 1) d.prevented = true; else d.amount += 1; },
@@ -3210,14 +3212,14 @@
   S.gambit = {
     name: ['放手一搏', 'GAMBIT'], type: 'normal',
     desc: ['出牌阶段，你可以与一名角色拼点：若你赢，你令其失去所有体力，且你于此阶段内不能再发动此技能；若其以此法进入濒死状态后脱离濒死，你令其回复以此法失去的体力，然后你获得 1 枚「误判」标记。若你没赢，你获得 2 枚「误判」标记。当你拥有 7 枚「误判」标记时，你立即死亡。',
-      'During your Play phase, you may compare cards with a character. If you win, they lose all of their health and you cannot use this skill again this phase; if they then leave the dying state, they recover the health lost this way and you gain 1 Misjudgement token. If you do not win, you gain 2 Misjudgement tokens. When you have 7 Misjudgement tokens, you die at once.'],
+      'During your Play phase, you may contest a character. If you win, they lose all of their health and you cannot use this skill again this phase; if they then leave the dying state, they recover the health lost this way and you gain 1 Misjudgment token. If you do not win, you gain 2 Misjudgment tokens. When you have 7 Misjudgment tokens, you die at once.'],
     active: {
       cards: { min: 0, max: 0 },
       targets: { min: 1, max: 1, filter: (g, p, t) => t !== p && t.hand.length > 0 },
       can: (g, p) => !p.phaseState.gambitWon && p.hand.length > 0 && g.alive.some(t => t !== p && t.hand.length > 0),
       valid: (g, p, cards, targets) => !cards.length && targets.length === 1,
       *use(g, p, cards, targets) {
-        const t = targets[0]; const r = yield* g.pindian(p, t, 'gambit'); if (!r || p.dead) return;
+        const t = targets[0]; const r = yield* g.pindian(p, t, 'gambit'); if (!r) return; yield* g.clearProcessing([r.ca, r.cb]); if (p.dead) return;
         if (r.win) {
           p.phaseState.gambitWon = true; const n = Math.max(0, t.hp);
           if (n > 0 && !t.dead) yield* g.loseHp(t, n, 'gambit', p);
@@ -3235,7 +3237,7 @@
   };
   S.undaunted = {
     name: ['越战越勇', 'UNDAUNTED'], type: 'locked', locked: true,
-    desc: ['锁定技，你的拼点牌点数 +X（X 为你的「误判」标记数）。', 'Compulsory skill. Your cards in a comparison get +X (X is your number of Misjudgement tokens).'],
+    desc: ['锁定技，你的拼点牌点数 +X（X 为你的「误判」标记数）。', 'Compulsory skill. The rank of your contest cards gets +X (X is your number of Misjudgment tokens).'],
     mods: { pindianRank: (g, o, v, p) => p === o ? v + ((o.marks && o.marks.misjudge) || 0) : v },
   };
   Object.assign(OPTION_TEXT, {
@@ -3892,7 +3894,7 @@
   H.machiavelli = { faction: 'renaissance', hp: 3, gender: 'male', skills: ['scheme', 'sophist'], name: ['马基雅维利', 'Machiavelli'], title: ['君王之师', "The Prince's Tutor"], rating: 7 };
   S.scheme = {
     name: ['隔岸观火', 'SCHEME'], type: 'normal',
-    desc: ['出牌阶段限一次，你可以展示牌堆顶的两张牌并分别交给两名角色（可以包括你），然后视为获得点数较大的牌的角色对另一名角色使用【火杀】；之后你可以视为对其中任意名其他角色使用【火杀】。以此法使用的【火杀】造成伤害后，你获得受伤角色的一张牌。', 'Once per Play phase, reveal the top two cards and give one each to two characters (you may be one). The one with the higher rank is treated as using a {Fire Strike} on the other; then you may be treated as using a {Fire Strike} on any of them other than yourself. Whenever these {Fire Strike} cards deal damage, you take a card from the damaged character.'],
+    desc: ['出牌阶段限一次，你可以亮出牌堆顶的两张牌并分别交给两名角色（可以包括你），然后视为获得点数较大的牌的角色对另一名角色使用【火杀】；之后你可以视为对其中任意名其他角色使用【火杀】。以此法使用的【火杀】造成伤害后，你获得受伤角色的一张牌。', 'Once per Play phase, reveal the top two cards and give one each to two characters (you may be one). The one with the higher rank is treated as using a {Fire Strike} on the other; then you may be treated as using a {Fire Strike} on any of them other than yourself. Whenever these {Fire Strike} cards deal damage, you take a card from the damaged character.'],
     active: {
       cards: { min: 0, max: 0 }, targets: { min: 2, max: 2, filter: () => true },
       can: (g, p) => !p.phaseState.scheme && g.alive.length >= 2,
@@ -4592,7 +4594,7 @@
   H.beethoven = { faction: 'revolution', hp: 3, gender: 'male', skills: ['destiny', 'joy'], name: ['贝多芬', 'Beethoven'], title: ['乐圣', 'The Titan'], rating: 7 };
   S.destiny = {
     name: ['命运叩门', 'DESTINY'], type: 'locked', locked: true,
-    desc: ['锁定技，准备阶段开始时，所有其他角色随机展示一张手牌：若黑色牌多，你失去 1 点体力并摸两张牌；若红色牌多，你将手牌摸至全场唯一最多；若一样多，你获得这些展示的牌。', 'Compulsory skill. At the start of your Prepare phase, every other character reveals a random card from hand. More black: lose 1 health and draw 2. More red: draw until you alone have the most cards in hand. Tied: take the revealed cards.'],
+    desc: ['锁定技，准备阶段开始时，所有其他角色随机展示一张手牌：若黑色牌多，你失去 1 点体力并摸两张牌；若红色牌多，你将手牌摸至全场唯一最多；若一样多，你获得这些展示的牌。', 'Compulsory skill. At the start of your Prepare phase, every other character shows a random card from hand. More black: lose 1 health and draw 2. More red: draw until you alone have the most cards in hand. Tied: take the revealed cards.'],
     triggers: { turnStart: {
       can: (g, o, d) => d.player === o,
       *on(g, o) {
@@ -5350,7 +5352,7 @@
   }
   S.dominion = {
     name: ['权倾朝野', 'DOMINION'], type: 'normal',
-    desc: ['出牌阶段对每名角色限一次，你可以展示一张本阶段未以此法展示过的手牌并选择一名其他角色，除非其弃置一张点数大于此牌的牌，否则你令其视为使用一张由你指定牌名和目标的基本牌或谋略牌，然后你回复 1 点体力。', 'Once per Play phase for each character, you may reveal a card in your hand that you have not revealed this way this phase and choose another character. Unless they discard a card with a higher rank, they are treated as using a basic card or Stratagem whose name and targets you choose, then you recover 1 health.'],
+    desc: ['出牌阶段对每名角色限一次，你可以展示一张本阶段未以此法展示过的手牌并选择一名其他角色，除非其弃置一张点数大于此牌的牌，否则你令其视为使用一张由你指定牌名和目标的基本牌或谋略牌，然后你回复 1 点体力。', 'Once per Play phase for each character, you may show a card in your hand that you have not shown this way this phase and choose another character. Unless they discard a card with a higher rank, they are treated as using a basic card or Stratagem whose name and targets you choose, then you recover 1 health.'],
     active: {
       cards: { min: 1, max: 1, filter: (g, p, c) => c.loc.zone === 'hand' && !(p.phaseState.domShown || []).includes(c.id) },
       targets: { min: 1, max: 1, filter: (g, p, t) => t !== p && !(p.phaseState.domT || []).includes(t.seat) },
@@ -7117,7 +7119,7 @@
   };
   S.usurp = {
     name: ['神王攫权', 'USURP'], type: 'normal',
-    desc: ['每项对每名其他角色限一次，当你对其他角色造成伤害时，你可以选择一项：1．偷取其 1 点体力和体力上限；2．偷取其摸牌阶段的 1 张摸牌数；3．偷取其一个技能；4．令其于本局游戏剩余时间内不能使用军备牌；5．令其翻面。若如此做，你摸两张牌。',
+    desc: ['每项对每名其他角色限一次，当你对其他角色造成伤害时，你可以选择一项：1. 偷取其 1 点体力和体力上限；2. 偷取其摸牌阶段的 1 张摸牌数；3. 偷取其一个技能；4. 令其于本局游戏剩余时间内不能使用军备牌；5. 令其翻面。若如此做，你摸两张牌。',
       'Each option once per other character: when you deal damage to another character, you may choose one: 1. Steal 1 health and 1 max health from them; 2. Steal 1 of their Draw-phase draws; 3. Steal one of their skills; 4. They cannot use Arsenal cards for the rest of the game; 5. Flip them over. If you do, draw 2 cards.'],
     triggers: { damageCausing: { optional: true, can: (g, o, d) => d.from === o && d.to && d.to !== o && !d.to.dead && !o.dead && usurpOpts(g, o, d.to).length > 0,
       *on(g, o, d) {
@@ -9690,6 +9692,8 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
 #qx.qx-l-en .qx-hvpq-formation>span{transform:translateY(0.64px)}#qx.qx-l-en .qx-hvpq-menace>span{transform:translateY(-0.54px)}#qx.qx-l-en .qx-hvpq-medieval>span{transform:none}
 #qx .qx-mkpkin{display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 14px;border-radius:8px;background:linear-gradient(#2e2416,#1a140c);border:1px solid #b08a3c;box-shadow:0 6px 18px rgba(0,0,0,.6);color:#f2e6c8;font-size:12px;white-space:nowrap}
 #qx .qx-mkpkin b{font-size:14px;color:#fff1cc;letter-spacing:.06em}
+@keyframes qxTokBump{0%{transform:scale(1) rotate(0)}25%{transform:scale(1.28) rotate(-18deg);filter:brightness(1.6) drop-shadow(0 0 8px #ffd77a)}55%{transform:scale(.94) rotate(10deg)}100%{transform:scale(1) rotate(0);filter:none}}
+#qx .qx-skmk.qx-tokbumpOn{animation:qxTokBump .8s ease-out both}
 #qx .qx-mkpkin .qx-mksrc{font-size:11px;color:#d8c08a;opacity:.9}
 #qx .qx-mk-limited span{color:#ff9a8a}#qx .qx-mk-awaken span{color:#9cc0ff}#qx .qx-mkdone span{color:#bdb3a0}
 #qx .qx-peek{position:fixed;left:0;top:0;z-index:200;pointer-events:none;display:flex;gap:12px;align-items:flex-start;opacity:0;transform:scale(.96);transition:opacity .14s ease,transform .14s ease}
@@ -9951,7 +9955,17 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
 @keyframes qxjdraw{to{stroke-dashoffset:0}}
 /* 拼点结果：印章直接盖在牌上 */
 #qx .qx-pdslot{position:relative}
-#qx .qx-pdface{position:relative}#qx .qx-pdadj{position:absolute;right:-12px;top:-12px;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:46px;height:46px;padding:0 4px;border-radius:23px;background:radial-gradient(circle at 35% 30%,#fff1b8,#e2bc62 45%,#9a6a1c);border:2px solid #fff3c8;box-shadow:0 0 0 2px rgba(0,0,0,.45),0 0 14px 4px rgba(255,205,100,.75);color:#3a1d04;animation:qxPdAdj 1.6s ease-in-out infinite}#qx .qx-pdadj b{font:900 16px/1 Georgia,serif}#qx .qx-pdadj span{font:700 11px/1.1 Georgia,serif;opacity:.85}@keyframes qxPdAdj{0%,100%{box-shadow:0 0 0 2px rgba(0,0,0,.45),0 0 10px 2px rgba(255,205,100,.55)}50%{box-shadow:0 0 0 2px rgba(0,0,0,.45),0 0 22px 8px rgba(255,215,120,.95)}}
+#qx .qx-pdface{position:relative}
+#qx .qx-pdrk{position:absolute;left:3px;top:3px;z-index:3;height:20px;padding:0 4px;border-radius:4px;display:flex;align-items:center;gap:1px;font:900 15px/1 Georgia,'Times New Roman',serif;color:#3a1d04;background:linear-gradient(#fff3c4,#e8c063);border:1px solid #8a6420;box-shadow:0 0 8px 2px rgba(255,200,90,.7);animation:qxPdRk 1.8s ease-in-out infinite}
+@keyframes qxPdRk{0%,100%{box-shadow:0 0 6px 1px rgba(255,200,90,.55)}50%{box-shadow:0 0 14px 4px rgba(255,210,110,.95)}}
+#qx .qx-pdrk i{font-style:normal;font-size:13px}#qx .qx-pdrk i.qx-r{color:#b3121a}
+#qx .qx-pdadj{position:absolute;left:4px;right:4px;bottom:5px;z-index:3;display:flex;flex-direction:column;align-items:center;gap:1px;padding:3px 4px 4px;white-space:nowrap;border-radius:6px;background:linear-gradient(#2c2014,#17110a);border:1px solid #b8903c;box-shadow:0 4px 12px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,230,160,.18)}
+#qx .qx-pdadj .qx-pdsk{font-size:10px;letter-spacing:.1em;color:#d9b866}
+#qx .qx-pdadj .qx-pdeq{display:flex;align-items:baseline;gap:5px;font-family:Georgia,'Times New Roman',serif;color:#efe2c2}
+#qx .qx-pdadj .qx-pdeq s{text-decoration:none;font-size:14px;opacity:.75}
+#qx .qx-pdadj .qx-pdeq em{font-style:normal;font-weight:700;font-size:14px;color:#ff9a6a}
+#qx .qx-pdadj .qx-pdeq i{font-style:normal;font-size:12px;opacity:.6}
+#qx .qx-pdadj .qx-pdeq b{font-size:18px;font-weight:900;color:#ffd770;text-shadow:0 0 8px rgba(255,200,90,.7)}
 #qx .qx-pdstamp{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-14deg);padding:2px 12px;border:3px double currentColor;border-radius:6px;font:900 24px/1.2 "Ma Shan Zheng","Noto Serif SC",serif;letter-spacing:2px;white-space:nowrap;background:rgba(20,12,6,.55);text-shadow:0 1px 3px #000;pointer-events:none;animation:qxpdst .38s cubic-bezier(.2,1.6,.4,1) both}
 #qx .qx-pdsw{color:#ffd76a}
 #qx .qx-pdsl{color:#e2d4bc;font-size:20px}
@@ -10103,11 +10117,11 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       from: p => p.seat, srcSkill: 'abyss', icon: () => (window.QX_GOD_ART && window.QX_GOD_ART.tok.abyss) || '' },
     divinity: { name: ['「神格」标记', 'Divinity Token'], count: p => (p.marks && p.marks.divinity) || 0, from: p => p.seat, srcSkill: 'apotheosis', icon: () => (window.QX_GOD_ART && window.QX_GOD_ART.tok.divinity) || '' },
     // 古典新武将：【放手一搏】的「误判」标记、【念念不忘】的标记、转换技当前处于哪一项（①/②）
-    misjudge: { name: ['「误判」标记', 'Misjudgement Token'], count: p => (p.marks && p.marks.misjudge) || 0, from: p => p.seat, srcSkill: 'gambit', plain: { ico: 'misjudge', grad: 'linear-gradient(315deg,#7a0c10 0%,#c0262a 40%,#f07a3a 72%,#ffd27a 100%)' } },
+    misjudge: { name: ['「误判」标记', 'Misjudgment Token'], count: p => (p.marks && p.marks.misjudge) || 0, from: p => p.seat, srcSkill: 'gambit', plain: { ico: 'misjudge', grad: 'linear-gradient(315deg,#7a0c10 0%,#c0262a 40%,#f07a3a 72%,#ffd27a 100%)' } },
     longing: { name: ['念念不忘', 'Longing'], noNum: true, count: p => (p.marks && p.marks.longingBy != null) ? 1 : 0, from: p => p.marks.longingBy, srcSkill: 'longing', plain: { ico: 'longing', grad: 'linear-gradient(315deg,#3c1a6e 0%,#7b3fc0 45%,#c79cff 80%,#f3e4ff 100%)' } },
     switchSk: { name: ['转换技', 'Switching Skill'], noSrc: true, count: p => { const id = (p.skills || []).find(x => E.SKILLS[x] && E.SKILLS[x].switchSkill); return id ? ((p.skillState && p.skillState[id]) ? 2 : 1) : 0; }, show: p => !!(p.skills || []).some(x => E.SKILLS[x] && E.SKILLS[x].switchSkill),
-      title: p => { const id = (p.skills || []).find(x => E.SKILLS[x] && E.SKILLS[x].switchSkill); const n = id && p.skillState && p.skillState[id] ? 2 : 1; return [`【${(E.SKILLS[id] || {}).name ? E.SKILLS[id].name[0] : ''}】当前为第 ${n} 项`, `${(E.SKILLS[id] || {}).name ? E.SKILLS[id].name[1] : ''}: effect ${n} is next`]; },
-      desc: p => { const id = (p.skills || []).find(x => E.SKILLS[x] && E.SKILLS[x].switchSkill); const n = id && p.skillState && p.skillState[id] ? 2 : 1; return [`下次发动第 ${n} 项效果；发动后自动切换到另一项。`, `Next use resolves effect ${n}; using it switches to the other effect.`]; },
+      label: p => { const id = (p.skills || []).find(x => E.SKILLS[x] && E.SKILLS[x].switchSkill); return id ? [E.SKILLS[id].name[0], E.SKILLS[id].name[1].charAt(0) + E.SKILLS[id].name[1].slice(1).toLowerCase()] : ['转换技', 'Switching Skill']; },
+      desc: p => { const id = (p.skills || []).find(x => E.SKILLS[x] && E.SKILLS[x].switchSkill); const n = id && p.skillState && p.skillState[id] ? 2 : 1; return [`当前效果：${n}`, `Current effect: ${n}`]; },
       from: p => p.seat, srcSkill: p => (p.skills || []).find(x => E.SKILLS[x] && E.SKILLS[x].switchSkill), plain: { ico: 'switch', grad: 'linear-gradient(315deg,#6a3a0c 0%,#b8732e 40%,#f0c060 75%,#fff2c0 100%)' } },
     dao: { name: ['道法标记', 'Doctrine Token'], count: p => (p.marks && p.marks.dao) || 0, from: p => p.marks && p.marks.daoFrom, srcSkill: p => (p.marks && p.marks.daoSk) || 'preach', icon: () => (window.QX_FIEND_ART && window.QX_FIEND_ART.tok && window.QX_FIEND_ART.tok.dao) || '' },
   };
@@ -10949,7 +10963,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
           if (k === 'wolf' && (ctx || touch) && this.openWolfList) { this.openWolfList(p); return; }
           if (k === 'abyss' && (ctx || touch) && this.openAbyssList) { this.openAbyssList(p); return; }   // 「狼」：右键打开窗口，按顺序展示所有被记录的牌
           const L1 = this.lang === 'zh' ? 0 : 1;
-          let line1 = def.name[L1], line2;
+          let line1 = def.label ? def.label(p)[L1] : def.name[L1], line2;
           if (def.title && def.title(p)[L1]) line1 = def.name[L1] + ' · ' + def.title(p)[L1];   // 标记只写名称（和当前状态）与来源：效果去看来源武将的技能
           if (def.desc) line2 = def.desc(p)[L1];
           // 所有标记都写来源：「来源：武将（技能）」
@@ -11411,7 +11425,9 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
         const off = d.type === 'limited' ? done : !done; const now = this.skMarkNow && this.skMarkNow.has(p.seat + ':' + id);
         return `<div class="qx-skmk qx-skmk-${d.type}${off ? ' qx-skmoff' : ''}${now ? ' qx-skmnow' : ''}" data-skmk="${p.seat}|${id}|${done ? 1 : 0}"><i></i></div>`; }).join('');
       const tokArt = k => { const pl = QX_TOKENS[k].plain; const A = window.QX_NEW_ART && window.QX_NEW_ART.tok; return pl && A && A[pl.ico] ? A[pl.ico] : null; };   // 普通武将标记的正式图（GPT 生成，朴素青铜外圈）到了就用图，没到之前用同色系的剪影
-      const tokItems = toks.map(k => QX_TOKENS[k].plain && !tokArt(k) ? `<div class="qx-skmk qx-tokplain qx-tok-${k}" data-skmk="${p.seat}|tok:${k}|0"><i style="--skico:url(&quot;${QX_PLAIN_ICO[QX_TOKENS[k].plain.ico]}&quot;);background:${QX_TOKENS[k].plain.grad}"></i>${QX_TOKENS[k].noNum ? '' : `<b class="qx-tokn">${QX_TOKENS[k].count(p)}</b>`}</div>` : `<div class="qx-skmk qx-tokmk qx-tok-${k}" data-skmk="${p.seat}|tok:${k}|0"><i style="background-image:url(&quot;${tokArt(k) || QX_TOKENS[k].icon(p)}&quot;)"></i>${QX_TOKENS[k].noNum ? '' : `<b class="qx-tokn">${QX_TOKENS[k].count(p)}</b>`}</div>`).join('');
+      // 数字变化时整个标记做一个小动画（重绘时用负的延迟接着播，不会从头再来）
+      const bump = k => { const n = QX_TOKENS[k].count(p), key = p.seat + '|' + k; this._tokChg = this._tokChg || {}; const o = this._tokChg[key]; const now = Date.now(); if (!o) { this._tokChg[key] = { n, t: 0 }; return ''; } if (o.n !== n) { o.n = n; o.t = now; } const el = now - o.t; return el < 800 ? ` qx-tokbumpOn" style="animation-delay:-${el}ms` : ''; };
+      const tokItems = toks.map(k => QX_TOKENS[k].plain && !tokArt(k) ? `<div class="qx-skmk qx-tokplain qx-tok-${k}${bump(k)}" data-skmk="${p.seat}|tok:${k}|0"><i style="--skico:url(&quot;${QX_PLAIN_ICO[QX_TOKENS[k].plain.ico]}&quot;);background:${QX_TOKENS[k].plain.grad}"></i>${QX_TOKENS[k].noNum ? '' : `<b class="qx-tokn">${QX_TOKENS[k].count(p)}</b>`}</div>` : `<div class="qx-skmk qx-tokmk qx-tok-${k}${bump(k)}" data-skmk="${p.seat}|tok:${k}|0"><i style="background-image:url(&quot;${tokArt(k) || QX_TOKENS[k].icon(p)}&quot;)"></i>${QX_TOKENS[k].noNum ? '' : `<b class="qx-tokn">${QX_TOKENS[k].count(p)}</b>`}</div>`).join('');
       items += tokItems;
       if (side === 'dash') return `<div class="qx-mymks" data-mk="mymks"><div class="qx-skmks qx-skmdash">${items}</div></div>`;
       return `<div class="qx-skmks ${p.seat === this.me ? 'qx-skmme' : side === 'r' ? 'qx-skml' : 'qx-skmo'}" data-mk="skm${p.seat}">${items}</div>`;
@@ -11558,7 +11574,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       const slot = (seat, id, set, won) => {
         let inner;
         const adj = pd.adj && pd.adj[seat];   // 拼点点数被技能修正（如【越战越勇】）：牌上盖一个金色角标「+X → 最终点数」
-        if (pd.revealed && id != null && g.card(id)) inner = `<div class="qx-pdface">${this.cardHTML(g.card(id), 'qx-wcard').replace(/ data-id="\d+"/, '')}${adj ? `<div class="qx-pdadj"><b>${adj.d > 0 ? '+' : ''}${adj.d}</b><span>${esc(['', 'A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'][adj.r] || String(adj.r))}</span></div>` : ''}</div>`;
+        if (pd.revealed && id != null && g.card(id)) inner = `<div class="qx-pdface">${this.cardHTML(g.card(id), 'qx-wcard').replace(/ data-id="\d+"/, '')}${adj ? (() => { const RK = ['', 'A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K']; const rk = v => RK[v] || String(v); const c1 = g.card(id); const su = { spade: '♠', heart: '♥', club: '♣', diamond: '♦' }[c1.suit] || ''; return `<div class="qx-pdrk">${rk(adj.r)}<i class="${c1.suit === 'heart' || c1.suit === 'diamond' ? 'qx-r' : ''}">${su}</i></div><div class="qx-pdadj">${adj.sk ? `<span class="qx-pdsk">${esc(this.T.skillName(adj.sk))}</span>` : ''}<span class="qx-pdeq"><s>${rk(adj.o)}</s><em>${adj.d > 0 ? '+' : '−'}${Math.abs(adj.d)}</em><i>→</i><b>${rk(adj.r)}</b></span></div>`; })() : ''}</div>`;
         else if (set) inner = `<div class="qx-pdback${pd.flown && pd.flown.has(seat) ? ' qx-pdlanded' : ''}"><img src="${this.backSrc('game', true)}" alt=""></div>`;
         else inner = `<div class="qx-pdempty">${esc(t('pdWait'))}</div>`;
         return `<div class="qx-pdside" data-mk="pd${seat}"><div class="qx-pdname">${esc(this.who(seat))}</div><div class="qx-pdslot${pd.done && !won ? ' qx-pdlost' : ''}">${inner}${pd.done ? `<div class="qx-pdstamp ${won ? 'qx-pdsw' : 'qx-pdsl'}">${esc(t(won ? 'pdWin' : 'pdNoWin'))}</div>` : ''}</div></div>`;   // 赢 / 没赢：直接盖在拼点牌上的印章，不另占一行
@@ -11635,7 +11651,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
         const d = s.def; const dd = s.ofac ? this.skBorrowDef(d) : d; const tag = this.skTagText(dd), tgk = this.skTagKey(dd);
         const tip = esc((tag ? '[' + tag + '] ' : '') + T.skillDesc(s.id));
         const used = d.type === 'limited' && me.skillState[s.id];
-        const asked = !!(u && u.req && u.req.skill === s.id);   // 正在询问是否发动 / 正在结算这个技能
+        const asked = !used && !!(u && u.req && u.req.skill === s.id);   // 正在询问是否发动 / 正在结算这个技能（已经发动过的限定技之后的连带询问不再点亮按钮）
         const flash = !!(this.skFlash && this.skFlash.has(s.id));
         const btns = [];
         const short = lab => { const m = /[·:：]\s*(.+)$/.exec(lab); return m ? m[1] : lab; };
@@ -11645,7 +11661,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
         if (myActs.length && myActs[0].opt != null) btns.push(skBtn(s, d, T.skillName(s.id), true, !!(u.active && u.active.key === s.key), `data-actopts="${s.key}"`, tip));
         else for (const b of myActs) btns.push(skBtn(s, d, T.skillName(s.id), true, !!(u.active && u.active.key === b.key && u.active.option === b.opt), `data-active="${b.key}|${b.opt == null ? '' : b.opt}"`, tip));
         for (const v of vas.filter(a => a.key === s.key && !(d.viewAs && d.viewAs.locked))) btns.push(skBtn(s, d, T.skillName(s.id) + (v.asName ? '·' + T.cardName(v.asName) : ''), true, u.skill === v.key && (u.asName || null) === v.asName, `data-skill="${v.key}|${v.asName || ''}"`, tip));
-        const hot = this.skHot === s.id || (asked && u.req.kind !== 'confirm');
+        const hot = !used && (this.skHot === s.id || (asked && u.req.kind !== 'confirm'));
         if (s.nulled) return skBtn(s, d, T.skillName(s.id), false, false, null, tip, false, false).replace('class="', 'class="qx-sknull ');
         if (!btns.length) btns.push(skBtn(s, d, T.skillName(s.id), d.type !== 'locked' ? (asked || flash || hot) : asked, hot && (d.type !== 'locked' || asked), null, tip, used, flash));
         return btns.join('');
@@ -12092,7 +12108,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       
       const feastLog = logs.find(l => l.type === 'reveal' && l.reason === 'feast');
       if (feastLog) this.feast = { ids: feastLog.cards.slice(), hidden: !!mult };   // 窗口在亮牌那一刻才出现，不提前
-      if (mult) for (const l of logs) if (l.type === 'skill' && ['limited', 'awaken'].includes((E.SKILLS[l.skill] || {}).type)) { this.skMarkHold = this.skMarkHold || new Set(); this.skMarkHold.add(l.seat + ':' + l.skill); }   // 限定技 / 觉醒技标记：动画到这一拍才变色
+      if (mult) for (const l of logs) if (l.type === 'skill' && !l.quiet && ['limited', 'awaken'].includes((E.SKILLS[l.skill] || {}).type)) { this.skMarkHold = this.skMarkHold || new Set(); this.skMarkHold.add(l.seat + ':' + l.skill); }   // 限定技 / 觉醒技标记：动画到这一拍才变色
       if (mult) for (const l of logs) if (l.type === 'viewRole' && l.seat === this.me) { this.roleHold = this.roleHold || new Set(); this.roleHold.add(l.target); }   // 看身份：动画播完前身份标签不变
       // 这一步里有技能变动：先按变动前的技能显示，等对应那一拍再更新
       if (mult && logs.some(l => ['skillGained', 'skillLost', 'skillsLost', 'assimGain', 'skillChanged'].includes(l.type))) {
@@ -12307,7 +12323,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
         else if (ty === 'pindian') {
           const mv = claim(m => (m.id === l.ca || m.id === l.cb) && m.k1 === 'center');
           beats.push(async () => {
-            const pd = this.pindian || (this.pindian = { a: l.a, b: l.b }); pd.setA = pd.setB = true; pd.ca = l.ca; pd.cb = l.cb; pd.ra = l.ra; pd.rb = l.rb; pd.adj = {}; for (const [sv, id, r] of [[l.a, l.ca, l.ra], [l.b, l.cb, l.rb]]) { const c0 = this.g.card(id); if (r != null && c0 && r !== c0.rank) pd.adj[sv] = { d: r - c0.rank, r }; } this.renderWins();
+            const pd = this.pindian || (this.pindian = { a: l.a, b: l.b }); pd.setA = pd.setB = true; pd.ca = l.ca; pd.cb = l.cb; pd.ra = l.ra; pd.rb = l.rb; pd.adj = {}; for (const [sv, id, r] of [[l.a, l.ca, l.ra], [l.b, l.cb, l.rb]]) { const c0 = this.g.card(id); if (r != null && c0 && r !== c0.rank) { const pl = this.g.p(sv); const sk = pl && (pl.skills || []).find(x => E.SKILLS[x] && E.SKILLS[x].mods && E.SKILLS[x].mods.pindianRank); const raw = sk === 'undaunted' && pl.marks && pl.marks.misjudge ? pl.marks.misjudge : r - c0.rank; pd.adj[sv] = { d: raw, r, o: c0.rank, sk }; } } this.renderWins();
             for (const m of mv) this.dispSet(m.id, m.k1);   // 牌已经扣在拼点槽里了，不再从手里飞一次
             const li0 = logs.indexOf(l); let takeBack = l.reason === 'retreat';   /* 【佯败诱敌】拼点后必定收回一张拼点牌：即使收回的记录还没传过来，也按「收回」的节奏走，不先摆上桌面 */ for (let j = li0 + 1; j < logs.length && j < li0 + 12; j++) { const x = logs[j]; if (x.type === 'tableClear') break; if (x.type === 'move' && x.to === 'hand' && (x.ids || []).some(id => id === l.ca || id === l.cb)) { takeBack = true; break; } }
             pd.revealed = true; this.renderWins(); await sleep(Math.max(350, 600 * mult));
@@ -12385,9 +12401,9 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
               if (s2 != null && s2 !== l.seat) hit.add(s2); }
             tg = [...hit].slice(0, 4);
           }
-          if (['limited', 'awaken'].includes((E.SKILLS[l.skill] || {}).type)) beats.push(() => { const k = l.seat + ':' + l.skill; if (this.skMarkHold) this.skMarkHold.delete(k); this.skMarkNow = this.skMarkNow || new Set(); this.skMarkNow.add(k); this.renderTable(); this.renderMe(); setTimeout(() => { if (this.skMarkNow) { this.skMarkNow.delete(k); } }, 1200); });
+          if (!l.quiet && ['limited', 'awaken'].includes((E.SKILLS[l.skill] || {}).type)) beats.push(() => { const k = l.seat + ':' + l.skill; if (this.skMarkHold) this.skMarkHold.delete(k); this.skMarkNow = this.skMarkNow || new Set(); this.skMarkNow.add(k); this.renderTable(); this.renderMe(); setTimeout(() => { if (this.skMarkNow) { this.skMarkNow.delete(k); } }, 1200); });
           if (l.seat === this.me && (E.SKILLS[l.skill] || {}).type === 'awaken') beats.push(() => { this.skFlash = this.skFlash || new Set(); this.skFlash.add(l.skill); this.renderMe(); setTimeout(() => { if (this.skFlash) { this.skFlash.delete(l.skill); this.renderMe(); } }, 1700); });   // 觉醒技发动：按钮亮起
-          beats.push(() => { if (mult && this.voSkill) this.voSkill(l); if (l.active && l.top) { this.evOpen = true; this.evAt = Date.now(); } if (l.active && tg.length) this.setAimed(tg, true); /* 主动技能的目标框保持到这次结算结束（例如交完牌之后） */ tg.forEach(s => this.drawLine(this.seatPt(l.seat), this.seatPt(s), mult)); if (mult && D[l.skill]) this.vfx(l.seat, l.skill === 'linothorax' && l.event === 'damageTaking' ? 'linothorax_fire' : l.skill); /* 军备效果发动：在装备者的武将牌上播特效 */ return this.skillFx(l.seat, l.skill, mult); });
+          beats.push(() => { if (mult && this.voSkill && !l.quiet) this.voSkill(l); if (l.active && l.top) { this.evOpen = true; this.evAt = Date.now(); } if (l.active && tg.length) this.setAimed(tg, true); /* 主动技能的目标框保持到这次结算结束（例如交完牌之后） */ tg.forEach(s => this.drawLine(this.seatPt(l.seat), this.seatPt(s), mult)); if (mult && D[l.skill]) this.vfx(l.seat, l.skill === 'linothorax' && l.event === 'damageTaking' ? 'linothorax_fire' : l.skill); /* 军备效果发动：在装备者的武将牌上播特效 */ return this.skillFx(l.seat, l.skill, mult, l.quiet); });   /* quiet：限定技之后的连带效果（如【念念不忘】的摸 / 弃），只有小横幅，没有大立绘、没有语音 */
         }
         else if (ty === 'viewRole' && l.seat === this.me) beats.push(async () => {   // 观看身份：身份牌在桌面中央渐显，然后像拿牌一样飞到那名角色的武将牌上消失，身份标签随之更新
           const role = g.p(l.target).role; if (mult) await this.introCard(this.idSrc(role, true), null, l.target, 0, this.token);
@@ -13065,7 +13081,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       setTimeout(() => box.remove(), DUR + 60);
     }
     // 技能：武将牌上飞入技能横幅；限定技、觉醒技再加立绘特写
-    skillFx(seat, id, mult) {
+    skillFx(seat, id, mult, quiet) {
       const d = E.SKILLS[id]; const name = d ? this.T.skillName(id) : this.T.cardName(id);
       const el = seat === this.me ? this.$('.qx-dpor') : this.$(`.qx-st[data-seat="${seat}"]`);
       if (el) {
@@ -13087,7 +13103,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
         const por = this.porEl(seat); if (por) { por.classList.remove('qx-skfx'); void por.offsetWidth; por.classList.add('qx-skfx'); }
       }
       const p = this.g.p(seat);
-      if (d && (d.type === 'limited' || d.type === 'awaken') && p.hero) return this.splash(p.hero, name, mult, id);
+      if (!quiet && d && (d.type === 'limited' || d.type === 'awaken') && p.hero) return this.splash(p.hero, name, mult, id);
       return sleep(Math.max(120, 300 * mult));
     }
     brushBg() {
@@ -15396,7 +15412,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
     ].map(r => gtok(r[0], r[1], r[2])).join('')}</div>`;
     const NT = (window.QX_NEW_ART && window.QX_NEW_ART.tok) || {};
     const newToks = () => `<div class="qx-rb3toks">${[
-      [NT.misjudge, x('「误判」标记', 'Misjudgement token'), x('来自芝诺比娅【放手一搏】：数字是「误判」的数量；【越战越勇】令她的拼点牌点数加上这个数。拥有 7 枚时她立即死亡。', 'From Zenobia\'s Gambit: the number is how many she has; Undaunted adds it to her contest cards. At 7 she dies at once.')],
+      [NT.misjudge, x('「误判」标记', 'Misjudgment token'), x('来自芝诺比娅【放手一搏】：数字是「误判」的数量；【越战越勇】令她的拼点牌点数加上这个数。拥有 7 枚时她立即死亡。', 'From Zenobia\'s Gambit: the number is how many she has; Undaunted adds it to her contest cards. At 7 she dies at once.')],
       [NT.longing, x('念念不忘', 'Longing'), x('来自萨福【念念不忘】：放在她选择的角色旁边。此后该角色每次摸牌后萨福弃一张牌，每次失去牌后萨福摸一张牌；萨福死亡时该角色获得【抒情残篇】。', 'From Sappho\'s Longing: placed beside the character she chose. Each time they draw, she discards a card; each time they lose cards, she draws one. When she dies, they gain Fragments.')],
       [NT.switch, x('转换技', 'Switching skill'), x('显示转换技当前处于第 1 项还是第 2 项。', 'Shows whether the switching skill is currently on effect 1 or effect 2.')],
     ].map(r => gtok(r[0], r[1], r[2])).join('')}</div>`;
