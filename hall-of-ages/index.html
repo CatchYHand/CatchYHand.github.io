@@ -7558,6 +7558,7 @@
           const i = cur ? o.skills.indexOf(cur) : -1;
           if (cur) { if (o.nullSkills) delete o.nullSkills[cur]; }
           if (want) { if (i >= 0) o.skills[i] = want; else o.skills.push(want); } else if (i >= 0) o.skills.splice(i, 1);
+          if (!cur && want) g.cue(o, 'taiji', 'start');   // 开局（或重新获得【阴阳相生】）第一次拿到衍生技：播报
           g.log('tjSwitch', { seat: o.seat, from: cur || null, to: want });
           if (want) { if (cur) g.log('skillLost', { seat: o.seat, skill: cur, quiet: true }); g.log('skillGained', { seat: o.seat, skill: want, quiet: true }); tjGain(g, o, want); }
           else if (cur) g.log('skillLost', { seat: o.seat, skill: cur, quiet: true });
