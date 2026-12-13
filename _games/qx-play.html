@@ -4707,14 +4707,15 @@
       return sum(all) - sum(old) > 0.8;
     } },
   };
+  const pressOk = c => ['basic', 'stratagem'].includes((E.CARD_DEFS[c.name] || {}).type);   // 只能复制基本牌或谋略牌
   S.press = {
     name: ['活字印刷', 'PRESS'], type: 'limited',
-    desc: ['限定技，出牌阶段，你可以复制一张手牌，复制出的牌称为「印刷牌」。印刷牌因你使用或打出而进入弃牌堆时，改为收回手牌，然后本回合你不能再使用或打出它；印刷牌以其他方式进入弃牌堆时，改为移出游戏。印刷牌不计入你的手牌上限。',
-      'Limited skill. During your Play phase, you may copy a card in your hand; the copy is a "printed card". When the printed card would go to the discard pile because you used or played it, return it to your hand instead, and you cannot use or play it again this turn. If it would go to the discard pile any other way, remove it from the game instead. The printed card does not count toward your hand limit.'],
+    desc: ['限定技，出牌阶段，你可以复制一张基本牌或谋略牌手牌，复制出的牌称为「印刷牌」。印刷牌因你使用或打出而进入弃牌堆时，改为收回手牌，然后本回合你不能再使用或打出它；印刷牌以其他方式进入弃牌堆时，改为移出游戏。印刷牌不计入你的手牌上限。',
+      'Limited skill. During your Play phase, you may copy a basic card or Stratagem in your hand; the copy is a "printed card". When the printed card would go to the discard pile because you used or played it, return it to your hand instead, and you cannot use or play it again this turn. If it would go to the discard pile any other way, remove it from the game instead. The printed card does not count toward your hand limit.'],
     active: {
-      cards: { min: 1, max: 1, zones: 'h' }, targets: { min: 0, max: 0 },
-      can: (g, p) => !p.skillState.press && p.hand.length > 0,
-      valid: (g, p, cards, targets) => cards.length === 1 && p.hand.includes(cards[0]) && !targets.length,
+      cards: { min: 1, max: 1, zones: 'h', filter: (g, p, c) => pressOk(c) }, targets: { min: 0, max: 0 },
+      can: (g, p) => !p.skillState.press && p.hand.some(pressOk),
+      valid: (g, p, cards, targets) => cards.length === 1 && p.hand.includes(cards[0]) && pressOk(cards[0]) && !targets.length,
       *use(g, p, cards) {
         p.skillState.press = true; const c0 = cards[0];
         const id = Math.max(...Object.keys(g.cards).map(Number)) + 1;
@@ -10881,11 +10882,10 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
 #qx .qx-pic.qx-mcard.qx-dim{filter:brightness(.4);cursor:default}
 #qx .qx-mcards{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
 /* 【活字印刷】印刷牌：错版重影、油墨流光、边缘铅字压痕；本回合用过后墨迹干涸 */
-#qx .qx-card.qx-printed{filter:drop-shadow(3px 2px 0 rgba(16,12,30,.55)) drop-shadow(-1.5px -1px 0 rgba(52,84,160,.42))}
-#qx .qx-card.qx-printed>img{filter:url(#qxEmb)}   /* 印刷牌：浮雕卡面 */
-#qx .qx-hslot .qx-pic.qx-printed.qx-dim{filter:brightness(.42) drop-shadow(3px 2px 0 rgba(16,12,30,.55)) drop-shadow(-1.5px -1px 0 rgba(52,84,160,.42))}
-#qx .qx-card.qx-printed.qx-prdry{filter:brightness(.72) contrast(.9) drop-shadow(3px 2px 0 rgba(16,12,30,.55)) drop-shadow(-1.5px -1px 0 rgba(52,84,160,.42))}
-#qx .qx-hslot .qx-pic.qx-printed.qx-prdry.qx-dim{filter:brightness(.4) contrast(.9) drop-shadow(3px 2px 0 rgba(16,12,30,.55)) drop-shadow(-1.5px -1px 0 rgba(52,84,160,.42))}
+#qx .qx-card.qx-printed{filter:url(#qxEmb) drop-shadow(3px 2px 0 rgba(16,12,30,.55)) drop-shadow(-1.5px -1px 0 rgba(52,84,160,.42))}   /* 印刷牌：整张牌（卡面 + 左上角花色点数）一起做浮雕，融为一体 */
+#qx .qx-hslot .qx-pic.qx-printed.qx-dim{filter:url(#qxEmb) brightness(.42) drop-shadow(3px 2px 0 rgba(16,12,30,.55)) drop-shadow(-1.5px -1px 0 rgba(52,84,160,.42))}
+#qx .qx-card.qx-printed.qx-prdry{filter:url(#qxEmb) brightness(.72) contrast(.9) drop-shadow(3px 2px 0 rgba(16,12,30,.55)) drop-shadow(-1.5px -1px 0 rgba(52,84,160,.42))}
+#qx .qx-hslot .qx-pic.qx-printed.qx-prdry.qx-dim{filter:url(#qxEmb) brightness(.4) contrast(.9) drop-shadow(3px 2px 0 rgba(16,12,30,.55)) drop-shadow(-1.5px -1px 0 rgba(52,84,160,.42))}
 #qx .qx-card .qx-prghost{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit;transform:translate(3px,2px);opacity:.3;mix-blend-mode:multiply;pointer-events:none;z-index:1}
 #qx .qx-card .qx-predge{position:absolute;inset:0;border-radius:inherit;padding:4%;pointer-events:none;z-index:2;opacity:.26;padding:3.2%;background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='26' height='12'><text x='1' y='9' font-family='serif' font-size='9' font-weight='bold' fill='%23140c22'>aGxR</text></svg>") 0 0/9px 4px;-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
 #qx .qx-card .qx-prsheen{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none;z-index:3;background:linear-gradient(118deg,transparent 40%,rgba(18,14,34,.34) 45.5%,rgba(185,205,255,.55) 48.8%,rgba(255,255,255,.3) 49.6%,rgba(18,14,34,.3) 53%,transparent 58%) no-repeat;background-size:260% 100%;animation:qxprsheen 5s ease-in-out infinite}
