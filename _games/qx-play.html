@@ -2198,6 +2198,7 @@
       if (!use.noResponse.has(t) && need > 0) {
         let got = 0;
         for (let i = 0; i < need; i++) {
+          if (i > 0 && use.data.knightsBy != null) g.log('skill', { seat: use.data.knightsBy, skill: 'knights', targets: [t.seat] });   // 【铁骑突出】真的要第二张【闪】了：技能生效（播台词、亮技能名）
           const r = yield* g.askRespond(t, { pattern: ['parry'], mode: 'use', reason: 'strike', use, source: use.from.seat, need, got });
           if (t.dead) return;
           if (!r) break; got++;
@@ -2246,6 +2247,7 @@
         const need = use.data.duelNeed ? use.data.duelNeed(cur) : 1;
         let ok = true;
         for (let i = 0; i < need; i++) {
+          if (i > 0 && use.data.knightsBy != null) g.log('skill', { seat: use.data.knightsBy, skill: 'knights', targets: [cur.seat] });   // 【铁骑突出】真的要第二张【杀】了
           const r = cur === t && use.noResponse.has(t) ? null : yield* g.askRespond(cur, { pattern: ['strike'], mode: 'play', reason: 'duel', use, source: opp.seat });   // 不能被响应：目标不能打出【杀】
           if (!r || cur.dead) { ok = false; break; }
         }
@@ -3436,13 +3438,13 @@
   };
   S.martyr = {
     name: ['舍生取义', 'MARTYR'], type: 'limited',
-    desc: ['限定技，当你进入濒死状态时，你可以放弃求药，然后令一名其他角色增加 1 点体力上限，将体力回复至体力上限，然后获得【感同身受】。', 'Limited skill. When you enter the dying state, you may refuse to be saved; then another character gains 1 max health, recovers to full health, and gains Calling.'],
+    desc: ['限定技，当你进入濒死状态时，你可以放弃求药，然后令一名其他角色增加 1 点体力上限并回复 2 点体力，然后获得【感同身受】。', 'Limited skill. When you enter the dying state, you may refuse to be saved; then another character gains 1 max health, recovers 2 health, and gains Calling.'],
     triggers: { enterDying: {
       can: (g, o, d) => d.player === o && !o.skillState.martyr && g.alive.length > 1,
       *on(g, o, d) {
         o.skillState.martyr = true; d.noSave = true;
         const [t] = yield* g.chooseTargets(o, g.alive.filter(q => q !== o), 1, 1, 'martyrTarget', { skill: 'martyr' });
-        if (t) { yield* g.changeMaxHp(t, 1, 'martyr', o); if (!t.dead) yield* g.recover(t, t.maxHp - t.hp, o); if (!t.dead) g.gainSkill(t, 'calling'); }   // 先增加 1 点体力上限，再回满，再获得【感同身受】
+        if (t) { yield* g.changeMaxHp(t, 1, 'martyr', o); if (!t.dead) yield* g.recover(t, 2, o); if (!t.dead) g.gainSkill(t, 'calling'); }   // 先增加 1 点体力上限，再回复 2 点体力，再获得【感同身受】
       },
     } },
     ai: {
@@ -3810,9 +3812,9 @@
     name: ['铁骑突出', 'KNIGHTS'], type: 'locked', locked: true,
     desc: ['锁定技，你使用的【杀】须连续使用两张【闪】才能抵消；与你【决斗】的另一方每次须连续打出两张【杀】。', 'Compulsory skill. Your {Strike} cards need two {Parry} cards to cancel. In a {Duel} with you, your opponent must play two {Strike} cards each time.'],
     triggers: {
-      targetConfirmed: { silent: true, can: (g, o, d) => strikeBy(o, d.use), *on(g, o, d) { d.use.data.parryNeed = d.use.data.parryNeed || new Map(); for (const t of d.use.targets) d.use.data.parryNeed.set(t, 2); } },
-      cardUsing: { silent: true, can: (g, o, d) => d.use.card.name === 'duel' && (d.use.from === o || d.use.targets.includes(o)),
-        *on(g, o, d) { const prev = d.use.data.duelNeed; d.use.data.duelNeed = (p) => p !== o ? 2 : (prev ? prev(p) : 1); } },
+      targetConfirmed: { silent: true, noCue: true, can: (g, o, d) => strikeBy(o, d.use), *on(g, o, d) { d.use.data.knightsBy = o.seat; d.use.data.parryNeed = d.use.data.parryNeed || new Map(); for (const t of d.use.targets) d.use.data.parryNeed.set(t, 2); } },
+      cardUsing: { silent: true, noCue: true, can: (g, o, d) => d.use.card.name === 'duel' && (d.use.from === o || d.use.targets.includes(o)),
+        *on(g, o, d) { d.use.data.knightsBy = o.seat; const prev = d.use.data.duelNeed; d.use.data.duelNeed = (p) => p !== o ? 2 : (prev ? prev(p) : 1); } },
     },
   };
   S.slumber = {
@@ -7591,17 +7593,18 @@
   // ── 关羽：偃月横空 / 威震华夏 ──
   H.guanyu = { faction: 'god', god: true, seatArt: 'fiend/seat-guanyu.webp', hp: 4, gender: 'male', skills: ['crescent', 'majesty'], name: ['关羽', 'Guan Yu'], title: ['武圣', 'The Saint of War'], rating: 10 };
   // 与 t 座位相连（连成一线）的额外目标组合：上家 / 下家 / 上家 + 下家 / 上家 + 上上家 / 下家 + 下下家（不能经过或包含你自己）
+  const sameSet = (a, b) => a.length === b.length && a.every(x => b.includes(x));
   const crSets = (g, o, t, card) => {
     const al = g.alive, n = al.length, i = al.indexOf(t); if (i < 0 || n < 2) return [];
     const at = k => al[((i + k) % n + n) % n];
     const ok = q => q && q !== o && q !== t && !q.dead && g.targetAllowed(o, q, card);
     const p1 = at(-1), p2 = at(-2), n1 = at(1), n2 = at(2); const out = [];
-    if (ok(p1)) { out.push([p1]); if (ok(p2) && p2 !== n1) out.push([p1, p2]); }
-    if (ok(n1) && n1 !== p1) { out.push([n1]); if (ok(n2) && n2 !== p1 && n2 !== p2) out.push([n1, n2]); }
-    if (ok(p1) && ok(n1) && p1 !== n1) out.push([p1, n1]);
+    const add = s => { if (new Set(s).size === s.length && !out.some(x => sameSet(x, s))) out.push(s); };   // 去重（人少时两侧会绕到同一个人）
+    if (ok(p1)) { add([p1]); if (ok(p2)) add([p1, p2]); }   // 往一侧连：紧挨着的人，再往外一个（已死亡的座位跳过；关羽自己截断这一侧）
+    if (ok(n1)) { add([n1]); if (ok(n2)) add([n1, n2]); }
+    if (ok(p1) && ok(n1)) add([p1, n1]);   // 两侧各一个
     return out;
   };
-  const sameSet = (a, b) => a.length === b.length && a.every(x => b.includes(x));
   S.crescent = {
     name: ['偃月横空', 'CRESCENT'], type: 'normal',
     desc: ['当你使用【杀】仅指定一名其他角色为目标后，你可以令至多两名与其座位相连的其他角色也成为此【杀】的目标（这些角色的座位连成一线），然后此【杀】无视防具、不计入次数限制，且对每名目标造成的伤害改为其体力值的一半（向上取整）。此【杀】结算后，你摸 X 张牌（X 为此【杀】对目标造成的伤害总数）。',
@@ -7617,7 +7620,7 @@
           if (sets.length) {
             const cand = [...new Set([].concat(...sets))]; pick = null;
             for (let tries = 0; tries < 4 && !pick; tries++) {
-              const a = yield* g.ask(o, { kind: 'chooseTargets', options: cand.map(q => q.seat), min: 0, max: 2, reason: tries ? 'crescentRetry' : 'crescentTargets', skill: 'crescent', optional: true, allowNone: true, target: t.seat });
+              const a = yield* g.ask(o, { kind: 'chooseTargets', options: cand.map(q => q.seat), min: 0, max: 2, reason: tries ? 'crescentRetry' : 'crescentTargets', skill: 'crescent', optional: true, allowNone: true, target: t.seat, sets: sets.map(x => x.map(q => q.seat)) });
               if (a == null || (a && a.back)) return;   // 取消：不发动
               const r = (Array.isArray(a) ? a : []).map(sv => g.players[sv]).filter(q => q && cand.includes(q));
               pick = !r.length ? [] : (sets.find(s => sameSet(s, r)) || null);
@@ -9573,8 +9576,9 @@ return { RandomAgent, SmartAgent, defaultAnswer, rel, tracker };
       case 'chooseTargets': return {
         kind: 'chooseTargets',
         cards: NONE,
-        targets: { min: req.min, max: req.max, keep: true, filter: p => req.options.includes(p.seat) },
-        ok: () => u.targets.length >= (req.allowNone ? 0 : Math.max(1, req.min)) && u.targets.length <= req.max,   // allowNone：不选也能点「确定」（与「取消」含义不同）   // 不选目标就点「取消」
+        // sets：只有这些组合合法（如【偃月横空】的连线）——先亮紧挨着的人，选了之后能接上的人才亮，接不上的变灰
+        targets: { min: req.min, max: req.max, keep: true, filter: p => req.options.includes(p.seat) && (!req.sets || u.targets.includes(p) || req.sets.some(s => { const w = u.targets.map(q => q.seat).concat(p.seat); return s.length === w.length && w.every(x => s.includes(x)); })) },
+        ok: () => u.targets.length >= (req.allowNone ? 0 : Math.max(1, req.min)) && u.targets.length <= req.max && (!req.sets || !u.targets.length || req.sets.some(s => s.length === u.targets.length && u.targets.every(q => s.includes(q.seat)))),   // allowNone：不选也能点「确定」（与「取消」含义不同）   // 不选目标就点「取消」
         answer: () => u.targets.map(p => p.seat),
       };
       case 'distribute': return {
@@ -10115,7 +10119,9 @@ return { RandomAgent, SmartAgent, defaultAnswer, rel, tracker };
 #qx .qx-sc .qx-grogsw.qx-grogsw2{border-top-color:transparent;border-left-color:transparent;border-bottom-color:#ffb02a;border-right-color:rgba(255,70,15,.85);animation-name:qxgrogsw2}
 #qx .qx-sc .qx-grogc{position:absolute;inset:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 40%,#ffe9a0 0,#ffa23a 26%,#ff4a12 60%,#b30f05 100%);border:13px solid #ffc455;box-shadow:0 0 0 5px #7a1a04,0 0 46px 16px rgba(255,80,20,.9),inset 0 0 34px rgba(110,0,0,.55);font:400 168px/1 "Ma Shan Zheng","Noto Serif SC",serif;color:#3d0700;text-shadow:0 0 8px rgba(255,230,160,.85);animation:qxgrogpop .42s .5s cubic-bezier(.3,1.6,.5,1) both,qxgrogglow 1.8s 1s ease-in-out infinite}
 #qx .qx-sc .qx-grogbd.qx-grogn{width:330px;height:330px;margin:-165px 0 0 -165px;filter:drop-shadow(0 0 5px rgba(20,0,0,.95)) drop-shadow(0 0 18px rgba(255,90,20,.55))}
-#qx .qx-sc .qx-grogn>img{position:absolute;inset:0;width:100%;height:100%;display:block}
+#qx .qx-sc .qx-grogn img{position:absolute;inset:0;width:100%;height:100%;display:block}
+#qx .qx-sc .qx-grogring{position:absolute;inset:0;animation:qxgrogspin 1.3s .62s cubic-bezier(.35,0,.25,1) both}   /* 两道弧线合拢后，整个圆环转两圈再停 */
+@keyframes qxgrogspin{from{transform:rotate(0)}to{transform:rotate(720deg)}}
 #qx .qx-sc .qx-grogar1{opacity:0;animation:qxgrogar1 .62s cubic-bezier(.25,.7,.35,1) forwards}
 #qx .qx-sc .qx-grogar2{opacity:0;animation:qxgrogar2 .62s cubic-bezier(.25,.7,.35,1) forwards}
 #qx .qx-sc .qx-grogsy{opacity:0;animation:qxgrogpop .42s .48s cubic-bezier(.3,1.6,.5,1) both,qxgrogsyg 1.8s 1s ease-in-out infinite}
@@ -13336,7 +13342,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     }
     grogBadge() {   // 酒的状态标记：中文是「酒」字，英文是一杯酒；两道弧线从两侧旋入，合成圆环
       const A = window.QX_NEW_ART && window.QX_NEW_ART.grog && window.QX_NEW_ART.grog[this.lang === 'zh' ? 'zh' : 'en'];
-      if (A) return `<i class="qx-grogbd qx-grogn"><img class="qx-grogar qx-grogar1" src="${A.arc_top}" alt="" draggable="false"><img class="qx-grogar qx-grogar2" src="${A.arc_bot}" alt="" draggable="false"><img class="qx-grogsy" src="${A.sym}" alt="" draggable="false"></i>`;
+      if (A) return `<i class="qx-grogbd qx-grogn"><i class="qx-grogring"><img class="qx-grogar qx-grogar1" src="${A.arc_top}" alt="" draggable="false"><img class="qx-grogar qx-grogar2" src="${A.arc_bot}" alt="" draggable="false"></i><img class="qx-grogsy" src="${A.sym}" alt="" draggable="false"></i>`;
       const mug = '<svg viewBox="0 0 64 64" aria-hidden="true"><g fill="#3d0700"><path d="M15.5 21.5c-2.4-.4-3.6-2.6-2.6-4.6.8-1.6 2.6-2.2 4.1-1.7.6-2.5 3.2-4 5.8-3.3 1.3-2.2 4.2-3 6.6-1.8 1.9-1.6 4.9-1.6 6.8.2 2.6-.6 5.2 1.1 5.6 3.7 2 .3 3.2 2.3 2.6 4.2-.4 1.4-1.6 2.3-3 2.4l-.2 3.1c0 1-.8 1.6-1.6 1.6s-1.5-.7-1.5-1.6v-2.4H15.5z"/><path d="M15 23.5h30l-1.9 30.2c-.2 2.6-2.3 4.3-4.8 4.3H21.7c-2.5 0-4.6-1.7-4.8-4.3z"/><path d="M44.6 28h4.6c3.7 0 6.3 2.8 6.3 6.4v6.8c0 3.7-2.7 6.4-6.3 6.4h-5.6l.3-5h4.9c1 0 1.7-.6 1.7-1.6v-6.6c0-1-.7-1.7-1.7-1.7h-4.5z"/></g><g fill="none" stroke="#ffcf7a" stroke-linecap="round"><path d="M17.3 30h25.4M17.9 46.5h24.2" stroke-width="1.6" opacity=".8"/><path d="M17.1 28.2h25.8M17.7 48.3h24.6" stroke-width=".8" opacity=".5"/><path d="M21.5 33.5l.7 10.5M26.5 33.5l.3 10.5M33.5 33.5l-.3 10.5M38.5 33.5l-.7 10.5" stroke-width="1" opacity=".42"/><path d="M19.6 51.5c.3 1.9 1.2 3 2.6 3.2" stroke-width="1.2" opacity=".55"/><path d="M19 18.6c.6-1.1 1.7-1.6 2.9-1.4M28.8 13.6c1-.7 2.3-.8 3.4-.2" stroke-width="1.1" opacity=".55"/></g></svg>';   // 剪影式木桶啤酒杯（与「酒」字同色同风格：深色剪影 + 金色刻线）
       return `<i class="qx-grogbd"><i class="qx-grogsw"></i><i class="qx-grogsw qx-grogsw2"></i><i class="qx-grogc">${this.lang === 'zh' ? '酒' : mug}</i></i>`;
     }
@@ -18471,7 +18477,6 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
     const strike = /strike$/.test(l.card); const tg = (l.targets || []).map(s => this.g.p(s)).filter(Boolean);
     if (['pilfer', 'sabotage'].includes(l.card)) for (const t of tg) if (t !== p && owns(t, 'mystic') && t.hand.length) this.voSkill({ seat: t.seat, skill: 'mystic' }, l);   // 【神秘主义】别人想拿 / 弃她的手牌却碰不到：她说话
     if (strike && owns(p, 'cannae')) return this.voSkill({ seat: l.seat, skill: 'cannae' }, l);   // 汉尼拔的【杀】：无距离限制、无视防具、可指定三个目标
-    if ((strike || l.card === 'duel') && owns(p, 'knights')) return this.voSkill({ seat: l.seat, skill: 'knights' }, l);   // 巴巴罗萨：需两张【闪】/ 两张【杀】
     if (strike && owns(p, 'andes') && tg.some(t => t.equips && t.equips.armor)) return this.voSkill({ seat: l.seat, skill: 'andes' }, l);   // 玻利瓦尔：无视防具
   };
   P.voEmpty = function (seat) { const p = this.g && this.g.p(seat); if (p && owns(p, 'neverlost') && !p.dead && p.hand.length === 0) this.voSkill({ seat, skill: 'neverlost' }); };   // 塔布曼没有手牌：不能成为【杀】【决斗】目标
