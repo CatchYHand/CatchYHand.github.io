@@ -36,18 +36,18 @@
 #qx-boot .qxb-tip{margin-top:34px;min-height:3em;max-width:min(86vw,480px);font-size:14px;line-height:1.6;color:#bfa57a;transition:opacity .5s ease}
 #qx-boot .qxb-tip em{font-style:normal;color:#e8c46e;margin-right:.4em}
 #qx-boot .qxb-c.qxb-wait{display:none}
-#qx-boot .qxb-disc{position:relative;z-index:2;width:min(560px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;box-sizing:border-box;padding:30px 34px 26px;border-radius:12px;background:linear-gradient(180deg,#2a2114,#140f09);border:1px solid #b08a45;box-shadow:0 0 0 4px rgba(20,14,8,.9),0 0 50px rgba(255,190,90,.12),0 20px 60px rgba(0,0,0,.7);color:#e9dcbc;animation:qxbIn .4s ease both}
-#qx-boot .qxb-disc h2{margin:0 0 6px;text-align:center;font:900 22px/1.3 'Noto Serif SC','Songti SC',Georgia,serif;color:#f6dc8c;letter-spacing:.06em}
+#qx-boot .qxb-disc{position:relative;z-index:2;width:min(760px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;box-sizing:border-box;padding:38px 46px 32px;border-radius:12px;background:linear-gradient(180deg,#2a2114,#140f09);border:1px solid #b08a45;box-shadow:0 0 0 4px rgba(20,14,8,.9),0 0 50px rgba(255,190,90,.12),0 20px 60px rgba(0,0,0,.7);color:#e9dcbc;animation:qxbIn .4s ease both}
+#qx-boot .qxb-disc h2{margin:0 0 8px;text-align:center;font:900 29px/1.3 'Noto Serif SC','Songti SC',Georgia,serif;color:#f6dc8c;letter-spacing:.06em}
 #qx-boot .qxb-disc .qxb-dorn{display:flex;align-items:center;gap:10px;margin:0 0 16px;color:#c9a253}#qx-boot .qxb-disc .qxb-dorn i{flex:1;height:1px;background:linear-gradient(90deg,transparent,#b08a45,transparent)}#qx-boot .qxb-disc .qxb-dorn b{font-size:11px}
-#qx-boot .qxb-disc p{margin:0 0 12px;font-size:15px;line-height:1.85;text-align:justify}#qx-boot .qxb-disc p.qxb-last{color:#f3dfa6;text-align:center;margin:18px 0 20px}
-#qx-boot .qxb-disc.qxb-en p{font-family:Georgia,'Times New Roman',serif;line-height:1.65;text-align:left}#qx-boot .qxb-disc.qxb-en p.qxb-last{text-align:center}
-#qx-boot button{display:block;margin:0 auto;min-width:180px;padding:11px 26px;border-radius:8px;border:1px solid #e2bc62;background:linear-gradient(180deg,#c99a3c,#8a6424);color:#1c1206;font:700 16px/1 'Noto Serif SC','Songti SC',Georgia,serif;letter-spacing:.08em;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.5)}
+#qx-boot .qxb-disc p{margin:0 0 14px;font-size:19px;line-height:1.85;text-align:justify}#qx-boot .qxb-disc p.qxb-last{color:#f3dfa6;margin:0 0 26px}
+#qx-boot .qxb-disc.qxb-en p{font-family:Georgia,'Times New Roman',serif;font-size:18.5px;line-height:1.65;text-align:left}
+#qx-boot button{display:block;margin:0 auto;min-width:220px;padding:14px 32px;border-radius:8px;border:1px solid #e2bc62;background:linear-gradient(180deg,#c99a3c,#8a6424);color:#1c1206;font:700 19px/1 'Noto Serif SC','Songti SC',Georgia,serif;letter-spacing:.08em;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.5)}
 #qx-boot button:hover{filter:brightness(1.12)}#qx-boot button:focus-visible{outline:2px solid #fff3c4;outline-offset:3px}
 #qx-boot .qxb-go{margin-top:22px;min-width:0;padding:8px 20px;font-size:14px;background:rgba(30,22,12,.85);color:#f0dca8;border-color:rgba(226,188,98,.7);opacity:0;pointer-events:none;transition:opacity .5s}
 #qx-boot .qxb-go.qxb-on{opacity:1;pointer-events:auto}
 #qx-boot .qxb-size{margin-top:6px;font-size:12.5px;color:#a8946a;min-height:1.2em;font-family:Georgia,'Times New Roman',serif}
 @keyframes qxbIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-@media (max-width:520px){#qx-boot .qxb-disc{padding:22px 18px 20px}#qx-boot .qxb-disc p{font-size:14px}}
+@media (max-width:560px){#qx-boot .qxb-disc{padding:24px 20px 22px}#qx-boot .qxb-disc h2{font-size:23px}#qx-boot .qxb-disc p,#qx-boot .qxb-disc.qxb-en p{font-size:15.5px}#qx-boot button{font-size:16px;padding:12px 24px;min-width:180px}}
 @keyframes qxbSpin{to{transform:rotate(360deg)}}
 @keyframes qxbPulse{0%,100%{transform:scale(1);opacity:.92}50%{transform:scale(1.07);opacity:1}}
 @keyframes qxbShine{from{background-position:200% 0}to{background-position:-50% 0}}
@@ -865,7 +865,8 @@
       if (n >= 2) { const by = this.tributeTo(p, 'draw'); if (by) p = by; }
       if (this.q('noDraw', false, p)) return [];
       { const dd = { player: p, n, reason, replaced: false, got: [] }; yield* this.trigger('beforeDraw', dd); if (dd.replaced) return dd.got; }   // 即将摸牌：可被技能替换（如【巧取豪夺】）   // 技能可令某角色无法摸牌（通用接口）
-      const cs = this.q('drawBottom', false, p) ? this.takeBottom(n) : this.takeTop(n);   // 【独目难支】从牌堆底摸牌
+      const bot0 = this.q('drawBottom', false, p); if (bot0) this.cue(p, 'blindside', 'draw');   // 【独目难支】从牌堆底摸牌：播报
+      const cs = bot0 ? this.takeBottom(n) : this.takeTop(n);
       const mo = { defer: true }; yield* this.moveCards({ cards: cs, to: 'hand', toPlayer: p, reason: reason || 'draw' }, mo);
       this.log('draw', { seat: p.seat, n, reason: reason || 'draw' });
       yield* this.afterMoveOf(mo);
@@ -911,7 +912,7 @@
       const clampR = v => Math.max(1, Math.min(13, v));
       const ra = clampR(this.q('pindianRank', ca.rank, a, ca)), rb = clampR(this.q('pindianRank', cb.rank, b, cb));
       const win = ra > rb;
-      for (const [x, c, r] of [[a, ca, ra], [b, cb, rb]]) if (r !== clampR(c.rank) && this.skillList(x).some(k => k.id === 'undaunted')) this.log('voCue', { seat: x.seat, skill: 'undaunted', event: 'pindian' });   // 【越战越勇】拼点点数真的被修正了：播台词
+      for (const [x, c, r] of [[a, ca, ra], [b, cb, rb]]) if (((x.marks && x.marks.misjudge) || 0) > 0) this.cue(x, 'undaunted', 'pindian');   // 【越战越勇】拼点点数真的被修正了：播台词
       this.log('pindian', { a: a.seat, b: b.seat, ca: ca.id, cb: cb.id, ra, rb, win, reason });
       return { win, ca, cb, ra, rb };
     }
@@ -1106,6 +1107,8 @@
       return data;
     }
     // 不显示「发动」的技能（silent）：真的改变了结算（数值变了或产生了记录）才记一条 voCue，界面据此播这个技能的台词
+    cue(p, skill, event) { if (p && this.skillList(p).some(k => k.id === skill)) this.log('voCue', { seat: p.seat, skill, event, at: this.logs.length }); }   // 技能生效（没有单独的「发动」记录）：播报 = 台词 + 技能框
+    vaCue(p, card) { const k = card && card.viaSkill; if (k && SKILLS[k] && SKILLS[k].viewAs) this.cue(p, k, 'viewAs'); }   // 转化技（把牌当另一种牌使用 / 打出）：每次都播报
     cueSnap(data) { const o = { n: this.logs.length }; if (data && typeof data === 'object') for (const k of Object.keys(data)) { const v = data[k]; if (v == null || typeof v !== 'object') o['d.' + k] = v; } return o; }
     cueCheck(c, data, owner, skill, event) { let ch = this.logs.length !== c.n; if (!ch && data && typeof data === 'object') for (const k of new Set([...Object.keys(c).filter(x => x.startsWith('d.')).map(x => x.slice(2)), ...Object.keys(data)])) { const v = data[k]; if ((v == null || typeof v !== 'object') && v !== c['d.' + k]) { ch = true; break; } }
       if (ch) this.log('voCue', { seat: owner.seat, skill, event, at: c.n }); }
@@ -1306,7 +1309,7 @@
     // ── 天意（判定）──
     // effect*(card) 在改判结束、结果确定后执行；随后判定牌进入弃牌堆（除非被技能获得）
     *judge(p, reason, effect) {
-      const bot = this.q('drawBottom', false, p);   // 【独目难支】从牌堆底翻开天意牌（持续生效的规则：不播台词、不弹技能框）
+      const bot = this.q('drawBottom', false, p); if (bot) this.cue(p, 'blindside', 'judge');   // 【独目难支】从牌堆底翻开天意牌：播报
       const [card] = bot ? this.takeBottom(1) : this.takeTop(1); card.procOwner = p.seat;   // 判定牌算作进行判定的角色的牌；【独目难支】从牌堆底翻
       const j = { player: p, card, reason, all: [card] };
       this.log('judge', { seat: p.seat, reason, card: card.id });
@@ -1403,6 +1406,7 @@
       } else {
         const real = card.subcards.filter(c => !c.virtual);
         if (real.length) yield* this.preLose(real);
+        this.vaCue(actor, card);
         this.log('play', { seat: actor.seat, card: card.name, ids: real.map(c => c.id), reason: req.reason, src: ['duel', 'arrowstorm', 'invasion'].includes(req.reason) && req.source != null && req.source !== actor.seat ? req.source : null, virtual: !!card.virtual, skill: card.viaSkill || null });   // 转化打出：记录里写「将 X 当作 Y 打出」
         if (real.length) yield* this.moveCards({ cards: real, to: 'process', by: actor.seat, reason: 'play' });
         yield* this.trigger('cardPlayed', { player: actor, card, req, for: p });
@@ -1557,6 +1561,13 @@
         const lim = family(card) === 'strike' ? this.attackRange(from) : (['pilfer', 'blockade'].includes(card.name) ? 1 : null);
         if (lim != null && use.targets.some(t => { if (t === from) return false; const d = this.distance(from, t); this._noFabian = true; let d0; try { d0 = this.distance(from, t); } finally { this._noFabian = false; } return d <= lim && d0 > lim; })) this.log('voCue', { seat: from.seat, skill: 'fabian', event: 'reach' });
       }
+      if (this.skillList(from).some(k => k.id === 'andes') && use.targets.some(t => t !== from)) {   // 【出其不意】靠距离 -1 才够得着，或【杀】的目标有防具：播报一次
+        const lim = family(card) === 'strike' ? this.attackRange(from) : (['pilfer', 'blockade'].includes(card.name) ? 1 : null);
+        const reach = lim != null && use.targets.some(t => { if (t === from) return false; const d = this.distance(from, t); this._noAndes = true; let d0; try { d0 = this.distance(from, t); } finally { this._noAndes = false; } return d <= lim && d0 > lim; });
+        const armor = family(card) === 'strike' && use.targets.some(t => t !== from && t.equips && t.equips.armor);
+        if (reach || armor) this.cue(from, 'andes', 'use');
+      }
+      this.vaCue(from, card);
       this.log('use', { seat: from.seat, card: card.name, ids: real.map(c => c.id), targets: use.targets.map(t => t.seat), virtual: !!card.virtual, skill: card.viaSkill || null, top: this.useDepth === 1 && card.name !== 'veto' });   // top：最外层的一次用牌（界面：整件事结算完之前桌上的牌都不暗）
       if (tridentFx) this.log('equipVfx', { seat: from.seat, key: 'trident' });
       if (real.length) yield* this.moveCards({ cards: real, to: 'process', by: from.seat, reason: 'use', place: d.type === 'omen' || d.type === 'equip' });   // place：之后要放进装备区 / 天兆区的牌（「失去牌后」的技能等它放好再询问）
@@ -5300,7 +5311,7 @@
   S.andes = {
     name: ['出其不意', 'ANDES'], type: 'locked', locked: true,
     desc: ['锁定技，你使用的【杀】无视目标的防具；你计算与其他角色的距离 −1。', 'Compulsory skill. Your {Strike} cards ignore armor, and you count your distance to other characters as 1 less.'],
-    mods: { distance: (g, o, v, a, b) => (a === o && b !== o) ? v - 1 : v },
+    mods: { distance: (g, o, v, a, b) => g._noAndes ? v : (a === o && b !== o) ? v - 1 : v },
     triggers: {
       targetConfirmed: { silent: true, can: (g, o, d) => strikeBy(o, d.use), *on(g, o, d) { d.use.data.ignoreArmor = d.use.data.ignoreArmor || new Set(); d.use.targets.forEach(t => d.use.data.ignoreArmor.add(t)); } },
     },
@@ -5658,6 +5669,10 @@
     desc: ['锁定技，你的回合内，你与其他角色的距离 -1；你的回合外，其他角色与你的距离 +1。',
       'Compulsory skill. During your turn, your distance to other characters is reduced by 1. Outside your turn, other characters\' distance to you is increased by 1.'],
     mods: { distance: (g, o, v, a, b) => g._noFabian ? v : (a === o && b !== o && g.current === o) ? v - 1 : (b === o && a !== o && g.current !== o) ? v + 1 : v },
+    triggers: {   // 进入自己的回合、回合结束：距离效果随之切换，播报
+      turnStart: { optional: false, silent: true, noCue: true, can: (g, o, d) => d.player === o && !o.dead, *on(g, o) { g.cue(o, 'fabian', 'turnStart'); } },
+      turnEnd: { optional: false, silent: true, noCue: true, can: (g, o, d) => d.player === o && !o.dead, *on(g, o) { g.cue(o, 'fabian', 'turnEnd'); } },
+    },
   };
 
   // ── 艾达·洛夫莱斯 ──
@@ -6897,8 +6912,8 @@
     },
     triggers: { cardUsing: {
       optional: false,
-      can: (g, o, d) => { const u = d.use; return u.from === o && E.family(u.card) === 'strike' && u.card.name !== 'fire_strike' && u.targets.length > 0 && u.targets.every(t => t !== o && t.hand.length < o.hand.length); },
-      *on(g, o, d) { const old = d.use.card; d.use.card = V('fire_strike', (old.subcards || []).filter(c => !c.virtual), { suit: old.suit, rank: old.rank, viaSkill: old.viaSkill || 'eradicate' }); },
+      can: (g, o, d) => { const u = d.use; return u.from === o && E.family(u.card) === 'strike' && u.targets.length > 0 && u.targets.every(t => t !== o && t.hand.length < o.hand.length); },   // 已经是【火杀】也播报（不计次数照样生效）
+      *on(g, o, d) { if (d.use.card.name === 'fire_strike') return; const old = d.use.card; d.use.card = V('fire_strike', (old.subcards || []).filter(c => !c.virtual), { suit: old.suit, rank: old.rank, viaSkill: old.viaSkill || 'eradicate' }); },
     } },
   };
   // ── 梅萨莉娜（魔将）──
