@@ -771,7 +771,6 @@
       }
       for (const m of moves) {
         if (m.to === 'hand' && m.toPlayer && this.inPlay) m.cards = m.cards.filter(c => { const l = c && !c.virtual && c.loc; if (!l || l.zone !== 'hand' || l.seat === m.toPlayer.seat) return true; const ow = this.players[l.seat]; if (!ow || ow.dead || !this.q('handSealed', false, ow, m.toPlayer)) return true; this.log('sealedGain', { seat: ow.seat, to: m.toPlayer.seat }); return false; });   // 【神秘主义】其他角色不能获得你的手牌
-        if (m.to === 'hand' && m.toPlayer && this.inPlay) m.cards = m.cards.filter(c => { const l = c && !c.virtual && c.loc; if (!l || l.seat == null || l.seat === m.toPlayer.seat || !['hand', 'equip'].includes(l.zone) || m.by === l.seat) return true; const ow = this.players[l.seat]; return !(ow && !ow.dead && this.negBlocked(ow, 'gain', m.toPlayer)); });   // 别人获得你的牌（不是你自己交出去的）：负面效果，可能被防止
         if (m.to === 'discard' && m.by != null && this.inPlay) m.cards = m.cards.filter(c => { const l = c && c.loc; if (!l || l.seat == null || l.seat === m.by || !['hand', 'equip', 'judge'].includes(l.zone)) return true; const ow = this.players[l.seat]; return !(l.zone !== 'judge' && this.negBlocked(ow, 'discard', this.players[m.by])); });   // 被别人弃置的牌：可能被防止
         for (const c of m.cards) {
           if (!c || c.virtual) continue;
