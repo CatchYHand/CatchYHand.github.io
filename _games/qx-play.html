@@ -942,11 +942,14 @@
       if (zones.includes('j')) out.push(...t.judgeZone);
       return out;
     }
+    // 【神秘主义】：别人要从她的区域（含手牌区）里选牌、弹出选牌窗口时（手牌区显示紫色封印框），技能发动：台词 + 技能名
+    mysticCue(p, t, zones) { if (p && t && p !== t && !t.dead && String(zones).includes('h') && this.skillList(t).some(k => k.id === 'mystic')) this.log('skill', { seat: t.seat, skill: 'mystic' }); }
     *chooseCardOf(p, t, zones, reason, extra) {
       let opts = this.cardsIn(t, zones).filter(c => !this.q('protectCard', false, c, p, t, reason)); if (extra && extra.filter) opts = opts.filter(extra.filter);
       // 【神秘主义】：别人看不到其手牌数。手牌为空、而这次选牌又不是要拿走手牌时，手牌区照样可以选（选了什么都不发生），免得暴露「没有手牌」
       const blind = zones.includes('h') && p !== t && !t.hand.length && this.q('handHidden', false, t) && !this.q('protectCard', false, { loc: { zone: 'hand', seat: t.seat } }, p, t, reason);
       if (!opts.length && !blind) return null;
+      this.mysticCue(p, t, zones);
       const a = yield* this.ask(p, Object.assign({ kind: 'chooseCard', target: t.seat, zones, options: opts.map(c => c.id).concat(blind ? [-1] : []), reason }, extra || {}));
       if (a === -1 || (blind && !opts.length)) return null;
       let c = this.cards[a];
@@ -961,6 +964,7 @@
       const opts = this.cardsIn(t, zones).filter(c => !this.q('protectCard', false, c, p, t, reason)); if (!opts.length) return [];
       if (n >= opts.length && !(extra && extra.optional)) return opts.slice();   // 要选的张数不少于对方能被选的牌：不用询问，全部选中（如自由之呼弃置对方所有牌）
       n = Math.min(n, opts.length);
+      this.mysticCue(p, t, zones);
       const a = yield* this.ask(p, Object.assign({ kind: 'chooseCard', target: t.seat, zones, options: opts.map(c => c.id), count: n, reason }, extra || {}));
       let ids = Array.isArray(a) ? a : (a != null ? [a] : []);
       let sel = [...new Set(ids)].map(id => this.cards[id]).filter(c => c && opts.includes(c)).slice(0, n);
@@ -18513,7 +18517,6 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
   P.voPassive = function (l) {   // 用牌时自动生效的锁定技
     const p = this.g && this.g.p(l.seat); if (!p || l.type !== 'use') return;
     const strike = /strike$/.test(l.card); const tg = (l.targets || []).map(s => this.g.p(s)).filter(Boolean);
-    if (['pilfer', 'sabotage'].includes(l.card)) for (const t of tg) if (t !== p && owns(t, 'mystic') && t.hand.length) this.voSkill({ seat: t.seat, skill: 'mystic' }, l);   // 【神秘主义】别人想拿 / 弃她的手牌却碰不到：她说话
     if (strike && owns(p, 'cannae')) return this.voSkill({ seat: l.seat, skill: 'cannae' }, l);   // 汉尼拔的【杀】：无距离限制、无视防具、可指定三个目标
     if (strike && owns(p, 'andes') && tg.some(t => t.equips && t.equips.armor)) return this.voSkill({ seat: l.seat, skill: 'andes' }, l);   // 玻利瓦尔：无视防具
   };
