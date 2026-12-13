@@ -15090,7 +15090,7 @@ window.QX_FIEND_ART = {"hero": {"nero-zh": "fiend/nero-zh.webp", "nero-en": "fie
     const h = h0;
     if (!h || h.faction !== 'fiend') return html;
     const imgs = Array.from({ length: h.hp }, () => A.yy.gy1);   /* 每点体力一枚单独的半边阴阳鱼（勾玉）*/   // 武将信息里：每点体力一枚半边勾玉，排在一起
-    return html.replace(/(<span class="qx-hvhp"[^>]*>)[\s\S]*?(<\/span>)/, (m0, a1, a2) => a1 + imgs.map(src => `<img src="${src}" alt="">`).join('') + a2);
+    return html.replace(/(<span class="qx-hvhp"[^>]*>)([\s\S]*?)(<\/span>)/, (m0, a1, mid, a2) => { const num = (mid.match(/<b class="qx-hvhpn[^"]*">[^<]*<\/b>/) || [''])[0]; return a1 + num + imgs.map(src => `<img src="${src}" alt="">`).join('') + a2; });   // 保留「当前体力/体力上限」
   };
   if (!document.getElementById('qx-fiend-style')) {
     const st = document.createElement('style'); st.id = 'qx-fiend-style';
