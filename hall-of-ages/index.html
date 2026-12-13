@@ -1804,12 +1804,14 @@
       try {
         yield* this.setup();
         if (this.colossus) { yield* this.runColossus(); throw new GameOver([], 'turn-limit'); }
-        let p = this.current; const acted = new Set();   // 本轮已经行动过的角色：换座位后也不会重复行动或被跳过
+        let p = this.current;
+        const sno = q => this.seatNoIn(this.pos || this.players.map(x => x.seat), q.seat);   // 现在的座位号（执笔者为一号位）
         for (let t = 0; t < (this.opts.maxTurns || 2000); t++) {
-          yield* this.turn(p); acted.add(p);
-          while (this.extraTurns.length) { const q = this.extraTurns.shift(); if (!q.dead) yield* this.turn(q, true); }
-          let nx = this.seatOrderFrom(p).find(q => q !== p && !acted.has(q));
-          if (!nx) { nx = this.nextAlive(p); if (!nx) break; this.round++; acted.clear(); }   // 所有存活角色都行动过：新的一轮，从下家接着轮
+          yield* this.turn(p);
+          while (this.extraTurns.length) { const q = this.extraTurns.shift(); if (!q.dead) yield* this.turn(q, true); }   // 插入的额外回合（如安禄山）结算完，再回到正常轮转
+          // 回合永远按座次逆时针轮转：这个回合结束后，轮到当前回合角色「现在」的下家（换过座位就按新座位算，可能因此跳过一些人）
+          const nx = this.nextAlive(p); if (!nx) break;
+          if (sno(nx) <= sno(p)) this.round++;   // 绕过一号位：新的一轮
           p = nx;
         }
         throw new GameOver([], 'turn-limit');
@@ -1840,8 +1842,14 @@
               if (!F.dead) yield* take(this, F);
             }
           } else {
-            if (!F.dead) yield* take(this, F);
-            for (const a of A) { if (a.dead) { if (a.retreat || a.rallyPending) yield* this.regroupTick(a); continue; } yield* take(this, a); }
+            // 魔化后：从魔将开始，按座次逆时针轮转；回合结束轮到当前角色「现在」的下家（换过座位按新座位算）。撤退重整的盟军轮到其座位时只结算一轮重整
+            const nextRing = q => { const k0 = this.posOf(q); for (let i = 1; i <= this.n; i++) { const x = this.atPos(k0 + i); if (!x.dead || x === F || (x.role !== 'fiend' && (x.retreat || x.rallyPending))) return x; } return F; };
+            let q = F;
+            for (let k = 0; k < 4 * this.n; k++) {
+              if (q.dead) { if (q !== F && (q.retreat || q.rallyPending)) yield* this.regroupTick(q); }
+              else yield* take(this, q);
+              q = nextRing(q); if (q === F) break;   // 回到魔将：这一轮结束
+            }
           }
         } catch (e) {
           if (!e || !e.qxFiendShift) throw e;
@@ -18323,7 +18331,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
   const CARDS = new Set(['strike', 'fire_strike', 'thunder_strike', 'parry', 'grog', 'veto', 'windfall', 'duel', 'sabotage', 'pilfer', 'catspaw', 'invasion', 'arrowstorm', 'respite', 'feast', 'greekfire', 'chainshot', 'lotus', 'blockade', 'damocles']);
   const VOL = { voice: 1, card: .9, sfx: .5, csfx: 1 };
   const CSFX = new Set(['strike', 'fire_strike', 'thunder_strike', 'parry', 'grog', 'invasion', 'arrowstorm']);   // 酒为玩家提供的饮酒音效；用牌 / 打出牌的音效（比报牌名小约 6 dB，和牌名同时播放）
-  const FREQ = new Set(['seapower', 'mantle', 'fragments']);   // 【抒情残篇】每次失去手牌都可能发动：同一角色每回合只说一次
+  const FREQ = new Set(['fragments']);   // 【抒情残篇】每次失去手牌都可能发动：同一角色每回合只说一次
   const FOLLOW = new Set(['anoint']);   // 一次发动、稍后才结算完的技能（如查理曼【四方来朝】阶段结束时交还牌）：后续结算不再说话，只在发动时说
   const heroKey = h => (h || '').replace(/_fiend$/, '');
   P.voOn = function () { return !!(this.sfx && this.sfx.on); };
