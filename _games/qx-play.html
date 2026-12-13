@@ -1156,7 +1156,7 @@
       if (chainedHit) { to.chained = false; this.log('chain', { seat: to.seat, on: false }); }
       to.hp -= d.amount; d.done = true; this.hpChanges++;
       if (d.use && d.to !== d.use.from) d.use.data.dealt = (d.use.data.dealt || 0) + d.amount;   // 「此牌造成伤害」只算对别人的伤害（如【万有引力】让使用者自己也成为目标时，打到自己不算）
-      this.log('damage', { from: d.from ? d.from.seat : null, to: to.seat, n: d.amount, nature: d.nature, hp: to.hp, card: d.card ? d.card.name : null });
+      this.log('damage', { from: d.from ? d.from.seat : null, to: to.seat, n: d.amount, nature: d.nature, hp: to.hp, card: d.card ? d.card.name : null, omen: d.card && d.card.omenAs ? d.card.omenAs : undefined });
       this.fiendCheck(to);
       if (to.hp <= 0) yield* this.dying(to, { damage: d, source: d.from });
       if (d.from) yield* this.trigger('damageDone', d);  // 造成伤害后
@@ -13631,7 +13631,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
         else if (ty === 'judge') { const mv = byIds(l.card); beats.push(async () => { await this.flyMany(mv, mult); await sleep(1000 * mult); }); }   // 无名杀：亮出判定牌后停 2 个单位时长
         else if (ty === 'judgeResult') {
           const ok = this.judgeVerdict(l, omenHit);
-          if (ok != null) beats.push(async () => { this.judgeMark(l.card, ok); await sleep(Math.max(900, 1200 * mult)); });   // 勾 / 叉写完、看清楚之后，判定牌才会被收走
+          if (ok != null) beats.push(async () => { if (mult && ok && l.reason === 'damocles' && this.voPlay) this.voPlay('sfx/damocles.mp3', 'csfx'); this.judgeMark(l.card, ok); await sleep(Math.max(900, 1200 * mult)); });   // 勾 / 叉写完、看清楚之后，判定牌才会被收走
         }
         else if (this.godBeat && this.godBeat(l, beats, mult)) { }   // 神将专属动画（如【晦明潜渊】【九霄龙吟】）
         else if (ty === 'vetoWindow') beats.push(() => this.vetoWindowFx(mult, l));
@@ -18353,7 +18353,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
     return a;
   };
   // 音效预载：开局前把所有音效下载并解码进 AudioContext，之后播放没有延迟
-  const SFX_FILES = ['controlback_slow', 'controlback_normal', 'controlback_fast', 'control_slow', 'control_normal', 'control_fast', 'rewind_slow', 'rewind_normal', 'rewind_fast', 'card_strike', 'card_fire_strike', 'card_thunder_strike', 'card_parry', 'card_grog', 'card_invasion', 'card_arrowstorm', 'remedy', 'cheer', 'equip_weapon', 'equip_armor', 'equip_plus', 'equip_minus', 'hurt_normal', 'hurt_fire', 'hurt_thunder'];
+  const SFX_FILES = ['controlback_slow', 'controlback_normal', 'controlback_fast', 'control_slow', 'control_normal', 'control_fast', 'rewind_slow', 'rewind_normal', 'rewind_fast', 'card_grog', 'heal', 'hurt', 'damocles', 'greekfire_hit', 'cheer', 'equip_weapon', 'equip_armor', 'equip_plus', 'equip_minus'];
   P.sfxList = function () { return SFX_FILES.map(n => 'sfx/' + n + '.mp3'); };
   P.sfxPreload = function () { if (!this._voWarmCards) { this._voWarmCards = 1; const fs = []; for (const g of ['m', 'f']) for (const c of CARDS) fs.push(`narrator_${g}_${c}.mp3`); this.voWarm(fs); } if (this._sfxB) return; const c = this.sfx && this.sfx.ensure && this.sfx.ensure(); if (!c) return; this._sfxB = {}; this._sfxSrc = new Set();
     for (const n of SFX_FILES) fetch(this.asset('sfx/' + n + '.mp3')).then(r => r.arrayBuffer()).then(ab => new Promise((ok, no) => c.decodeAudioData(ab, ok, no))).then(buf => { this._sfxB['sfx/' + n + '.mp3'] = buf; }).catch(() => {}); };
@@ -18470,7 +18470,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
     else if (l.skill && hasLines(l.skill)) { }   // 转化 / 视为使用的牌：先说这个技能的台词（说话时不再念牌名）
     else this.voPassive(l);
     if (l.card === 'remedy') return;   // 药：回血音效在回血动画出现时播放（见 voRecover）
-    if (CSFX.has(l.card) && l.card !== 'grog') this.voPlay(`sfx/card_${l.card}.mp3`, 'csfx');   // 酒：音效在「酒」标记 / 回血动画出现时播放
+    // 出牌不再播音效（只念牌名）；酒的音效在「酒」标记出现时播放
     if (D.type === 'equip') { this._eqVo = { k: l.seat + ':' + l.card, t: Date.now() }; return this.voEquip(l, true); }   // 装备：使用的那一刻就播放（和出牌动画同步）；之后真正装上时不再重复
     this.voEmpty(l.seat);
     if (!CARDS.has(l.card)) return;
@@ -18479,10 +18479,11 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
   };
   // 回血：如果是这次结算里用的【药】或【酒】带来的，就在回血动画出现时播放对应音效
   // 回复体力：一定播放音效（酒回血播酒的音效，其余——药、技能回血等——都播回血音效），不受技能台词影响
-  P.voRecover = function (l) { const L = this.g && this.g.logs; let f = 'sfx/remedy.mp3'; if (L) for (let i = L.lastIndexOf(l) - 1; i >= 0 && i > L.length - 400; i--) { const x = L[i]; if (x.type === 'tableClear' || x.type === 'turn' || x.type === 'recover' || x.type === 'skill') break; if ((x.type === 'use' || x.type === 'play') && (x.card === 'remedy' || x.card === 'grog')) { if (x.card === 'grog') f = 'sfx/card_grog.mp3'; break; } } return this.voPlay(f, 'csfx'); };
+  P.voRecover = function (l) { return this.voPlay('sfx/heal.mp3', 'csfx'); };   // 所有回复体力：统一的回血音效
   P.voEquip = function (l, now) { if (!now && this._eqVo && this._eqVo.k === l.seat + ':' + l.card && Date.now() - this._eqVo.t < 6000) { this._eqVo = null; return; }   // 已在使用时播过（开局技能装上的坐骑等没有「使用」，照常在装上时播）
     const D = E.CARD_DEFS[l.card] || {}; const s = D.sub || D.slot; const f = s === 'weapon' ? 'equip_weapon' : s === 'armor' ? 'equip_armor' : s === 'plus' ? 'equip_plus' : s === 'minus' ? 'equip_minus' : null; if (f) this.voPlay(`sfx/${f}.mp3`, 'sfx'); };
-  P.voHurt = function (l) { const n = l.nature === 'fire' ? 'hurt_fire' : l.nature === 'thunder' ? 'hurt_thunder' : 'hurt_normal'; this.voPlay(`sfx/${n}.mp3`, 'sfx'); };
+  P.voHurt = function (l) { if (l.card === 'damocles' || l.omen === 'damocles') return;   // 达摩克利斯之剑：生效时已播专属音效
+    this.voPlay(l.card === 'greekfire' && l.nature === 'fire' ? 'sfx/greekfire_hit.mp3' : 'sfx/hurt.mp3', 'sfx'); };   // 受伤 / 失去体力：统一的受伤音效；火攻造成火焰伤害：火攻命中音效
   // 暂停（规则书、确认框等遮住牌桌时）一起停；新开一局时全部停掉
   const opc = P.pauseCheck; P.pauseCheck = function () { const r = opc.apply(this, arguments); try { const want = !!(this.g && this.root.querySelector(this.g.over ? '.qx-rb,.qx-md,.qx-cfm' : '.qx-rb,.qx-md,.qx-wl,.qx-cfm')); if (want !== !!this._voPaused) this.voPause(want); } catch (e) {} return r; };
   const ong = P.newGame; P.newGame = function () { this.voStop(); this._voWin = null; return ong.apply(this, arguments); };
