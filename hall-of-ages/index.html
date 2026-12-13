@@ -10820,6 +10820,8 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
 #qx .qx-hvfac{color:#fff;font-size:9.5px;line-height:15px;height:15px;padding:0 5px;border-radius:3px;white-space:nowrap}
 #qx .qx-hvhp{display:inline-flex;align-items:center;gap:1px;margin-left:auto}
 #qx .qx-hvhp img{width:11px;height:11px}
+#qx .qx-hvhp .qx-hvhpn{margin-right:6px;font:700 13px/1 Georgia,'Times New Roman',serif;color:#ffe9b0;letter-spacing:.02em;text-shadow:0 1px 2px rgba(0,0,0,.8)}   /* 当前体力 / 体力上限（濒死时能看出要几张药） */
+#qx .qx-hvhp .qx-hvhpn.qx-hvhplow{color:#ff7a6a}
 #qx .qx-hvsks{display:flex;flex-direction:column;gap:3px}
 #qx .qx-hvskh{display:flex;align-items:center;gap:6px;height:34px}
 #qx .qx-hvskh i.qx-tg{font-size:9.5px;line-height:15px;height:15px;padding:0 5px;border-radius:3px}
@@ -12265,7 +12267,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       const star = this.asset('seatgen/star-on.png');
       const sk = ids.map(id => { const of = p ? this.asmFac(p, id) : null; const d0 = E.SKILLS[id]; const d = of ? this.skBorrowDef(d0) : d0; const tag = this.skTagText(d), tgk = this.skTagKey(d); const used = p && d.type === 'limited' && p.skillState[id];   // 借来的技能：牌匾用原本时代的，魔将技能去掉「变身技」标签
         return `<div class="qx-hvsk"><div class="qx-hvskh">${this.hvPlaque(of || this.skFac(d, h.faction), T.skillName(id))}${tag ? `<i class="qx-tg qx-tg-${tgk}">${esc(tag)}</i>${this.skTag2(tgk, 'qx-tg ')}` : ''}${d.derivedFrom ? `<i class="qx-tg qx-rblatertag">${esc(this.lang === 'zh' ? `由【${T.skillName(d.derivedFrom)}】获得` : `Gained via ${T.skillName(d.derivedFrom)}`)}</i>` : ''}${used ? `<i class="qx-tg qx-hvused">${esc(t('used'))}</i>` : ''}</div><p>${esc(T.skillDesc(id))}</p></div>`; }).join('');
-      return `<div class="qx-hvhead">${cfg.emblem ? `<img class="qx-hvemb" src="${this.asset(cfg.emblem)}" alt="" draggable="false">` : ''}<b>${esc(T.heroName(key))}</b><em>${esc(T.heroTitle(key))}</em><span class="qx-hvfac" style="background:${T.factionColor(h.faction)}">${esc(T.faction(h.faction))}</span><span class="qx-hvhp" data-tip="${esc(t('hpN', { n: h.hp }))}">${Array.from({ length: h.hp }, () => `<img src="${star}" alt="">`).join('')}</span></div><div class="qx-hvsks">${sk}</div>`;
+      return `<div class="qx-hvhead">${cfg.emblem ? `<img class="qx-hvemb" src="${this.asset(cfg.emblem)}" alt="" draggable="false">` : ''}<b>${esc(T.heroName(key))}</b><em>${esc(T.heroTitle(key))}</em><span class="qx-hvfac" style="background:${T.factionColor(h.faction)}">${esc(T.faction(h.faction))}</span><span class="qx-hvhp" data-tip="${esc(t('hpN', { n: h.hp }))}">${p ? (() => { const hp = this.hpOf(p); return `<b class="qx-hvhpn${hp <= 0 ? ' qx-hvhplow' : ''}">${hp}/${p.maxHp}</b>`; })() : ''}${Array.from({ length: h.hp }, () => `<img src="${star}" alt="">`).join('')}</span></div><div class="qx-hvsks">${sk}</div>`;
     }
     // 右键武将：立绘原图在左（窗口外），右边半透明信息窗；整体放在桌面中央那块空地（上方武将牌之下、提示文字之上），不挡武将和操作按钮
     openHeroDetail(src, key, touch) {
