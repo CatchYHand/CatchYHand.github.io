@@ -6518,7 +6518,7 @@
     } },
   };
   // 出牌阶段会「使用牌」的主动技能：本阶段不能再使用牌时（如【鸩毒扰梦】），这些技能也不能发动
-  for (const k of ['vici', 'journal', 'invert', 'scheme', 'fireship', 'volley', 'laurel']) {
+  for (const k of ['vici', 'journal', 'invert', 'scheme', 'fireship', 'volley', 'laurel', 'lucky', 'quixote', 'minutiae']) {   // 【天选之人】亮出牌顶当作牌使用、【骑士幻梦】视为使用【决斗】、【纤毫毕现】视为使用基本牌
     const a = S[k] && S[k].active; if (!a) continue; const oc = a.can;
     a.can = function (g, p, ...r) { if (!g.q('useAllowed', true, p, null, { phase: true })) return false; return oc ? oc.call(this, g, p, ...r) : true; };
   }
@@ -8075,9 +8075,10 @@
   // 不收录：【时光回溯】（回合开始时记录、回合结束时才回溯，发现的技能在准备阶段结束时就失去了，回溯永远发生不了）
   const SEEK_AT = {
     turnStart: ['preach', 'redemption', 'slumber', 'telescope', 'enlighten', 'destiny', 'inferno', 'coronation', 'inevitable', 'eternity', 'cuckoo', 'ambition', 'lupa', 'apotheosis', 'tribute', 'roar', 'mandate', 'automata'],
-    finish: ['pearl', 'telescope', 'favor', 'vendetta', 'overhang', 'aquila', 'automata'],
-    damaged: ['divert', 'narrows', 'unchain', 'vengeance', 'calling', 'trade', 'exile', 'ravage', 'wrath', 'centralize', 'forbear', 'treason', 'purge', 'frenzy', 'pillage', 'mandate'],
-    play: ['schiltron', 'reform', 'eppur', 'vici', 'allure', 'lever', 'lecture', 'proof', 'anoint', 'domesday', 'alliance', 'journal', 'codex', 'invert', 'scheme', 'fireship', 'volley', 'emancipate', 'address', 'lamp', 'laurel', 'coil', 'intrigue', 'marrow', 'beguile', 'dominion', 'slander', 'purge', 'charm'],
+    finish: ['pearl', 'telescope', 'favor', 'vendetta', 'overhang', 'aquila', 'automata', 'homeward'],   // 【魂归故里】：回合结束时（没有「魂」才发动）
+    damaged: ['divert', 'narrows', 'unchain', 'vengeance', 'calling', 'trade', 'exile', 'ravage', 'wrath', 'centralize', 'forbear', 'treason', 'purge', 'frenzy', 'pillage', 'mandate', 'unbeaten', 'guernsey'],   // 【百战百胜】受到伤害后令来源执行相同效果；【孤岛藏锋】受到伤害后与来源交换手牌
+    play: ['schiltron', 'reform', 'eppur', 'vici', 'allure', 'lever', 'lecture', 'proof', 'anoint', 'domesday', 'alliance', 'journal', 'codex', 'invert', 'scheme', 'fireship', 'volley', 'emancipate', 'address', 'lamp', 'laurel', 'coil', 'intrigue', 'marrow', 'beguile', 'dominion', 'slander', 'purge', 'charm',
+      'elenchus', 'longing', 'suzerain', 'gambit', 'voyage', 'lucky', 'press', 'minutiae', 'lepanto', 'quixote', 'siege', 'delaware', 'candlesticks', 'revolutionary'],   // 新武将：逐个对照描述，只收出牌阶段主动发动的技能（【抒情残篇】【宽仁厚德】【曲诉衷肠】【精密解剖】等出牌阶段内被动触发的不算）
   };
   const seekAt = (id, ev) => { const d = S[id]; return !!d && ((d.seekAt && d.seekAt.includes(ev)) || SEEK_AT[ev].includes(id)); };
   E.SEEK_AT = SEEK_AT;
