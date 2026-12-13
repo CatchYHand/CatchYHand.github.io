@@ -1832,14 +1832,21 @@
       this.fiendPhase = 1;
       const F = this.players.find(p => p.role === 'fiend'), A = ALLIES.map(r => this.players.find(p => p.role === r));
       const take = function* (g, q) { yield* g.turn(q); while (g.extraTurns.length) { const x = g.extraTurns.shift(); if (!x.dead) yield* g.turn(x, true); } };
+      // 第一阶段：盟军按座次逆时针轮转，每名盟军的回合之后插入一个魔将回合；下一个盟军 = 刚行动的盟军「现在」的下家盟军（换过座位按新座位算，跳过魔将的座位）。绕过魔将的座位 = 新的一轮
+      const allyOk = x => x && x !== F && (!x.dead || x.retreat || x.rallyPending);
+      const nextAlly = q => { const k0 = this.posOf(q); let wrapped = false; for (let i = 1; i <= this.n; i++) { const x = this.atPos(k0 + i); if (x === F) { wrapped = true; continue; } if (allyOk(x)) return { x, wrapped }; } return null; };
+      let p1Next = null;
       for (let rd = 0; rd < 400; rd++) {
         this.round++;
         try {
           if (this.fiendPhase === 1) {
-            for (const a of A) {
-              if (a.dead) { if (a.retreat || a.rallyPending) yield* this.regroupTick(a); continue; }
-              yield* take(this, a);
-              if (!F.dead) yield* take(this, F);
+            let a = p1Next || (nextAlly(F) || {}).x;
+            for (let k = 0; a && k < 4 * this.n; k++) {
+              if (a.dead) { if (a.retreat || a.rallyPending) yield* this.regroupTick(a); }   // 撤退重整的盟军：只结算一轮重整，后面的魔将回合也跳过
+              else { yield* take(this, a); if (!F.dead) yield* take(this, F); }
+              const r = nextAlly(a); if (!r) { p1Next = null; break; }
+              p1Next = r.x; if (r.wrapped) break;   // 绕过魔将的座位：这一轮结束
+              a = r.x;
             }
           } else {
             // 魔化后：从魔将开始，按座次逆时针轮转；回合结束轮到当前角色「现在」的下家（换过座位按新座位算）。撤退重整的盟军轮到其座位时只结算一轮重整
@@ -3486,10 +3493,11 @@
         const shown = yield* g.chooseOwnCards(o, 1, 2, 'h', 'ransomShow', null, { skill: 'ransom', to: src.seat });
         g.log('show', { seat: o.seat, card: shown[0].id, cards: shown.map(c => c.id), n: shown.length, to: src.seat });
         for (;;) {
-          const i = yield* g.chooseOption(src, ['ransomTake', 'ransomDiscard'], 'ransom', { skill: 'ransom', n: shown.length, shown: shown.map(c => c.id) });
+          const canDis = g.cardsIn(src, 'he').length >= shown.length;   // 牌不够弃置（如没有牌）：只能选「获得一张并防止伤害」
+          const i = canDis ? yield* g.chooseOption(src, ['ransomTake', 'ransomDiscard'], 'ransom', { skill: 'ransom', n: shown.length, shown: shown.map(c => c.id) }) : 0;
           if (i === 0) {
-            const a = yield* g.ask(src, { kind: 'pick', options: shown.map(c => c.id), reason: 'ransomPick', skill: 'ransom', canBack: true });
-            if (a && a.back) continue;
+            const a = yield* g.ask(src, { kind: 'pick', options: shown.map(c => c.id), reason: 'ransomPick', skill: 'ransom', canBack: canDis });
+            if (a && a.back) { if (canDis) continue; }
             const c = shown.find(x => x.id === a) || shown[0];
             yield* g.gainCards(src, [c], 'ransom', o); d.prevented = true;
           } else { const r = yield* g.askDiscard(src, shown.length, shown.length, 'he', 'ransomDiscard', null, { skill: 'ransom', n: shown.length, canBack: true }); if (r === E.Game.BACK) continue; }
@@ -13030,6 +13038,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       const r = this.rel(el); return { x: r.x + r.w / 2, y: r.y + r.h / 2 };
     }
     voyageFx(l, mult) {
+      if (mult) this.evSfx('ev_voyage');   // 换座位：海浪与风帆
       const g = this.g; const stEl = s => this.$(`.qx-st[data-seat="${s}"]`);
       const before = {}; for (const p of g.players) { const e = stEl(p.seat); if (e) before[p.seat] = this.rel(e); }
       const oldPos = this.dPos().slice(); this.snoPos = oldPos;   // 座位号先保持旧的，船到了再刷新
@@ -13090,6 +13099,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     }
     // ── 【活字印刷】：铅版压在原牌上，复制品从底下滑出到手牌里 ──
     pressFx(l, mult) {
+      if (mult) this.evSfx('ev_press');   // 印刷机压印
       const g = this.g; const fx = this.$('.qx-fx'); const me = l.seat === this.me;
       this.prFresh = this.prFresh || new Set(); this.prFresh.add(l.card); setTimeout(() => { if (this.prFresh) this.prFresh.delete(l.card); if (this.g === g) this.renderMe && this.renderMe(); }, Math.max(900, 1600 * (mult || 1)));
       if (!mult || !fx) return sleep(0);
@@ -13117,6 +13127,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     }
     // 印刷牌移出游戏：牌面散成一颗颗铅字向上飘散
     pressVoidFx(l, mult) {
+      if (mult) this.evSfx('ev_pressvoid');   // 铅字散落
       const fx = this.$('.qx-fx'); if (!mult || !fx) return sleep(0);
       const el = this.$(`.qx-ctr [data-cid="${l.card}"]`) || this.cardEl(l.card) || this.porEl(l.seat); if (!el) return sleep(0);
       const R = this.rel(el); const D = Math.max(700, 1100 * mult); const AB = 'ABCDEFGHIKLMNOPQRSTVXZ';
@@ -13648,7 +13659,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
             const pd = this.pindian || (this.pindian = { a: l.a, b: l.b }); pd.setA = pd.setB = true; pd.ca = l.ca; pd.cb = l.cb; pd.ra = l.ra; pd.rb = l.rb; pd.adj = {}; for (const [sv, id, r] of [[l.a, l.ca, l.ra], [l.b, l.cb, l.rb]]) { const c0 = this.g.card(id); if (r != null && c0 && r !== c0.rank) { const pl = this.g.p(sv); const sk = pl && (pl.skills || []).find(x => E.SKILLS[x] && E.SKILLS[x].mods && E.SKILLS[x].mods.pindianRank); const raw = sk === 'undaunted' && pl.marks && pl.marks.misjudge ? pl.marks.misjudge : r - c0.rank; pd.adj[sv] = { d: raw, r, o: c0.rank, sk }; } } this.renderWins();
             for (const m of mv) this.dispSet(m.id, m.k1);   // 牌已经扣在拼点槽里了，不再从手里飞一次
             const li0 = logs.indexOf(l); let takeBack = l.reason === 'retreat';   /* 【佯败诱敌】拼点后必定收回一张拼点牌：即使收回的记录还没传过来，也按「收回」的节奏走，不先摆上桌面 */ for (let j = li0 + 1; j < logs.length && j < li0 + 12; j++) { const x = logs[j]; if (x.type === 'tableClear') break; if (x.type === 'move' && x.to === 'hand' && (x.ids || []).some(id => id === l.ca || id === l.cb)) { takeBack = true; break; } }
-            pd.revealed = true; this.renderWins(); await sleep(Math.max(350, 600 * mult));
+            if (mult) this.evSfx('ev_pdflip'); pd.revealed = true; this.renderWins(); await sleep(Math.max(350, 600 * mult));   // 两张拼点牌同时翻开
             pd.done = true; this.renderWins();
             // 拼点牌紧接着就会被拿回手里（如【佯败诱敌】）：结果看一眼就收，不再先摆到桌上停顿
             await sleep(takeBack ? Math.max(400, 700 * mult) : Math.max(700, 1300 * mult));
@@ -13678,7 +13689,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
         else if (ty === 'damoclesMove') { const mv = claim(m => m.k1 === 'j:' + l.to); for (const m of mv) { m.omenMove = true; if (!(m.from && m.from.w < 80)) { const fe = this.$(`.qx-st[data-seat="${l.from}"] .qx-por`) || this.$('.qx-dpor .qx-por'); const r = fe ? this.rel(fe) : { x: 600, y: 300, w: 0, h: 0 }; m.from = { x: r.x + r.w / 2 - 17, y: r.y + r.h - 40, w: 34, h: 34 }; } } beats.push(() => this.flyMany(mv, mult)); }
         else if (ty === 'phase') { const at = base + logs.indexOf(l) + 1; beats.push(async () => { if (l.phase === 'prepare' && l.seat !== this.me) this.turnShine(l.seat, mult); this.setPhaseShown(l.seat, l.phase); /* 一进入这个阶段就播放标签动画，不等桌面 */ if (!(g.processing && g.processing.length && this.center.some(e => g.processing.some(c => c.id === e.id) && e.li < at))) await this.clearCenter(mult, at); await sleep(Math.max(320, 520 * mult)); }); }
         else if (ty === 'chain') beats.push(() => { this.stSet(l.seat, 'chained', !!l.on); if (l.on) this.chainIn(l.seat); else this.chainOut(l.seat); return sleep(Math.max(200, (l.on ? 450 : 320) * mult)); });
-        else if (ty === 'flip') beats.push(() => { this.stSet(l.seat, 'faceDown', !!l.faceDown); return sleep(Math.max(150, 300 * mult)); });
+        else if (ty === 'flip') beats.push(() => { if (mult) this.evSfx('ev_flip'); this.stSet(l.seat, 'faceDown', !!l.faceDown); return sleep(Math.max(150, 300 * mult)); });
         else if (ty === 'drunk') beats.push(() => { if (mult && !l.off && this.voPlay) this.voPlay('sfx/card_grog.mp3', 'csfx');   /* 酒：音效和「酒」标记的动画同时 */ this.stSet(l.seat, 'drunk', !l.off); return sleep(Math.max(120, 250 * mult)); });
         else if (ty === 'move' && rvDone.has(l)) continue;
         else if (ty === 'move' && l.to === 'pile' && l.reason === 'armory') {   // 【锦龙锐甲】：在桌上的牌（判定牌、弃牌）先照常结算、变暗，快淡出时再飞上武将牌
@@ -13700,7 +13711,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
         else if (ty === 'fiendMark') beats.push(async () => { if (mult && this.fiendMarkFx && !this.fiendMarked) await this.fiendMarkFx(l.seat, mult); this.fiendMarked = true; this.render(); });   // 开场动画里已经播过就不再重复   // 开场：魔将的边框被紫火吞没
         else if (ty === 'heroChosen' && g.colossus) beats.push(async () => { this.render(); if (mult && this.seatRevealFx) await this.seatRevealFx(l.seat, mult); });   // 三英模式：每选完一名武将就亮出
         else if (ty === 'boostPicked') beats.push(async () => { if (mult && this.boostRevealFx) await this.boostRevealFx(l, mult); this.render(); });   // 威慑技 / 阵法技：选完亮出给所有人看
-        else if (ty === 'fiendShift') beats.push(() => { if (mult && this.voShift) this.voShift(l.seat); this.fiendRelease(); this.hostBgm('boss2'); this.render(); return sleep(Math.max(300, 600 * mult)); });   // 魔将变身：一阶段音乐直接停，二阶段开始循环
+        else if (ty === 'fiendShift') beats.push(() => { if (mult && this.voShift) this.voShift(l.seat); if (mult) this.evSfx('ev_fiendshift'); this.fiendRelease(); this.hostBgm('boss2'); this.render(); return sleep(Math.max(300, 600 * mult)); });   // 魔将变身：一阶段音乐直接停，二阶段开始循环
         else if (ty === 'battleStart') beats.push(async () => { this.clearThinkBars(); this.hostBgm(this.g.colossus ? 'boss1' : 'std'); if (mult) await this.banner('start', this.T.t('battleStart'), Math.max(2000, 2400 * mult)); });   // 开战：之后才结算「游戏开始时」的效果
         else if (ty === 'equipFx') beats.push(() => { this.eqHot = this.eqHot || new Set(); this.eqHot.add(l.key); this.renderTable(); this.renderMe(); return sleep(Math.max(200, 350 * mult)); });   // 装备效果发动：装备条弹出发光
         else if (ty === 'equipVfx') beats.push(() => { if (mult) this.vfx(l.seat, l.key); });   // 加特林（超出出杀次数）、三叉戟（额外目标）
@@ -13765,7 +13776,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
         else if (ty === 'assimGain' && l.seat === this.me) beats.push(async () => { const a = this.skHold && this.skHold[l.seat]; if (a) for (const id of l.skills) if (!a.includes(id)) a.push(id); this.renderMe(); await this.asmIn(mult); });   // 新的三个技能翻出来
         else if (['assimGain', 'skillsLost', 'skillChanged'].includes(ty)) beats.push(async () => { const a = this.skHold && this.skHold[l.seat]; if (a) { if (ty === 'assimGain') { for (const id of l.skills) if (!a.includes(id)) a.push(id); } else if (ty === 'skillChanged') { const i = a.indexOf(l.from); if (i >= 0) a[i] = l.to; } else if (!l.until) { for (const id of l.skills) { const i = a.indexOf(id); if (i >= 0) a.splice(i, 1); } } this.renderTable(); this.renderMe(); } await sleep(Math.max(150, 300 * mult)); });
         else if (ty === 'skillGained' || ty === 'skillLost') beats.push(async () => { const a = this.skHold && this.skHold[l.seat]; if (a) { if (ty === 'skillGained') { if (!a.includes(l.skill)) a.push(l.skill); } else { const i = a.indexOf(l.skill); if (i >= 0) a.splice(i, 1); } this.renderTable(); this.renderMe(); } await sleep(Math.max(150, 300 * mult)); });   // 技能按钮在这一拍才变（觉醒动画之后）
-        else if (ty === 'dying') beats.push(() => { this.stSet(l.seat, 'dying', true); return sleep(500 * mult); });
+        else if (ty === 'dying') beats.push(() => { if (mult) this.evSfx('ev_heartbeat', 3, 1330); this.stSet(l.seat, 'dying', true);   /* 濒死：心跳连播三次 */ return sleep(500 * mult); });
         else if (ty === 'dyingEnd') beats.push(() => { this.stSet(l.seat, 'dying', false); });   // 脱离濒死（无论后面还有没有没结算完的事件）：「救我……」立刻消失
         else if (ty === 'death') beats.push(() => { if (mult && this.voDeath) this.voDeath(l.seat); return this.deathFx(l.seat, mult); });
       }
@@ -14447,7 +14458,10 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       return (this._brushBg = `url("data:image/svg+xml,${encodeURIComponent(svg)}")`);
     }
     // 限定技 / 觉醒技：横幅插画（splash/<技能>.webp，没有时先用武将原画顶上）+ 大号书法技能名
+    // 事件音效（csfx 一路，受「音效」音量控制）；n > 1 时按 gap 毫秒间隔连播 n 次
+    evSfx(name, n, gap) { if (!this.voPlay) return; const f = `sfx/${name}.mp3`; const tok = this.token; this.voPlay(f, 'csfx'); for (let i = 1; i < (n || 1); i++) setTimeout(() => { if (tok === this.token) this.voPlay(f, 'csfx'); }, i * (gap || 1000)); }
     splash(hero, name, mult, id) {
+      if (mult) this.evSfx('ev_limited');   // 限定技 / 觉醒技横幅：鼓声
       return new Promise(res => {
         const d = E.SKILLS[id] || {}; const zh = this.lang === 'zh';
         const s = document.createElement('div'); s.className = 'qx-splash' + (zh ? '' : ' qx-splen');
@@ -15460,6 +15474,7 @@ window.QX_OPT_ART={"suzDraw":"data:image/webp;base64,UklGRggyAABXRUJQVlA4WAoAAAA
     // 【阴阳】切换衍生技：技能按钮原位上下翻转（旧技能翻下去，新技能翻上来），不先消失再在末尾出现
     if ((ty === 'skillLost' || ty === 'skillGained') && l.quiet) return true;
     if (ty === 'tjSwitch') { beats.push(async () => {
+      if (mult && l.from && l.to && this.evSfx) this.evSfx('ev_taiji');   // 太极切换：锣声与旋风
       const btnsOf = id => id ? [...this.root.querySelectorAll('.qx-skf')].filter(b => { const t = b.querySelector('.qx-sktx'); return t && t.textContent.trim() === sk(id); }) : [];
       const mine = l.seat === this.me; const D = Math.max(160, 260 * (mult || 0));
       const downs = mult && mine && l.from ? btnsOf(l.from).map(b => b.animate([{ transform: 'perspective(400px) rotateX(0)' }, { transform: 'perspective(400px) rotateX(90deg)', filter: 'brightness(1.8)' }], { duration: D, easing: 'ease-in', fill: 'forwards' })) : [];
@@ -15474,7 +15489,7 @@ window.QX_OPT_ART={"suzDraw":"data:image/webp;base64,UklGRggyAABXRUJQVlA4WAoAAAA
     if (ty === 'abyssRec') { beats.push(async () => { if (!mult) { this.render(); return; } this.abTag(l.seat, l.kind, zh ? `${sk('abyss')} · 无效` : `${sk('abyss')} · Nullified`, T.negTxt(l.kind, l.n), 'qx-abtag-ok', mult); await sleep(Math.max(150, 260 * mult)); await this.abTokFly(l.seat, mult, l.tok); }); return true; }
     if (ty === 'abyssRefresh') { beats.push(async () => { if (!mult || l.seat === this.me) return; await this.abTag(l.seat, l.to, zh ? `${sk('abyss')} · 刷新` : `${sk('abyss')} · Refresh`, `${T.negTxt(l.from, l.fn)} → ${T.negTxt(l.to, l.n)}`, 'qx-abtag-ref', mult * .75); }); return true; }
     if (ty === 'abyssTurn') { beats.push(async () => { if (!mult) return; await this.abTag(l.seat, l.kind, zh ? `${sk('abyss')} · 改为` : `${sk('abyss')} · Instead`, T.negTxt(l.kind, l.n), 'qx-abtag-turn', mult * .8); }); return true; }
-    if (ty === 'roarFire') { beats.push(async () => { this.setAimed && this.setAimed([l.to], true); this.render(); if (!mult) return; this.drawLine(this.seatPt(l.seat), this.seatPt(l.to), mult); await this.abVolley(l.seat, l.to, l.k, mult); }); return true; }
+    if (ty === 'roarFire') { beats.push(async () => { if (mult && this.evSfx) this.evSfx('ev_roar'); this.setAimed && this.setAimed([l.to], true); this.render(); if (!mult) return; this.drawLine(this.seatPt(l.seat), this.seatPt(l.to), mult); await this.abVolley(l.seat, l.to, l.k, mult); }); return true; }
     if (ty === 'roarStep') { beats.push(async () => { if (!mult) return; const i = this.g.logs.filter(x => x.type === 'roarStep' && x.to === l.to && this.g.logs.indexOf(x) <= this.g.logs.indexOf(l)).length; await this.abTag(l.to, l.kind, zh ? `${sk('roar')} · 第 ${i} 项` : `${sk('roar')} · Effect ${i}`, T.negTxt(l.kind, l.n), 'qx-abtag-roar', mult * .75); }); return true; }
     if (ty === 'roarSet') { beats.push(async () => { this.setAimed && this.setAimed(null, false); this.render(); if (!mult) return; await this.abRing(l.seat, l.x, mult); }); return true; }
     return false;
@@ -18393,7 +18408,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
     return a;
   };
   // 音效预载：开局前把所有音效下载并解码进 AudioContext，之后播放没有延迟
-  const SFX_FILES = ['controlback_slow', 'controlback_normal', 'controlback_fast', 'control_slow', 'control_normal', 'control_fast', 'rewind_slow', 'rewind_normal', 'rewind_fast', 'card_grog', 'heal', 'hurt', 'damocles', 'greekfire_hit', 'cheer', 'equip_weapon', 'equip_armor', 'equip_plus', 'equip_minus'];
+  const SFX_FILES = ['controlback_slow', 'controlback_normal', 'controlback_fast', 'control_slow', 'control_normal', 'control_fast', 'rewind_slow', 'rewind_normal', 'rewind_fast', 'card_grog', 'heal', 'hurt', 'damocles', 'greekfire_hit', 'cheer', 'ev_limited', 'ev_press', 'ev_pressvoid', 'ev_voyage', 'ev_fiendshift', 'ev_pdflip', 'ev_flip', 'ev_heartbeat', 'ev_roar', 'ev_taiji', 'equip_weapon', 'equip_armor', 'equip_plus', 'equip_minus'];
   P.sfxList = function () { return SFX_FILES.map(n => 'sfx/' + n + '.mp3'); };
   P.sfxPreload = function () { if (!this._voWarmCards) { this._voWarmCards = 1; const fs = []; for (const g of ['m', 'f']) for (const c of CARDS) fs.push(`narrator_${g}_${c}.mp3`); this.voWarm(fs); } if (this._sfxB) return; const c = this.sfx && this.sfx.ensure && this.sfx.ensure(); if (!c) return; this._sfxB = {}; this._sfxSrc = new Set();
     for (const n of SFX_FILES) fetch(this.asset('sfx/' + n + '.mp3')).then(r => r.arrayBuffer()).then(ab => new Promise((ok, no) => c.decodeAudioData(ab, ok, no))).then(buf => { this._sfxB['sfx/' + n + '.mp3'] = buf; }).catch(() => {}); };
