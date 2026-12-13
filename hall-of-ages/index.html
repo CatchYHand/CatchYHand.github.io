@@ -771,6 +771,7 @@
       }
       for (const m of moves) {
         if (m.to === 'hand' && m.toPlayer && this.inPlay) m.cards = m.cards.filter(c => { const l = c && !c.virtual && c.loc; if (!l || l.zone !== 'hand' || l.seat === m.toPlayer.seat) return true; const ow = this.players[l.seat]; if (!ow || ow.dead || !this.q('handSealed', false, ow, m.toPlayer)) return true; this.log('sealedGain', { seat: ow.seat, to: m.toPlayer.seat }); return false; });   // 【神秘主义】其他角色不能获得你的手牌
+        if (m.to === 'hand' && m.toPlayer && this.inPlay) m.cards = m.cards.filter(c => { const l = c && !c.virtual && c.loc; if (!l || l.seat == null || l.seat === m.toPlayer.seat || !['hand', 'equip'].includes(l.zone) || m.by === l.seat) return true; const ow = this.players[l.seat]; return !(ow && !ow.dead && this.negBlocked(ow, 'gain', m.toPlayer)); });   // 别人获得你的牌（不是你自己交出去的）：负面效果，可能被防止
         if (m.to === 'discard' && m.by != null && this.inPlay) m.cards = m.cards.filter(c => { const l = c && c.loc; if (!l || l.seat == null || l.seat === m.by || !['hand', 'equip', 'judge'].includes(l.zone)) return true; const ow = this.players[l.seat]; return !(l.zone !== 'judge' && this.negBlocked(ow, 'discard', this.players[m.by])); });   // 被别人弃置的牌：可能被防止
         for (const c of m.cards) {
           if (!c || c.virtual) continue;
@@ -888,7 +889,8 @@
       if (!d.replaced) this._negPass = new Set(cards);   // 已经问过了：接下来的 moveCards 不再问
       return !!d.replaced;
     }
-    *discard(p, cards, reason) {
+    *discard(p, cards, reason, by) {   // by：由谁的效果令其弃置（别人令你弃牌 = 负面效果，可被【难逃一死】③等防止）
+      if (by && by !== p && cards.some(c => c && c.loc && c.loc.seat === p.seat && ['hand', 'equip'].includes(c.loc.zone)) && this.negBlocked(p, 'discard', by)) cards = cards.filter(c => !(c && c.loc && c.loc.seat === p.seat && ['hand', 'equip'].includes(c.loc.zone)));
       if (!cards.length) return;
       if (yield* this.discardReplaced(p, cards, p, reason)) return;
       yield* this.preLose(cards);
@@ -1021,6 +1023,7 @@
       return sel;
     }
     *askDiscard(p, min, max, zones, reason, filter, extra) {
+      if (extra && extra.forcedBy && extra.forcedBy !== p && this.negBlocked(p, 'discard', extra.forcedBy)) return [];   // 别人的效果令你弃牌：被防止时不用弃
       { let opts = this.cardsIn(p, zones || 'h'); if (filter) opts = opts.filter(filter); const oc = this._optCtx;
         if (min > 0 && opts.length && opts.length <= min && !(extra && extra.canBack) && !(oc && oc.first && oc.owner === p)) { yield* this.discard(p, opts.slice(), reason || 'discard'); return opts; } }   // 必须弃的张数不少于可弃的牌：不用询问，全部弃掉（可以反悔的技能代价除外）
       // 要弃固定的多张（如弃牌阶段弃 8 张）：可以分几次弃——先选几张点确定就先弃掉这些，提示里的张数随之减少，直到弃够
@@ -2885,7 +2888,7 @@
         if (c.suit === 'heart' || src.dead || o.dead) return;
         // 由你（布狄卡）决定伤害来源执行哪一项
         const i = yield* g.chooseOption(o, ['vengeanceDiscardAll', 'vengeanceDamage'], 'vengeance', { skill: 'vengeance', n: src.hand.length, target: src.seat });
-        if (i === 0) { if (src.hand.length) yield* g.discard(src, src.hand.slice(), 'vengeance'); }
+        if (i === 0) { if (src.hand.length) yield* g.discard(src, src.hand.slice(), 'vengeance', o); }
         else yield* g.damage({ from: o, to: src, amount: 1 + Math.floor(g.rand() * 2) });
       },
     } },
@@ -3177,7 +3180,7 @@
             if (!(yield* g.confirm(o, 'fragments', { reason: 'fragments1' }))) return;
             const [t] = yield* g.chooseTargets(o, cands, 1, 1, 'fragmentsTarget', { skill: 'fragments' }); if (!t) return;
             g.log('skill', { seat: o.seat, skill: 'fragments', targets: [t.seat] }); o.skillState.fragments = 0; g.log('switchSkill', { seat: o.seat, skill: 'fragments', state: 0 });
-            o.marks.fragBusy = true; try { yield* g.askDiscard(t, 1, 1, 'he', 'fragmentsDiscard', null, { skill: 'fragments', target: o.seat }); } finally { o.marks.fragBusy = false; }
+            o.marks.fragBusy = true; try { yield* g.askDiscard(t, 1, 1, 'he', 'fragmentsDiscard', null, { skill: 'fragments', target: o.seat, forcedBy: o }); } finally { o.marks.fragBusy = false; }
           }
         };
         if (g.useDepth > 0 && !g.responding) { g.afterUse = g.afterUse || []; g.afterUse.push(ask); } else yield* ask();
@@ -3484,7 +3487,7 @@
     if (kind === 'damage') yield* g.damage({ from: o, to: t, amount: n, nature: extra.nature, calling: true });
     else if (kind === 'loseHp') yield* g.loseHp(t, n, 'calling', o);
     else if (kind === 'maxHp') yield* g.changeMaxHp(t, -n, 'calling', o);
-    else if (kind === 'discard') yield* g.askDiscard(t, n, n, 'he', 'callingDiscard', null, { skill: 'calling', n });
+    else if (kind === 'discard') yield* g.askDiscard(t, n, n, 'he', 'callingDiscard', null, { skill: 'calling', n, forcedBy: o });
   }
   S.calling = {
     name: ['感同身受', 'CALLING'], type: 'normal',
@@ -4058,7 +4061,7 @@
             if (o.dead || t.dead || o.skillState.unbeaten === turnNo(g) || !g.cardsIn(t, 'he').length) return;
             if (!(yield* g.confirm(o, 'unbeaten', { reason: 'unbeatenDisc', target: t.seat }))) return;
             o.skillState.unbeaten = turnNo(g); g.log('skill', { seat: o.seat, skill: 'unbeaten', targets: [t.seat] }); o.marks.unbBusy = true;
-            try { yield* g.discard(t, g.cardsIn(t, 'he'), 'unbeaten'); } finally { o.marks.unbBusy = false; }
+            try { yield* g.discard(t, g.cardsIn(t, 'he'), 'unbeaten', o); } finally { o.marks.unbBusy = false; }
           });
         } },
     },
@@ -4941,7 +4944,7 @@
         const t = d.to;
         g.log('skill', { seat: o.seat, skill: 'quixote', targets: [t.seat], quiet: true });
         if (!t.dead && t.maxHp !== o.maxHp) yield* g.changeMaxHp(t, o.maxHp - t.maxHp, 'quixote', o);
-        if (!t.dead) { const n = o.hand.length; if (t.hand.length > n) yield* g.askDiscard(t, t.hand.length - n, t.hand.length - n, 'h', 'quixoteDiscard', null, { skill: 'quixote', n: t.hand.length - n }); else if (t.hand.length < n) yield* g.draw(t, n - t.hand.length, 'quixote'); }
+        if (!t.dead) { const n = o.hand.length; if (t.hand.length > n) yield* g.askDiscard(t, t.hand.length - n, t.hand.length - n, 'h', 'quixoteDiscard', null, { skill: 'quixote', n: t.hand.length - n, forcedBy: o }); else if (t.hand.length < n) yield* g.draw(t, n - t.hand.length, 'quixote'); }
         if (o.dead || d.use.data.qxDone) return; d.use.data.qxDone = true;
         if (o.maxHp !== 4) yield* g.changeMaxHp(o, 4 - o.maxHp, 'quixote', o);
         if (!o.dead) yield* g.recover(o, 3, o);
@@ -5699,7 +5702,7 @@
           else { d.amount -= 1; g.log('engineDmg', { seat: o.seat, target: d.to.seat, up: false }); if (d.amount <= 0) d.prevented = true; }
           if (X > 0 && !c.dead) {
             if (a === 0) yield* g.draw(c, X, 'engine');
-            else { const n = Math.min(X, g.cardsIn(c, 'he').length); if (n > 0) yield* g.askDiscard(c, n, n, 'he', 'engineLose', null, { skill: 'engine', n }); }
+            else { const n = Math.min(X, g.cardsIn(c, 'he').length); if (n > 0) yield* g.askDiscard(c, n, n, 'he', 'engineLose', null, { skill: 'engine', n, forcedBy: o }); }
           }
         } },
       damaged: { optional: false, silent: true, noCue: true, can: (g, o, d) => !!g.current && d.from === g.current && !g.current.turnState.dmgDealt, *on(g) { g.current.turnState.dmgDealt = true; } },   // 记下：当前回合角色本回合已经造成过伤害
@@ -5933,7 +5936,7 @@
       for (const q of others(g, o)) {
         if (q.dead || o.dead) continue;
         if (n === 1) yield* g.draw(q, 2, 'inferno');
-        else if (n === 2) { const red = [...q.hand, ...q.equipList].filter(c => c.color === 'red'); if (red.length) yield* g.discard(q, red, 'inferno'); }
+        else if (n === 2) { const red = [...q.hand, ...q.equipList].filter(c => c.color === 'red'); if (red.length) yield* g.discard(q, red, 'inferno', o); }
         else yield* g.damage({ from: o, to: q, amount: 1, nature: 'fire' });
       }
     } } },
@@ -6324,7 +6327,7 @@
       damaged: { optional: false, silent: true, can: (g, o, d) => d.to === o && d.done && d.amount > 0 && wrathCan(g, o), *on(g, o, d) { yield* wrathGo(g, o, 'damage', d.amount, function* (q) { yield* g.damage({ from: o, to: q, amount: d.amount, nature: d.nature }); }); } },
       hpLost: { optional: false, silent: true, can: (g, o, d) => d.player === o && d.amount > 0 && wrathCan(g, o), *on(g, o, d) { yield* wrathGo(g, o, 'loseHp', d.amount, function* (q) { yield* g.loseHp(q, d.amount, 'wrath', o); }); } },
       maxHpChanged: { optional: false, silent: true, can: (g, o, d) => d.player === o && d.delta < 0 && wrathCan(g, o), *on(g, o, d) { yield* wrathGo(g, o, 'maxHp', -d.delta, function* (q) { yield* g.changeMaxHp(q, d.delta, 'wrath', o); }); } },
-      discarded: { optional: false, silent: true, can: (g, o, d) => d.player === o && d.cards.length > 0 && wrathCan(g, o),   /* 任何弃置都算（弃牌阶段、发动技能的代价、被别人弃置） */ *on(g, o, d) { const n = d.cards.length; yield* wrathGo(g, o, 'discard', n, function* (q) { const k = Math.min(n, q.cardCount); if (!k) return; const cs = yield* g.chooseOwnCards(q, k, k, 'he', 'wrathDiscard', null, { n: k, discard: true }); yield* g.discard(q, cs, 'wrath'); }); } },
+      discarded: { optional: false, silent: true, can: (g, o, d) => d.player === o && d.cards.length > 0 && wrathCan(g, o),   /* 任何弃置都算（弃牌阶段、发动技能的代价、被别人弃置） */ *on(g, o, d) { const n = d.cards.length; yield* wrathGo(g, o, 'discard', n, function* (q) { const k = Math.min(n, q.cardCount); if (!k) return; const cs = yield* g.chooseOwnCards(q, k, k, 'he', 'wrathDiscard', null, { n: k, discard: true }); yield* g.discard(q, cs, 'wrath', o); }); } },
       chainChanged: { optional: false, silent: true, can: (g, o, d) => d.player === o && d.on && wrathCan(g, o), *on(g, o) { yield* wrathGo(g, o, 'chain', 1, function* (q) { yield* g.setChained(q, true, o); }); } },
       skillsLost: { optional: false, silent: true, can: (g, o, d) => d.player === o && d.ids.length > 0 && wrathCan(g, o), *on(g, o, d) { const n = d.ids.length, until = d.until || 'nextTurn'; yield* wrathGo(g, o, 'loseSkill', n, function* (q) { const own = q.skills.filter(id => S[id] && !S[id].hidden); const pick = []; while (pick.length < n && own.length) pick.push(own.splice(Math.floor(g.rand() * own.length), 1)[0]); yield* g.loseSkills(q, pick, until, o); }); } },
       skillsNullified: { optional: false, silent: true, can: (g, o, d) => d.player === o && d.ids.length > 0 && wrathCan(g, o), *on(g, o, d) { const n = d.ids.length; yield* wrathGo(g, o, 'nullify', n, function* (q) { const own = q.skills.filter(id => S[id] && !S[id].hidden && !(q.nullSkills && q.nullSkills[id])); const pick = []; while (pick.length < n && own.length) pick.push(own.splice(Math.floor(g.rand() * own.length), 1)[0]); yield* g.nullifySkills(q, pick, d.until, o); }); } },
@@ -6401,7 +6404,7 @@
         can: (g, o, d) => d.from === o && o.marks.fate === 1 && d.to !== o && !d.to.dead,
         *on(g, o, d) {
           const t = d.to; g.log('skill', { seat: o.seat, skill: 'inevitable', targets: [t.seat] });
-          const all = [...t.hand, ...t.equipList]; if (all.length) { const c = g.pick(all); yield* g.discard(t, [c], 'inevitable'); }
+          const all = [...t.hand, ...t.equipList]; if (all.length) { const c = g.pick(all); yield* g.discard(t, [c], 'inevitable', o); }
           if (!t.dead) yield* g.setFaceDown(t, !t.faceDown, o);
         },
       },
@@ -6835,7 +6838,7 @@
         for (const m of d.moves) { if (m.to !== 'hand' || !m.from || m.from.seat == null || !['hand', 'equip', 'judge'].includes(m.from.zone)) continue; if (m.toSeat === o.seat && m.from.seat !== o.seat) got[m.from.seat] = (got[m.from.seat] || 0) + 1; else if (m.from.seat === o.seat && m.toSeat != null && m.toSeat !== o.seat) lost[m.toSeat] = (lost[m.toSeat] || 0) + 1; }
         const go = function* () {
           for (const [s, n] of Object.entries(got)) { const t = g.p(+s); if (o.dead || t.dead) continue; if (!(yield* g.confirm(o, 'rapine', { reason: 'rapineDmg', target: t.seat, n }))) continue; g.log('skill', { seat: o.seat, skill: 'rapine', targets: [t.seat] }); yield* g.damage({ from: o, to: t, amount: n }); }
-          for (const [s, n] of Object.entries(lost)) { const t = g.p(+s); if (o.dead || t.dead || !g.cardsIn(t, 'he').length) continue; if (!(yield* g.confirm(o, 'rapine', { reason: 'rapineDis', target: t.seat, n }))) continue; g.log('skill', { seat: o.seat, skill: 'rapine', targets: [t.seat] }); yield* g.askDiscard(t, n, n, 'he', 'rapineDiscard', null, { skill: 'rapine', n }); }
+          for (const [s, n] of Object.entries(lost)) { const t = g.p(+s); if (o.dead || t.dead || !g.cardsIn(t, 'he').length) continue; if (!(yield* g.confirm(o, 'rapine', { reason: 'rapineDis', target: t.seat, n }))) continue; g.log('skill', { seat: o.seat, skill: 'rapine', targets: [t.seat] }); yield* g.askDiscard(t, n, n, 'he', 'rapineDiscard', null, { skill: 'rapine', n, forcedBy: o }); }
         };
         if (g.cardDepth > 0 && !g.responding) { g.afterUse = g.afterUse || []; g.afterUse.push(go); } else yield* go();   // 用牌途中获得牌：等这次用牌结算完再问；技能途中（如【谗言陷害】依次拿牌）拿一次问一次
       },
@@ -6876,7 +6879,7 @@
     for (const t of g.seatOrderFrom(g.nextAlive(o))) {
       if (t === o || t.dead || o.dead) continue;
       const list = t.hand.filter(c => cardType(c) === ty && c.rank < rk); if (!list.length) continue;
-      yield* g.discard(t, list, 'purgeDiscard');
+      yield* g.discard(t, list, 'purgeDiscard', o);
       const gone = list.filter(c => g.discardPile.includes(c)); if (gone.length) got.push([t, gone]);
     }
     for (const [t, gone] of got) {   // 从弃牌堆随机获得每名角色以此法弃置的牌各一张
@@ -7103,7 +7106,7 @@
     name: ['云垂', 'CLOUD'], type: 'locked', locked: true, formation: true,
     desc: ['锁定技，每回合限三次，当魔将使用【杀】时，你令其弃置两张牌（不足两张则全部弃置）。', 'Compulsory skill. Three times per turn, when the Fiend uses a {Strike}, it discards 2 cards (all of them if it has fewer).'],
     triggers: { targetConfirmed: { optional: false, can: (g, o, d) => { const u = d.use; return !u.data.cloud && (!g.current || (g.current.turnState.cloudN || 0) < 3) && isStrike(u.card) && u.from && u.from.role === 'fiend' && !u.from.dead && u.from.cardCount > 0; },
-      *on(g, o, d) { d.use.data.cloud = true; if (g.current) g.current.turnState.cloudN = (g.current.turnState.cloudN || 0) + 1; const f = d.use.from; const k = Math.min(2, f.cardCount); const cs = yield* g.chooseOwnCards(f, k, k, 'he', 'cloudDiscard', null, { skill: 'cloud', discard: true, n: k }); if (cs.length) yield* g.discard(f, cs, 'cloud'); } } },
+      *on(g, o, d) { d.use.data.cloud = true; if (g.current) g.current.turnState.cloudN = (g.current.turnState.cloudN || 0) + 1; const f = d.use.from; const k = Math.min(2, f.cardCount); const cs = yield* g.chooseOwnCards(f, k, k, 'he', 'cloudDiscard', null, { skill: 'cloud', discard: true, n: k }); if (cs.length) yield* g.discard(f, cs, 'cloud', o); } } },
   };
   S.gale = {
     name: ['风扬', 'GALE'], type: 'locked', locked: true, formation: true,
@@ -7135,7 +7138,7 @@
     desc: ['锁定技，回合开始时，你令一名有手牌的盟军角色弃置两张手牌（不足两张则全部弃置）。', 'Compulsory skill. At the start of your turn, choose an Ally with cards in hand; they discard 2 cards from their hand (all of them if they have fewer).'],
     triggers: { turnStart: { optional: false, can: (g, o, d) => d.player === o && !o.dead && alliesAlive(g).some(q => q.hand.length), *on(g, o) {
       const t = yield* pickAlly(g, o, alliesAlive(g).filter(q => q.hand.length), 'frost'); if (!t) return; g.log('aim', { seat: o.seat, targets: [t.seat] });
-      const k = Math.min(2, t.hand.length); const cs = k === t.hand.length ? t.hand.slice() : yield* g.chooseOwnCards(t, k, k, 'h', 'frostDiscard', null, { skill: 'frost', discard: true, n: k }); if (cs.length) yield* g.discard(t, cs, 'frost'); } } },
+      const k = Math.min(2, t.hand.length); const cs = k === t.hand.length ? t.hand.slice() : yield* g.chooseOwnCards(t, k, k, 'h', 'frostDiscard', null, { skill: 'frost', discard: true, n: k }); if (cs.length) yield* g.discard(t, cs, 'frost', o); } } },
   };
   S.tempest = {
     name: ['疾风', 'TEMPEST'], type: 'normal', menace: true,
@@ -7157,7 +7160,7 @@
     name: ['裂石', 'SHATTER'], type: 'locked', locked: true, menace: true,
     desc: ['锁定技，回合开始时，你令一名军备区里有牌的盟军角色弃置其军备区里的所有牌。', 'Compulsory skill. At the start of your turn, choose an Ally with cards in their arsenal area; they discard every card there.'],
     triggers: { turnStart: { optional: false, can: (g, o, d) => d.player === o && !o.dead && alliesAlive(g).some(q => q.equipList.length), *on(g, o) {
-      const t = yield* pickAlly(g, o, alliesAlive(g).filter(q => q.equipList.length), 'shatter'); if (!t) return; g.log('aim', { seat: o.seat, targets: [t.seat] }); yield* g.discard(t, t.equipList.slice(), 'shatter'); } } },
+      const t = yield* pickAlly(g, o, alliesAlive(g).filter(q => q.equipList.length), 'shatter'); if (!t) return; g.log('aim', { seat: o.seat, targets: [t.seat] }); yield* g.discard(t, t.equipList.slice(), 'shatter', o); } } },
   };
   S.cleave = {
     name: ['破锋', 'CLEAVE'], type: 'locked', locked: true, menace: true,
