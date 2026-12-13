@@ -1413,11 +1413,11 @@
     targetSpec(p, card) { const d = CARD_DEFS[card.name]; return d && d.targets; }
     // 【窃名御神】被操控的回合：牌可以指定任意角色为目标，无距离和次数（目标数）限制
     freeTurn(p) { const c = this.ctrl; return !!(c && p && c.seat === p.seat && this.current === p && !p.dead); }
-    freeCard(p, card) { if (!this.freeTurn(p) || !card) return false; const d = CARD_DEFS[card.name]; return !!(d && d.targets && d.targets !== 'none' && !d.noActiveUse); }   // 【酒】也可以对任意一名角色使用（须指定目标）
+    freeCard(p, card) { if (!this.freeTurn(p) || !card) return false; const d = CARD_DEFS[card.name]; return !!(d && d.targets && d.targets !== 'none' && !d.noActiveUse); }   // 【酒】也可以对任意角色使用（须指定目标，可以多名）
     freeSpec(p, card) {
       const d = CARD_DEFS[card.name];
       if (card.name === 'catspaw') return { min: 2, max: 2, filter: (g, p2, t, sel) => sel.length === 0 ? g.alive.some(v => v !== t) : t !== sel[0] };
-      const one = d.type === 'omen' || d.type === 'equip' || card.name === 'grog';
+      const one = d.type === 'omen' || d.type === 'equip';   // 【酒】和【杀】【药】一样可以指定多名角色
       return { min: 1, max: one ? 1 : this.alive.length, filter: (g, p2, t, sel, c) => !d.freeFilter || d.freeFilter(g, p2, t, sel, c) };
     }
     // 第 k 个目标的候选（依赖已选 selected）
@@ -16797,7 +16797,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
       B('「军备技能」指军备牌上写的效果。武器的攻击范围不算技能，不会获得；战马的距离 +1 / −1 算技能，多匹战马可以叠加。', '"Arsenal skills" are the effects printed on Arsenal cards. A weapon\'s attack range is not a skill and is not gained; a mount\'s +1 / −1 distance is, and several mounts stack.'),
     ],
     isis: [
-      B('「可以指定任意角色为目标」：平时只能对自己使用的牌也可以指定别人，例如军备牌可以装备进别人的军备区（替换原有的），【酒】【药】可以给别人用；同时没有距离和次数限制。', '"May target any characters": cards that normally affect only their user can be aimed at others too. An Arsenal card can be equipped into someone else\'s arsenal area (replacing what is there), and Grog or a Remedy can be given to another character. There are no distance or usage limits either.'),
+      B('「可以指定任意角色为目标」：平时只能对自己使用的牌也可以指定别人，例如军备牌可以装备进别人的军备区（替换原有的），【酒】【药】可以给别人用；同时没有距离和次数限制。【杀】【药】【酒】这类牌还可以一次指定多名角色，军备牌和天兆牌仍只能指定一名。', '"May target any characters": cards that normally affect only their user can be aimed at others too. An Arsenal card can be equipped into someone else\'s arsenal area (replacing what is there), and Grog or a Remedy can be given to another character. There are no distance or usage limits either. Cards such as Strike, Remedy and Grog may also target several characters at once; Arsenal and Omen cards still target only one.'),
       B('被操控的回合里，该角色的所有决定都由你做出。', 'During the controlled turn you make every decision for that character.'),
     ],
     zhaoyun: [
@@ -18311,8 +18311,9 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
         ['parry', B('别人对你使用【杀】时使用它，抵消这张【杀】；【万箭齐发】要你出闪时也用它。不能主动使用。', 'Use it when someone Strikes you to cancel that Strike; Arrowstorm also asks for one. You can\'t use it on your own.')],
         ['remedy', B('出牌阶段自己受了伤，可以用它回复 1 点体力。有人濒死时，任何人都能用它救人，不分谁的回合。', 'In your Play phase, use it to heal yourself 1 if wounded. When anyone is dying, anybody may use it to save them, on any turn.')],
         ['grog', B('出牌阶段使用：本回合你的下一张【杀】伤害 +1，每回合限一次。自己濒死时，也能喝它回复 1 点。', 'Use in your Play phase: your next Strike this turn deals +1 damage, once per turn. When you are dying, drink it to recover 1.')]];
+      const SMP = { strike: { name: 'strike', suit: 'spade', rank: 7 }, fire_strike: { name: 'fire_strike', suit: 'heart', rank: 4 }, thunder_strike: { name: 'thunder_strike', suit: 'club', rank: 5 }, parry: { name: 'parry', suit: 'diamond', rank: 2 }, remedy: { name: 'remedy', suit: 'heart', rank: 6 }, grog: { name: 'grog', suit: 'spade', rank: 9 } };   // 和手牌一样的小牌面
       const pn = document.createElement('div'); pn.className = 'qx-tubasic';
-      pn.innerHTML = `<div class="qx-tubin"><h3>${esc(x('基本牌', 'Basic Cards'))}</h3><div class="qx-tubgrid">${BS.map(([k, d]) => `<div class="qx-tubc"><div class="qx-tubimg"><img src="${this.largeSrc(k)}" alt="" draggable="false">${this.natBadge ? this.natBadge(k, true) : ''}</div><div><b>${esc(E.CARD_DEFS[k] ? (L ? E.CARD_DEFS[k].en : E.CARD_DEFS[k].zh) : k)}</b><p>${esc(d[L])}</p></div></div>`).join('')}</div></div>`;
+      pn.innerHTML = `<div class="qx-tubin"><h3>${esc(x('基本牌', 'Basic Cards'))}</h3><div class="qx-tubgrid">${BS.map(([k, d]) => `<div class="qx-tubc"><div class="qx-tubimg">${this.cardHTML(SMP[k], '')}</div><div><b>${esc(E.CARD_DEFS[k] ? (L ? E.CARD_DEFS[k].en : E.CARD_DEFS[k].zh) : k)}</b><p>${esc(d[L])}</p></div></div>`).join('')}</div></div>`;
       (this.$('.qx-stage') || this.root).appendChild(pn);
     }
     box.classList.toggle('qx-tudo', !withNext && !fin); box.classList.remove('qx-tuidle');
@@ -18360,23 +18361,24 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
   };
   // 对话框挂在根节点上（盖得住弹窗），位置按牌桌换算：默认左上，目标被挡住时挪到右边
   Table.prototype.tutScale = function () { const st0 = this.$('.qx-stage'); if (!st0) return 1; const r = st0.getBoundingClientRect(); return r.width / (st0.offsetWidth || r.width || 1) || 1; };
-  Table.prototype.tutBoxPos = function (box) {   // 对话框停在桌面上空着的地方：议会双人局在左上（对手武将牌左边），三英模式在左边座位和上方座位之间；有选择窗口时退到右侧对战记录栏
+  Table.prototype.tutBoxPos = function (box) {   // 对话框停在桌面上空着的地方：默认左上；有选择窗口时挪到对称的右上
     const st0 = this.$('.qx-stage'), side = this.$('.qx-stage .qx-side'); if (!st0 || !box) return; const rr = this.root.getBoundingClientRect(), sc = this.tutScale(), a = st0.getBoundingClientRect();
     const modal = [...this.root.querySelectorAll('.qx-modal')].some(m => { const q = m.getBoundingClientRect(); return q.width > 40 && q.height > 40; });
     const seats = [...this.root.querySelectorAll('.qx-stage .qx-st')].map(e => e.getBoundingClientRect()).filter(q => q.width > 10);
     let L = null, T = null, W = null;
-    if (!modal && seats.length) {
+    if (seats.length) {   // 平时在左上（左边座位/桌边 和 上方座位之间）；有选择窗口时挪到与之对称的右上（上方座位 和 右边座位/对战记录之间），不挡最右侧
       const top = seats.reduce((m, q) => q.top < m.top ? q : m);   // 最上方的座位
+      const col = !!(this.tutL && this.tutL.colossus);
+      const lft = seats.reduce((m, q) => q.left < m.left ? q : m), rgt = seats.reduce((m, q) => q.right > m.right ? q : m);
+      const L0 = col && lft !== top ? lft.right + 20 * sc : a.left + 18 * sc;
+      const W0 = Math.min((col ? 460 : 500) * sc, top.left - (col ? 20 : 40) * sc - L0);
+      const gap = top.left - (L0 + W0);
+      const rEdge = col && rgt !== top ? rgt.left - 20 * sc : (side ? side.getBoundingClientRect().left : a.right) - 18 * sc;
+      const RL = top.right + gap, RW = Math.min(W0, rEdge - RL);
       T = a.top + 14 * sc;
-      if (this.tutL && this.tutL.colossus) {   // 左边座位和上方座位之间、或上方座位和右边座位/对战记录之间，挑放得下的那一边
-        const lft = seats.reduce((m, q) => q.left < m.left ? q : m), rgt = seats.reduce((m, q) => q.right > m.right ? q : m);
-        const sl = side ? side.getBoundingClientRect().left : a.right;
-        const hOf = w => { box.style.width = Math.round(w / sc) + 'px'; return box.offsetHeight * sc; };
-        const lW = Math.min(460 * sc, top.left - 20 * sc - (lft.right + 20 * sc)), rL = top.right + 20 * sc, rW = Math.min(460 * sc, sl - 16 * sc - rL);
-        if (lW >= 380 * sc) { L = lft.right + 20 * sc; W = lW; }
-        else if (rW >= 300 * sc && T + hOf(rW) <= (rgt !== top ? rgt.top : a.bottom) - 6 * sc) { L = rL; W = rW; }
-        else if (lW >= 240 * sc) { L = lft.right + 20 * sc; W = lW; }
-      } else { L = a.left + 18 * sc; W = Math.min(500 * sc, top.left - 40 * sc - L); if (W < 260 * sc) L = null; }
+      if (!modal && W0 >= 240 * sc) { L = L0; W = W0; }
+      else if (RW >= 240 * sc) { L = RL; W = RW; }
+      else if (W0 >= 240 * sc) { L = L0; W = W0; }
     }
     if (L == null) { const r = side ? side.getBoundingClientRect() : { left: a.right - 264 * sc, top: a.top + 6 * sc, width: 258 * sc }; L = r.left; T = r.top; W = r.width; }
     box.style.transformOrigin = '0 0'; box.style.transform = `scale(${sc.toFixed(4)})`;
@@ -18477,7 +18479,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
 #qx .qx-tubin{width:min(880px,74%);padding:16px 20px 14px;border-radius:14px;border:1px solid rgba(226,188,98,.85);background:linear-gradient(180deg,rgba(38,29,16,.98),rgba(18,14,9,.98));box-shadow:0 18px 40px rgba(0,0,0,.7);animation:qxtuin .32s cubic-bezier(.2,.8,.3,1)}
 #qx .qx-tubin h3{margin:0 0 10px;text-align:center;font:900 20px/1.3 'Noto Serif SC',Georgia,serif;color:#ffe2a0;letter-spacing:.12em}
 #qx .qx-tubgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px 18px}
-#qx .qx-tubc{display:flex;gap:12px;align-items:flex-start}#qx .qx-tubimg{position:relative;width:64px;flex:none;border-radius:5px;overflow:hidden;box-shadow:0 3px 8px rgba(0,0,0,.6)}#qx .qx-tubimg img{display:block;width:100%}
+#qx .qx-tubc{display:flex;gap:12px;align-items:flex-start}#qx .qx-tubimg{position:relative;width:72px;flex:none}#qx .qx-tubimg .qx-card{position:relative;left:auto;top:auto;margin:0;transform:none;pointer-events:none;width:72px;height:108px}
 #qx .qx-tubc b{display:block;font:900 15px/1.3 'Noto Serif SC',Georgia,serif;color:#f6dc8c;margin:2px 0 3px}#qx .qx-tubc p{margin:0;font-size:13.5px;line-height:1.6;color:#efe2c0}
 #qx.qx-l-en .qx-tubc p{font:13.5px/1.5 Georgia,serif}
 #qx .qx-tuhole{position:absolute;z-index:900;border-radius:10px;pointer-events:none;box-shadow:0 0 0 2px #ffd36a,0 0 18px 4px rgba(255,211,106,.65);transition:left .25s,top .25s,width .25s,height .25s,opacity .2s;animation:qxtuglow 1.6s ease-in-out infinite}
