@@ -18358,9 +18358,9 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
     this._vo = this._vo || { live: new Set(), seat: {} };
     // 同一名角色：念牌名时还在说话就不念；同一技能的上一句没说完就不再说（不打断）；两个不同技能的台词可以稍有重叠；阵亡 / 变身打断一切；不同角色之间互不影响
     if (seat != null && kind !== 'sfx') { const cur = (this._vo.seat[seat] || []).filter(x => !x.ended && !x.paused); this._vo.seat[seat] = cur;
-      if (kind === 'card' && cur.length) return null;
-      if (skill && cur.some(x => x._sk === skill)) return null;   // 同一技能的上一句还没说完：让它说完，这次不再开口
-      for (const x of cur) if (kind === 'card' || !skill || !x._sk) { try { x.pause(); } catch (e) {} this._vo.live.delete(x); } }
+      if (kind !== 'card') {   // 念牌名：不管有没有人在说话都照念（可以重叠），也不打断别人；技能台词 / 阵亡也不打断正在念的牌名
+        if (skill && cur.some(x => x._sk === skill)) return null;   // 同一技能的上一句还没说完：让它说完，这次不再开口
+        for (const x of cur) if (x._vk !== 'card' && (!skill || !x._sk)) { try { x.pause(); } catch (e) {} this._vo.live.delete(x); } } }
     if (this.lang === 'zh' && file.startsWith('voice/') && ZH_PENDING.has(file.slice(6).split('_')[0])) return null;   // 中文配音还没做好的武将：中文界面不播英文台词
     if (this.lang === 'zh' && file.startsWith('voice/')) file = 'voice_zh/' + file.slice(6);   // 中文界面：中文配音
     if ((kind === 'sfx' || kind === 'csfx') && file.startsWith('sfx/') && !this._voPaused) { const r = this.sfxBuf(file, (VOL[kind] || 1) * gk); if (r) return r; }   // 音效：预先解码好，立即播放（和动画同步，没有加载延迟）
@@ -18484,8 +18484,9 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
   P.voEmpty = function (seat) { const p = this.g && this.g.p(seat); if (p && owns(p, 'neverlost') && !p.dead && p.hand.length === 0) this.voSkill({ seat, skill: 'neverlost' }); };   // 塔布曼没有手牌：不能成为【杀】【决斗】目标
   P.voCard = function (l) {
     const D = E.CARD_DEFS[l.card] || {}; const p = this.g && this.g.p(l.seat);
+    if (l.skill === 'escort') return;   // 【勤王护驾】替执笔者出的【闪】：牌名已由出闪的人念过（按他的性别），执笔者这边不再念第二遍
     if (l.skill && hasLines(l.skill) && owns(p, l.skill)) this.voSkill({ seat: l.seat, skill: l.skill }, l);   // 只有技能是用牌者自己的才说（【倾国倾城】是别人视为使用【决斗】，台词已在克娄巴特拉发动时说过，不再用另一个座位重播一遍）
-    else if (l.skill && hasLines(l.skill)) { }   // 转化 / 视为使用的牌：先说这个技能的台词（说话时不再念牌名）
+    else if (l.skill && hasLines(l.skill)) { }   // 别人的技能令其视为使用的牌：台词已在发动时说过；牌名照念
     else this.voPassive(l);
     if (l.card === 'remedy') return;   // 药：回血音效在回血动画出现时播放（见 voRecover）
     // 出牌不再播音效（只念牌名）；酒的音效在「酒」标记出现时播放
