@@ -18500,7 +18500,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
   P.voRecover = function (l) { return this.voPlay('sfx/heal.mp3', 'csfx'); };   // 所有回复体力：统一的回血音效
   P.voEquip = function (l, now) { if (!now && this._eqVo && this._eqVo.k === l.seat + ':' + l.card && Date.now() - this._eqVo.t < 6000) { this._eqVo = null; return; }   // 已在使用时播过（开局技能装上的坐骑等没有「使用」，照常在装上时播）
     const D = E.CARD_DEFS[l.card] || {}; const s = D.sub || D.slot; const f = s === 'weapon' ? 'equip_weapon' : s === 'armor' ? 'equip_armor' : s === 'plus' ? 'equip_plus' : s === 'minus' ? 'equip_minus' : null; if (f) this.voPlay(`sfx/${f}.mp3`, 'sfx'); };
-  P.voHurt = function (l) { if (l.card === 'damocles' || l.omen === 'damocles') return;   // 达摩克利斯之剑：生效时已播专属音效
+  P.voHurt = function (l) {   // 达摩克利斯之剑：判定生效时播专属音效，掉血时照常播受伤音效
     this.voPlay(l.card === 'greekfire' && l.nature === 'fire' ? 'sfx/greekfire_hit.mp3' : 'sfx/hurt.mp3', 'sfx'); };   // 受伤 / 失去体力：统一的受伤音效；火攻造成火焰伤害：火攻命中音效
   // 暂停（规则书、确认框等遮住牌桌时）一起停；新开一局时全部停掉
   const opc = P.pauseCheck; P.pauseCheck = function () { const r = opc.apply(this, arguments); try { const want = !!(this.g && this.root.querySelector(this.g.over ? '.qx-rb,.qx-md,.qx-cfm' : '.qx-rb,.qx-md,.qx-wl,.qx-cfm')); if (want !== !!this._voPaused) this.voPause(want); } catch (e) {} return r; };
