@@ -2110,9 +2110,10 @@
       return false;
     }
     *discardPhase(p) {
-      const limit = this.handLimit(p); const tmN = p.hand.filter(c => c.tmMark).length; const over = p.hand.length - tmN - limit;   // 【化形易质】的牌不计入手牌上限
+      const ex = c => !!c.tmMark || c.printedBy === p.seat;   // 【化形易质】的牌、【活字印刷】自己的印刷牌：不计入手牌上限
+      const limit = this.handLimit(p); const tmN = p.hand.filter(ex).length; const over = p.hand.length - tmN - limit;
       if (p.hand.length > Math.max(0, p.hp) && limit > Math.max(0, p.hp) && this.skillList(p).some(x => x.id === 'valiant')) this.log('voCue', { seat: p.seat, skill: 'valiant', event: 'handLimit' });   // 【狮心无畏】手牌上限生效：少弃了牌
-      if (over > 0) yield* this.askDiscard(p, over, over, 'h', 'phaseDiscard', tmN ? (c => !c.tmMark) : undefined);
+      if (over > 0) yield* this.askDiscard(p, over, over, 'h', 'phaseDiscard', tmN ? (c => !ex(c)) : undefined);
     }
 
     // 方便测试/界面的状态快照
@@ -3234,11 +3235,11 @@
 
   // ── 阿米尼乌斯 ──
   H.arminius = Object.assign({ faction: 'classical', hp: 4, gender: 'male', skills: ['ambush', 'feud'], name: ['阿米尼乌斯', 'Arminius'], title: ['条顿堡之狼', 'The Wolf of Teutoburg'], rating: 7 }, NEWART('arminius'));
-  const ambushLeft = (o, t) => { const m = (o.marks.ambush || {})[t.seat] || {}; return [0, 1].filter(i => !m[i]); };
+  const ambushLeft = (o, t) => { const m = (o.marks.ambush || {})[t.seat] || {}; return [0, 1].filter(i => !m[i] && (i !== 0 || (t.equipList || []).length > 0)); };   // 选项一需要军备区里至少有一张牌
   S.ambush = {
     name: ['伏兵四起', 'AMBUSH'], type: 'normal',
-    desc: ['当你于出牌阶段内使用【杀】或【决斗】对其他角色造成伤害时，你可以防止此伤害，然后令该角色选择一项：1. 弃置军备区里的所有牌并失去 1 点体力；2. 加 2 点体力上限并回复 2 点体力，然后失去所有技能。每名角色每个选项各限一次。',
-      'When your {Strike} or {Duel} deals damage to another character during your Play phase, you may prevent it; they then choose one: 1. discard every card in their arsenal and lose 1 health; 2. gain 2 max health and recover 2, then lose all of their skills. Each option once per character.'],
+    desc: ['当你于出牌阶段内使用【杀】或【决斗】对其他角色造成伤害时，你可以防止此伤害，然后令该角色选择一项：1. 弃置军备区里的所有牌（至少一张）并失去 1 点体力；2. 加 1 点体力上限并回复 1 点体力，然后失去所有技能。每名角色每个选项各限一次。',
+      'When your {Strike} or {Duel} deals damage to another character during your Play phase, you may prevent it; they then choose one: 1. discard every card in their arsenal (at least 1) and lose 1 health; 2. gain 1 max health and recover 1, then lose all of their skills. Each option once per character.'],
     triggers: { damageCausing: {
       can: (g, o, d) => d.from === o && d.to && d.to !== o && !d.to.dead && g.current === o && g.phase === 'play' && !!d.card && (isStrike(d.card) || d.card.name === 'duel') && ambushLeft(o, d.to).length > 0,
       *on(g, o, d) {
@@ -3253,7 +3254,7 @@
           if (eq.length && !(yield* g.discardReplaced(t, eq, o, 'ambush'))) { yield* g.moveCards({ cards: eq, to: 'discard', by: o.seat, reason: 'ambush' }); for (const c of eq) g.log('discardOf', { by: o.seat, seat: t.seat, card: c.id }); yield* g.trigger('discarded', { player: t, cards: eq, by: o, reason: 'ambush' }); }
           if (!t.dead) yield* g.loseHp(t, 1, 'ambush', o);
         } else {
-          yield* g.changeMaxHp(t, 2, 'ambush', o); if (!t.dead) yield* g.recover(t, 2, o);
+          yield* g.changeMaxHp(t, 1, 'ambush', o); if (!t.dead) yield* g.recover(t, 1, o);
           if (!t.dead && t.skills.length) yield* g.loseSkills(t, t.skills.slice(), null, o);
         }
       },
@@ -3323,7 +3324,7 @@
   };
   Object.assign(OPTION_TEXT, {
     suzDraw: ['令其摸两张牌', 'They Draw 2'], suzDiscard: ['令其弃置两张牌', 'They Discard 2'],
-    ambush1: ['弃置军备区里的所有牌并失去 1 点体力', 'Discard Your Whole Arsenal and Lose 1 Health'], ambush2: ['加 2 点体力上限、回复 2 点体力，然后失去所有技能', 'Gain 2 Max Health, Recover 2, then Lose All Skills'],
+    ambush1: ['弃置军备区里的所有牌并失去 1 点体力', 'Discard Your Whole Arsenal and Lose 1 Health'], ambush2: ['加 1 点体力上限、回复 1 点体力，然后失去所有技能', 'Gain 1 Max Health, Recover 1, then Lose All Skills'],
   });
   Object.assign(PROMPT_TEXT, {
     elenchusDiscard: ['刨根问底：可以弃置一张手牌（与展示的牌比较类别）。', 'Elenchus: you may discard a card from your hand to compare types.'],
@@ -3820,7 +3821,7 @@
     triggers: {
       targetConfirmed: { silent: true, noCue: true, can: (g, o, d) => strikeBy(o, d.use), *on(g, o, d) { d.use.data.knightsBy = o.seat; g.log('skill', { seat: o.seat, skill: 'knights', targets: d.use.targets.map(t => t.seat) });   /* 使用【杀】指定目标：技能发动（台词 + 技能名） */ d.use.data.parryNeed = d.use.data.parryNeed || new Map(); for (const t of d.use.targets) d.use.data.parryNeed.set(t, 2); } },
       cardUsing: { silent: true, noCue: true, can: (g, o, d) => d.use.card.name === 'duel' && (d.use.from === o || d.use.targets.includes(o)),
-        *on(g, o, d) { d.use.data.knightsBy = o.seat; if (d.use.from === o) g.log('skill', { seat: o.seat, skill: 'knights', targets: d.use.targets.map(t => t.seat) });   /* 使用【决斗】指定目标：技能发动 */ const prev = d.use.data.duelNeed; d.use.data.duelNeed = (p) => p !== o ? 2 : (prev ? prev(p) : 1); } },
+        *on(g, o, d) { d.use.data.knightsBy = o.seat; g.log('skill', { seat: o.seat, skill: 'knights', targets: d.use.from === o ? d.use.targets.map(t => t.seat) : [d.use.from.seat] });   /* 使用【决斗】或成为【决斗】的目标：技能发动（之后连续响应时不再重复） */ const prev = d.use.data.duelNeed; d.use.data.duelNeed = (p) => p !== o ? 2 : (prev ? prev(p) : 1); } },
     },
   };
   S.slumber = {
@@ -3956,11 +3957,11 @@
   };
   S.magnanimity = {
     name: ['宽宏大量', 'MAGNANIMITY'], type: 'normal',
-    desc: ['每回合限一次，当其他角色处于濒死状态时，若你有手牌，你可以将所有手牌交给该角色，然后令其回复 1 点体力。',
-      'Once per turn, when another character is dying, if you have cards in hand, you may give them your whole hand, then they recover 1 health.'],
+    desc: ['每轮限一次，当其他角色处于濒死状态时，若你有手牌，你可以将所有手牌交给该角色，然后令其回复 1 点体力。',
+      'Once per round, when another character is dying, if you have cards in hand, you may give them your whole hand, then they recover 1 health.'],
     triggers: { enterDying: {
-      can: (g, o, d) => d.player && d.player !== o && !d.player.dead && !o.dead && o.hand.length > 0 && o.skillState.magnanimity !== turnNo(g),
-      *on(g, o, d) { o.skillState.magnanimity = turnNo(g); const t = d.player; yield* g.gainCards(t, o.hand.slice(), 'magnanimity', o); if (!t.dead) yield* g.recover(t, 1, o); },
+      can: (g, o, d) => d.player && d.player !== o && !d.player.dead && !o.dead && o.hand.length > 0 && o.skillState.magnanimity !== 'r' + (g.round || 0),
+      *on(g, o, d) { o.skillState.magnanimity = 'r' + (g.round || 0);   /* 每轮限一次 */ const t = d.player; yield* g.gainCards(t, o.hand.slice(), 'magnanimity', o); if (!t.dead) yield* g.recover(t, 1, o); },
     } },
     ai: { confirm: (g, me, req, A) => { if (req.skill !== 'magnanimity') return undefined; const t = g.alive.find(q => q.dying); return !!t && A.rel(g, me, t) > 0.45; } },
   };
@@ -4097,12 +4098,12 @@
   H.leif = Object.assign({ faction: 'medieval', hp: 3, gender: 'male', skills: ['voyage', 'lucky'], name: ['莱夫·埃里克松', 'Leif Erikson'], title: ['幸运的航海家', 'The Lucky Voyager'], rating: 7 }, NEWART('leif'));
   S.voyage = {
     name: ['扬帆远航', 'VOYAGE'], type: 'normal',
-    desc: ['出牌阶段限一次，你可以弃置两张红色牌并与一名其他角色交换座位，然后对与你相邻的角色各造成 1 点伤害。',
-      'Once per Play phase, you may discard two red cards and swap seats with another character, then deal 1 damage to each character next to you.'],
+    desc: ['出牌阶段限一次，你可以弃置两张花色相同的手牌并与一名其他角色交换座位，然后对与你相邻的角色各造成 1 点伤害。',
+      'Once per Play phase, you may discard two cards of the same suit from your hand and swap seats with another character, then deal 1 damage to each character next to you.'],
     active: {
-      cards: { min: 2, max: 2, zones: 'he', filter: (g, p, c) => c.color === 'red' }, targets: { min: 1, max: 1, filter: (g, p, t) => t !== p && !t.dead },
-      can: (g, p) => !p.phaseState.voyage && g.alive.length > 1 && g.cardsIn(p, 'he').filter(c => c.color === 'red').length >= 2,
-      valid: (g, p, cards, targets) => cards.length === 2 && cards.every(c => c.color === 'red') && targets.length === 1 && targets[0] !== p,
+      cards: { min: 2, max: 2, zones: 'h', filter: (g, p, c, sel) => p.hand.filter(x => x.suit === c.suit).length >= 2 && (!sel || !sel.length || sel.includes(c) || sel.every(x => x.suit === c.suit)) }, targets: { min: 1, max: 1, filter: (g, p, t) => t !== p && !t.dead },
+      can: (g, p) => !p.phaseState.voyage && g.alive.length > 1 && p.hand.some(c => p.hand.filter(x => x.suit === c.suit).length >= 2),
+      valid: (g, p, cards, targets) => cards.length === 2 && cards.every(c => p.hand.includes(c)) && cards[0].suit === cards[1].suit && targets.length === 1 && targets[0] !== p,
       *use(g, p, cards, targets) {
         p.phaseState.voyage = true; const t = targets[0];
         yield* g.discard(p, cards, 'voyage'); if (p.dead || t.dead) return;
@@ -4112,8 +4113,10 @@
       },
     },
     ai: { play(g, me, inst, A) {
-      if (me.phaseState.voyage) return []; const reds = g.cardsIn(me, 'he').filter(c => c.color === 'red'); if (reds.length < 2) return [];
-      const keep = reds.filter(c => !['remedy', 'parry'].includes(c.name)); const use = (keep.length >= 2 ? keep : reds).sort((a, b) => A.keep(g, me, a) - A.keep(g, me, b)).slice(0, 2);
+      if (me.phaseState.voyage) return [];
+      let use = null, uv = Infinity;   // 两张同花色手牌：挑留着价值最低的一对
+      for (const su of ['spade', 'heart', 'club', 'diamond']) { const cs = me.hand.filter(c => c.suit === su).sort((a, b) => A.keep(g, me, a) - A.keep(g, me, b)); if (cs.length < 2) continue; const v = A.keep(g, me, cs[0]) + A.keep(g, me, cs[1]); if (v < uv) { uv = v; use = cs.slice(0, 2); } }
+      if (!use) return [];
       let best = null, bv = 0;
       for (const t of g.alive) {   // 换过去之后两侧的角色：敌人越多越好，友方扣分
         if (t === me) continue; const save = g.pos.slice(); g.pos = save.slice(); const i = g.posOf(me), j = g.posOf(t); [g.pos[i], g.pos[j]] = [g.pos[j], g.pos[i]];
@@ -4548,7 +4551,7 @@
   H.gustavus = { faction: 'renaissance', hp: 4, gender: 'male', skills: ['volley', 'reform'], name: ['古斯塔夫', 'Gustavus'], title: ['北方雄狮', 'The Lion of the North'], rating: 6 };
   S.volley = {
     name: ['排枪齐射', 'VOLLEY'], type: 'normal',
-    desc: ['出牌阶段，你可以将两张相同颜色的手牌当【万箭齐发】使用，并可以令一名角色不成为此牌的目标。', 'During your Play phase, you may use two cards of the same color from your hand as {Arrowstorm}, and you may exclude one character from its targets.'],
+    desc: ['出牌阶段，你可以将两张相同颜色的手牌当【万箭齐发】使用，并可以令一名角色不成为此牌的目标。当你以此法使用的【万箭齐发】造成了伤害，于其结算后你摸一张牌。', 'During your Play phase, you may use two cards of the same color from your hand as {Arrowstorm}, and you may exclude one character from its targets. If the {Arrowstorm} used this way deals damage, draw 1 after it resolves.'],
     active: {
       // 选牌时：第二张必须和第一张同颜色
       cards: { min: 2, max: 2, zones: 'h', filter: (g, p, c, sel) => !sel || !sel.length || sel.includes(c) || sel.every(x => x.color === c.color) },
@@ -4559,7 +4562,8 @@
       *use(g, p, cards, targets) {
         const vc = V('arrowstorm', cards, { viaSkill: 'volley' }); let ts = g.autoTargets(p, vc) || [];
         const x = targets[0]; if (x) ts = ts.filter(t => t !== x);   // 令一名角色不成为目标
-        yield* g.useCard(p, vc, ts, { phase: true });
+        const n0 = g.logs.length; yield* g.useCard(p, vc, ts, { phase: true });
+        if (!p.dead && g.logs.slice(n0).some(l => l.type === 'damage' && l.from === p.seat && l.card === 'arrowstorm')) yield* g.draw(p, 1, 'volley');   // 以此法使用的【万箭齐发】造成了伤害：结算后摸一张牌
       },
     },
     ai: {
@@ -4579,7 +4583,7 @@
   const BASICS = ['strike', 'fire_strike', 'thunder_strike', 'parry', 'remedy', 'grog'];   // 火杀、雷杀也是基本牌
   S.reform = {
     name: ['变法图强', 'REFORM'], type: 'locked', locked: true,
-    desc: ['锁定技，你可以将一张军备牌当任意基本牌使用或打出。你使用【杀】和谋略牌造成的伤害 +1。', 'Compulsory skill. You may use or play any arsenal card as any basic card. Damage dealt by {Strike} cards and Stratagems you use is increased by 1.'],
+    desc: ['锁定技，你可以将一张军备牌当任意基本牌使用或打出。你使用谋略牌造成的伤害 +1。', 'Compulsory skill. You may use or play any arsenal card as any basic card. Damage dealt by Stratagems you use is increased by 1.'],
     viewAs: {
       patterns: ['strike', 'parry', 'remedy', 'grog'], count: 1, zones: 'he', choices: BASICS,
       filter: (g, p, c) => (E.CARD_DEFS[c.name] || {}).type === 'equip',
@@ -4590,7 +4594,7 @@
         return 'strike';
       },
     },
-    triggers: { damageCausing: { silent: true, optional: false, can: (g, o, d) => d.from === o && d.card && (isStrike(d.card) || (E.CARD_DEFS[d.card.name] || {}).type === 'stratagem') && (!d.use || d.use.from === o), *on(g, o, d) { d.amount += 1; g.log('skill', { seat: o.seat, skill: 'reform', targets: [d.to.seat] }); } } },
+    triggers: { damageCausing: { silent: true, optional: false, can: (g, o, d) => d.from === o && d.card && (E.CARD_DEFS[d.card.name] || {}).type === 'stratagem' && (!d.use || d.use.from === o), *on(g, o, d) { d.amount += 1; g.log('skill', { seat: o.seat, skill: 'reform', targets: [d.to.seat] }); } } },
   };
 
   // ── 牛顿 ──
@@ -4705,8 +4709,8 @@
   };
   S.press = {
     name: ['活字印刷', 'PRESS'], type: 'limited',
-    desc: ['限定技，出牌阶段，你可以复制一张手牌，复制出的牌称为「印刷牌」。印刷牌因你使用或打出而进入弃牌堆时，改为收回手牌，然后本回合你不能再使用或打出它；印刷牌以其他方式进入弃牌堆时，改为移出游戏。',
-      'Limited skill. During your Play phase, you may copy a card in your hand; the copy is a "printed card". When the printed card would go to the discard pile because you used or played it, return it to your hand instead, and you cannot use or play it again this turn. If it would go to the discard pile any other way, remove it from the game instead.'],
+    desc: ['限定技，出牌阶段，你可以复制一张手牌，复制出的牌称为「印刷牌」。印刷牌因你使用或打出而进入弃牌堆时，改为收回手牌，然后本回合你不能再使用或打出它；印刷牌以其他方式进入弃牌堆时，改为移出游戏。印刷牌不计入你的手牌上限。',
+      'Limited skill. During your Play phase, you may copy a card in your hand; the copy is a "printed card". When the printed card would go to the discard pile because you used or played it, return it to your hand instead, and you cannot use or play it again this turn. If it would go to the discard pile any other way, remove it from the game instead. The printed card does not count toward your hand limit.'],
     active: {
       cards: { min: 1, max: 1, zones: 'h' }, targets: { min: 0, max: 0 },
       can: (g, p) => !p.skillState.press && p.hand.length > 0,
@@ -5558,8 +5562,8 @@
   const dwSt = (g, o) => (g.current === o && o.turnState && o.turnState.delaware) || null;
   S.delaware = {
     name: ['夜渡奇袭', 'DELAWARE'], type: 'normal',
-    desc: ['出牌阶段限一次，你可以摸两张牌，然后展示一张手牌。若如此做，本回合：与你距离为 1 的角色不能使用或打出与此牌颜色相同的牌；你使用与此牌同名的牌无次数限制，且这些牌对与你距离为 1 的角色造成的伤害 +1。',
-      'Once per Play phase, you may draw 2, then reveal a card from your hand. If you do, for the rest of this turn: characters at distance 1 from you cannot use or play cards of its color; cards you use with the same name as it have no count limit, and the damage they deal to characters at distance 1 from you is increased by 1.'],
+    desc: ['出牌阶段限一次，你可以摸两张牌，然后展示一张手牌。若如此做，本回合：与你距离为 1 的角色不能使用或打出与此牌颜色相同的牌；你使用与此牌同名的牌无次数限制，且这些牌对与你距离为 1 的角色造成的伤害 +1。若本阶段你未使用与此牌同名的牌，你跳过本回合的弃牌阶段。',
+      'Once per Play phase, you may draw 2, then reveal a card from your hand. If you do, for the rest of this turn: characters at distance 1 from you cannot use or play cards of its color; cards you use with the same name as it have no count limit, and the damage they deal to characters at distance 1 from you is increased by 1. If you do not use a card with that name during this phase, skip your Discard phase this turn.'],
     active: {
       cards: { min: 0, max: 0 }, targets: { min: 0, max: 0 },
       can: (g, p) => !p.phaseState.delaware,
@@ -5578,7 +5582,10 @@
       strikeLimit: (g, o, v, p) => { const st = dwSt(g, o); return (st && p === o && st.name === 'strike') ? Infinity : v; },   // 展示的是【杀】（含火杀、雷杀）：本回合使用【杀】无次数限制
       grogLimit: (g, o, v, p, card) => { const st = dwSt(g, o); return (st && p === o && st.name === 'grog') ? 99 : v; },
     },
-    triggers: { damageCausing: { optional: false, silent: true, noCue: true,
+    triggers: {
+      cardUsing: { optional: false, silent: true, noCue: true, can: (g, o, d) => { const st = dwSt(g, o); return !!st && d.use.from === o && g.phase === 'play' && dwKey(d.use.card) === st.name; }, *on(g, o) { o.turnState.delaware.used = true; } },   // 本阶段用过同名牌
+      phaseEnd: { optional: false, silent: true, noCue: true, can: (g, o, d) => { const st = dwSt(g, o); return d.player === o && d.phase === 'play' && !!st && !st.used && !o.dead; }, *on(g, o) { g.skipPhase(o, 'discard'); g.log('delawareSkip', { seat: o.seat }); } },   // 本阶段没用过同名牌：跳过弃牌阶段
+      damageCausing: { optional: false, silent: true, noCue: true,
       can: (g, o, d) => { const st = dwSt(g, o); return !!st && d.from === o && d.use && d.use.from === o && dwKey(d.card) === st.name && d.to && d.to !== o && !d.to.dead && d.amount > 0 && !d.prevented && g.distance(o, d.to) === 1; },
       *on(g, o, d) { d.amount += 1; g.log('delawareHit', { seat: o.seat, target: d.to.seat }); } } },
     ai: {
@@ -8723,6 +8730,7 @@ formlockedTag: ['阵法技', 'Formation skill'], formactiveTag: ['阵法技', 'F
         case 'sealedGain': return ['', zh ? `${S(e.seat)}的手牌不能被获得` : `Cards in ${S(e.seat)}'s hand cannot be taken`];
         case 'delawareSet': return ['', zh ? `${S(e.seat)}本回合：距离为 1 的角色不能使用或打出${e.color === 'red' ? '红色' : '黑色'}牌；【${N(e.name)}】无次数限制` : `This turn, characters at distance 1 from ${S(e.seat)} cannot use or play ${e.color} cards; ${N(e.name)} has no limit`];
         case 'delawareHit': return ['', zh ? `【夜渡奇袭】：对${S(e.target)}的伤害 +1` : `Delaware: +1 damage to ${S(e.target)}`];
+        case 'delawareSkip': return ['', zh ? `【夜渡奇袭】：本阶段未使用同名牌，跳过弃牌阶段` : `Delaware: no same-name card used this phase, skip the Discard phase`];
         case 'engineDmg': return ['', zh ? `【分析引擎】：对${S(e.target)}的伤害${e.up ? ' +1' : ' -1'}` : `Engine: damage to ${S(e.target)} ${e.up ? '+1' : '-1'}`];
         case 'teanoNull': return ['', zh ? `两张牌颜色相同，【${N(e.card)}】对${S(e.seat)}无效` : `The colors match: ${N(e.card)} has no effect on ${S(e.seat)}`];
         case 'broadside': return ['', zh ? `【${N(e.card)}】的目标改为全场所有角色` : `${N(e.card)} now targets every character`];
@@ -10873,10 +10881,11 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
 #qx .qx-pic.qx-mcard.qx-dim{filter:brightness(.4);cursor:default}
 #qx .qx-mcards{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
 /* 【活字印刷】印刷牌：错版重影、油墨流光、边缘铅字压痕；本回合用过后墨迹干涸 */
-#qx .qx-card.qx-printed{filter:grayscale(.42) sepia(.14) contrast(1.04) drop-shadow(3px 2px 0 rgba(16,12,30,.55)) drop-shadow(-1.5px -1px 0 rgba(52,84,160,.42))}
-#qx .qx-hslot .qx-pic.qx-printed.qx-dim{filter:grayscale(.42) sepia(.14) brightness(.42) drop-shadow(3px 2px 0 rgba(16,12,30,.55)) drop-shadow(-1.5px -1px 0 rgba(52,84,160,.42))}
-#qx .qx-card.qx-printed.qx-prdry{filter:grayscale(.85) sepia(.3) brightness(.78) contrast(.88) drop-shadow(3px 2px 0 rgba(16,12,30,.55)) drop-shadow(-1.5px -1px 0 rgba(52,84,160,.42))}
-#qx .qx-hslot .qx-pic.qx-printed.qx-prdry.qx-dim{filter:grayscale(.85) sepia(.3) brightness(.4) contrast(.88) drop-shadow(3px 2px 0 rgba(16,12,30,.55)) drop-shadow(-1.5px -1px 0 rgba(52,84,160,.42))}
+#qx .qx-card.qx-printed{filter:drop-shadow(3px 2px 0 rgba(16,12,30,.55)) drop-shadow(-1.5px -1px 0 rgba(52,84,160,.42))}
+#qx .qx-card.qx-printed>img{filter:url(#qxEmb)}   /* 印刷牌：浮雕卡面 */
+#qx .qx-hslot .qx-pic.qx-printed.qx-dim{filter:brightness(.42) drop-shadow(3px 2px 0 rgba(16,12,30,.55)) drop-shadow(-1.5px -1px 0 rgba(52,84,160,.42))}
+#qx .qx-card.qx-printed.qx-prdry{filter:brightness(.72) contrast(.9) drop-shadow(3px 2px 0 rgba(16,12,30,.55)) drop-shadow(-1.5px -1px 0 rgba(52,84,160,.42))}
+#qx .qx-hslot .qx-pic.qx-printed.qx-prdry.qx-dim{filter:brightness(.4) contrast(.9) drop-shadow(3px 2px 0 rgba(16,12,30,.55)) drop-shadow(-1.5px -1px 0 rgba(52,84,160,.42))}
 #qx .qx-card .qx-prghost{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit;transform:translate(3px,2px);opacity:.3;mix-blend-mode:multiply;pointer-events:none;z-index:1}
 #qx .qx-card .qx-predge{position:absolute;inset:0;border-radius:inherit;padding:4%;pointer-events:none;z-index:2;opacity:.26;padding:3.2%;background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='26' height='12'><text x='1' y='9' font-family='serif' font-size='9' font-weight='bold' fill='%23140c22'>aGxR</text></svg>") 0 0/9px 4px;-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
 #qx .qx-card .qx-prsheen{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none;z-index:3;background:linear-gradient(118deg,transparent 40%,rgba(18,14,34,.34) 45.5%,rgba(185,205,255,.55) 48.8%,rgba(255,255,255,.3) 49.6%,rgba(18,14,34,.3) 53%,transparent 58%) no-repeat;background-size:260% 100%;animation:qxprsheen 5s ease-in-out infinite}
@@ -11546,6 +11555,10 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       this.token = 0; this.ui = null; this.g = null; this.me = null;
       if (!Table.escBound) { Table.escBound = true; document.addEventListener('keydown', e => { if (e.key === 'Escape') for (const t of Table.all) { { const rb = t.root && t.root.querySelector('.qx-rb [data-rbclose]'); if (rb) { rb.click(); continue; } } t.closeZoom(); t.closeBadgeMenu(); t.closePeek(); if (t.isFull && !t.realFs && !t.peek) t.toggleFull(); } if (e.key === 'F2') { e.preventDefault(); for (const t of Table.all) t.openFeedback(); } }); }
       Table.all.push(this);
+      if (!document.getElementById('qx-emb-svg')) {   // 【活字印刷】印刷牌：浮雕滤镜（按明暗做出凹凸，象牙色光从左上打过来）
+        const sv = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); sv.id = 'qx-emb-svg'; sv.setAttribute('width', '0'); sv.setAttribute('height', '0'); sv.setAttribute('aria-hidden', 'true'); sv.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden';
+        sv.innerHTML = '<defs><filter id="qxEmb" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feColorMatrix in="SourceGraphic" type="saturate" values="0.28" result="d"/><feColorMatrix in="d" type="matrix" values="1.02 0.06 0 0 0.03  0.02 1.0 0.04 0 0.02  0 0.04 0.9 0 0  0 0 0 1 0" result="t"/><feColorMatrix in="SourceGraphic" type="luminanceToAlpha" result="h"/><feGaussianBlur in="h" stdDeviation="0.6" result="hb"/><feDiffuseLighting in="hb" surfaceScale="3.2" diffuseConstant="1.25" lighting-color="#fff4e0" result="lit"><feDistantLight azimuth="225" elevation="42"/></feDiffuseLighting><feComposite in="t" in2="lit" operator="arithmetic" k1="1.18" k2="0" k3="0" k4="0" result="m"/><feComposite in="m" in2="SourceGraphic" operator="in"/></filter></defs>';
+        (document.body || document.documentElement).appendChild(sv); }
       if (!document.getElementById('qx-style')) { const st = document.createElement('style'); st.id = 'qx-style'; st.textContent = CSS; document.head.appendChild(st); }
       this.shell();
       // 直接带参数打开（测试 / 回放）时立即开局；否则先显示开始界面
