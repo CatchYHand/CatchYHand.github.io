@@ -2871,7 +2871,7 @@
   // ── 克娄巴特拉 ──
   H.cleopatra = { faction: 'classical', hp: 3, gender: 'female', skills: ['allure', 'pearl'], name: ['克娄巴特拉', 'Cleopatra'], title: ['尼罗河女王', 'The Nile Queen'], rating: 8 };
   S.allure = {
-    name: ['倾国倾城', 'ALLURE'], type: 'normal',
+    name: ['运筹帷幄', 'WILES'], type: 'normal',
     desc: ['出牌阶段限 X+1 次，你可以令一名其他角色视为对另一名其他角色使用一张不能被【无懈可击】响应的【决斗】（X 为你已损失的体力值）。', 'X+1 times per Play phase, you may have another character be treated as using a {Duel} that cannot be answered with a {Veto} on a third character (X = your lost health).'],
     active: {
       cards: { min: 0, max: 0 },
@@ -3652,7 +3652,7 @@
   };
 
   // ── 华莱士 ──
-  H.wallace = { faction: 'medieval', hp: 3, gender: 'male', skills: ['schiltron', 'freedom'], name: ['华莱士', 'Wallace'], title: ['勇敢之心', 'The Braveheart'], rating: 7 };
+  H.wallace = { faction: 'medieval', hp: 3, gender: 'male', skills: ['schiltron', 'freedom'], name: ['华莱士', 'Wallace'], title: ['勇敢之心', 'The Guardian of Scotland'], rating: 7 };
   S.schiltron = {
     name: ['刺猬方阵', 'SCHILTRON'], type: 'normal',
     desc: ['你可以将【杀】当【闪】、【闪】当【杀】使用或打出；若如此做，你可以获得对方的一张手牌。', 'You may use or play a {Strike} as a {Parry}, or a {Parry} as a {Strike}. If you do, you may take a card from your opponent\'s hand.'],
@@ -6600,7 +6600,7 @@
     },
   };
   S.barren = {
-    name: ['绝嗣之怨', 'BARREN'], type: 'locked', locked: true, fiend: true,
+    name: ['后继无人', 'HEIRLESS'], type: 'locked', locked: true, fiend: true,
     desc: ['其他角色的弃牌阶段开始时，若其有手牌，你获得其所有手牌，若其中有红桃牌，你回复 1 点体力；然后你随机交给其 X 张牌（X 为其体力值，且至多为你以此法获得的牌数）。', 'At the start of another character\'s Discard phase, if they have any cards in hand, take every card in their hand; if any of them is a Heart, recover 1 health. Then give them X random cards (X = their health, up to the number of cards you took this way).'],
     triggers: { phaseStart: {
       optional: false,
@@ -6623,7 +6623,7 @@
 
   // ── 魔将：德川家康（忍：越忍越强）──
   H.tokugawa = { faction: 'fiend', hp: 7, gender: 'male', hidden: true, fiend: 1, fiendNext: 'tokugawa_fiend', skills: ['assimilate', 'forbear'], name: ['德川家康', 'Tokugawa Ieyasu'], title: ['三河之狸', 'The Tanuki of Mikawa'], rating: 9 };
-  H.tokugawa_fiend = { faction: 'fiend', hp: 4, gender: 'male', hidden: true, fiend: 2, skills: ['assimilate', 'forbear', 'cuckoo', 'overhang'], name: ['德川家康', 'Tokugawa Ieyasu'], title: ['东照神君', 'The Light of the East'], rating: 9 };
+  H.tokugawa_fiend = { faction: 'fiend', hp: 4, gender: 'male', hidden: true, fiend: 2, skills: ['assimilate', 'forbear', 'cuckoo', 'overhang'], name: ['德川家康', 'Tokugawa Ieyasu'], title: ['征夷大将军', 'The Shogun'], rating: 9 };
   // 【兼收并蓄】借来的技能：记在 skillState.assim（{ ids, fac }，魔化时也不清空），下个回合开始前换一批
   const ASSIM_BAN = new Set(['chariot']);   // 只在游戏开始时生效的技能，借来没有意义
   const heroSkillPool = (fac) => { const out = []; for (const k of Object.keys(H)) { const h = H[k]; if (h.hidden || h.faction !== fac) continue; for (const id of h.skills) if (S[id] && !S[id].hidden && S[id].type !== 'lord' && !ASSIM_BAN.has(id)) out.push(id); } return out; };
@@ -6778,7 +6778,7 @@
     } },
   };
   S.rapine = {
-    name: ['残掠无度', 'RAPINE'], type: 'normal', fiend: true,
+    name: ['残掠无度', 'MARAUD'], type: 'normal', fiend: true,
     desc: ['当你获得其他角色的牌后，你可以对其造成 X 点伤害；当其他角色获得你的牌后，你可以令其弃置 X 张牌（X 为此次获得的牌数）。', 'After you take cards from another character, you may deal X damage to them; after another character takes your cards, you may make them discard X cards (X = the number of cards taken).'],
     triggers: { afterMove: {
       optional: false, silent: true,
@@ -6795,12 +6795,12 @@
     } },
     ai: { confirm: (g, me, req, A) => { const t = g.p(req.target); return !!t && A.rel(g, me, t) < -0.15; } },
   };
-  PROMPT_TEXT.rapineDmg = ['是否发动【残掠无度】，对{t}造成 {n} 点伤害？', 'Use Rapine: deal {n} damage to {t}?'];
-  PROMPT_TEXT.rapineDis = ['是否发动【残掠无度】，令{t}弃置 {n} 张牌？', 'Use Rapine: make {t} discard {n} cards?'];
-  PROMPT_TEXT.rapineDiscard = ['残掠无度：请弃置 {n} 张牌。', 'Rapine: discard {n} cards.'];
+  PROMPT_TEXT.rapineDmg = ['是否发动【残掠无度】，对{t}造成 {n} 点伤害？', 'Use Maraud: deal {n} damage to {t}?'];
+  PROMPT_TEXT.rapineDis = ['是否发动【残掠无度】，令{t}弃置 {n} 张牌？', 'Use Maraud: make {t} discard {n} cards?'];
+  PROMPT_TEXT.rapineDiscard = ['残掠无度：请弃置 {n} 张牌。', 'Maraud: discard {n} cards.'];
   // ── 奥林匹娅斯（魔将）──
   H.olympias = { faction: 'fiend', hp: 7, gender: 'female', hidden: true, fiend: 1, fiendNext: 'olympias_fiend', skills: ['venom'], name: ['奥林匹娅斯', 'Olympias'], title: ['马其顿王后', 'Queen of Macedon'], rating: 9 };
-  H.olympias_fiend = { faction: 'fiend', hp: 4, gender: 'female', hidden: true, fiend: 2, skills: ['venom', 'purge', 'eradicate'], name: ['奥林匹娅斯', 'Olympias'], title: ['蛇蝎太后', 'The Serpent Queen'], rating: 9 };
+  H.olympias_fiend = { faction: 'fiend', hp: 4, gender: 'female', hidden: true, fiend: 2, skills: ['venom', 'purge', 'eradicate'], name: ['奥林匹娅斯', 'Olympias'], title: ['灵蛇太后', 'The Serpent Queen'], rating: 9 };
   S.venom = {
     name: ['灵蛇噬骨', 'VENOM'], type: 'normal',
     desc: ['每回合限一次，当其他角色的牌于其弃牌阶段外被弃置时，你可以令这些牌不被弃置，改为令其失去等量的体力。', 'Once per turn, when another character\'s cards would be discarded outside their Discard phase, you may have them lose that much health instead (the cards are not discarded).'],
@@ -6871,11 +6871,11 @@
   };
   // ── 梅萨莉娜（魔将）──
   H.messalina = { faction: 'fiend', hp: 7, gender: 'female', hidden: true, fiend: 1, fiendNext: 'messalina_fiend', skills: ['charm'], name: ['梅萨莉娜', 'Messalina'], title: ['帝国皇后', 'Empress of Rome'], rating: 9 };
-  H.messalina_fiend = { faction: 'fiend', hp: 4, gender: 'female', hidden: true, fiend: 2, skills: ['charm', 'glamour', 'frenzy'], name: ['梅萨莉娜', 'Messalina'], title: ['祸国妖后', 'The Wanton Empress'], rating: 9 };
-  // 【狐媚惑主】能被驱使使用的牌：【杀】和谋略牌（【无懈可击】这类不能主动使用的除外）
+  H.messalina_fiend = { faction: 'fiend', hp: 4, gender: 'female', hidden: true, fiend: 2, skills: ['charm', 'glamour', 'frenzy'], name: ['梅萨莉娜', 'Messalina'], title: ['弄权皇后', 'The Scheming Empress'], rating: 9 };
+  // 【借刀杀人】能被驱使使用的牌：【杀】和谋略牌（【无懈可击】这类不能主动使用的除外）
   const charmUsable = c => { const d = E.CARD_DEFS[c.name] || {}; return !d.noActiveUse && (E.family(c) === 'strike' || d.type === 'stratagem'); };
   S.charm = {
-    name: ['狐媚惑主', 'CHARM'], type: 'normal',
+    name: ['借刀杀人', 'CHARM'], type: 'normal',
     desc: ['出牌阶段限一次，你可以将至少一张手牌交给一名男性角色，然后选择除其以外的至少一名角色，令其将此时手牌中所有的【杀】和谋略牌以随机顺序依次对这些角色使用（每张牌均以这些角色为目标），且每当这些牌造成伤害，令此伤害 +1 且你摸一张牌。', 'Once per Play phase, you may give at least one card from your hand to a male character, then choose one or more characters other than him. He uses every {Strike} and Stratagem card now in his hand, one by one in random order, each targeting all of those characters. Whenever one of those cards deals damage, that damage is increased by 1 and you draw 1.'],
     active: {
       cards: { min: 1, max: 99, zones: 'h' },
@@ -6918,8 +6918,8 @@
       return [{ score: 2.5 + m.hand.length * 0.3, ans: { action: 'skill', skill: inst.key, cardIds: give.map(c => c.id), targets: [m.seat] } }];
     }, targets: (g, me, req, A) => req.reason === 'charmTargets' ? req.options.filter(s => { const t = g.p(s); return t !== me && A.rel(g, me, t) < -0.15; }).concat([]).slice(0, req.options.length) : undefined },
   };
-  PROMPT_TEXT.charmPick = ['狐媚惑主：选择要交出的手牌和一名男性角色。', 'Charm: choose the cards to give and a male character.'];
-  PROMPT_TEXT.charmTargets = ['狐媚惑主：选择至少一名角色，{u}将对他们使用手牌中所有的【杀】和谋略牌。', 'Charm: choose one or more characters. {u} will use every {Strike} and Stratagem card in his hand on them.'];
+  PROMPT_TEXT.charmPick = ['借刀杀人：选择要交出的手牌和一名男性角色。', 'Charm: choose the cards to give and a male character.'];
+  PROMPT_TEXT.charmTargets = ['借刀杀人：选择至少一名角色，{u}将对他们使用手牌中所有的【杀】和谋略牌。', 'Charm: choose one or more characters. {u} will use every {Strike} and Stratagem card in his hand on them.'];
   // 未被无效的技能（阵法技、威慑技不算）
   const liveSkills = t => t.skills.filter(id => { const s = E.SKILLS[id]; return s && !s.formation && !s.menace && !(t.nullSkills && t.nullSkills[id]); });
   S.glamour = {
@@ -11586,10 +11586,45 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
         (document.body || document.documentElement).appendChild(sv); }
       if (!document.getElementById('qx-style')) { const st = document.createElement('style'); st.id = 'qx-style'; st.textContent = CSS; document.head.appendChild(st); }
       this.shell();
+      if (!(opts.players || opts.role || opts.force || opts.autostart || opts.noboot)) this.disclaimer();   // 进入游戏时的声明（接受过一次就不再弹；直接带参数打开的测试 / 回放不弹）
       // 直接带参数打开（测试 / 回放）时立即开局；否则先显示开始界面
       // 载入画面：直接带参数开局（测试 / 回放）时不显示；否则在载入画面下先把开局要用的图片和音效下载好
       if (window.QXBoot) { if (opts.players || opts.role || opts.force || opts.autostart || opts.mode === 'colossus' || opts.noboot) window.QXBoot.skip(); else this.bootLoad(); }
       if (opts.players || opts.role || opts.force || opts.autostart || opts.mode === 'colossus') this.newGame(); else if (this.showWelcome) this.showWelcome(); else this.newGame();
+    }
+    // 进入游戏时的声明：人物均为艺术演绎、阵营只是玩法设定；点「接受并进入」后记在本机，以后不再弹出（改版时把 DISC_VER 加一，所有人重新看一次）
+    disclaimer() {
+      const KEY = 'qx-disclaimer', DISC_VER = '1'; try { if (localStorage.getItem(KEY) === DISC_VER) return; } catch (e) {}
+      if (document.getElementById('qx-disc')) return;
+      const zh = this.lang !== 'en';
+      const T = zh ? {
+        h: '关于《群星议会》',
+        p: ['《群星议会》中的人物取材于历史、传说与神话。他们的形象、称号、技能与台词，都是为游戏而作的艺术演绎，不代表对任何人物、民族、国家、宗教或文化的评价与立场。',
+          '历史人物的功过向来众说纷纭。游戏中的阵营与身份（包括「魔将」「神将」）只是玩法设定，并非对史实的评判。部分内容涉及战争、暴力与历史争议，还请理性看待。',
+          '我们怀着对历史的敬意制作了这款游戏。愿你在群星之间，玩得尽兴。'],
+        b: '接受并进入' } : {
+        h: 'About The Hall of Ages',
+        p: ['The characters in The Hall of Ages are drawn from history, legend and myth. Their portrayals, titles, skills and lines are artistic interpretations made for the game, and do not represent any judgment of or position on any person, people, nation, religion or culture.',
+          'Historical figures have always been seen in many different ways. Factions and roles in the game, including Fiends and Ascendants, are gameplay settings, not verdicts on history. Some content touches on war, violence and contested history.',
+          'We made this game with respect for history. We hope you enjoy your time among the stars.'],
+        b: 'Accept and Enter' };
+      const css = `#qx-disc{position:fixed;inset:0;z-index:2147483600;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;background:rgba(6,4,2,.82);backdrop-filter:blur(3px);animation:qxdiscIn .35s ease both}
+#qx-disc .qxd-box{position:relative;width:min(560px,100%);max-height:calc(100vh - 32px);overflow:auto;box-sizing:border-box;padding:30px 34px 26px;border-radius:12px;background:linear-gradient(180deg,#2a2114,#140f09);border:1px solid #b08a45;box-shadow:0 0 0 4px rgba(20,14,8,.9),0 0 50px rgba(255,200,90,.18),0 24px 60px rgba(0,0,0,.75);color:#eadfc2;font-family:'Noto Serif SC','Songti SC',Georgia,serif;text-align:left}
+#qx-disc h2{margin:0 0 6px;text-align:center;font:900 22px/1.3 'Noto Serif SC','Songti SC',Georgia,serif;color:#f6dc8c;letter-spacing:.06em}
+#qx-disc .qxd-orn{display:flex;align-items:center;gap:10px;margin:0 0 16px;color:#c9a253}#qx-disc .qxd-orn i{flex:1;height:1px;background:linear-gradient(90deg,transparent,#b08a45,transparent)}#qx-disc .qxd-orn b{font-size:11px}
+#qx-disc p{margin:0 0 12px;font-size:15px;line-height:1.85;text-align:justify}#qx-disc p:last-of-type{color:#f3dfa6;text-align:center;margin:18px 0 20px}
+#qx-disc.qxd-en p{font-family:Georgia,'Times New Roman',serif;line-height:1.65;text-align:left}#qx-disc.qxd-en p:last-of-type{text-align:center}
+#qx-disc button{display:block;margin:0 auto;min-width:180px;padding:11px 26px;border-radius:8px;border:1px solid #e2bc62;background:linear-gradient(180deg,#c99a3c,#8a6424);color:#1c1206;font:700 16px/1 'Noto Serif SC','Songti SC',Georgia,serif;letter-spacing:.08em;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.5)}
+#qx-disc button:hover{filter:brightness(1.12)}#qx-disc button:focus-visible{outline:2px solid #fff3c4;outline-offset:3px}
+#qx-disc.qxd-out{animation:qxdiscOut .3s ease forwards}
+@keyframes qxdiscIn{from{opacity:0}to{opacity:1}}@keyframes qxdiscOut{to{opacity:0}}
+@media (max-width:520px){#qx-disc .qxd-box{padding:22px 18px 20px}#qx-disc p{font-size:14px}}`;
+      const st = document.createElement('style'); st.id = 'qx-disc-style'; st.textContent = css; document.head.appendChild(st);
+      const el = document.createElement('div'); el.id = 'qx-disc'; if (!zh) el.className = 'qxd-en'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'qx-disc-h');
+      el.innerHTML = `<div class="qxd-box"><h2 id="qx-disc-h">${esc(T.h)}</h2><div class="qxd-orn"><i></i><b>◆</b><i></i></div>${T.p.map(x => `<p>${esc(x)}</p>`).join('')}<button type="button">${esc(T.b)}</button></div>`;
+      (document.body || document.documentElement).appendChild(el);
+      const btn = el.querySelector('button'); setTimeout(() => { try { btn.focus(); } catch (e) {} }, 50);
+      btn.onclick = () => { try { localStorage.setItem(KEY, DISC_VER); } catch (e) {} el.classList.add('qxd-out'); setTimeout(() => { el.remove(); st.remove(); }, 300); };
     }
     // 进入游戏前的预载：小卡（当前语言）、牌背与身份牌、座位边框、音效；载完（或最多 15 秒）再撤掉载入画面；之后在后台继续载入所有武将的座位立绘和武将牌
     bootLoad() {
@@ -18578,7 +18613,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
   P.voCard = function (l) {
     const D = E.CARD_DEFS[l.card] || {}; const p = this.g && this.g.p(l.seat);
     if (l.skill === 'escort') return;   // 【勤王护驾】替执笔者出的【闪】：牌名已由出闪的人念过（按他的性别），执笔者这边不再念第二遍
-    if (l.skill && hasLines(l.skill) && owns(p, l.skill)) this.voSkill({ seat: l.seat, skill: l.skill }, l);   // 只有技能是用牌者自己的才说（【倾国倾城】是别人视为使用【决斗】，台词已在克娄巴特拉发动时说过，不再用另一个座位重播一遍）
+    if (l.skill && hasLines(l.skill) && owns(p, l.skill)) this.voSkill({ seat: l.seat, skill: l.skill }, l);   // 只有技能是用牌者自己的才说（【运筹帷幄】是别人视为使用【决斗】，台词已在克娄巴特拉发动时说过，不再用另一个座位重播一遍）
     else if (l.skill && hasLines(l.skill)) { }   // 别人的技能令其视为使用的牌：台词已在发动时说过；牌名照念
     else this.voPassive(l);
     if (l.card === 'remedy') return;   // 药：回血音效在回血动画出现时播放（见 voRecover）
