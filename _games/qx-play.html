@@ -2206,7 +2206,6 @@
       if (!use.noResponse.has(t) && need > 0) {
         let got = 0;
         for (let i = 0; i < need; i++) {
-          if (i > 0 && use.data.knightsBy != null) g.log('skill', { seat: use.data.knightsBy, skill: 'knights', targets: [t.seat] });   // 【铁骑突出】真的要第二张【闪】了：技能生效（播台词、亮技能名）
           const r = yield* g.askRespond(t, { pattern: ['parry'], mode: 'use', reason: 'strike', use, source: use.from.seat, need, got });
           if (t.dead) return;
           if (!r) break; got++;
@@ -2255,7 +2254,6 @@
         const need = use.data.duelNeed ? use.data.duelNeed(cur) : 1;
         let ok = true;
         for (let i = 0; i < need; i++) {
-          if (i > 0 && use.data.knightsBy != null) g.log('skill', { seat: use.data.knightsBy, skill: 'knights', targets: [cur.seat] });   // 【铁骑突出】真的要第二张【杀】了
           const r = cur === t && use.noResponse.has(t) ? null : yield* g.askRespond(cur, { pattern: ['strike'], mode: 'play', reason: 'duel', use, source: opp.seat });   // 不能被响应：目标不能打出【杀】
           if (!r || cur.dead) { ok = false; break; }
         }
@@ -3820,9 +3818,9 @@
     name: ['铁骑突出', 'KNIGHTS'], type: 'locked', locked: true,
     desc: ['锁定技，你使用的【杀】须连续使用两张【闪】才能抵消；与你【决斗】的另一方每次须连续打出两张【杀】。', 'Compulsory skill. Your {Strike} cards need two {Parry} cards to cancel. In a {Duel} with you, your opponent must play two {Strike} cards each time.'],
     triggers: {
-      targetConfirmed: { silent: true, noCue: true, can: (g, o, d) => strikeBy(o, d.use), *on(g, o, d) { d.use.data.knightsBy = o.seat; d.use.data.parryNeed = d.use.data.parryNeed || new Map(); for (const t of d.use.targets) d.use.data.parryNeed.set(t, 2); } },
+      targetConfirmed: { silent: true, noCue: true, can: (g, o, d) => strikeBy(o, d.use), *on(g, o, d) { d.use.data.knightsBy = o.seat; g.log('skill', { seat: o.seat, skill: 'knights', targets: d.use.targets.map(t => t.seat) });   /* 使用【杀】指定目标：技能发动（台词 + 技能名） */ d.use.data.parryNeed = d.use.data.parryNeed || new Map(); for (const t of d.use.targets) d.use.data.parryNeed.set(t, 2); } },
       cardUsing: { silent: true, noCue: true, can: (g, o, d) => d.use.card.name === 'duel' && (d.use.from === o || d.use.targets.includes(o)),
-        *on(g, o, d) { d.use.data.knightsBy = o.seat; const prev = d.use.data.duelNeed; d.use.data.duelNeed = (p) => p !== o ? 2 : (prev ? prev(p) : 1); } },
+        *on(g, o, d) { d.use.data.knightsBy = o.seat; if (d.use.from === o) g.log('skill', { seat: o.seat, skill: 'knights', targets: d.use.targets.map(t => t.seat) });   /* 使用【决斗】指定目标：技能发动 */ const prev = d.use.data.duelNeed; d.use.data.duelNeed = (p) => p !== o ? 2 : (prev ? prev(p) : 1); } },
     },
   };
   S.slumber = {
