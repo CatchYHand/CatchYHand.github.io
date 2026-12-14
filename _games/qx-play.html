@@ -3983,14 +3983,15 @@
         *on(g, o, d) { d.use.nullified.add(o); (d.use.data.permNull = d.use.data.permNull || new Set()).add(o); g.log('nullified', { seat: o.seat, card: d.use.card.name }); } },
     },
   };
+  const edictOk = (g, o, q) => isFem(q) || g.distance(o, q) === 1;   // 【紫袍之律】：女性角色，或与你距离为 1 的角色（不论性别）
   S.edict = {
     name: ['紫袍之律', 'EDICT'], type: 'normal',
-    desc: ['当你对女性角色造成伤害时，你可以令双方各摸一张牌，然后令此伤害 -1；当你受到女性角色造成的伤害时，你可以摸一张牌，然后其可以摸一张牌并令此伤害 -1。',
-      'When you deal damage to a female character, you may have both of you draw 1, then reduce the damage by 1. When a female character deals damage to you, you may draw 1; then she may draw 1 and reduce the damage by 1.'],
+    desc: ['当你对女性角色造成伤害时，你可以令双方各摸一张牌，然后令此伤害 -1；当你受到女性角色造成的伤害时，你可以摸一张牌，然后其可以摸一张牌并令此伤害 -1。与你距离为 1 的角色不受此技能的性别限制。',
+      'When you deal damage to a female character, you may have both of you draw 1, then reduce the damage by 1. When a female character deals damage to you, you may draw 1; then they may draw 1 and reduce the damage by 1. Characters at distance 1 from you are not subject to this skill\'s gender requirement.'],
     triggers: {
-      damageCausing: { can: (g, o, d) => d.from === o && d.to && d.to !== o && !d.to.dead && isFem(d.to) && d.amount > 0 && !d.prevented,
+      damageCausing: { can: (g, o, d) => d.from === o && d.to && d.to !== o && !d.to.dead && edictOk(g, o, d.to) && d.amount > 0 && !d.prevented,
         *on(g, o, d) { yield* g.draw(o, 1, 'edict'); if (!d.to.dead) yield* g.draw(d.to, 1, 'edict'); d.amount -= 1; if (d.amount <= 0) d.prevented = true; } },
-      damageTaking: { can: (g, o, d) => d.to === o && d.from && d.from !== o && !d.from.dead && isFem(d.from) && d.amount > 0 && !d.prevented,
+      damageTaking: { can: (g, o, d) => d.to === o && d.from && d.from !== o && !d.from.dead && edictOk(g, o, d.from) && d.amount > 0 && !d.prevented,
         *on(g, o, d) {
           yield* g.draw(o, 1, 'edict'); const f = d.from; if (o.dead || f.dead) return;
           if (yield* g.confirm(f, 'edict', { reason: 'edictAccept', target: o.seat, n: d.amount })) { g.log('edictAccept', { seat: f.seat, target: o.seat }); yield* g.draw(f, 1, 'edict'); d.amount -= 1; if (d.amount <= 0) d.prevented = true; }
@@ -4000,7 +4001,7 @@
       if (req.reason === 'edictAccept') { const t = g.p(req.target); return A.rel(g, me, t) > 0.2; }   // 对友方手下留情
       if (req.skill !== 'edict') return undefined;
       if (req.event === 'damageTaking') return true;
-      if (req.event === 'damageCausing') { const tg = g.alive.find(q => q !== me && isFem(q) && req.data && req.data.to === q.seat); return tg ? A.rel(g, me, tg) > 0.2 : false; }
+      if (req.event === 'damageCausing') { const tg = g.alive.find(q => q !== me && edictOk(g, me, q) && req.data && req.data.to === q.seat); return tg ? A.rel(g, me, tg) > 0.2 : false; }
       return undefined;
     } },
   };
