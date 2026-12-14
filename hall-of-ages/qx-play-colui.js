@@ -73,7 +73,7 @@
     const Tx = this.T, t = Tx.t, zh = this.lang === 'zh', x = (a, b) => zh ? a : b; const men = req.reason === 'menacePick'; const cat = men ? 'menace' : 'formation';
     const sel = this.skSel && req.options.includes(this.skSel) ? this.skSel : null; const me = this.g.p(this.me);
     const card = id => { const d = E.SKILLS[id] || {}; const tk = this.skTagKey(d);
-      return `<div class="qx-bsc qx-bsc-${cat}${sel === id ? ' qx-on' : ''}" data-skpk="${id}"><div class="qx-bscpq">${this.hvPlaque(cat, Tx.skillName(id))}</div><div class="qx-bsctg"><i class="qx-tg qx-tg-${tk}">${esc(this.skTagText(d))}</i>${this.skTag2(tk, 'qx-tg ')}</div><p>${esc(Tx.skillDesc(id))}</p></div>`; };
+      return `<div class="qx-bsc qx-bsc-${cat}${sel === id ? ' qx-on' : ''}" data-skpk="${id}"><div class="qx-bscpq">${this.hvPlaque(cat, Tx.skillName(id))}</div><div class="qx-bsctg"><i class="qx-tg qx-tg-${tk}"><span class="qx-tgt">${esc(this.skTagText(d))}</span></i>${this.skTag2(tk, 'qx-tg ')}</div><p>${esc(Tx.skillDesc(id))}</p></div>`; };
     const taken = (req.taken || []).filter(Boolean);
     const sub = men ? x('你的威慑技对所有盟军生效，选定后所有人都会看到。', 'Your Menace skill works against every Ally, and everyone will see your choice.')
       : x('阵法技对所有盟军生效，三名盟军的阵法技不会重复。', 'Your Formation skill helps every Ally. No two Allies share the same one.');
@@ -91,7 +91,7 @@
     const st = this.$('.qx-stage'); if (!st) return; const Tx = this.T, zh = this.lang === 'zh'; const p = this.g.p(l.seat); const d = E.SKILLS[l.skill] || {}; const tk = this.skTagKey(d);
     const who = p.seat === this.me ? (zh ? '你' : 'You') : `${Tx.heroName(p.hero)}`;
     const el = document.createElement('div'); el.className = 'qx-bsrv qx-bsrv-' + l.cat;
-    el.innerHTML = `<div class="qx-bsrvh"><b>${esc(who)}</b><span>${esc(l.cat === 'menace' ? (zh ? '选择了威慑技' : 'chose a Menace skill') : (zh ? '选择了阵法技' : 'chose a Formation skill'))}</span></div><div class="qx-bscpq">${this.hvPlaque(l.cat, Tx.skillName(l.skill))}</div><div class="qx-bsctg"><i class="qx-tg qx-tg-${tk}">${esc(this.skTagText(d))}</i>${this.skTag2(tk, 'qx-tg ')}</div><p>${esc(Tx.skillDesc(l.skill))}</p>`;
+    el.innerHTML = `<div class="qx-bsrvh"><b>${esc(who)}</b><span>${esc(l.cat === 'menace' ? (zh ? '选择了威慑技' : 'chose a Menace skill') : (zh ? '选择了阵法技' : 'chose a Formation skill'))}</span></div><div class="qx-bscpq">${this.hvPlaque(l.cat, Tx.skillName(l.skill))}</div><div class="qx-bsctg"><i class="qx-tg qx-tg-${tk}"><span class="qx-tgt">${esc(this.skTagText(d))}</span></i>${this.skTag2(tk, 'qx-tg ')}</div><p>${esc(Tx.skillDesc(l.skill))}</p>`;
     st.appendChild(el);
     // 位置：牌桌左边缘到对战记录栏左边缘的正中（不算右边对战记录栏的宽度）
     { const sr = st.getBoundingClientRect(), rec = this.$('.qx-rec'), rr = rec ? rec.getBoundingClientRect() : null; const right = rr && rr.width ? rr.left : sr.right; if (sr.width) el.style.left = (((sr.left + right) / 2 - sr.left) / sr.width * 100).toFixed(3) + '%'; }
@@ -229,7 +229,7 @@
 #qx .qx-bsc.qx-on::before{content:'';position:absolute;inset:-5px;padding:4px;border-radius:14px;background:conic-gradient(from var(--qxa,0deg),transparent 0deg 60deg,#fff3c2 90deg,#ffc94a 120deg,transparent 150deg 240deg,#fff3c2 270deg,#ffc94a 300deg,transparent 330deg);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);animation:qxhpkspin 2.2s linear infinite;pointer-events:none;filter:drop-shadow(0 0 6px rgba(255,205,90,.9))}
 #qx .qx-bsc.qx-on::after{content:'';position:absolute;inset:-1px;border-radius:10px;box-shadow:0 0 0 2px #ffd877,0 0 22px 4px rgba(255,205,90,.5);pointer-events:none}
 #qx .qx-bscpq{display:flex;justify-content:center;zoom:1.45}
-#qx .qx-bsrv .qx-bscpq .qx-hvpq-formation>span{transform:translateY(1.85px)}#qx .qx-bsrv .qx-bscpq .qx-hvpq-menace>span{transform:translateY(0.75px)}#qx.qx-l-en .qx-bsrv .qx-bscpq .qx-hvpq-formation>span{transform:translateY(2px)}#qx.qx-l-en .qx-bsrv .qx-bscpq .qx-hvpq-menace>span{transform:translateY(0.9px)}
+/* 中文的上下位置统一在 qx-ui.js 按牌匾种类校准（实测墨迹中心对准羊皮纸中心） */#qx.qx-l-en .qx-bsrv .qx-bscpq .qx-hvpq-formation>span{transform:translateY(2px)}#qx.qx-l-en .qx-bsrv .qx-bscpq .qx-hvpq-menace>span{transform:translateY(0.9px)}
 #qx .qx-bsctg{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:8px 0 8px}
 #qx .qx-bsctg i.qx-tg{display:inline-block;font:600 12.5px/20px 'Noto Serif SC','Songti SC',Georgia,serif;height:20px;padding:0 8px;border-radius:4px;white-space:nowrap;letter-spacing:.02em}
 #qx .qx-bsc p,#qx .qx-bsrv p{margin:0;font:400 14px/1.7 'Noto Serif SC','Songti SC',Georgia,serif;color:#ecdfbf;text-align:justify;letter-spacing:0}
