@@ -2360,6 +2360,7 @@ html[lang=en] .wl-story p,.wl-story:lang(en) p{text-indent:0}
 /* lobby cover */
 .gl-art.cov{padding:0;background:#0d2a1e}
 .gl-art.cov::after{inset:.6rem;z-index:2}
+body.gm-cover #app,body.gm-cover #hackbg,body.gm-qx #gr{visibility:hidden!important}body.gm-cover #app *,body.gm-qx #gr *{animation-play-state:paused!important}
 #qxhost{position:fixed;inset:0;z-index:2147483000;background:radial-gradient(ellipse at 50% 42%,#3a2914 0%,#211709 38%,#0d0a06 78%,#070504 100%)}#qxhost iframe{position:absolute;inset:0;width:100%;height:100%;border:0}#qxhost .qxh-back{display:none;position:absolute;left:50%;top:10px;transform:translateX(-50%);padding:.35rem .9rem;border-radius:6px;border:1px solid rgba(222,180,100,.6);background:rgba(20,16,12,.8);color:#f3e2bd;font:600 13px/1.2 system-ui,sans-serif;cursor:pointer}#qxhost .qxh-back:hover{background:rgba(60,44,24,.9)}#qxhost .qxh-load{position:absolute;inset:0;z-index:2;background:#0b0906;transition:opacity .45s ease}#qxhost .qxh-load.out{opacity:0;pointer-events:none}#qxhost .qxh-load img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:brightness(.55)}#qxhost .qxh-lt{position:absolute;left:0;right:0;bottom:12%;display:flex;flex-direction:column;align-items:center;gap:.6rem;color:#f6e7c2;text-shadow:0 2px 8px #000}#qxhost .qxh-lt b{font:900 clamp(2rem,5vw,3.4rem)/1.1 'Noto Serif SC',Georgia,serif;letter-spacing:.2em;color:#ffe2a0}#qxhost .qxh-lt span{font:500 1rem/1.4 'Noto Sans SC',system-ui,sans-serif;letter-spacing:.08em;opacity:.85}#qxhost .qxh-lt i{width:9rem;height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,#ffd36a,transparent);background-size:200% 100%;animation:qxhLoad 1.2s linear infinite}@keyframes qxhLoad{0%{background-position:100% 0}100%{background-position:-100% 0}}
 .gl-cov{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:52% 40%;transition:transform .6s cubic-bezier(.2,.8,.2,1)}
 .gl-card:hover .gl-cov{transform:scale(1.05)}
@@ -10353,6 +10354,12 @@ function wlFitLater(p){ [120,400,1000,2000].forEach(t=>setTimeout(()=>wlFit(p),t
 let grSent='';
 function grTell(){ if(window.parent===window) return; const qx=!!document.getElementById('qxhost'), st={t:'rd-gr',room:!!open,play:!!open&&(scr!=='lobby'||qx||!!document.querySelector('#gr .gr-pop.wlx'))}, k=JSON.stringify(st); if(k===grSent) return; grSent=k; try{ parent.postMessage(st,location.origin); }catch(e){} }
 setInterval(grTell,250);
+// 游戏开着的时候（游艺厅或群星议会全屏）：底下的页面看不见，停掉背景动画、不再绘制，省下平板的算力
+let gmCovK='';
+function gmCoverSync(){ const qx=!!document.getElementById('qxhost'), cov=!!open||qx, k=cov+'|'+qx; if(k===gmCovK) return; gmCovK=k;
+  document.body.classList.toggle('gm-cover',cov); document.body.classList.toggle('gm-qx',qx);
+  try{ if(cov) HBG.stop(); else if(mode==='hack'&&!document.hidden) HBG.start(); }catch(e){} }
+setInterval(gmCoverSync,250);
 function openRoom(){ ensure(); open=true; scr='lobby'; preload(); render(); requestAnimationFrame(()=>root.classList.add('on')); snd('pop'); holdBgm(true); bgm(4); }
 function closeRoom(){ if(!root||!open) return; if(paused) resumeGame(true); clearTimeout(timer); open=false; root.classList.remove('on'); jingleStop(); try{ stormEnd(true); }catch(e){} bgm(null); Object.values(BGM.tr||{}).forEach(t=>{ try{ t.pause(.8); }catch(e){} }); holdBgm(false); rdClosedHook&&rdClosedHook(); }
 function keyFlash(k,dn){ const m={' ':'pass','Enter':'play','h':'hint','H':'hint','s':'sort','S':'sort'}[k]; if(!m) return; const b=$g('[data-a='+m+']'); b&&b.classList.toggle('dn',dn); }
@@ -12747,20 +12754,24 @@ function jqTutSteps(){ const B=(e,z)=>[e,z];
   {subj:['OPERATION ORDER','作战命令'],task:{type:'move',from:'1,3',to:'0,3'},say:B('Too late! One step into their headquarters, and the Flag is ours!','来不及了！一步攻入敌方大本营，军旗归我们了！')},
   {subj:['COMMENDATION','嘉奖令'],end:true,say:B('Well done, Commander. You held our gate and put an Engineer through theirs. In the field there will be no dispatches to guide you, but you have everything you need. General Headquarters, out.','干得漂亮，总司令！我方门户守住了，工兵也攻入了敌营。真正的战场上不会再有电报指点，但该掌握的你都已掌握。总指挥部，完毕。')}];
 }
-function jqTutKill(){ if(!JQT) return; clearInterval(JQT.tw); clearInterval(jqTutStart.iv); JQT=null; $$g('.jq-tcard,.jq-tov,.jq-tveil,.jq-tpath').forEach(n=>n.remove()); }
+function jqTutKill(){ jqTutVoStop(); if(!JQT) return; clearInterval(JQT.tw); clearInterval(jqTutStart.iv); JQT=null; $$g('.jq-tcard,.jq-tov,.jq-tveil,.jq-tpath').forEach(n=>n.remove()); }
 function jqTutStart(){ bgm(6); jqTutKill(); JQT={i:-1,steps:jqTutSteps()}; clearInterval(jqTutStart.iv); jqTutStart.iv=setInterval(jqTutPlace,160); scr='junqi'; JQ=jqTS([]); JQ.tut=true; jqRender(); jqTutNext(); }
-function jqTutExit(go){ if(JQT) clearInterval(JQT.tw); JQT=null; $$g('.jq-tcard').forEach(n=>{ n.classList.add('out'); setTimeout(()=>n.remove(),reduce?0:420); }); clearInterval(jqTutStart.iv); { const o=$g('.jq-tov'); if(o) o.remove(); } $$g('.jq-tveil,.jq-tpath').forEach(n=>n.remove()); if(go) jqNew({cancel:true,back:()=>{ JQ=null; jqWelcomeOpen(); }}); else { JQ=null; jqWelcomeOpen(); } }
+function jqTutExit(go){ jqTutVoStop(); if(JQT) clearInterval(JQT.tw); JQT=null; $$g('.jq-tcard').forEach(n=>{ n.classList.add('out'); setTimeout(()=>n.remove(),reduce?0:420); }); clearInterval(jqTutStart.iv); { const o=$g('.jq-tov'); if(o) o.remove(); } $$g('.jq-tveil,.jq-tpath').forEach(n=>n.remove()); if(go) jqNew({cancel:true,back:()=>{ JQ=null; jqWelcomeOpen(); }}); else { JQ=null; jqWelcomeOpen(); } }
 function jqWelcomeOpen(){ bgm(6); scr='junqi'; JQ=jqNewState(); jqRender(); jqWelcome(); }
 function jqTutScene(k){ if(k==='empty'){ JQ=jqTS([]); }
   else if(k==='setup'){ JQ=jqNewState(); JQ.tut=true; }
   else if(k==='drill'){ JQ=jqTS(JQ_DRILL); }
   else if(k==='puzzle'){ JQ=jqTS(JQ_PZ,{open:true}); }
   jqRender(); }
+/* the commander reads each dispatch aloud (quiz: the question, then the explanation once answered) */
+let jqTV=null;
+function jqTutVoStop(){ if(jqTV){ try{ jqTV.pause(); }catch(e){} jqTV=null; } }
+function jqTutVo(k){ jqTutVoStop(); if(!k||SND.muted) return; try{ const a=new Audio('/assets/aud/jq/tut_'+(zh()?'zh':'en')+'_'+k+'.mp3'); a.volume=Math.max(0,Math.min(1,SND.sfx/.7)); jqTV=a; const p=a.play(); if(p&&p.catch) p.catch(()=>{}); }catch(e){} }
 function jqTutNext(){ if(!JQT) return; JQT.i++; const st=JQT.steps[JQT.i]; if(!st) return jqTutExit(false);
   if(st.sc) jqTutScene(st.sc);
   const S=JQ; JQT.done=false; JQT.quizOk=false;
   if(st.flag){ const f=S.pcs.find(p=>p.side===1&&p.t===12); if(f){ S.flagShown[1]=true; S._eyeAt=S._eyeAt||{}; S._eyeAt[1]=performance.now(); jqSnd('reveal'); jqDraw(); } }
-  jqTutCard(); jqTutPlace();
+  jqTutCard(); jqTutPlace(); jqTutVo(st.say?'s'+JQT.i:st.quiz?'q'+JQT.i:null);
   if(st.enemy){ JQT.lock=true; setTimeout(async()=>{ const p=jqAt(S,st.enemy.from), m=p&&jqMoves(S,p).find(x=>x.to===st.enemy.to); if(m) await jqDo({id:p.id,to:m.to,path:m.path}); JQT.lock=false; jqTutCard(); jqTutPlace(); },reduce?40:700); } }
 /* the dispatch itself: a cipher telegram form from General Headquarters, typed out as it arrives */
 function jqTutCard(){ const S=JQ, st=JQT&&JQT.steps[JQT.i]; if(!st) return; let c=$g('.jq-tcard'); if(!$g('.jq-r')) return;
@@ -12783,7 +12794,7 @@ function jqTutCard(){ const S=JQ, st=JQT&&JQT.steps[JQT.i]; if(!st) return; let 
     body.onclick=()=>{ clearInterval(JQT.tw); tx.textContent=say; rest.textContent=''; c.classList.remove('typing'); car.classList.add('done'); }; }
   else { clearInterval(JQT.tw); JQT.typed=JQT.i; tx.textContent=say; rest.textContent=''; c.classList.remove('typing'); car.classList.add('done'); }
   c.onclick=e=>{ const b=e.target.closest('[data-tt],[data-tq]'); if(!b) return; snd('btn');
-    if(b.dataset.tq!=null){ if(JQT.quizOk) return; const i=+b.dataset.tq; JQT.quizPick=i; if(i===st.quiz.a){ JQT.quizOk=true; jqSnd('ok'); } else jqSnd('fail'); jqTutCard(); if(JQT.quizOk) JQT.quizPick=null; return; }
+    if(b.dataset.tq!=null){ if(JQT.quizOk) return; const i=+b.dataset.tq; JQT.quizPick=i; if(i===st.quiz.a){ JQT.quizOk=true; jqSnd('ok'); jqTutVo('w'+JQT.i); } else jqSnd('fail'); jqTutCard(); if(JQT.quizOk) JQT.quizPick=null; return; }
     const k=b.dataset.tt; if(k==='next'){ JQT.hint=null; JQT.quizPick=null; jqSnd('stamp'); jqTutNext(); } else if(k==='exit') confirmPop(T('Leave the tutorial?','退出教学？'),T('You can come back to it any time from the welcome screen.','之后随时可以从开始界面重新进入。'),T('Leave','退出'),()=>jqTutExit(false)); else if(k==='play') jqTutExit(true); else if(k==='menu') jqTutExit(false); }; }
 // the tutorial watches what you do
 function jqTutWrong(msg){ JQT.hint=msg||T('Order not followed. ','指令有误。'); jqSnd('err'); jqTutCard(); const c=$g('.jq-tcard'); if(c) c.animate([{transform:'translateX(-6px)'},{transform:'translateX(6px)'},{transform:'none'}],{duration:240}); }
@@ -15354,7 +15365,7 @@ const HBG=(()=>{
   function start(){ if(run||reduce) return; run=true; resize(); last=performance.now(); raf=requestAnimationFrame(frame); }
   function stop(){ run=false; cancelAnimationFrame(raf); }
   addEventListener('resize',()=>{ if(run) resize(); });
-  document.addEventListener('visibilitychange',()=>{ if(document.hidden) stop(); else if(mode==='hack') start(); });
+  document.addEventListener('visibilitychange',()=>{ if(document.hidden) stop(); else if(mode==='hack'&&!document.body.classList.contains('gm-cover')) start(); });
   return {start, stop};
 })();
 function setMode(m){
