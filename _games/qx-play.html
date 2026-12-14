@@ -16970,6 +16970,12 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
   const LATER_SKILLS = { barbarossa: ['resurgence'], laozi: ['yang', 'yin', 'harmony'] };   // 衍生技（derivedFrom）：用另一种颜色的牌匾，标注由哪个技能获得
 
   const ERAS = ['classical', 'medieval', 'renaissance', 'revolution'];
+  const ERA_EPI = {   // 规则书里每个时代开头的简介
+    classical: ["古典崇尚力量与勇武，胜负往往决于一瞬。这里的武将大多简单直接，拥有强大的爆发力，或凭借【杀】与直接伤害压制对手，或以背水一战的魄力扭转战局，在激烈的交锋中展现纯粹的力量之美。如果你渴望彰显自己的实力，以最直接的方式征服对手，那么古典的武将将是你的不二之选。", "The Classical era is defined by strength and valor, where victory and defeat are often decided in a single moment. Its heroes favor straightforward play and overwhelming bursts of power, suppressing opponents with Strikes and direct damage, or staking everything to turn the tide of battle. Their style embodies the raw beauty of strength in combat. If you seek to prove your power and conquer your opponents in the most direct way, Classical heroes are the choice for you."],
+    medieval: ["中古崇尚坚韧与沉着，于纷争之中静候时机。这里的武将大多擅长防守反击，技能多在受到伤害、成为目标或需要响应时发动，以不变应万变。他们更注重长线经营与以静制动，节奏相对缓慢，却也更考验耐心。如果你愿意稳守一方，静观局势，在恰当的时机展开反击，那么中古的武将最适合你。", "The Medieval era is defined by resilience and composure, awaiting the right moment amid conflict. Its heroes excel at defense and counterattack, with skills that often trigger when they take damage, become targets, or need to respond. Favoring long-term planning and measured reactions, they embrace a slower pace that demands greater patience. If you prefer to hold your ground, read the unfolding situation, and strike back when the moment is right, Medieval heroes will suit you best."],
+    renaissance: ["文艺复兴是思想解放、才华竞放的时代，处处蕴藏着无限可能。这里的武将擅长用牌与摸牌，在自己的回合中灵活施展手段，演绎出令人目不暇接的变化。然而，他们所能达到的高度，亦取决于命运赐予的手牌。如果你渴望在属于自己的舞台上尽展才华，留下令人难忘的谢幕，那么文艺复兴的武将会是你最好的伴侣。", "The Renaissance is an era of intellectual freedom and flourishing creativity, where countless possibilities await discovery. Its heroes excel at playing and drawing cards, weaving dazzling sequences of play with ingenuity and versatility during their own turns. Yet the heights they can reach depend on the cards that fortune grants them. If you long to display your brilliance upon a stage of your own and leave behind an unforgettable final act, Renaissance heroes will be your finest companions."],
+    revolution: ["革新是旧秩序走向瓦解、新思想不断涌现的时代。这里的武将各具独特机制，突破卡牌的常规框架，甚至改写规则，以自身的特质影响整个战局。然而，如何审时度势、因势而变，尤为考验玩家的判断力与全局观。如果你享受纵横捭阖的乐趣，渴望在变革之中掌控大局，那么革新的武将会给你恰到好处的挑战和无与伦比的成就感。", "The Revolution is an era in which old orders crumble and new ideas emerge. Its heroes possess distinctive mechanics that go beyond conventional card play, even rewriting the rules and shaping the course of battle through their unique qualities. Yet using these mechanics well requires careful judgment, adaptability, and a grasp of the wider situation. If you relish strategic maneuvering and seek to command the course of change, Revolution heroes will offer you a fitting challenge and an unmatched sense of achievement."],
+  };
   const CARD_GROUPS = [
     ['basic', B('基本牌', 'Basic Cards'), ['strike', 'fire_strike', 'thunder_strike', 'parry', 'remedy', 'grog']],
     ['stratagem', B('谋略牌', 'Stratagem Cards'), ['duel', 'sabotage', 'pilfer', 'windfall', 'catspaw', 'invasion', 'arrowstorm', 'respite', 'feast', 'veto', 'greekfire', 'chainshot']],
@@ -16986,7 +16992,8 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
     const effect = k => T.desc(k) || '';
     const cn = k => T.cardName(k);
     const ul = a => a && a.length ? `<div class="qx-rbnote"><div class="qx-rbnotet">${esc(x('说明', 'Notes'))}</div><ul>${a.map(n => `<li>${esc(T.ub(n[L]))}</li>`).join('')}</ul></div>` : '';
-    const sec = (id, title, body) => `<section class="qx-rbsec" id="qxrb-${id}"><h3>${esc(title)}</h3>${body}</section>`;
+    const hd = (title, img) => img ? `<h3 class="qx-rbimgt"><img src="${this.asset('fiend/rbt-' + img + '-' + (L ? 'en' : 'zh') + '.webp')}" alt="${esc(title)}" draggable="false"></h3>` : `<h3>${esc(title)}</h3>`;   // 时代 / 神将 / 魔将的大标题用标题图
+    const sec = (id, title, body, img) => `<section class="qx-rbsec" id="qxrb-${id}">${hd(title, img)}${body}</section>`;
     const sub = (title, body) => `<h4>${esc(title)}</h4>${body}`;
     const p = s => `<p>${s}</p>`;
     // 神将的标记与名词（议会模式、三英模式都会出现神将，两本规则书共用）
@@ -17176,7 +17183,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
         ${p(x('武将牌下方的标签显示正在进行的阶段；桌面右侧是对战记录，按回合记录发生的每一件事。', 'The tag under a hero card shows the current phase; the battle record on the right logs everything, turn by turn.'))}`;
     };
     const chapters = [];
-    const C = (id, title, body, subs) => chapters.push({ id, title, body, subs: subs || [] });
+    const C = (id, title, body, subs, img) => chapters.push({ id, title, body, subs: subs || [], img });
 
     if (book === 'colossus') this.rbColossus(C, { x, p: s0 => p(T.ub(s0)), sub, T, t, L, ul, godToks, godTermsTable, newToks });
     else {
@@ -17270,8 +17277,8 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
       + sub(x('标记', 'Tokens'), p(x('有些技能会在武将牌旁放上圆形标记，所有人都能看到；鼠标悬停或右键可以查看它的说明和来源。普通武将的标记是青铜外圈的圆形徽章：', 'Some skills place round tokens beside a hero card for everyone to see; hover over one or right-click it to see what it is and where it came from. Tokens from ordinary heroes are bronze-rimmed badges:')) + newToks()));
 
     // 武将
-    C('heroes', x('武将', 'Heroes'), p(x('武将按时代分为四个阵营：古典、中古、文艺复兴、革新。武将牌的边框颜色代表它所属的时代；每个时代有一个执笔技，执笔者按自己武将的时代获得。', 'Heroes come from four eras: Classical, Medieval, Renaissance and Revolution. The frame color of a hero card shows its era. Each era has one Chancellor skill, which the Chancellor gains from their hero\'s era.')),
-      ERAS.map(f => ({ id: 'h-' + f, title: T.faction(f), body: `<div class="qx-rblordw"><div class="qx-rblordt">${esc(x('本时代的执笔技', 'This era\'s Chancellor skill'))}</div>${lordBlock(f)}</div>` + Object.keys(E.HEROES).filter(k => E.HEROES[k].faction === f && !E.HEROES[k].hidden).map(heroBlock).join('') })));
+    C('heroes', x('武将', 'Heroes'), p(x('武将按时代分为四个阵营：古典、中古、文艺复兴、革新。武将牌的边框颜色代表它所属的时代；每个时代有一个执笔技，执笔者按自己武将的时代获得。', 'Heroes come from four eras: Classical, Medieval, Renaissance and Revolution. The frame color of a hero card shows its era. Each era has one Chancellor skill, which the Chancellor gains from their hero\'s era.')) + p(x('四个时代的武将各有风格，每个时代开头都有一段简介，可以帮你挑选合自己口味的武将。', 'Each era has its own style of play. A short introduction opens each era below to help you find heroes that suit you.')),
+      ERAS.map(f => ({ id: 'h-' + f, title: T.faction(f), img: f, body: `<p class="qx-rbepi qx-rbepi-${f}">${esc(ERA_EPI[f][L])}</p><div class="qx-rblordw"><div class="qx-rblordt">${esc(x('本时代的执笔技', 'This era\'s Chancellor skill'))}</div>${lordBlock(f)}</div>` + Object.keys(E.HEROES).filter(k => E.HEROES[k].faction === f && !E.HEROES[k].hidden).map(heroBlock).join('') })));
 
     // 神将
     C('gods', x('神将', 'Ascendants'),
@@ -17280,7 +17287,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
       + sub(x('特别规则', 'Special Rules'), p(x('神将没有执笔技。神将当执笔者时，也不加 1 点体力上限。', 'Ascendants have no Chancellor skill. An Ascendant who is the Chancellor does not gain the extra 1 max health.')))
       + sub(x('神将的标记', 'Ascendant Tokens'), p(x('神将的技能会在武将牌旁放上金框白玉的圆形标记，所有人都能看到；鼠标悬停或右键可以查看说明和来源。', 'Ascendant skills place round gold-and-pearl tokens beside a hero card for everyone to see. Hover over one, or right-click it, to read what it does and where it came from.')) + godToks())
       + sub(x('神将相关名词', 'Ascendant Terms'), godTermsTable())
-      + Object.keys(E.HEROES).filter(k => E.HEROES[k].god && !E.HEROES[k].hidden).sort((a, b) => E.godRank(a) - E.godRank(b)).map(heroBlock).join(''));
+      + Object.keys(E.HEROES).filter(k => E.HEROES[k].god && !E.HEROES[k].hidden).sort((a, b) => E.godRank(a) - E.godRank(b)).map(heroBlock).join(''), null, 'god');
 
     C('ui', x('界面与操作', 'Controls'),
       `<table class="qx-rbtab qx-rbterm">${[
@@ -17303,7 +17310,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
       + p(x('本游戏为非商业作品，仅供学习与交流。', 'This is a non-commercial project made for learning and sharing.')));
 
     const nav = chapters.map((c, i) => `<a data-rbgo="${c.id}" class="qx-rbn"><i>${i + 1}</i>${esc(c.title)}</a>${c.subs.map(s => `<a data-rbgo="${s.id}" class="qx-rbn qx-rbns">${esc(s.title)}</a>`).join('')}`).join('');
-    const body = chapters.map(c => sec(c.id, c.title, c.body) + c.subs.map(s => `<section class="qx-rbsec qx-rbsub" id="qxrb-${s.id}"><h3>${esc(s.title)}</h3>${s.body}</section>`).join('')).join('');
+    const body = chapters.map(c => sec(c.id, c.title, c.body, c.img) + c.subs.map(s => `<section class="qx-rbsec qx-rbsub" id="qxrb-${s.id}">${hd(s.title, s.img)}${s.body}</section>`).join('')).join('');
     if (parts) return { nav, body };
     return `<div class="qx-rbdlg"><nav class="qx-rbnav"><div class="qx-rbbrand">${esc(t('title'))}<small>${esc(x('规则书', 'Rulebook'))} · ${esc(MODE[book][L])}</small></div>${nav}</nav><div class="qx-rbmain"><button class="qx-rbx" data-rbclose="1" title="${esc(t('close'))}">✕</button><div class="qx-rbscroll">${body}</div></div></div>`;
   };
@@ -17435,7 +17442,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
       p(x('三名盟军同时处于撤退修整（或阵亡）时，魔将获胜。魔将在第二阶段被击败时，盟军获胜。胜负确定时，阵亡角色的死亡结算完成后游戏结束。', 'The Fiend wins when all three Allies are regrouping (or defeated) at the same time. The Allies win when they defeat the Fiend in stage two. The game ends as soon as the result is decided and the fallen character\'s death has been fully resolved.'))
       + p(x('牌堆最多洗三次：第三次洗牌之后，牌堆再次被摸光时如果仍未分出胜负，魔将立即失败，盟军获胜。对战记录栏里的「洗牌」显示已洗的次数和上限（如 2/3）。', 'The deck may be reshuffled at most three times: if it runs out again after the third reshuffle and the game is still undecided, the Fiend loses at once and the Allies win. The Shuffles counter in the battle record shows how many have happened out of three (such as 2/3).')));
 
-    C('fiends', x('魔将', 'Fiends'), p(x('每名魔将都有两张武将牌：第一阶段和魔化后的第二阶段。点击武将牌可以翻面查看；右边的勾玉是第一阶段的体力。', 'Every Fiend has two hero cards: stage one and the transformed stage two. Click a card to flip it. The magatama on the right show its stage-one health.')) + FIENDS.map(fiendBlock).join(''));
+    C('fiends', x('魔将', 'Fiends'), p(x('每名魔将都有两张武将牌：第一阶段和魔化后的第二阶段。点击武将牌可以翻面查看；右边的勾玉是第一阶段的体力。', 'Every Fiend has two hero cards: stage one and the transformed stage two. Click a card to flip it. The magatama on the right show its stage-one health.')) + FIENDS.map(fiendBlock).join(''), null, 'fiend');
   };
 
   Table.prototype.openRules = function (after, mode) {
@@ -17600,6 +17607,9 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
 #qx .qx-rbx:hover{background:rgba(60,44,24,.95)}
 #qx .qx-rbscroll{flex:1;min-height:0;overflow-y:auto;padding:22px 74px 60px 34px;scroll-behavior:smooth}
 #qx .qx-rbsec{padding-top:6px;margin-bottom:26px}
+#qx .qx-rbsec>h3.qx-rbimgt{border:0;padding:0;margin:2px 0 6px;text-align:center;line-height:0}#qx .qx-rbimgt img{width:min(100%,620px);height:auto;filter:drop-shadow(0 6px 14px rgba(0,0,0,.55))}
+#qx .qx-rbsec p.qx-rbepi.qx-rbepi{max-width:640px;margin:0 auto 18px;padding:0 6px 14px;text-indent:0;text-align:justify;text-align-last:center;font-size:14px;line-height:1.85;color:#cdb98a;position:relative}#qx.qx-l-en .qx-rbsec p.qx-rbepi{font-style:italic;font-family:Georgia,'Times New Roman',serif;font-size:14.5px}
+#qx .qx-rbepi::after{content:'';position:absolute;left:50%;bottom:0;width:180px;margin-left:-90px;height:1px;background:linear-gradient(90deg,transparent,var(--epc),transparent)}#qx .qx-rbepi-classical{--epc:#c8463a}#qx .qx-rbepi-medieval{--epc:#5a7ee0}#qx .qx-rbepi-renaissance{--epc:#5aa850}#qx .qx-rbepi-revolution{--epc:#d8803a}
 #qx .qx-rbsec>h3{font:900 24px/1.3 serif;color:#f3d98a;letter-spacing:.06em;margin:0 0 12px;padding-bottom:6px;border-bottom:1px solid rgba(176,138,60,.4)}
 #qx .qx-rbsub>h3{font-size:20px}
 #qx .qx-rbsec h4{font:800 16px/1.4 sans-serif;color:#f0c870;margin:18px 0 6px}
