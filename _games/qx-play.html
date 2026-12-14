@@ -10571,7 +10571,7 @@ return { RandomAgent, SmartAgent, defaultAnswer, rel, tracker };
 #qx .qx-stage .qx-side{z-index:35;box-shadow:-6px 0 16px rgba(0,0,0,.5)}
 #qx .qx-side.qx-hide{display:none}
 #qx{position:relative}
-#qx.qx-paused .qx-stage *:not(.qx-rb *):not(.qx-md *):not(.qx-wl *):not(.qx-cfm *){animation-play-state:paused!important}
+#qx.qx-paused .qx-stage *:not(.qx-rb *):not(.qx-md *):not(.qx-wl *):not(.qx-cfm *):not(.qx-pz *){animation-play-state:paused!important}
 #qx,#qx *{-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}#qx{-webkit-user-select:none;user-select:none}#qx img{-webkit-user-drag:none;user-drag:none}
 #qx .qx-logdd{position:absolute;z-index:250;font-size:calc(12px * var(--qxlk,1));height:auto;max-height:min(62vh,560px);box-shadow:0 10px 30px rgba(0,0,0,.6)}
 #qx .qx-logdd .qx-log{max-height:calc(min(62vh,560px) - 34px);font-size:1em}
@@ -10796,6 +10796,11 @@ return { RandomAgent, SmartAgent, defaultAnswer, rel, tracker };
 #qx .qx-omk b{position:absolute;right:-3px;bottom:-3px;min-width:15px;height:15px;border-radius:8px;background:#f0d080;color:#2a1a00;font:bold 11px/15px Georgia,serif;text-align:center;box-shadow:0 1px 3px #000}
 @keyframes qxappear2{from{opacity:0;transform:scale(.4)}}
 #qx .qx-myomks{position:absolute;left:226px;top:495px;display:flex;gap:6px;z-index:28}
+#qx .qx-sortbtn{position:absolute;z-index:29;height:32px;transform:translateY(-50%);display:flex;align-items:center;justify-content:center;gap:5px;padding:0 8px;box-sizing:border-box;border-radius:6px;border:1px solid #c9a032;background:linear-gradient(#4a3a1c,#2a1f0c);color:#ffe9b8;font:700 13px/1 'Noto Serif SC',serif;letter-spacing:.06em;white-space:nowrap;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,235,180,.18);animation:qxsortin .25s ease-out}
+#qx .qx-sortbtn:hover{border-color:#ffd36a;background:linear-gradient(#5e4922,#33260f);color:#fff4d0}
+#qx .qx-sortbtn svg{flex:none;width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#qx .qx-sortbtn.qx-sortnarrow{height:36px;padding:0 1px;font-size:11px;line-height:1.15;letter-spacing:0;text-align:center}#qx .qx-sortbtn.qx-sortnarrow svg{display:none}
+@keyframes qxsortin{from{opacity:0;transform:translateY(-50%) scale(.85)}to{opacity:1;transform:translateY(-50%)}}
 #qx .qx-myomks .qx-omk{width:34px;height:34px}   /* 和别人武将牌上的判定标记一样大 */
 #qx .qx-st .qx-phpill{display:none}
 /* 自己的阶段：装备栏上方 */
@@ -10876,6 +10881,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
 #qx .qx-ctr .qx-cc.qx-ccdim .qx-cpic{filter:brightness(.72) saturate(.85)}
 #qx .qx-ctr .qx-cc.qx-ccspent{opacity:1;transform:none}
 #qx .qx-ctr .qx-cc.qx-ccspent .qx-cpic{filter:brightness(.45) saturate(.6)}
+#qx .qx-ctr .qx-cc .qx-cpic.qx-printed{filter:url(#qxEmb) drop-shadow(3px 2px 0 rgba(16,12,30,.55)) drop-shadow(-1.5px -1px 0 rgba(52,84,160,.42))}#qx .qx-ctr .qx-cc.qx-ccdim .qx-cpic.qx-printed{filter:url(#qxEmb) brightness(.72) saturate(.85) drop-shadow(3px 2px 0 rgba(16,12,30,.55)) drop-shadow(-1.5px -1px 0 rgba(52,84,160,.42))}#qx .qx-ctr .qx-cc.qx-ccspent .qx-cpic.qx-printed{filter:url(#qxEmb) brightness(.45) saturate(.6) drop-shadow(3px 2px 0 rgba(16,12,30,.55)) drop-shadow(-1.5px -1px 0 rgba(52,84,160,.42))}#qx .qx-ctr .qx-cc.qx-ccdisc .qx-cpic.qx-printed{filter:url(#qxEmb) brightness(.55) saturate(.7) drop-shadow(3px 2px 0 rgba(16,12,30,.55)) drop-shadow(-1.5px -1px 0 rgba(52,84,160,.42))}   /* 【活字印刷】的印刷牌在桌面上结算、变暗时也保留浮雕 */
 /* v8：装备条——左侧数值与盾牌同框居中；数字用等高（lining）字形，所有内容上下居中 */
 #qx .qx-ebar{align-items:center}
 #qx .qx-ebar .qx-eic,#qx .qx-eic.qx-eval{width:24px;height:24px;flex:none;display:inline-flex;align-items:center;justify-content:center;line-height:1}
@@ -11267,6 +11273,28 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
 #qx.qx-full .qx-stage{border:none;border-radius:0}
 #qx.qx-full .qx-fsx{display:block;position:absolute;left:8px;top:8px;z-index:60;font:inherit;font-size:13px;padding:4px 10px;color:#e9dfc6;background:rgba(20,16,10,.7);border:1px solid #6b5a33;border-radius:6px;cursor:pointer;opacity:.65}
 #qx.qx-full .qx-fsx:hover{opacity:1}
+#qx .qx-fspz{display:none}#qx.qx-full .qx-fspz{display:flex;align-items:center;justify-content:center;position:absolute;left:96px;top:8px;z-index:60;width:30px;height:27px;padding:0;color:#e9dfc6;background:rgba(20,16,10,.7);border:1px solid #6b5a33;border-radius:6px;cursor:pointer;opacity:.65}#qx.qx-full .qx-fspz:hover{opacity:1}#qx .qx-fspz svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round}
+#qx .qx-pz{position:fixed;inset:0;z-index:2600;display:flex;align-items:center;justify-content:center;background:rgba(5,4,2,.72);backdrop-filter:blur(3px);animation:qxpzin .25s ease-out}
+@keyframes qxpzin{from{opacity:0}to{opacity:1}}
+#qx .qx-pzdlg{width:min(500px,92vw);overflow:hidden;border-radius:18px;border:1.5px solid #d4a64a;background:linear-gradient(180deg,#1a130a,#0d0a06);box-shadow:0 0 0 4px rgba(0,0,0,.4),0 30px 70px rgba(0,0,0,.7),0 0 40px rgba(212,166,74,.18);text-align:center;color:#eadcb8;animation:qxpzpop .3s cubic-bezier(.2,.8,.3,1.1)}
+@keyframes qxpzpop{from{transform:translateY(14px) scale(.96);opacity:0}to{transform:none;opacity:1}}
+#qx .qx-pzart{position:relative;height:190px;overflow:hidden}
+#qx .qx-pzart img{position:absolute;inset:-4%;width:108%;height:108%;object-fit:cover;object-position:50% 45%;animation:qxpzdrift 14s ease-in-out infinite alternate}
+@keyframes qxpzdrift{from{transform:scale(1)}to{transform:scale(1.06) translate(-1.2%,.8%)}}
+#qx .qx-pzart::after{content:"";position:absolute;inset:0;background:radial-gradient(70% 60% at 50% 45%,rgba(0,0,0,0),rgba(0,0,0,.35)),linear-gradient(180deg,rgba(13,10,6,0) 45%,#1a130a 100%)}
+#qx .qx-pzbadge{position:absolute;right:14px;top:14px;z-index:2;width:40px;height:40px;border-radius:50%;display:flex;gap:5px;align-items:center;justify-content:center;background:rgba(0,0,0,.55);border:1.5px solid rgba(255,220,150,.6)}#qx .qx-pzbadge b{width:6px;height:16px;border-radius:2px;background:#ffe3a0}
+#qx .qx-pzbody{padding:8px 26px 24px}
+#qx .qx-pzbody small{display:flex;align-items:center;justify-content:center;gap:11px;font:700 11.5px/1 'Noto Sans SC',sans-serif;letter-spacing:.24em;color:#c9a55a}
+#qx .qx-pzbody small::before,#qx .qx-pzbody small::after{content:"";width:38px;height:1px;background:linear-gradient(90deg,transparent,#c9a55a)}#qx .qx-pzbody small::after{transform:scaleX(-1)}
+#qx .qx-pzbody h3{margin:8px 0 0;font:900 30px/1.3 'Noto Serif SC',serif;letter-spacing:.08em;background:linear-gradient(180deg,#fff1c2,#e2bc62 55%,#a87c2a);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 1px 1px rgba(0,0,0,.8))}
+#qx.qx-l-en .qx-pzbody h3{font-family:Cinzel,'Noto Serif SC',serif;letter-spacing:.04em}
+#qx .qx-pzbody p{margin:10px auto 18px;max-width:400px;font:400 14.5px/1.75 'Noto Sans SC',sans-serif;color:#e6dcc4}
+#qx .qx-pzb{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:11px 14px;border-radius:12px;border:1.5px solid rgba(226,188,98,.45);background:rgba(255,255,255,.04);color:#f3e2b8;font:700 15px/1 'Noto Sans SC',sans-serif;cursor:pointer;transition:background .2s,border-color .2s,transform .2s}
+#qx .qx-pzb:hover{background:rgba(255,211,106,.12);border-color:#ffd36a;transform:translateY(-1px)}
+#qx .qx-pzb svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#qx .qx-pzgo{padding:15px 14px;font-size:17px;letter-spacing:.06em;color:#1a1000;background:linear-gradient(180deg,#f6d77e,#c9952e);border-color:#f3d48a;box-shadow:0 6px 16px rgba(0,0,0,.4),0 0 20px rgba(255,200,90,.25)}
+#qx .qx-pzgo:hover{background:linear-gradient(180deg,#fbe39a,#d8a43a)}#qx .qx-pzb:focus{outline:none}#qx .qx-pzb:focus-visible{outline:2px solid #ffe3a0;outline-offset:2px}#qx .qx-pzgo svg{fill:currentColor;stroke:none}
+#qx .qx-pzrow{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
 /* 技能按钮：四个阵营各自的框（两端装饰固定，中段横向拉伸），左侧是技能性质图标，名字在图标右边的剩余空间里居中；所有按钮同样大小 */
 #qx .qx-dsk{left:934px;width:170px;gap:6px}
 #qx .qx-skf{position:relative;display:block;flex:none;width:170px;height:36px;padding:0;margin:0;border:0;background:none;font:inherit;cursor:default;filter:brightness(.6) saturate(.5);transition:filter .25s}
@@ -11650,7 +11678,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       this.sfx = new QXSfx();
       this.settings = { n: +opts.players || 5, mode: opts.mode === 'colossus' ? 'colossus' : 'council', side: opts.side === 'fiend' ? 'fiend' : opts.side === 'ally' ? 'ally' : 'random', role: opts.role || 'random', speed: ['slow', 'normal', 'fast'].includes(opts.speed) ? opts.speed : 'normal', level: 'hard' };   // AI 一律最强（hard），不可调
       this.token = 0; this.ui = null; this.g = null; this.me = null;
-      if (!Table.escBound) { Table.escBound = true; document.addEventListener('keydown', e => { if (e.key === 'Escape') for (const t of Table.all) { { const rb = t.root && t.root.querySelector('.qx-rb [data-rbclose]'); if (rb) { rb.click(); continue; } } t.closeZoom(); t.closeBadgeMenu(); t.closePeek(); if (t.isFull && !t.realFs && !t.peek) t.toggleFull(); } if (e.key === 'F2') { e.preventDefault(); for (const t of Table.all) t.openFeedback(); } }); }
+      if (!Table.escBound) { Table.escBound = true; document.addEventListener('keydown', e => { if (e.key === 'Escape') for (const t of Table.all) { if (t.root && t.root.querySelector('.qx-pz')) { t.closePause(); continue; } { const rb = t.root && t.root.querySelector('.qx-rb [data-rbclose]'); if (rb) { rb.click(); continue; } } t.closeZoom(); t.closeBadgeMenu(); t.closePeek(); if (t.isFull && !t.realFs && !t.peek) t.toggleFull(); } if (e.key === 'F2') { e.preventDefault(); for (const t of Table.all) t.openFeedback(); } }); }
       Table.all.push(this);
       if (!document.getElementById('qx-emb-svg')) {   // 【活字印刷】印刷牌：浮雕滤镜（按明暗做出凹凸，象牙色光从左上打过来）
         const sv = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); sv.id = 'qx-emb-svg'; sv.setAttribute('width', '0'); sv.setAttribute('height', '0'); sv.setAttribute('aria-hidden', 'true'); sv.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden';
@@ -11738,6 +11766,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
           <div class="qx-navgrp"><span class="qx-navlab">${t('speed')}</span><div class="qx-seg" data-segk="speed"><button data-seg="speed|slow">${t('slow')}</button><button data-seg="speed|normal">${t('normal')}</button><button data-seg="speed|fast">${t('fast')}</button></div></div>
           <button class="qx-navnew" data-act="new">${t('newGame')}</button>
           <div class="qx-navtools">
+            <button class="qx-navbtn qx-pzbtn" data-act="pause">${this.lang === 'zh' ? '暂停' : 'Pause'}</button>
             <button class="qx-navbtn qx-rulebtn" data-act="rules">${t('rules')}</button>
             <button class="qx-navbtn qx-sfxbtn" data-act="sfx">${this.sndLabel ? this.sndLabel() : t('sfxOn')}</button>
             <button class="qx-navbtn qx-fullbtn" data-act="full">${t(this.root && this.root.classList.contains('qx-full') ? 'fullExit' : 'fullOn')}</button>
@@ -11752,6 +11781,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
           <div class="qx-dash"></div>
           <svg class="qx-lines" width="1280" height="760" viewBox="0 0 1280 760"></svg>
           <button class="qx-fsx" data-act="full">${t('fullExit')}</button>
+          <button class="qx-fspz" data-act="pause" title="${this.lang === 'zh' ? '暂停（P）' : 'Pause (P)'}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4v12M13 4v12"/></svg></button>
           <div class="qx-clog"></div>
           <div class="qx-wins"></div>
           <div class="qx-fx"></div>
@@ -11766,6 +11796,10 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       this.$('[data-act=new]').onclick = async () => { for (const rb of this.root.querySelectorAll('.qx-rb')) rb.remove();   /* 规则书开着时点「新开一局」：规则书直接关掉（不回到开始界面） */ const pend = this.confirmBox && this.g ? this.confirmBox(this.T.t('cfmNew')) : null; this.pauseCheck(); if (pend && !(await pend)) return; if (this.pickStart) this.pickStart(); else this.newGame(); this.pauseCheck(); };   /* 点下去立刻暂停（不等定时检查） */   // 新开一局：先确认，再选对局
       { const ab = this.$('[data-act=allgames]'); const pb = this.parentBack(); if (!pb) ab.remove(); else ab.onclick = async () => { if (await this.confirmBox(this.T.t('cfmLeave'))) pb.click(); }; }
       this.$('[data-act=rules]').onclick = () => this.openRules();
+      this.root.querySelectorAll('[data-act=pause]').forEach(b => { b.onclick = e => { e.stopPropagation(); this.openPause(); }; });
+      if (!Table.pzBound) { Table.pzBound = true;   // P 键暂停 / 继续；切到别的标签页或最小化时自动暂停
+        document.addEventListener('keydown', e => { const tg = e.target; if (tg && /INPUT|TEXTAREA|SELECT/.test(tg.tagName)) return; if (e.key === 'p' || e.key === 'P') for (const t of Table.all) { if (t.root && t.root.querySelector('.qx-pz')) t.closePause(); else t.openPause(); } });
+        document.addEventListener('visibilitychange', () => { if (document.hidden) for (const t of Table.all) t.openPause(true); }); }
       this.root.querySelectorAll('[data-act=full]').forEach(b => { b.onclick = e => { e.stopPropagation(); this.toggleFull(); }; });
       if (this.isFull) this.root.classList.add('qx-full');
       this.fit();
@@ -11835,7 +11869,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       this.dispPos = null; this.closePeek(); this.closeBadgeMenu(); this.closeZoom(); this.pindian = null; this.eqHot = null; this.noVetoUid = null; this.pdHold = null; this.pdOut = null; this.skFlash = null; this.skMarkHold = null; this.skMarkNow = null; this.skHot = null; this.feast = null; this.shownCards = null; this.centerT = 0; this.locs = null; this.center = []; this.centerIds = new Set(); this.hpPrev = null; this.stepNo = 0; this.thinking = null;
       const fx = this.$('.qx-fx'); if (fx) fx.innerHTML = ''; const ls = this.$('.qx-lines'); if (ls) ls.innerHTML = '';
       // 上一局没播完的动画全部取消，桌面上的浮层窗口、提示清空（防止残留动画在新一局里继续播）
-      for (const an of document.getAnimations()) { const t = an.effect && an.effect.target; if (t && this.root.contains(t) && !(t.closest && t.closest('.qx-md,.qx-rb,.qx-wl,.qx-cfm'))) try { an.cancel(); } catch (e) {} }
+      for (const an of document.getAnimations()) { const t = an.effect && an.effect.target; if (t && this.root.contains(t) && !(t.closest && t.closest('.qx-md,.qx-rb,.qx-wl,.qx-cfm,.qx-pz'))) try { an.cancel(); } catch (e) {} }
       this._pausedAn = null; this._asmOutAn = null;
       { const w = this.$('.qx-wins'); if (w) w.innerHTML = ''; const tb = this.$('.qx-tipbox'); if (tb) tb.innerHTML = ''; }
       // 新开一局：上一局留在桌面上的牌、状态（横置 / 翻面等）、动画残留全部清空
@@ -12397,16 +12431,37 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     }
     // 【兼收并蓄】借来的技能：id 列表、原本所属的时代（或魔将）、去掉「变身技」标签后的定义
     // 有遮住牌桌的窗口（规则书、新开一局的确认、选对局、开始界面）时，游戏暂停：动画停住，结算也停在下一次等待处
+    // 暂停界面：对局进行中随时可以打开；打开后音乐、音效、语音、动画和结算全部停住，只能点「回到游戏」继续
+    openPause(away) {
+      if (!this.g || this.g.over || !this.root || !document.contains(this.root) || this.root.querySelector('.qx-pz')) return;
+      if (away && this.root.querySelector('.qx-rb,.qx-md,.qx-wl,.qx-cfm')) return;
+      const zh = this.lang === 'zh'; const x = (a, b) => zh ? a : b;
+      const MB = window.QX_MODE_ART && window.QX_MODE_ART.banners; const art = (MB && MB.pause) || (BANNER_ART.start && BANNER_ART.start.src) || '';
+      const o = document.createElement('div'); o.className = 'qx-pz';
+      o.innerHTML = `<div class="qx-pzdlg" role="dialog" aria-modal="true"><div class="qx-pzart">${art ? `<img src="${art}" alt="" draggable="false">` : ''}<i class="qx-pzbadge"><b></b><b></b></i></div>
+        <div class="qx-pzbody"><small>${esc(x('议会休会中', 'THE COUNCIL RESTS'))}</small><h3>${esc(x('游戏已暂停', 'Game Paused'))}</h3>
+        <p>${esc(away ? x('你离开了一会儿，牌局已经替你停下：所有人都在原地等你，回来后接着打就好。', 'You stepped away, so the council is holding still. Every seat waits right where you left it.') : x('牌局已经停下：音乐、动画和结算都在原地等你，准备好了就回到游戏。', 'Everything is on hold: music, animations and every effect wait right where they are until you return.'))}</p>
+        <button class="qx-pzb qx-pzgo" data-pz="go"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 4l10 6-10 6z"/></svg><span>${esc(x('回到游戏', 'Resume Game'))}</span></button>
+        <div class="qx-pzrow"><button class="qx-pzb" data-pz="lobby"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 9l7-6 7 6M5 8v8h10V8"/></svg><span>${esc(x('回到游戏大厅', 'Game Lobby'))}</span></button><button class="qx-pzb" data-pz="new"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10a6 6 0 1 1-2-4.5M16 3v4h-4"/></svg><span>${esc(x('开始新游戏', 'New Game'))}</span></button></div></div></div>`;
+      o.addEventListener('click', e => { e.stopPropagation(); const b = e.target.closest('[data-pz]'); if (!b) return; const k = b.dataset.pz;
+        this.closePause();
+        if (k === 'lobby') { this.tutOn = false; if (this.tut && this.tutClear) this.tutClear(); this.token++; this.showWelcome(); }
+        else if (k === 'new') { this.tutOn = false; if (this.tut && this.tutClear) this.tutClear(); if (this.pickStart) this.pickStart(); else this.newGame(); this.pauseCheck(); } });
+      this.root.appendChild(o); this.hideTip && this.hideTip(); this.closePeek && this.closePeek(); this.pauseCheck(); this.pzBgm(true);
+      requestAnimationFrame(() => { const go = o.querySelector('.qx-pzgo'); if (go) go.focus({ preventScroll: true }); });
+    }
+    closePause() { const o = this.root && this.root.querySelector('.qx-pz'); if (!o) return; o.remove(); this.pauseCheck(); this.pzBgm(false); }
+    pzBgm(on) { try { if (window.parent !== window) window.parent.postMessage({ t: 'qxbgm', k: on ? 'pause' : 'resume' }, location.origin); } catch (e) { } }   // 背景音乐由外层网页播放：一起停、一起恢复
     pauseCheck() {
-      const want = !!(this.g && this.root.querySelector(this.g.over ? '.qx-rb,.qx-md,.qx-cfm' : '.qx-rb,.qx-md,.qx-wl,.qx-cfm'));   // 对局结束后点「新开一局」：确认框、选模式窗口打开时，背景的结算动画也要停
+      const want = !!(this.g && this.root.querySelector(this.g.over ? '.qx-rb,.qx-md,.qx-cfm,.qx-pz' : '.qx-rb,.qx-md,.qx-wl,.qx-cfm,.qx-pz'));   // 对局结束后点「新开一局」：确认框、选模式窗口打开时，背景的结算动画也要停
       if (want && PAUSE.on) {   // 暂停期间新开始的动画（如刚好在暂停前排上的特效）也一并暂停
-        const keep = this.root.querySelectorAll('.qx-rb,.qx-md,.qx-wl,.qx-cfm');
+        const keep = this.root.querySelectorAll('.qx-rb,.qx-md,.qx-wl,.qx-cfm,.qx-pz');
         for (const an of document.getAnimations()) { const t = an.effect && an.effect.target; if (an.playState === 'running' && t && this.root.contains(t) && ![...keep].some(k => k.contains(t))) { try { an.pause(); } catch (e) {} (this._pausedAn = this._pausedAn || []).push(an); } }
       }
       if (want === PAUSE.on) return;
       PAUSE.on = want;
       if (want) {
-        const keep = this.root.querySelectorAll('.qx-rb,.qx-md,.qx-wl,.qx-cfm');
+        const keep = this.root.querySelectorAll('.qx-rb,.qx-md,.qx-wl,.qx-cfm,.qx-pz');
         this._pausedAn = document.getAnimations().filter(a => { const t = a.effect && a.effect.target; return a.playState === 'running' && t && this.root.contains(t) && ![...keep].some(k => k.contains(t)); });
         for (const a of this._pausedAn) try { a.pause(); } catch (e) {}
         this.root.classList.add('qx-paused');
@@ -12919,7 +12974,28 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       const bd = this.$('.qx-board'); morph(bd, html); bd.style.width = this.bw() + 'px'; this.applyAimed(); this.reHide(); this.fitNames();
       this.$('.qx-side').classList.toggle('qx-hide', !this.logOpen);
       for (const lb of this.root.querySelectorAll('[data-act="log"]')) lb.classList.toggle('qx-on', !!this.logOpen);
+      this.sortBtnSync();
     }
+    // 「整理手牌」：手牌满 10 张且顺序不是「基本牌 → 谋略牌 → 军备牌 → 天兆牌，同类按牌名」时，出现在自己的天兆标记和操作按钮之间；回合外也一样
+    handSortKey(c) { const D = E.CARD_DEFS[c.name] || {}; const ty = { basic: 0, stratagem: 1, equip: 2, omen: 3 }[D.type]; const ks = this._cardKeys || (this._cardKeys = Object.keys(E.CARD_DEFS)); const ni = ks.indexOf(c.name); return (ty == null ? 4 : ty) * 1000 + (ni < 0 ? 999 : ni); }
+    handSorted(cards) { for (let i = 1; i < cards.length; i++) if (this.handSortKey(cards[i - 1]) > this.handSortKey(cards[i])) return false; return true; }
+    sortHand() { const g = this.g; if (!g) return; const me = g.p(this.me); const cards = this.orderedHand(me); const sorted = cards.map((c, i) => [c, i]).sort((a, b) => this.handSortKey(a[0]) - this.handSortKey(b[0]) || a[1] - b[1]).map(x => x[0].id);
+      const rest = this.handOrder.filter(id => !sorted.includes(id)); this.handOrder = sorted.concat(rest); this.renderMe(); }
+    sortBtnSync() {
+      const st = this.$('.qx-stage'); if (!st) return; let b = st.querySelector(':scope > .qx-sortbtn');
+      const g = this.g; const me = g && g.p(this.me); const cards = me && !me.dead && !g.over ? this.orderedHand(me) : [];
+      const show = cards.length >= 10 && !this.handSorted(cards) && !(this._drag && this._drag.on);
+      if (!show) { if (b) b.remove(); return; }
+      const zh = this.lang === 'zh';
+      if (!b) { b = document.createElement('button'); b.className = 'qx-sortbtn'; b.type = 'button'; b.onclick = e => { e.stopPropagation(); this.sortHand(); }; st.appendChild(b); }
+      // 左边界：自己的天兆标记右边（没有天兆时从标记区的起点算）；右边界：操作按钮左边（没有按钮时到操作区中线）
+      const om = this.$('.qx-myomks'); const pb = this.$('.qx-pbtns'); const omr = om ? this.rel(om) : null; const pbr = pb && pb.offsetWidth ? this.rel(pb) : null;
+      const L = omr ? (omr.w > 4 ? omr.x + omr.w : omr.x) + 5 : 230; const R = pbr ? pbr.x - 5 : this.bw() / 2 - 120; const y = pbr ? pbr.y + pbr.h / 2 : (omr ? omr.y + 17 : 512);
+      const gap = Math.max(32, R - L); const wide = gap >= (zh ? 104 : 112);
+      const label = wide ? (zh ? '整理手牌' : 'Sort Hand') : (zh ? '整理<br>手牌' : 'Sort<br>Hand');
+      if (b.dataset.lab !== label) { b.innerHTML = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h9M3 10h6M3 15h3M15 4v12M12 13l3 3 3-3"/></svg><span>${label}</span>`; b.dataset.lab = label; }
+      b.classList.toggle('qx-sortnarrow', !wide); b.title = zh ? '整理手牌：基本牌、谋略牌、军备牌、天兆牌，同类按牌名' : 'Sort hand: basic, Stratagem, Arsenal, Omen; then by name';
+      const w = wide ? Math.min(gap, zh ? 112 : 120) : Math.min(gap, 44); b.style.width = w + 'px'; b.style.left = Math.round(L + (gap - w) / 2) + 'px'; b.style.top = Math.round(y) + 'px'; }
     // 联军盛宴：亮出的牌一直在窗口里，谁拿走了就在牌下标上座位号；轮到你时直接点选
     feastHTML() {
       const f = this.feast; if (!f || f.hidden) return '';
@@ -13053,7 +13129,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
           ${mePicked ? `<div class="qx-pkb">${u.targets.length > 1 ? `<i>${u.targets.indexOf(me) + 1}</i>` : ''}${esc(this.T.t('pickedTag'))}</div>` : ''}
           ${(() => { const t0 = !me.dead && this.thinkBars && this.thinkBars[me.seat]; return t0 ? `<div class="qx-think qx-on qx-dthink"><i style="animation-delay:-${Date.now() - t0}ms"></i></div>` : ''; })()}
         </div>${this.ctrlFx ? this.ctrlFx('dashPost', me) : ''}`);
-      this.applyAimed(); this.reHide(); this.skAlign(); this.fitNames(); this.syncSnakes(); this.handSpread();
+      this.applyAimed(); this.reHide(); this.skAlign(); this.fitNames(); this.syncSnakes(); this.handSpread(); if (this._drag && this.dragApply) this.dragApply(); this.sortBtnSync();
     }
     // 手牌挤得很密时：鼠标所在的牌浮到最上面，左右两边的牌分别往两侧让开，给它留出位置。
     // 指向哪张牌按「没让开时」的位置算（不随让位变化），所以不会来回跳
@@ -13121,23 +13197,27 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       const root = this.root; let d = null;
       root.addEventListener('pointerdown', e => {
         const slot = e.target.closest('.qx-dash .qx-hslot'); if (!slot || e.button !== 0) return;
-        d = { slot, id: +slot.dataset.hid, x0: e.clientX, y0: e.clientY, on: false, pid: e.pointerId, th: e.pointerType === 'mouse' ? 8 : 18, touch: e.pointerType !== 'mouse' };   // 手指点牌时难免有一点滑动：触屏要滑得更远才算拖动排序
+        d = { slot, id: +slot.dataset.hid, x0: e.clientX, y0: e.clientY, on: false, pid: e.pointerId, th: e.pointerType === 'mouse' ? 8 : 18, touch: e.pointerType !== 'mouse' }; this._drag = d;   // 手指点牌时难免有一点滑动：触屏要滑得更远才算拖动排序
       });
       root.addEventListener('pointermove', e => {
         if (!d) return; const s = this.scale || 1;
         const dx = (e.clientX - d.x0) / s, dy = (e.clientY - d.y0) / s;
         if (!d.on) { if (Math.abs(dx) < d.th) return; d.on = true; this.dragging = true; this.hideTip(); d.slot.classList.add('qx-dragging'); try { d.slot.setPointerCapture(d.pid); } catch (er) {} d.left0 = parseFloat(d.slot.style.left) || 0; }
-        d.slot.style.left = (d.left0 + dx) + 'px'; d.slot.style.zIndex = 99; d.slot.style.transform = `translateY(${Math.min(0, dy * 0.3)}px)`;
-        const me = this.g.p(this.me); const n = me.hand.length; const { step } = this.handLayout(n);
-        const idx = Math.max(0, Math.min(n - 1, Math.round((d.left0 + dx) / (step || 1))));
-        const order = this.handOrder.filter(id => id !== d.id); order.splice(idx, 0, d.id);
-        // 其他牌让位
-        this.$('.qx-dhand').querySelectorAll('.qx-hslot').forEach(el => { const id = +el.dataset.hid; if (id === d.id) return; const j = order.indexOf(id); el.style.left = Math.round(j * step) + 'px'; el.style.zIndex = j + 1; });
-        d.order = order;
+        d.dx = dx; d.dy = dy; this.dragApply(d);
       });
+      // 拖动中手牌区被重绘（对手出牌、摸牌等）时：重新找到被拖的那张牌，接着跟住鼠标，不会掉队
+      this.dragApply = d0 => { const dd = d0 || this._drag; if (!dd || !dd.on) return;
+        if (!dd.slot.isConnected) { const ns = this.$(`.qx-dash .qx-hslot[data-hid="${dd.id}"]`); if (!ns) return; dd.slot = ns; ns.classList.add('qx-dragging'); try { ns.setPointerCapture(dd.pid); } catch (er) {} }
+        dd.slot.classList.add('qx-dragging'); dd.slot.style.left = (dd.left0 + dd.dx) + 'px'; dd.slot.style.zIndex = 99; dd.slot.style.transform = `translateY(${Math.min(0, dd.dy * 0.3)}px)`;
+        const me = this.g.p(this.me); const n = me.hand.length; const { step } = this.handLayout(n);
+        const idx = Math.max(0, Math.min(n - 1, Math.round((dd.left0 + dd.dx) / (step || 1))));
+        const order = this.handOrder.filter(id => id !== dd.id); order.splice(idx, 0, dd.id);
+        // 其他牌让位
+        this.$('.qx-dhand').querySelectorAll('.qx-hslot').forEach(el => { const id = +el.dataset.hid; if (id === dd.id) return; const j = order.indexOf(id); el.style.left = Math.round(j * step) + 'px'; el.style.zIndex = j + 1; });
+        dd.order = order; };
       const end = e => {
         if (!d) return; const was = d;
-        d = null;
+        d = null; this._drag = null;
         // 触屏点牌：牌挤在一起时，浏览器会把「点击」送到旁边（刚选过、浮起来的）那张牌上。
         // 所以手指抬起时直接按按下的那张牌处理，随后浏览器补发的 click 丢掉
         if (!was.on && was.touch && e && e.type === 'pointerup') {
@@ -13893,7 +13973,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
           if (pl && pl.type === 'move') { const mv = claim(m => m.logRef === pl && m.k0 === 'e:' + l.seat); if (mv.length) beats.push(() => this.flyMany(mv, mult)); }
           beats.push(() => { if (l.hp > 0) this.stSet(l.seat, 'dying', false); if (mult && this.voRecover) this.voRecover(l); return this.hitFx(l.seat, '+' + l.n, 'heal', mult, l.hp); }); }   // 药 / 酒回血：音效和回血动画同时
         else if (ty === 'hpSet' || ty === 'maxHp') beats.push(async () => { this.setHpShown(l.seat, g.p(l.seat).hp); if (l.hp > 0 && this.dSt(g.p(l.seat), 'dying')) this.stSet(l.seat, 'dying', false); });   // 体力被直接设为正数：已脱离濒死
-        else if (ty === 'voCue') beats.push(() => { if (!mult || !E.SKILLS[l.skill] || l.skill === 'anoint') return; const GL = g.logs, i1 = GL.lastIndexOf(l); if (GL.slice(Math.max(0, l.at), i1 < 0 ? GL.length : i1).some(x => x.type === 'skill' && x.seat === l.seat && x.skill === l.skill)) return; return this.skillFx(l.seat, l.skill, mult); });   // 这次生效里已经记过「发动」（可能在前一批记录里）：不再弹第二次   // 不显示「发动」的技能真正生效（如【狮心无畏】改变摸牌数）：也弹出技能名横幅
+        else if (ty === 'voCue') beats.push(() => { if (!mult || !E.SKILLS[l.skill] || l.skill === 'anoint') return; const GL = g.logs, i1 = GL.lastIndexOf(l); if (GL.slice(Math.max(0, l.at), i1 < 0 ? GL.length : i1).some(x => x.type === 'skill' && x.seat === l.seat && x.skill === l.skill)) return; return this.skillFx(l.seat, l.skill, mult, ['limited', 'awaken'].includes((E.SKILLS[l.skill] || {}).type)); });   /* 限定技 / 觉醒技的后续生效（如【骑士幻梦】的【决斗】里把手牌当【杀】打出）：只弹小横幅，大立绘横幅只在发动时播一次 */   // 这次生效里已经记过「发动」（可能在前一批记录里）：不再弹第二次   // 不显示「发动」的技能真正生效（如【狮心无畏】改变摸牌数）：也弹出技能名横幅
         else if (ty === 'skill') {
           let tg = (l.targets || []).filter(s => s !== l.seat);
           if (!tg.length && !l.active) {   // 触发技没写目标：看紧接着受影响的角色（摸牌 / 受伤 / 回复 / 被拿牌……），连线和效果同时出现，不会先出效果再出线
@@ -18826,7 +18906,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
   P.voHurt = function (l) {   // 达摩克利斯之剑：判定生效时播专属音效，掉血时照常播受伤音效
     this.voPlay(l.card === 'greekfire' && l.nature === 'fire' ? 'sfx/greekfire_hit.mp3' : 'sfx/hurt.mp3', 'sfx'); };   // 受伤 / 失去体力：统一的受伤音效；火攻造成火焰伤害：火攻命中音效
   // 暂停（规则书、确认框等遮住牌桌时）一起停；新开一局时全部停掉
-  const opc = P.pauseCheck; P.pauseCheck = function () { const r = opc.apply(this, arguments); try { const want = !!(this.g && this.root.querySelector(this.g.over ? '.qx-rb,.qx-md,.qx-cfm' : '.qx-rb,.qx-md,.qx-wl,.qx-cfm')); if (want !== !!this._voPaused) this.voPause(want); } catch (e) {} return r; };
+  const opc = P.pauseCheck; P.pauseCheck = function () { const r = opc.apply(this, arguments); try { const want = !!(this.g && this.root.querySelector(this.g.over ? '.qx-rb,.qx-md,.qx-cfm,.qx-pz' : '.qx-rb,.qx-md,.qx-wl,.qx-cfm,.qx-pz')); if (want !== !!this._voPaused) this.voPause(want); } catch (e) {} return r; };
   const ong = P.newGame; P.newGame = function () { this.voStop(); this._voWin = null; return ong.apply(this, arguments); };
 })();
 
