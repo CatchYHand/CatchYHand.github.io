@@ -124,7 +124,7 @@
 })();
 </script>
 </div>
-<script src="qx-play-assets.js?v=e208be9b5f"></script><div id="qx-host"></div>
+<script src="qx-play-assets.js?v=7efa96f373"></script><div id="qx-host"></div>
 <script>
 /* 群星议会 — 游戏牌资料（由 qunxing-cards/cards.json 生成，名字、效果、攻击范围、坐骑距离以此为准） */
 (function (root, factory) {
@@ -11279,7 +11279,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
 #qx .qx-pzdlg{width:min(500px,92vw);overflow:hidden;border-radius:18px;border:1.5px solid #d4a64a;background:linear-gradient(180deg,#1a130a,#0d0a06);box-shadow:0 0 0 4px rgba(0,0,0,.4),0 30px 70px rgba(0,0,0,.7),0 0 40px rgba(212,166,74,.18);text-align:center;color:#eadcb8;animation:qxpzpop .3s cubic-bezier(.2,.8,.3,1.1)}
 @keyframes qxpzpop{from{transform:translateY(14px) scale(.96);opacity:0}to{transform:none;opacity:1}}
 #qx .qx-pzart{position:relative;height:190px;overflow:hidden}
-#qx .qx-pzart img{position:absolute;inset:-4%;width:108%;height:108%;object-fit:cover;object-position:50% 45%;animation:qxpzdrift 14s ease-in-out infinite alternate}
+#qx .qx-pzart img{position:absolute;inset:-4%;width:108%;height:108%;object-fit:cover;object-position:50% 50%;animation:qxpzdrift 14s ease-in-out infinite alternate}
 @keyframes qxpzdrift{from{transform:scale(1)}to{transform:scale(1.06) translate(-1.2%,.8%)}}
 #qx .qx-pzart::after{content:"";position:absolute;inset:0;background:radial-gradient(70% 60% at 50% 45%,rgba(0,0,0,0),rgba(0,0,0,.35)),linear-gradient(180deg,rgba(13,10,6,0) 45%,#1a130a 100%)}
 #qx .qx-pzbadge{position:absolute;right:14px;top:14px;z-index:2;width:40px;height:40px;border-radius:50%;display:flex;gap:5px;align-items:center;justify-content:center;background:rgba(0,0,0,.55);border:1.5px solid rgba(255,220,150,.6)}#qx .qx-pzbadge b{width:6px;height:16px;border-radius:2px;background:#ffe3a0}
@@ -12436,11 +12436,11 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       if (!this.g || this.g.over || !this.root || !document.contains(this.root) || this.root.querySelector('.qx-pz')) return;
       if (away && this.root.querySelector('.qx-rb,.qx-md,.qx-wl,.qx-cfm')) return;
       const zh = this.lang === 'zh'; const x = (a, b) => zh ? a : b;
-      const MB = window.QX_MODE_ART && window.QX_MODE_ART.banners; const art = (MB && MB.pause) || (BANNER_ART.start && BANNER_ART.start.src) || '';
+      const MB = window.QX_MODE_ART && window.QX_MODE_ART.banners; const art = (MB && MB.pause) || this.asset('fiend/pz-banner.webp');
       const o = document.createElement('div'); o.className = 'qx-pz';
       o.innerHTML = `<div class="qx-pzdlg" role="dialog" aria-modal="true"><div class="qx-pzart">${art ? `<img src="${art}" alt="" draggable="false">` : ''}<i class="qx-pzbadge"><b></b><b></b></i></div>
-        <div class="qx-pzbody"><small>${esc(x('议会休会中', 'THE COUNCIL RESTS'))}</small><h3>${esc(x('游戏已暂停', 'Game Paused'))}</h3>
-        <p>${esc(away ? x('你离开了一会儿，牌局已经替你停下：所有人都在原地等你，回来后接着打就好。', 'You stepped away, so the council is holding still. Every seat waits right where you left it.') : x('牌局已经停下：音乐、动画和结算都在原地等你，准备好了就回到游戏。', 'Everything is on hold: music, animations and every effect wait right where they are until you return.'))}</p>
+        <div class="qx-pzbody"><small>${esc(x('游戏已暂停', 'GAME PAUSED'))}</small><h3>${esc(x('议会暂时休会', 'The Council Is in Recess'))}</h3>
+        <p>${esc(x('先休息一下吧。等你准备好了，随时回来继续议事。', 'Take a breather. Whenever you are ready, come back and the council will resume.'))}</p>
         <button class="qx-pzb qx-pzgo" data-pz="go"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 4l10 6-10 6z"/></svg><span>${esc(x('回到游戏', 'Resume Game'))}</span></button>
         <div class="qx-pzrow"><button class="qx-pzb" data-pz="lobby"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 9l7-6 7 6M5 8v8h10V8"/></svg><span>${esc(x('回到游戏大厅', 'Game Lobby'))}</span></button><button class="qx-pzb" data-pz="new"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10a6 6 0 1 1-2-4.5M16 3v4h-4"/></svg><span>${esc(x('开始新游戏', 'New Game'))}</span></button></div></div></div>`;
       o.addEventListener('click', e => { e.stopPropagation(); const b = e.target.closest('[data-pz]'); if (!b) return; const k = b.dataset.pz;
@@ -12988,14 +12988,13 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       if (!show) { if (b) b.remove(); return; }
       const zh = this.lang === 'zh';
       if (!b) { b = document.createElement('button'); b.className = 'qx-sortbtn'; b.type = 'button'; b.onclick = e => { e.stopPropagation(); this.sortHand(); }; st.appendChild(b); }
-      // 左边界：自己的天兆标记右边（没有天兆时从标记区的起点算）；右边界：操作按钮左边（没有按钮时到操作区中线）
-      const om = this.$('.qx-myomks'); const pb = this.$('.qx-pbtns'); const omr = om ? this.rel(om) : null; const pbr = pb && pb.offsetWidth ? this.rel(pb) : null;
-      const L = omr ? (omr.w > 4 ? omr.x + omr.w : omr.x) + 5 : 230; const R = pbr ? pbr.x - 5 : this.bw() / 2 - 120; const y = pbr ? pbr.y + pbr.h / 2 : (omr ? omr.y + 17 : 512);
-      const gap = Math.max(32, R - L); const wide = gap >= (zh ? 104 : 112);
-      const label = wide ? (zh ? '整理手牌' : 'Sort Hand') : (zh ? '整理<br>手牌' : 'Sort<br>Hand');
+      // 固定位置：操作按钮右边，按最多三个操作按钮时的宽度算，位置不随按钮多少移动；万一按钮更宽就再往右让开
+      const pb = this.$('.qx-pbtns'); const pbr = pb && pb.offsetWidth ? this.rel(pb) : null; const cx = this.bw() / 2;
+      const L = Math.max(cx + 186, pbr ? pbr.x + pbr.w + 12 : 0); const pr = this.$('.qx-prompt'); const y = pbr ? pbr.y + pbr.h / 2 : (pr ? this.rel(pr).y + 64 : 502);
+      const label = zh ? '整理手牌' : 'Sort Hand';
       if (b.dataset.lab !== label) { b.innerHTML = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h9M3 10h6M3 15h3M15 4v12M12 13l3 3 3-3"/></svg><span>${label}</span>`; b.dataset.lab = label; }
-      b.classList.toggle('qx-sortnarrow', !wide); b.title = zh ? '整理手牌：基本牌、谋略牌、军备牌、天兆牌，同类按牌名' : 'Sort hand: basic, Stratagem, Arsenal, Omen; then by name';
-      const w = wide ? Math.min(gap, zh ? 112 : 120) : Math.min(gap, 44); b.style.width = w + 'px'; b.style.left = Math.round(L + (gap - w) / 2) + 'px'; b.style.top = Math.round(y) + 'px'; }
+      b.title = zh ? '整理手牌：基本牌、谋略牌、军备牌、天兆牌，同类按牌名' : 'Sort hand: basic, Stratagem, Arsenal, Omen; then by name';
+      b.style.width = (zh ? 108 : 116) + 'px'; b.style.left = Math.round(L) + 'px'; b.style.top = Math.round(y) + 'px'; }
     // 联军盛宴：亮出的牌一直在窗口里，谁拿走了就在牌下标上座位号；轮到你时直接点选
     feastHTML() {
       const f = this.feast; if (!f || f.hidden) return '';
