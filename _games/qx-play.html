@@ -11393,6 +11393,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     for (const at of [...x.attributes]) if (!y.hasAttribute(at.name)) x.removeAttribute(at.name);
     morphChildren(x, y);
   }
+  function sameKind(x, y) { if (x.nodeType !== y.nodeType || x.nodeName !== y.nodeName) return false; if (x.nodeType !== 1) return true; const f = n => (n.getAttribute('class') || '').trim().split(/\s+/)[0]; return f(x) === f(y); }
   function morphChildren(a, b) {
     const bn = [...b.childNodes]; const keyed = new Map();
     // 先删掉新内容里已经不存在的带键节点：否则后面的节点要被 insertBefore「搬家」，搬家会打断 CSS 过渡，表现为瞬移
@@ -11403,7 +11404,11 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     for (const y of bn) {
       const k = mkey(y); let x = null;
       if (k) { x = keyed.get(k) || null; if (x) keyed.delete(k); }
-      else if (cur && !mkey(cur)) x = cur;
+      else if (cur && !mkey(cur)) {
+        // 不带键的节点按位置配对，但只配同类（同标签、同首个类名）：中间新插入或删掉一个节点时，后面的节点不会被「改造」成别的节点（否则会整块重建，入场动画重播）
+        if (sameKind(cur, y)) x = cur;
+        else { let z = cur.nextSibling; while (z && !mkey(z) && !sameKind(z, y)) z = z.nextSibling; if (z && !mkey(z)) { while (cur !== z) { const nx = cur.nextSibling; a.removeChild(cur); cur = nx; } x = cur; } }
+      }
       if (x) { if (x === cur) cur = cur.nextSibling; else a.insertBefore(x, cur); morphNode(x, y); }
       else a.insertBefore(y, cur);
     }
@@ -12840,7 +12845,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     pileBtnHTML(p) {
       if (this.pileView && this.pileView.seat === p.seat) { const pv = this.pileView, cs = (p.piles && p.piles[pv.k]) || []; const box = pv.el.querySelector('.qx-mcards'); const html = cs.map(c => this.cardHTML(c, 'qx-mcard')).join(''); if (!cs.length) setTimeout(() => this.closePileView(), 0); else if (box && box.dataset.h !== html) { box.innerHTML = html; box.dataset.h = html; } }   // 窗口开着时牌有变化：跟着更新
       const ks = Object.keys(p.piles || {}).filter(k => p.piles[k].length); if (!ks.length) return '';
-      return `<div class="qx-piles">${ks.map(k => `<button class="qx-pilebtn" data-pilev="${p.seat}|${k}"><i class="qx-pileico"><i></i><i></i></i><span>${esc(this.T.t('pile_' + k))}</span><b>${p.piles[k].length}</b></button>`).join('')}</div>`;
+      return `<div class="qx-piles">${ks.map(k => `<button class="qx-pilebtn" data-pilev="${p.seat}|${k}"><i class="qx-pileico"><i></i><i></i></i><span>${esc(this.T.t('pile_' + k))}</span><b class="qx-pn${Math.min(3, String(p.piles[k].length).length)}">${p.piles[k].length}</b></button>`).join('')}</div>`;
     }
     openPileView(seat, k) {
       this.closePileView(); const g = this.g; const p = g.p(seat); const cs = (p && p.piles && p.piles[k]) || []; if (!cs.length) return;
@@ -12890,10 +12895,10 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       return `<div class="${cls.join(' ')}" data-seat="${p.seat}" style="left:${x}px;top:${y}px;width:${w}px;${this.voyHide === p.seat ? 'visibility:hidden;' : ''}--die:${out} rotate(${tilt}deg)">
         ${this.seatCardHTML(p, w, true, side)}
         ${this.ctrlFx ? this.ctrlFx('seat', p, w, h) : ''}
-        ${pkI >= 0 ? `<div class="qx-pkb" style="top:${Math.round(h * 0.25)}px">${u.targets.length > 1 ? `<i>${pkI + 1}</i>` : ''}${esc(this.T.t('pickedTag'))}</div>` : ''}
-        ${(() => { const t0 = !p.dead && this.thinkBars && this.thinkBars[p.seat]; return `<div class="qx-think${t0 ? ' qx-on' : ''}" style="top:${h + 2}px;width:${w}px"><i${t0 ? ` style="animation-delay:-${Date.now() - t0}ms"` : ''}></i></div>`; })()}
-        <div class="qx-sfoot" style="top:${h + 6}px;width:${w}px">${this.phaseHTML(p)}${side ? '' : `<div class="qx-omks">${this.omensHTML(p)}</div>`}</div>
-        ${side ? `<div class="qx-omks qx-omv qx-om-${side}" style="${side === 'l' ? `left:${w + 4}px` : 'left:-38px'};top:0;bottom:auto;height:${h}px">${this.omensHTML(p)}</div>` : ''}
+        ${pkI >= 0 ? `<div class="qx-pkb" data-mk="pkb" style="top:${Math.round(h * 0.25)}px">${u.targets.length > 1 ? `<i>${pkI + 1}</i>` : ''}${esc(this.T.t('pickedTag'))}</div>` : ''}
+        ${(() => { const t0 = !p.dead && this.thinkBars && this.thinkBars[p.seat]; return `<div class="qx-think${t0 ? ' qx-on' : ''}" data-mk="think" style="top:${h + 2}px;width:${w}px"><i${t0 ? ` style="animation-delay:-${Date.now() - t0}ms"` : ''}></i></div>`; })()}
+        <div class="qx-sfoot" data-mk="sfoot" style="top:${h + 6}px;width:${w}px">${this.phaseHTML(p)}${side ? '' : `<div class="qx-omks" data-mk="omks">${this.omensHTML(p)}</div>`}</div>
+        ${side ? `<div class="qx-omks qx-omv qx-om-${side}" data-mk="omkv" style="${side === 'l' ? `left:${w + 4}px` : 'left:-38px'};top:0;bottom:auto;height:${h}px">${this.omensHTML(p)}</div>` : ''}
       </div>`;
     }
     // 身份标记菜单（仅本地）
@@ -15376,7 +15381,8 @@ window.QX_FIEND_ART = {"hero": {"nero-zh": "fiend/nero-zh.webp", "nero-en": "fie
 #qx .qx-sc .qx-pileico>i:first-child{transform:rotate(-14deg) translate(-6px,4px);filter:brightness(.78)}
 #qx .qx-sc .qx-pileico>i:last-child{transform:rotate(8deg) translate(8px,0)}
 #qx .qx-sc .qx-pileico>i:last-child::after{content:'';position:absolute;inset:12px 10px;border:3px solid rgba(138,100,36,.6);border-radius:5px}
-#qx .qx-sc .qx-pilebtn b{display:grid;place-items:center;min-width:78px;height:78px;padding:0 10px;margin-left:4px;border-radius:40px;font:900 54px/1 Georgia,serif;color:#3a2208;text-shadow:none;background:radial-gradient(circle at 35% 30%,#fff2c2 0%,#e8c065 45%,#a8771f 100%);box-shadow:0 3px 6px rgba(0,0,0,.65),inset 0 -4px 0 rgba(90,55,10,.45)}
+#qx .qx-sc .qx-pilebtn b{display:grid;place-items:center;box-sizing:border-box;width:78px;height:78px;padding:6px 0 0;margin-left:4px;border-radius:50%;font:700 54px/1 Cinzel,'Times New Roman',serif;font-variant-numeric:lining-nums tabular-nums;letter-spacing:0;color:#3a2208;text-shadow:none;background:radial-gradient(circle at 35% 30%,#fff2c2 0%,#e8c065 45%,#a8771f 100%);box-shadow:0 3px 6px rgba(0,0,0,.65),inset 0 -4px 0 rgba(90,55,10,.45)}
+#qx .qx-sc .qx-pilebtn b.qx-pn2{font-size:44px;letter-spacing:-2px;padding:5px 2px 0 0}#qx .qx-sc .qx-pilebtn b.qx-pn3{font-size:32px;letter-spacing:-2px;padding:4px 2px 0 0}
 #qx .qx-sc .qx-pilebtn:hover{filter:brightness(1.15)}
 #qx .qx-dpor .qx-sc .qx-piles{top:auto;bottom:230px}
 #qx .qx-pilemodal{z-index:125}
