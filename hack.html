@@ -10210,13 +10210,15 @@ function vox(s,line,after){ try{ if(SND.muted||!AC||!P) return 0; const k=voxKey
   g.gain.value=1.25*VOL.voice; src.connect(g); g.connect(gaOut()); src.start(t,Math.max(0,seg[0]-.015),seg[1]+.05); voxFree=t+(seg[1]+.05)/rate+.08; return seg[1]/rate; }catch(e){ return 0; } }
 const pickOne=a=>a[Math.floor(Math.random()*a.length)];
 let outBag=[], outLast=''; function nextOut(){ if(!outBag.length){ const b=['out','out2','out3','out4']; for(let i=b.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [b[i],b[j]]=[b[j],b[i]]; } if(b[b.length-1]===outLast) b.unshift(b.pop()); outBag=b; } return outLast=outBag.pop(); }
+// a player's personality lines (beat / pass / finish) never repeat the same line three times in a row
+const voHist={}; function noRep(s,line,pool){ const h=voHist[s]||(voHist[s]=[]); let l=line; if(h.length>=2&&h[h.length-1]===l&&h[h.length-2]===l){ const alt=pool.filter(x=>x!==l); l=alt[Math.floor(Math.random()*alt.length)]; } h.push(l); if(h.length>2) h.shift(); return l; }
 function voxPlay(s,c,cards,wasNew,prev){ const t=c.type, r=c.r||(cards.find(x=>!GD.isWild(x,H.L))||{}).r||H.L;
   if(t==='kingbomb') return vox(s,'kb'); if(t==='sflush') return vox(s,'sf'); if(t==='bomb') return vox(s,pickOne(['b1','b1','b2']));
   const name={single:'s'+r,pair:'p'+r,triple:'t'+r,fullhouse:'fh',straight:'st',tube:'tb',plate:'pl'}[t];
   if(wasNew||!prev||Math.random()<.75) return vox(s,name);
   // beating someone: a little bigger → 大你, clearly bigger → 管上, a top card few can answer → 压死
   const top=c.key>=18||(t!=='single'&&c.key>=14), gap=(c.key||0)-(prev.key||0);
-  return vox(s,top?'a3':gap>=4?'a2':'a1'); }
+  return vox(s,noRep(s,top?'a3':gap>=4?'a2':'a1',['a1','a2','a3'])); }
 /* ---------- sound: a small synth with its own reverb, routed into the site's effects bus ---------- */
 let GA=null;
 function gaOut(){ if(GA) return GA.in; const bus=(typeof sfxBus!=='undefined'&&sfxBus)||AC.destination;
@@ -10712,12 +10714,12 @@ async function act(s,cards,force){ if(!H||H.phase!=='play'||H.turn!==s||busy) re
   const fromR=fromEls?fromEls.map(e=>e.getBoundingClientRect()):null;
   const wasNew=!H.trick||H.trick.seat===s, prevC=H.trick&&H.trick.seat!==s?H.trick.combo:null;
   const ev=GDM.play(H,s,cards,force); if(ev.finished&&!reduce) (H._pend||(H._pend=new Set())).add(s); if(s===0) sel.clear(); hintList=null;
-  if(ev.pass){ snd('pass'); vox(s,pickOne(['x1','x1','x2','x3'])); if(s===0) layoutHand(); drawPlayed(s); drawSeat(s); }
+  if(ev.pass){ snd('pass'); vox(s,noRep(s,pickOne(['x1','x1','x2','x3']),['x1','x2','x3'])); if(s===0) layoutHand(); drawPlayed(s); drawSeat(s); }
   else { snd('play'); if(s===0) drawHand(); drawPlayed(s); drawSeat(s); await flyIn(s,fromR,fromEls);
     const c=ev.combo; voxPlay(s,c,cards,wasNew,prevC);
     if(!['single','pair','triple'].includes(c.type)) await comboFx(s,c);
     const n=H.hands[s].length; if(n<=10&&n>0&&!warned.has(s)){ if(!warned.size&&!tut) bgm(3); warned.add(s); if(!tut) storm(warned.size); drawSeat(s); snd('siren'); sirenAlert(s,n); vox(s,'w'+n,true); }
-    if(ev.finished){ snd('crown'); setTimeout(()=>snd(s%2===0?'win':'lose'),350); vox(s,nextOut(),true); { const h0=H; setTimeout(()=>{ if(h0._pend) h0._pend.delete(s); if(H===h0) drawSeat(s); },reduce?0:2150); } crownBanner(s,ev.finished-1); drawSeat(s); await wait(900); } }
+    if(ev.finished){ snd('crown'); setTimeout(()=>snd(s%2===0?'win':'lose'),350); vox(s,noRep(s,nextOut(),['out','out2','out3','out4']),true); { const h0=H; setTimeout(()=>{ if(h0._pend) h0._pend.delete(s); if(H===h0) drawSeat(s); },reduce?0:2150); } crownBanner(s,ev.finished-1); drawSeat(s); await wait(900); } }
   await wait(ev.pass?380:260);
   if(ev.newTrick!=null&&H.phase==='play'){ await wait(500); await sweepPlayed(); if(ev.wind!=null){ windBanner(ev.wind); await wait(1800); } }
   busy=false; for(let i=0;i<4;i++) drawSeat(i);
