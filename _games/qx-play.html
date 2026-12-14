@@ -5650,7 +5650,7 @@
 
   // ── 乔治·华盛顿 ──
   H.washington = Object.assign({ faction: 'revolution', hp: 4, gender: 'male', skills: ['delaware', 'fabian'], name: ['华盛顿', 'Washington'], title: ['国父', 'The Father of His Country'], rating: 7 }, NEWART('washington'));
-  const dwKey = c => !c ? null : E.family(c) === 'strike' ? 'strike' : c.name;   // 【杀】【火杀】【雷杀】视为同名
+  const dwKey = c => !c ? null : c.name;   // 按牌名：【杀】【火杀】【雷杀】是不同名的牌（与基础规则一致）
   const dwSt = (g, o) => (g.current === o && o.turnState && o.turnState.delaware) || null;
   S.delaware = {
     name: ['夜渡奇袭', 'DELAWARE'], type: 'normal',
@@ -5671,7 +5671,7 @@
     },
     mods: {
       forbid: (g, o, v, p, c) => { const st = dwSt(g, o); if (!st || !p || p === o || p.dead || !c) return v; return (c.color === st.color && g.distance(o, p) === 1) ? true : v; },
-      strikeLimit: (g, o, v, p) => { const st = dwSt(g, o); return (st && p === o && st.name === 'strike') ? Infinity : v; },   // 展示的是【杀】（含火杀、雷杀）：本回合使用【杀】无次数限制
+      strikeFreeAny: (g, o, v, p, card) => { const st = dwSt(g, o); return (st && p === o && card && dwKey(card) === st.name) ? true : v; },   // 展示的是某种【杀】：本回合使用同名的【杀】无次数限制（其他名称的【杀】照常计次）
       grogLimit: (g, o, v, p, card) => { const st = dwSt(g, o); return (st && p === o && st.name === 'grog') ? 99 : v; },
     },
     triggers: {
@@ -16810,7 +16810,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
       B('失去的牌有几种花色就算几种。X 或 Y 为 0 时不询问；①②各自每回合限一次。', 'Each suit among the lost cards counts once. If X or Y is 0 you are not asked; ① and ② are each once per turn.'),
     ],
     washington: [
-      B('【杀】【火杀】【雷杀】视为同名；展示【杀】时，本回合使用【杀】无次数限制。「不能使用或打出」也包括【闪】【无懈可击】。', 'Strike, Fire Strike and Thunder Strike count as one name; revealing a Strike removes your Strike limit this turn. "Cannot use or play" includes Parry and Veto.'),
+      B('按牌名区分：【杀】【火杀】【雷杀】是不同名的牌。例如展示【火杀】时，只有【火杀】无次数限制，【杀】【雷杀】照常计入次数。「不能使用或打出」也包括【闪】【无懈可击】。', 'Names count exactly: Strike, Fire Strike and Thunder Strike are different names. Reveal a Fire Strike, say, and only Fire Strikes have no limit; Strikes and Thunder Strikes still count. "Cannot use or play" includes Parry and Veto.'),
     ],
     lovelace: [
       B('「首次造成伤害」指当前回合角色本回合第一次造成伤害，受伤者可以是任何人。X 为 0 时不摸也不弃。', '"For the first time" means the current player\'s first damage this turn, to anyone. If X is 0, nothing is drawn or discarded.'),
@@ -18750,14 +18750,18 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
   P.sndPanel = function (btn) {
     if (this._sndP) { this._sndP.remove(); this._sndP = null; return; }
     const zh = this.lang === 'zh', S = this.sfx; const el = document.createElement('div'); el.className = 'qx-sndp';
-    const row = (k, a, b) => `<label class="qx-sndr"><span class="qx-sndkey"><b>${a}</b><i>${b}</i></span><input type="range" min="0" max="100" step="5" data-vol="${k}" value="${Math.round((k === 'v' ? S.vv : S.ve) * 100)}"><em>${Math.round((k === 'v' ? S.vv : S.ve) * 100)}</em></label>`;
-    el.innerHTML = `${row('v', zh ? '语音' : 'Voice', zh ? '武将台词、报牌名' : 'Hero lines, card callouts')}${row('e', zh ? '音效' : 'Effects', zh ? '出牌、受伤、装备、技能动画' : 'Cards, damage, equipment, skill effects')}
+    // 背景音乐由外层页面（游艺厅）播放：滑杆通过消息调它的音乐音量；单独打开本页（没有外层）时不显示
+    const host = (() => { try { return window.parent !== window && window.parent.location.origin === location.origin ? window.parent : null; } catch (e) { return null; } })();
+    const cur = k => k === 'v' ? S.vv : k === 'e' ? S.ve : (this._bgmVol != null ? this._bgmVol : .55);
+    const row = (k, a, b) => `<label class="qx-sndr"><span class="qx-sndkey"><b>${a}</b><i>${b}</i></span><input type="range" min="0" max="100" step="5" data-vol="${k}" value="${Math.round(cur(k) * 100)}"><em>${Math.round(cur(k) * 100)}</em></label>`;
+    if (host) { if (!this._bgmLis) { this._bgmLis = e => { const d = e.data || {}; if (e.origin !== location.origin || d.t !== 'qxvol') return; this._bgmVol = +d.music || 0; const i = this._sndP && this._sndP.querySelector('[data-vol="m"]'); if (i) { i.value = Math.round(this._bgmVol * 100); i.nextElementSibling.textContent = i.value; } }; window.addEventListener('message', this._bgmLis); } try { host.postMessage({ t: 'qxbgm', k: 'getvol' }, location.origin); } catch (e) {} }
+    el.innerHTML = `${host ? row('m', zh ? '背景音乐' : 'Music', zh ? '大厅与对局音乐' : 'Lobby and battle music') : ''}${row('v', zh ? '语音' : 'Voice', zh ? '武将台词、报牌名' : 'Hero lines, card callouts')}${row('e', zh ? '音效' : 'Effects', zh ? '出牌、受伤、装备、技能动画' : 'Cards, damage, equipment, skill effects')}
       <button class="qx-navbtn qx-sndmute${S.on ? '' : ' qx-on'}" data-sndmute>${S.on ? (zh ? '全部静音' : 'Mute all') : (zh ? '取消静音' : 'Unmute')}</button>`;
     const r = btn.getBoundingClientRect(), R = this.root.getBoundingClientRect();
     el.style.top = Math.round(r.bottom - R.top + 6) + 'px'; el.style.right = Math.max(8, Math.round(R.right - r.right)) + 'px';
-    el.addEventListener('input', e => { const i = e.target.closest('[data-vol]'); if (!i) return; const v = (+i.value) / 100; S.vol(i.dataset.vol, v); i.nextElementSibling.textContent = i.value; this.voVolSync(); });
-    el.addEventListener('change', e => { const i = e.target.closest('[data-vol]'); if (i && S.on && +i.value > 0) { S.ensure(); this.voPlay(i.dataset.vol === 'v' ? `voice/narrator_m_strike.mp3` : 'sfx/equip_weapon.mp3', i.dataset.vol === 'v' ? 'card' : 'sfx'); } });   // 松开滑杆时试听一下
-    el.addEventListener('click', e => { e.stopPropagation(); if (e.target.closest('[data-sndmute]')) { S.set(!S.on); if (!S.on) { if (this.voStop) this.voStop(); } else S.ensure(); btn.textContent = this.sndLabel(); this._sndP.remove(); this._sndP = null; this.sndPanel(btn); } });
+    el.addEventListener('input', e => { const i = e.target.closest('[data-vol]'); if (!i) return; const v = (+i.value) / 100; if (i.dataset.vol === 'm') { this._bgmVol = v; i.nextElementSibling.textContent = i.value; try { host.postMessage({ t: 'qxbgm', k: 'vol', v }, location.origin); } catch (er) {} return; } S.vol(i.dataset.vol, v); i.nextElementSibling.textContent = i.value; this.voVolSync(); });
+    el.addEventListener('change', e => { const i = e.target.closest('[data-vol]'); if (i && i.dataset.vol !== 'm' && S.on && +i.value > 0) { S.ensure(); this.voPlay(i.dataset.vol === 'v' ? `voice/narrator_m_strike.mp3` : 'sfx/equip_weapon.mp3', i.dataset.vol === 'v' ? 'card' : 'sfx'); } });   // 松开滑杆时试听一下
+    el.addEventListener('click', e => { e.stopPropagation(); if (e.target.closest('[data-sndmute]')) { S.set(!S.on); if (host) try { host.postMessage({ t: 'qxbgm', k: 'mute', on: !S.on }, location.origin); } catch (er) {} if (!S.on) { if (this.voStop) this.voStop(); } else S.ensure(); btn.textContent = this.sndLabel(); this._sndP.remove(); this._sndP = null; this.sndPanel(btn); } });
     this.root.appendChild(el); this._sndP = el;
     const off = e => { if (!this._sndP) { document.removeEventListener('pointerdown', off, true); return; } if (!this._sndP.contains(e.target) && !btn.contains(e.target)) { this._sndP.remove(); this._sndP = null; document.removeEventListener('pointerdown', off, true); } };
     setTimeout(() => document.addEventListener('pointerdown', off, true), 0);
