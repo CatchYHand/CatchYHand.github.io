@@ -18220,7 +18220,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
   // 每课的步骤：say = 说一段话（点「继续」）；do = 要你动手（只能点被允许的东西）
   // 触发：log = 结算到这条记录时插话（动画暂停）；at = 轮到你做决定之前；都没有 = 紧接着上一步
   const build = id => {
-    const S = []; const say = (title, text, o) => S.push(Object.assign({ type: 'say', title, text }, o || {})); const doit = (title, text, match, allow, hl, o) => S.push(Object.assign({ type: 'do', title, text, match, allow, hl }, o || {}));
+    const S = []; let voN = { council: 0, colAlly: 20, colFiend: 37 }[id] || 0;   /* vo = 导师配音（tut_hy_t01…） */ const say = (title, text, o) => S.push(Object.assign({ type: 'say', title, text, vo: 't' + String(++voN).padStart(2, '0') }, o || {})); const doit = (title, text, match, allow, hl, o) => S.push(Object.assign({ type: 'do', title, text, match, allow, hl }, o || {}));
     // 右键（手机长按）查看详情：等你真的打开了对应的说明才继续
     const peek = (title, text, hl, ok, o) => S.push(Object.assign({ type: 'peek', title, text, hl, ok }, o || {}));
     const pkIn = sel => t => !!(t.peek && t.peek.src && t.peek.src.closest && t.peek.src.closest(sel));
@@ -18373,7 +18373,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
     this.tutStarting = true; this.tutOn = true; this.tut = { i: 0, li: -1, S: build(this.tutLesson), pend: null, pendAt: -1 };
     try { this.newGame(); } finally { this.tutStarting = false; } this.tutMount();
   };
-  Table.prototype.tutClear = function () { this.tut = null; this.tutAllow = null; this.tutHl = null; clearInterval(this._tuIv); for (const n of this.root.querySelectorAll('.qx-tu,.qx-tuhole,.qx-tuhand,.qx-tuveil,.qx-tubasic')) n.remove(); for (const g0 of this.root.querySelectorAll('.qx-tuglow')) g0.classList.remove('qx-tuglow'); };
+  Table.prototype.tutClear = function () { this.tutVoStop(); this.tut = null; this.tutAllow = null; this.tutHl = null; clearInterval(this._tuIv); for (const n of this.root.querySelectorAll('.qx-tu,.qx-tuhole,.qx-tuhand,.qx-tuveil,.qx-tubasic')) n.remove(); for (const g0 of this.root.querySelectorAll('.qx-tuglow')) g0.classList.remove('qx-tuglow'); };
   Table.prototype.tutMount = function () {
     if (!this._tuCap) { this._tuCap = true;
       // 点击限制：教学中只能点当前步骤允许的东西（导师对话框、导航栏、规则书不受限）
@@ -18413,11 +18413,13 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
       pn.innerHTML = `<div class="qx-tubin"><h3>${esc(x('基本牌', 'Basic Cards'))}</h3><div class="qx-tubgrid">${BS.map(([k, d]) => `<div class="qx-tubc"><div class="qx-tubimg">${this.cardHTML(SMP[k], '')}</div><div><b>${esc(E.CARD_DEFS[k] ? (L ? E.CARD_DEFS[k].en : E.CARD_DEFS[k].zh) : k)}</b><p>${esc(d[L])}</p></div></div>`).join('')}</div></div>`;
       (this.$('.qx-stage') || this.root).appendChild(pn);
     }
+    { const LK = { council: 'f1', colAlly: 'f2', colFiend: 'f3' }[this.tutLesson]; this.tutVo(fin ? LK : st.vo);   // 导师配音：说话的步骤和结尾各一句
+      if (!fin) { const nx = S.slice(S.indexOf(st) + 1).find(x => x.vo); this.tutVoWarm(nx ? nx.vo : LK); } }
     box.classList.toggle('qx-tudo', !withNext && !fin); box.classList.remove('qx-tuidle');
     box.classList.remove('qx-tuin'); void box.offsetWidth; box.classList.add('qx-tuin'); this.tutBoxPos(box);
     this.tutHl = fin ? null : st.hl || null; this.tutPlace();
     return new Promise(res => {
-      const next = () => { this._tuNext = null; { const ob = this.$('.qx-tubasic'); if (ob) ob.remove(); } res(); };
+      const next = () => { this._tuNext = null; this.tutVoStop(); { const ob = this.$('.qx-tubasic'); if (ob) ob.remove(); } res(); };
       if (withNext) this._tuNext = next; else this._tuNext = null;
       box.onclick = e => { const b = e.target.closest('[data-tu]'); if (!b) return; const k = b.dataset.tu;
         if (k === 'quit') { this.tutOn = false; this.tutClear(); this.token++; this.showWelcome(); return; }
@@ -18427,6 +18429,13 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
         if (k === 'rules') { this.openRules(); return; } };
     });
   };
+  // 导师配音：每次只说一句；点「继续」、退出教学或换下一句时立即停；不打断武将台词和念牌名（各放各的）；音量跟随「语音」设置
+  Table.prototype.tutVoFile = function (k) { return (this.lang === 'zh' ? 'voice_zh/' : 'voice/') + 'tut_hy_' + k + '.mp3'; };
+  Table.prototype.tutVoStop = function () { const a = this._tuA; this._tuA = null; if (a) try { a.pause(); a.src = ''; } catch (e) {} };
+  Table.prototype.tutVoWarm = function (k) { if (!k || typeof fetch === 'undefined') return; this._tuWarm = this._tuWarm || new Set(); const u = this.asset(this.tutVoFile(k)); if (this._tuWarm.has(u)) return; this._tuWarm.add(u); fetch(u).catch(() => {}); };
+  Table.prototype.tutVo = function (k) {
+    this.tutVoStop(); if (!k || typeof Audio === 'undefined' || !(this.voOn && this.voOn())) return; const gk = this.voGain ? this.voGain('voice') : 1; if (gk <= 0) return;
+    const a = new Audio(this.asset(this.tutVoFile(k))); a.volume = Math.min(1, gk); this._tuA = a; const p = a.play(); if (p && p.catch) p.catch(() => {}); };
   Table.prototype.tutPlace = function () {
     const st0 = this.$('.qx-stage'); if (!st0 || !this.tut) return;
     let hole = this.$('.qx-tuhole'), hand = this.$('.qx-tuhand'), veil = this.$('.qx-tuveil');
