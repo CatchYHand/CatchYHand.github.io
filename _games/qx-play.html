@@ -16751,74 +16751,77 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
 
   // ── 武将补充说明：只写技能原文之外的解释和容易误解的地方 ──
   const HERO_NOTES = {
+    arminius: [
+      B('防止伤害后由对方二选一；对其用过的选项不能再选，军备区没有牌时不能选①。两项都用过后，不能再对其发动。', 'After the damage is prevented, the target picks; an option already used on them, or ① when their arsenal is empty, is unavailable. Once both are used, you cannot use it on them again.'),
+      B('【同族之怨】：1 点属性伤害不会被防止；2 点及以上的伤害不论属性都 +1。', 'Feud: 1 elemental damage is not prevented; damage of 2 or more gets +1 whatever its kind.'),
+    ],
+    cyrus: [
+      B('【宽仁厚德】只看当前回合角色在其出牌阶段使用的黑色牌；本阶段有角色受过伤害后就不能再发动。', 'Clemency only looks at black cards the current player uses in their Play phase, and stops working once anyone has taken damage this phase.'),
+      B('【恩威并施】判定为红桃时你翻面：正面朝上会翻到背面，背面朝上会翻回正面。', 'Suzerain: on a Heart you flip, face up to face down or face down back to face up.'),
+    ],
+    sappho: [
+      B('【抒情残篇】是转换技：发动①后下次是②，发动②后下次是①；不发动就不转换。', 'Fragments is a switch skill: after ① comes ②, after ② comes ①; if you decline, it does not switch.'),
+      B('【念念不忘】按次数算，不论一次多少张；其失去军备区的牌也算。你没有牌时不用弃。', 'Longing counts occasions, not cards; their arsenal cards count too. If you have no cards, you discard nothing.'),
+    ],
+    socrates: [
+      B('类别指基本牌、谋略牌、天兆牌、军备牌。手牌数被隐藏的角色（如希尔德加德）不能选。', 'Types are basic, Stratagem, Omen and Arsenal. A character whose hand is hidden (such as Hildegard) cannot be chosen.'),
+      B('【恪守原则】：其体力为 1 时不会失去体力。', 'Hemlock: a character at 1 health loses nothing.'),
+    ],
+    zenobia: [
+      B('只能与有手牌的角色拼点；没赢可以继续发动，赢了本阶段就不能再发动。', 'You can only contest a character with cards in hand; after a loss you may go again, after a win not this phase.'),
+      B('【越战越勇】加点后可以超过 K（例如 10 + 5 = 15）。', 'Undaunted can push a rank past K (10 + 5 = 15, say).'),
+    ],
     theodora: [
-      B('按牌名区分：用过【杀】不代表用过【火杀】。', 'Names count exactly: having used a Strike does not cover a Fire Strike.'), B('别人对你使用的【药】也算：本局你没有用过【药】时，别人用【药】救你无效，只能自救。', 'A Remedy someone uses on you counts too: if you have never used a Remedy this game, others cannot save you with one; only you can.'),
-      B('伤害减到 0 即被防止。', 'Damage reduced to 0 is prevented.'),
+      B('按牌名区分：用过【杀】不算用过【火杀】。本局你没用过【药】时，别人对你用【药】无效。', 'Names count exactly: a Strike does not cover a Fire Strike. If you have never used a Remedy this game, a Remedy others use on you has no effect.'),
     ],
     saladin: [
-      B('第一段不需要手牌，背面朝上时凭空出【闪】并翻回正面。', 'The first part needs no card: while face down you produce a Parry out of nothing and turn face up.'), B('第三段在自己的出牌阶段打空手牌也可以发动，但翻面后会跳过下一个回合。', 'The third part also works when you empty your hand in your own Play phase, but the flip makes you skip your next turn.'),
-      B('交出所有手牌即失去最后的手牌，可以接着发动【诱敌深入】的第三段。', 'Giving away your whole hand empties it, so the third part of Lure can follow.'),
+      B('背面朝上时不需要手牌就能打出【闪】并翻回正面。在自己的出牌阶段打空手牌也能发动第三段，但会跳过下一个回合。', 'While face down you can play a Parry with no card and turn face up. Emptying your hand in your own Play phase also triggers the third part, but you skip your next turn.'),
     ],
     zizka: [
-      B('失去体力不会触发。被别人要求弃置自己的牌时，来源是提出要求的角色；你在自己的弃牌阶段弃牌不触发。', 'Losing health does not trigger it. When someone makes you discard your own cards, they are the source; discarding in your own Discard phase does not trigger it.'),
-      B('其他角色与你的距离恒为 1，坐骑也改变不了；你与别人的距离照常计算。', 'Others are always at distance 1 from you, mounts included; your distance to others is counted normally.'),
+      B('失去体力不触发；在自己的弃牌阶段弃牌不触发。', 'Losing health does not trigger it, nor does discarding in your own Discard phase.'),
+      B('游戏开始前（发起始手牌、更换起始手牌）照常从牌堆顶摸牌。', 'Before the game starts (dealing and redrawing starting hands) you draw from the top as normal.'),
     ],
     hildegard: [
-      B('别人看到你的手牌数是「?」。', 'Others see your hand size as "?".'), B('【探囊取物】等获得手牌的效果不能选择你的手牌，你只有手牌时不能成为目标；【釜底抽薪】等弃置效果可以，随机弃一张。', 'Effects that take cards (such as Pilfer) cannot pick from your hand, and you cannot be their target if you only have cards in hand; discarding effects (such as Sabotage) still work, on a random card.'),
-      B('转化的牌按转化后的花色算；视为使用的牌没有花色，不计入。', 'Converted cards count with the suit they have after conversion; cards treated as used have no suit and do not count.'), B('每一档都可以不发动，但跳过的那一档也算用掉了。', 'Each step is optional, but a step you skip is still used up.'),
-      B('在这张牌完全结算完后才询问（例如装备牌已经装上之后）；如果是在另一张牌的结算中打出的（例如【决斗】中打出【杀】），等那张牌也结算完后再询问。', 'You are asked only after the card has fully resolved (after equipment is in place, for example); a card played in the middle of another card (a Strike in a Duel, say) waits until that card has resolved too.'),
+      B('别人看到你的手牌数是「?」。获得手牌的效果（如【探囊取物】）拿不到你的手牌；弃置效果可以，随机弃一张。', 'Others see your hand size as "?". Effects that take cards (such as Pilfer) cannot take from your hand; discarding effects still can, at random.'),
+      B('视为使用的牌没有花色，不计入。跳过的那一档也算用掉了。', 'Cards treated as used have no suit and do not count. A step you skip is still used up.'),
     ],
     gutenberg: [
-      B('任何角色使用的基本牌或谋略牌都可以改（【无懈可击】【驱虎吞狼】除外），每回合限一次。', "It works on a basic card or Stratagem used by any character (except {Veto} and {Cat's Paw}), once per turn."),
-      B('全场所有角色包括使用者自己；不受距离限制，不能成为此牌目标的角色（如被技能保护的）跳过。', 'Every character includes the user; distance does not matter, and characters who cannot be targeted by the card (protected by a skill, say) are skipped.'),
-      B('印刷牌与原牌的名称、花色、点数相同。收回手牌后本回合不能再用，下一个回合（包括别人的回合）又可以使用或打出。', 'The printed card has the same name, suit and rank as the original. After it returns, it cannot be used again this turn, but from the next turn on (anyone\'s turn) it can be used or played again.'),
-      B('被弃置、拼点、判定，或被别人拿走后使用等方式进入弃牌堆的，改为移出游戏。', 'If it goes to the discard pile any other way (discarded, used in a contest or as a Fate card, or used by someone who took it), it is removed from the game.'),
+      B('对任何角色使用的基本牌或谋略牌都可以发动（【无懈可击】【驱虎吞狼】除外），每回合限一次；不能成为此牌目标的角色跳过。', "Works on a basic card or Stratagem used by anyone (except {Veto} and {Cat's Paw}), once per turn; characters who cannot be targeted are skipped."),
+      B('印刷牌收回手牌后本回合不能再用；以其他方式进入弃牌堆时改为移出游戏。', 'After the printed card returns, it cannot be used again this turn; if it would go to the discard pile any other way, it is removed from the game instead.'),
     ],
     vesalius: [
-      B('数值的增加是永久的，没有上限；体力上限 +1 不回复体力。几项同时满足时，由你选择增加哪一项。', 'The increase is permanent and has no cap; +1 max health does not recover health. If several numbers match, you choose which one to increase.'),
-      B('回合内要求手牌数正好比体力值多 1（弃一张后相等）；回合外要求正好少 1（摸一张后相等）。', 'During your turn your hand must be exactly 1 more than your health (equal after discarding one); outside your turn, exactly 1 less (equal after drawing one).'),
-      B('只能「使用」，不能「打出」（如【决斗】中的【杀】）。濒死时体力值小于 1，不能用它救自己。', 'It only works for using a card, not playing one (such as a Strike in a Duel). While dying your health is below 1, so it cannot save you.'),
+      B('回合内手牌数要正好比体力值多 1，回合外正好少 1。几项同时满足时由你选择增加哪一项。', 'During your turn your hand must be exactly 1 above your health, outside it exactly 1 below. If several numbers match, you choose which to increase.'),
+      B('只能「使用」，不能「打出」；濒死时不能用它救自己。', 'It only works for using a card, not playing one, and cannot save you while dying.'),
     ],
     cervantes: [
-      B('体力上限至少保留 1 点，也可以一点都不减少。', 'You must keep at least 1 max health; you may also lose none.'),
-      B('此【决斗】不能被【无懈可击】响应，但【严防死守】这类令牌无效的效果仍然有效。', 'This Duel cannot be answered with Veto, but effects that make a card have no effect (such as Bulwark) still apply.'),
-      B('被【广传天下】改为对所有角色时，每名受到伤害的角色各自调整，你只调整并回复一次。', 'If Broadside turns it on every character, each character it damages adjusts separately, but you adjust and recover only once.'),
+      B('体力上限至少保留 1 点。此【决斗】不能被【无懈可击】响应。', 'You must keep at least 1 max health. This Duel cannot be answered with Veto.'),
     ],
     suleiman: [
-      B('按进入弃牌堆的牌本身的花色计算；其使用、打出、被弃置的牌，以及其判定牌都算。只看这一个出牌阶段。', 'The suit of the card that goes to the discard pile counts. Cards they use, play or have discarded, and their Fate cards, all count. Only that one Play phase matters.'),
-      B('拼点赢了之后，本阶段只能继续对同一名角色发动。获得的【杀】或【决斗】可以立即对其使用，不计入次数。', 'After winning the contest, you can use it again this phase, but only on the same character. A Strike or Duel you take can be used on them at once and does not count toward your limit.'),
+      B('其使用、打出、被弃置的牌和判定牌都算，只看这一个出牌阶段。', "Cards they use, play or have discarded, and their Fate cards, all count; only that one Play phase matters."),
+      B('拼点赢后，本阶段只能继续对同一名角色发动；获得的【杀】或【决斗】对其使用不计入次数。', 'After a win you may go again this phase, but only on the same character; a Strike or Duel you take and use on them does not count toward your limit.'),
     ],
     artemisia: [
-      B('失去牌包括使用、打出、弃置、交给别人等，牌从手牌或军备区离开都算。', 'Losing cards covers using, playing, discarding and giving them away: any card leaving your hand or arsenal.'),
-      B('失去的牌有几种花色，就把这几种花色都算上（同一种花色只算一次）。X 或 Y 为 0 时不询问。①②各自每回合限一次。', 'Every suit among the lost cards counts (each suit once). If X or Y is 0, you are not asked. ① and ② are each once per turn.'),
-      B('【以画明志】可以放给任何没有【达摩克利斯之剑】的角色，包括你自己；牌堆和弃牌堆里都没有时不能发动。', 'Judith can place it on any character who has no Damocles, yourself included; if neither the deck nor the discard pile has one, it cannot be used.'),
+      B('失去的牌有几种花色就算几种。X 或 Y 为 0 时不询问；①②各自每回合限一次。', 'Each suit among the lost cards counts once. If X or Y is 0 you are not asked; ① and ② are each once per turn.'),
     ],
     washington: [
-      B('【杀】【火杀】【雷杀】互相视为同名。展示的是【杀】时，本回合使用【杀】无次数限制。', 'Strike, Fire Strike and Thunder Strike all count as the same name. If you reveal a Strike, your Strikes have no count limit this turn.'),
-      B('「与你距离为 1」每次都按当时的距离计算（受【进退自如】影响）；「不能使用或打出」也包括【闪】【无懈可击】这类响应牌。', '"At distance 1" is checked at that moment (Fabian applies); "cannot use or play" includes responses such as Parry and Veto.'),
-      B('伤害 +1 只对本回合你使用的同名牌造成的伤害生效。', 'The +1 applies only to damage dealt by cards of that name you use this turn.'),
+      B('【杀】【火杀】【雷杀】视为同名；展示【杀】时，本回合使用【杀】无次数限制。「不能使用或打出」也包括【闪】【无懈可击】。', 'Strike, Fire Strike and Thunder Strike count as one name; revealing a Strike removes your Strike limit this turn. "Cannot use or play" includes Parry and Veto.'),
     ],
     lovelace: [
-      B('「首次造成伤害」指当前回合角色本回合第一次造成伤害，受伤的可以是任何角色，包括你自己。', '"For the first time" means the current player\'s first damage this turn; the damaged character can be anyone, yourself included.'),
-      B('弃置的两张牌可以是手牌或军备区的牌。X 包括造成此伤害的牌；X 为 0 时不摸也不弃；其牌不足时全部弃置。', 'The two cards may come from your hand or arsenal. X includes the card dealing this damage; if X is 0, nothing is drawn or discarded; if they have too few cards, they discard all.'),
-      B('【传世之作】从其手牌（随机，看不到）和军备区里选；不足 X 张时选其全部的牌。这些牌合在一起当作一张牌使用，当作哪一张由你决定。可以对自己发动。', "Legacy picks from their hand (at random, face down) and arsenal; if they have fewer than X cards, all of them. The cards are used together as one card, which you choose. You may use it on yourself."),
+      B('「首次造成伤害」指当前回合角色本回合第一次造成伤害，受伤者可以是任何人。X 为 0 时不摸也不弃。', '"For the first time" means the current player\'s first damage this turn, to anyone. If X is 0, nothing is drawn or discarded.'),
+      B('【传世之作】选出的牌合在一起当作一张牌使用，当作哪一张由你决定。', "Legacy's cards are used together as one card of your choice."),
     ],
     garibaldi: [
-      B('任何角色（包括你自己）的出牌阶段开始时都可以发动；下家不能成为某张牌的目标时只能选另一张。', "It works at the start of anyone's Play phase, yours included; if the next character cannot be targeted by one of the cards, only the other can be chosen."),
-      B('【功成弗居】弃置其手牌或军备区的一张牌，然后弃置你自己的一张牌；你或其没有牌可弃时不能发动。多目标的牌只对你无效。', 'Teano discards 1 card from their hand or arsenal, then one of your own; it cannot be used if either of you has no cards. For multi-target cards, it only has no effect on you.'),
+      B('任何角色（包括你）的出牌阶段开始时都可以发动。【功成弗居】你或其没有牌可弃时不能发动。', "It works at the start of anyone's Play phase, yours included. Teano cannot be used if either of you has no cards."),
     ],
     hugo: [
-      B('从你的下家开始依次询问，每人可以使用一张【杀】，可以被【闪】正常响应，不计入其出杀次数。', 'Starting from the next character, each may use one Strike on you; it can be parried normally and does not count toward their limit.'),
-      B('伤害来源是希尔德加德时，因为【神秘主义】，不能交换手牌。', 'If the source is Hildegard, Mystic prevents the swap.'),
+      B('从你的下家开始依次询问，每人可以对你用一张【杀】，不计入其次数。', 'Starting from the next character, each may use one Strike on you; it does not count toward their limit.'),
     ],
     chopin: [
-      B('「回合结束时」指你自己的回合结束时。「魂」正面朝上放在武将牌上，所有人都能看到它的花色。', '"At the end of your turn" means your own turn. The Soul lies face up on your hero card, so everyone can see its suit.'),
-      B('没有花色的牌（如转化后无花色、视为使用的牌）不受「魂」的影响。', 'Cards with no suit (converted or treated-as cards without one) are not affected by the Soul.'),
-      B('【革命之火】对每名角色第一次失去 3 点体力，之后每次失去 1 点。', 'Revolution makes each character lose 3 health the first time, and 1 health each time after that.'),
+      B('「魂」正面朝上放在武将牌上，人人可见；没有花色的牌不受影响。【革命之火】对每名角色第一次失去 3 点体力，之后每次 1 点。', 'The Soul lies face up for all to see; cards with no suit are unaffected. Revolution costs each character 3 health the first time, then 1 each time.'),
     ],
     leif: [
-      B('交换座位后，距离、相邻和行动顺序都按新位置计算；本轮已经行动过的角色不会再行动，还没行动的照常轮到。三英模式的回合顺序不变。', 'After the swap, distance, neighbors and turn order all follow the new seats; anyone who has already acted this round will not act again, and anyone who has not still gets a turn. In All for One the turn order does not change.'),
-      B('亮出的牌与当作的牌类别不同（例如亮出军备牌当【闪】）时，先失去 1 点体力再结算。', 'If the revealed card is a different type from what you use it as (an Arsenal card used as a Parry, say), you lose 1 health before it resolves.'), B('出牌阶段当【杀】使用仍然占用【杀】的次数。', 'Used as a Strike in your Play phase, it still counts toward your Strike limit.'),
+      B('交换座位后，距离和行动顺序按新位置算；本轮已行动过的不再行动。三英模式的回合顺序不变。', 'After the swap, distance and turn order follow the new seats; anyone who has acted this round does not act again. In All for One the turn order does not change.'),
+      B('亮出的牌与当作的牌类别不同时，先失去 1 点体力。', 'If the revealed card is a different type from what you use it as, you lose 1 health first.'),
     ],
     alexander: [
       B('距离的减少对同一名角色可以累加，并一直持续到游戏结束。', 'The distance reduction stacks against the same character and lasts for the rest of the game.'),
