@@ -93,7 +93,7 @@
   var $=function(s){return B.querySelector(s)};
   if(en){$('.qxb-t').textContent='The Hall of Ages';$('.qxb-t').style.letterSpacing='.06em';$('.qxb-t').style.paddingLeft='.06em';$('.qxb-t').style.fontFamily="Georgia,'Times New Roman',serif";$('.qxb-t').style.fontVariant='small-caps';$('.qxb-t').style.fontWeight='700';$('.qxb-t').style.fontSize='clamp(30px,6.4vw,54px)';$('.qxb-sub').textContent='群 星 议 会';$('.qxb-sub').style.letterSpacing='.3em';}
   var M=en?['Unrolling the council table','Summoning the heroes','Shuffling the deck','Tuning the war drums','Opening the hall']:['铺开议会牌桌','唤醒群星英雄','洗牌、分发身份','校准战鼓与号角','开启万代之厅'];
-  var T=en?['Right-click or long-press any card, hero or token to read it in full.','The Rulebook lists every hero, Fiend and Ascendant with their full skills.','In All for One, a Fiend at 4 health or less transforms at once.','Change the game speed at the top: Slow, Normal or Fast.','A Fiend’s second form keeps its first-form skills and gains new ones.']
+  var T=en?['Right-click or long-press any card, hero or token to read it in full.','The Rulebook lists every hero, Fiend and Ascendant with their full skills.','In All for One, a Fiend at 4 health or less transforms at once.','Change the game speed at the top: Slow, Normal or Fast.','A Fiend\'s second form keeps its first-form skills and gains new ones.']
     :['右键（或长按）任何卡牌、武将和标记，都能查看完整说明。','规则书里有每一位武将、魔将和神将的全部技能。','三英模式中，魔将体力降到 4 或以下时会立即魔化。','顶部可以随时切换游戏速度：慢速、中速、快速。','魔将魔化后保留第一阶段的技能，并获得新的技能。'];
   var mo=$('.qxb-motes');for(var i=0;i<26;i++){var e=document.createElement('i');e.style.left=(Math.random()*100)+'%';e.style.setProperty('--dx',((Math.random()-.5)*160)+'px');e.style.animationDuration=(7+Math.random()*9)+'s';e.style.animationDelay=(-Math.random()*12)+'s';var s=1.5+Math.random()*2.5;e.style.width=e.style.height=s+'px';mo.appendChild(e);}
   // 免责声明：每次进入都先显示，点「接受并进入」之后才出现载入画面（资源在后台照常下载）
@@ -197,7 +197,7 @@
   "key": "catspaw",
   "type": "stratagem",
   "zh": "驱虎吞狼",
-  "en": "Cat’s Paw",
+  "en": "Cat's Paw",
   "effect_zh": "出牌阶段，对一名其他角色使用，并指定其攻击范围内的另一名角色（不能是你）。前者视为对后者使用一张【杀】；若此【杀】没有造成伤害，前者视为对你使用一张【杀】。",
   "effect_en": "Use on another character during your Play phase and name a second character (not you) within their attack range. The first is treated as using a {Strike} on the second. If it deals no damage, the first is treated as using a {Strike} on you."
  },
@@ -263,7 +263,7 @@
   "zh": "达摩克利斯之剑",
   "en": "Damocles",
   "effect_zh": "出牌阶段，对你使用，置于你的天兆区。判定阶段进行天意判定：若为黑桃 2–9，你受到 3 点雷电伤害；否则将此牌移至下家的天兆区。被【无懈可击】抵消时同样移至下家。",
-  "effect_en": "Use on yourself during your Play phase and place it in your omen area. In your Judge phase, invoke Fate: on ♠2–9, take 3 thunder damage; otherwise pass it to the next player’s omen area. If cancelled by {Veto}, it also passes on."
+  "effect_en": "Use on yourself during your Play phase and place it in your omen area. In your Judge phase, invoke Fate: on ♠2–9, take 3 thunder damage; otherwise pass it to the next player's omen area. If cancelled by {Veto}, it also passes on."
  },
  {
   "key": "lotus",
@@ -299,7 +299,7 @@
   "en": "Excalibur",
   "range": 2,
   "effect_zh": "锁定技，你使用的【杀】无视目标角色的防具。",
-  "effect_en": "Compulsory. Your {Strike} ignores the target’s armor.",
+  "effect_en": "Compulsory. Your {Strike} ignores the target's armor.",
   "flavor_zh": "亚瑟王从石中拔出的圣剑。",
   "flavor_en": "The blade King Arthur drew from the stone."
  },
@@ -321,7 +321,7 @@
   "en": "General Winter",
   "range": 2,
   "effect_zh": "当你使用【杀】对目标角色造成伤害时，你可以防止此伤害，改为弃置其两张牌。",
-  "effect_en": "When your {Strike} would deal damage, you may prevent it and instead discard 2 of the target’s cards.",
+  "effect_en": "When your {Strike} would deal damage, you may prevent it and instead discard 2 of the target's cards.",
   "flavor_zh": "寒冬一点点消耗掉入侵俄国的大军。",
   "flavor_en": "The winter that wore down every army marching on Russia."
  },
@@ -334,7 +334,7 @@
   "effect_zh": "锁定技，当你使用【杀】对目标角色造成伤害时，若其没有手牌，此伤害 +1。",
   "effect_en": "Compulsory. When your {Strike} deals damage to a target with no cards in hand, that damage +1.",
   "flavor_zh": "骑士给倒地之敌补上的最后一击。",
-  "flavor_en": "The knight’s mercy for a fallen foe."
+  "flavor_en": "The knight's mercy for a fallen foe."
  },
  {
   "key": "berserker",
@@ -398,7 +398,7 @@
   "en": "Longbow",
   "range": 5,
   "effect_zh": "当你使用【杀】对目标角色造成伤害时，你可以弃置其军备区里的一张坐骑牌。",
-  "effect_en": "When your {Strike} deals damage, you may discard a mount from the target’s arsenal area.",
+  "effect_en": "When your {Strike} deals damage, you may discard a mount from the target's arsenal area.",
   "flavor_zh": "阿金库尔的长弓手专射法军战马。",
   "flavor_en": "At Agincourt, the archers aimed for the horses."
  },
@@ -410,7 +410,7 @@
   "effect_zh": "当你需要使用或打出【闪】时，你可以进行天意判定：若结果为红色，视为你使用或打出了一张【闪】。",
   "effect_en": "When you need to use or play a {Parry}, you may invoke Fate: if red, you are treated as having used or played a {Parry}.",
   "flavor_zh": "女神之盾，看天意庇护。",
-  "flavor_en": "The goddess’s shield; heaven decides."
+  "flavor_en": "The goddess's shield; heaven decides."
  },
  {
   "key": "testudo",
@@ -451,7 +451,7 @@
   "effect_zh": "其他角色计算与你的距离 +1。",
   "effect_en": "Other characters are at distance +1 from you.",
   "flavor_zh": "亚历山大的战马。",
-  "flavor_en": "Alexander’s warhorse."
+  "flavor_en": "Alexander's warhorse."
  },
  {
   "key": "babieca",
@@ -473,7 +473,7 @@
   "effect_zh": "其他角色计算与你的距离 +1。",
   "effect_en": "Other characters are at distance +1 from you.",
   "flavor_zh": "拿破仑的战马。",
-  "flavor_en": "Napoleon’s warhorse."
+  "flavor_en": "Napoleon's warhorse."
  },
  {
   "key": "copenhagen",
@@ -484,7 +484,7 @@
   "effect_zh": "其他角色计算与你的距离 +1。",
   "effect_en": "Other characters are at distance +1 from you.",
   "flavor_zh": "威灵顿在滑铁卢骑的马。",
-  "flavor_en": "Wellington’s horse at Waterloo."
+  "flavor_en": "Wellington's horse at Waterloo."
  },
  {
   "key": "pegasus",
@@ -506,7 +506,7 @@
   "effect_zh": "你计算与其他角色的距离 −1。",
   "effect_en": "You are at distance −1 from other characters.",
   "flavor_zh": "奥丁的八足神驹。",
-  "flavor_en": "Odin’s eight-legged steed."
+  "flavor_en": "Odin's eight-legged steed."
  },
  {
   "key": "arion",
@@ -3607,13 +3607,13 @@
   };
   S.undying = {
     name: ['虽死犹战', 'UNDYING'], type: 'limited',
-    desc: ['限定技，当你进入濒死状态时，你可以弃置你区域内的所有牌，将体力回复至体力上限，然后摸 X 张牌（X 为存活的角色数）。', 'Limited skill. When you enter the dying state, you may discard every card in your areas, recover to full health, then draw X (X = the number of characters alive).'],
+    desc: ['限定技，当你进入濒死状态时，你可以弃置你区域内的所有牌，将体力回复至 2 点，然后摸 X 张牌（X 为存活的角色数）。', 'Limited skill. When you enter the dying state, you may discard every card in your areas, recover to 2 health, then draw X (X = the number of characters alive).'],
     triggers: { enterDying: {
       can: (g, o, d) => d.player === o && !o.skillState.undying,
       *on(g, o) {
         o.skillState.undying = true;
         const all = [...o.hand, ...o.equipList, ...o.judgeZone]; if (all.length) yield* g.discard(o, all, 'undying');
-        yield* g.recover(o, o.maxHp - o.hp, o);
+        { const to = Math.min(2, o.maxHp); if (to > o.hp) yield* g.recover(o, to - o.hp, o); }   // 回复至 2 点（体力上限不足 2 时回复至上限）
         if (!o.dead) yield* g.draw(o, g.alive.length, 'undying');
       },
     } },
@@ -5872,7 +5872,7 @@
   S.homeward = {
     name: ['魂归故里', 'HOMEWARD'], type: 'locked', locked: true,
     desc: ['锁定技，游戏开始时或回合结束时，若你的武将牌上没有「魂」，你摸两张牌，然后将一张手牌置于武将牌上，称为「魂」。若你有「魂」，其他角色使用的与「魂」花色相同的【杀】和谋略牌对你无效。',
-      'Compulsory skill. At the start of the game or at the end of your turn, if there is no "Soul" on your hero card, you draw 2, then put 1 card from your hand on your hero card as a "Soul". While you have a Soul, {Strike}s and Stratagems used by other characters that share its suit have no effect on you.'],
+      'Compulsory skill. At the start of the game or at the end of your turn, if there is no "Soul" on your hero card, you draw 2, then put 1 card from your hand on your hero card as a "Soul". While you have a "Soul", {Strike}s and Stratagems used by other characters that share its suit have no effect on you.'],
     triggers: {
       gameStart: { can: (g, o) => !o.dead && !soulOf(o), *on(g, o) { yield* soulFill(g, o); } },
       turnEnd: { can: (g, o, d) => d.player === o && !o.dead && !soulOf(o), *on(g, o) { yield* soulFill(g, o); } },
@@ -5885,7 +5885,7 @@
   S.revolutionary = {
     name: ['革命之火', 'REVOLUTION'], type: 'normal',
     desc: ['出牌阶段限一次，你可以将「魂」交给一名其他角色，令其失去 3 点体力；若你已对其发动过【革命之火】，改为令其失去 1 点体力。',
-      'Once per Play phase, you may give your Soul to another character; they lose 3 health. If you have used Revolution on them before, they lose 1 health instead.'],
+      'Once per Play phase, you may give your "Soul" to another character; they lose 3 health. If you have used Revolution on them before, they lose 1 health instead.'],
     active: {
       cards: { min: 0, max: 0 }, targets: { min: 1, max: 1, filter: (g, p, t) => t !== p && !t.dead },
       can: (g, p) => !p.phaseState.revolutionary && !!soulOf(p),
@@ -5923,7 +5923,7 @@
     teanoDiscard: ['功成弗居：弃置{t}的一张牌。', "Teano: discard one of {t}'s cards."],
     teanoSelf: ['功成弗居：弃置你的一张牌（与刚才那张颜色相同则此牌对你无效）。', 'Teano: discard one of your cards (if it matches the color, the card has no effect on you).'],
     candlesticks: ['银烛渡罪：可以对雨果使用一张【杀】。', 'Candlesticks: you may use a {Strike} on Victor Hugo.'],
-    homewardPick: ['魂归故里：将一张手牌置于武将牌上，称为「魂」。', 'Homeward: put 1 card from your hand on your hero card as your Soul.'],
+    homewardPick: ['魂归故里：将一张手牌置于武将牌上，称为「魂」。', 'Homeward: put 1 card from your hand on your hero card as your "Soul".'],
   });
 
   // ═════════════ 魔将（3 打 1）═════════════
@@ -6284,7 +6284,7 @@
   const crownsOf = (p) => (p.piles && p.piles.crown ? p.piles.crown.length : 0);
   S.coronation = {
     name: ['妄尊加冕', 'CORONATION'], type: 'locked', locked: true,
-    desc: ['回合开始时，若你没有「冠」，你将所有其他角色的各一张牌置于你的武将牌上，称为「冠」；否则你获得一张「冠」并回复 1 点体力。你摸牌阶段的摸牌数、攻击范围和使用【杀】的次数上限 +X，你的手牌上限 −X（X 为「冠」的数量）。', 'At the start of your turn, if you have no Crowns, put 1 card from each other character on your hero card as Crowns. Otherwise, take 1 Crown into your hand and recover 1 health. Your Draw phase draws, attack range and {Strike} limit are increased by X, and your hand limit is reduced by X (X = the number of Crowns).'],
+    desc: ['回合开始时，若你没有「冠」，你将所有其他角色的各一张牌置于你的武将牌上，称为「冠」；否则你获得一张「冠」并回复 1 点体力。你摸牌阶段的摸牌数、攻击范围和使用【杀】的次数上限 +X，你的手牌上限 −X（X 为「冠」的数量）。', 'At the start of your turn, if you have no "Crowns", put 1 card from each other character on your hero card as "Crowns". Otherwise, take 1 "Crown" into your hand and recover 1 health. Your Draw phase draws, attack range and {Strike} limit are increased by X, and your hand limit is reduced by X (X = the number of "Crowns").'],
     mods: {
       attackRange: (g, o, v, p) => p === o ? v + crownsOf(o) : v,
       strikeLimit: (g, o, v, p) => p === o ? v + crownsOf(o) : v,
@@ -6361,8 +6361,8 @@
     },
     ai: { confirm: () => true },
   };
-  PROMPT_TEXT.coronationTake = ['妄尊加冕：选择{t}的一张牌作为「冠」', 'Coronation: choose 1 card of {t} to become a Crown'];
-  PROMPT_TEXT.coronationGain = ['妄尊加冕：选择一张「冠」获得', 'Coronation: choose a Crown to take'];
+  PROMPT_TEXT.coronationTake = ['妄尊加冕：选择{t}的一张牌作为「冠」', 'Coronation: choose 1 card of {t} to become a "Crown"'];
+  PROMPT_TEXT.coronationGain = ['妄尊加冕：选择一张「冠」获得', 'Coronation: choose a "Crown" to take'];
   PROMPT_TEXT.pursuitAsk = ['是否发动【夺魂追命】，令此【{c}】不能被响应且造成的伤害 +1？你下次受到的伤害将 +{n}。', 'Use Pursuit: this {{c}} cannot be responded to and deals 1 extra damage? The next damage you take will be +{n}.'];
   PROMPT_TEXT.wrath_damage = ['是否发动【雷霆之怒】，对所有其他角色各造成 {n} 点伤害？', 'Use Wrath to deal {n} damage to every other character?'];
   PROMPT_TEXT.wrath_loseHp = ['是否发动【雷霆之怒】，令所有其他角色各失去 {n} 点体力？', 'Use Wrath to make every other character lose {n} health?'];
@@ -11674,7 +11674,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
         : [`令一名其他角色也受到 ${a} 点伤害`, `make another character take ${a} damage as well`]; },
     martyr: ['放弃求药，令一名其他角色回满体力并获得【感同身受】', 'give up being saved; another character heals to full and gains Calling'],
     ransom: q => [`令${q.w(q.d.from)}观看你至多两张手牌，然后其获得其中一张并防止此伤害，或弃置等量的牌`, `let ${q.w(q.d.from)} see up to 2 cards in your hand; they take one and prevent the damage, or discard as many cards`],
-    undying: ['弃置你区域内的所有牌，回满体力，然后摸 X 张牌（X 为存活的角色数）', 'discard all cards in your area, heal to full, then draw X (X = characters alive)'],
+    undying: ['弃置你区域内的所有牌，将体力回复至 2 点，然后摸 X 张牌（X 为存活的角色数）', 'discard all cards in your areas, recover to 2 health, then draw X (X = characters alive)'],
     retreat: q => [`令${q.w(q.d.from)}摸一张牌，然后与其拼点，若你赢，防止此伤害`, `${q.w(q.d.from)} draws 1, then you contest them; if you win, prevent the damage`],
     alliance: ['让你或对方的手牌数与另一方相同', 'match hand sizes with another character'],
     kingmaker: q => [`交给${q.w(q.d.player)}至少一张手牌，然后其将超出其体力值数量的手牌交给你`, `give ${q.w(q.d.player)} at least 1 card from your hand; then they give you the cards in hand beyond their health`],
@@ -16859,7 +16859,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
       B('从你的下家开始依次询问，每人可以对你用一张【杀】，不计入其次数。', 'Starting from the next character, each may use one Strike on you; it does not count toward their limit.'),
     ],
     chopin: [
-      B('「魂」正面朝上放在武将牌上，人人可见；没有花色的牌不受影响。【革命之火】对每名角色第一次失去 3 点体力，之后每次 1 点。', 'The Soul lies face up for all to see; cards with no suit are unaffected. Revolution costs each character 3 health the first time, then 1 each time.'),
+      B('「魂」正面朝上放在武将牌上，人人可见；没有花色的牌不受影响。【革命之火】对每名角色第一次失去 3 点体力，之后每次 1 点。', 'The "Soul" lies face up for all to see; cards with no suit are unaffected. Revolution costs each character 3 health the first time, then 1 each time.'),
     ],
     leif: [
       B('交换座位后，距离和行动顺序按新位置算；本轮已行动过的不再行动。三英模式的回合顺序不变。', 'After the swap, distance and turn order follow the new seats; anyone who has acted this round does not act again. In All for One the turn order does not change.'),
@@ -17065,7 +17065,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
       B('【三劫天谴】看的是你最近连续使用的三张牌：类型（基本、谋略、军备、天兆）各不相同就生效，生效后重新计数。', 'Thrice looks at the last three cards you used in a row: if their types (Basic, Stratagem, Arsenal, Omen) all differ, it fires, then the count starts over.'),
     ],
     ivan: [
-      B('「冠」越多，摸牌、攻击范围和【杀】的次数越多，但手牌上限越低。', 'More Crowns mean more draws, range and Strikes, but a lower hand limit.'),
+      B('「冠」越多，摸牌、攻击范围和【杀】的次数越多，但手牌上限越低。', 'More "Crowns" mean more draws, range and Strikes, but a lower hand limit.'),
       B('【夺魂追命】加给自己的伤害可以累加，受到一次伤害后清零。', 'Pursuit\'s penalty on you stacks and clears after you next take damage.'),
     ],
     timur: [
@@ -17572,7 +17572,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
       + sub(x('普通武将的标记', 'Ordinary Hero Tokens'), p(x('盟军的普通武将也有自己的标记，是青铜外圈的圆形徽章：', 'Ordinary heroes among the Allies have tokens too, with bronze rims:')) + newToks())
       + sub(x('神将的标记与名词', 'Ascendant Tokens and Terms'), p(x('神将也可能作为盟军出现（选将时换将有几率换出）。神将的标记是金框白玉的圆形徽章：', 'Ascendants can join as Allies too (a hero swap may roll one). Their tokens are round gold-and-pearl badges:')) + godToks() + godTermsTable(true))
       + sub(x('借来的技能', 'Borrowed Skills'), p(x('【兼收并蓄】每回合开始前借来的三个技能，放在技能栏左边单独的一栏，按钮和牌匾沿用它们原本时代（或魔将）的样式，直到下个回合开始前换成新的三个。借来的魔将技能不再算变身技。', 'The three skills Assimilate borrows before each turn sit in their own column to the left of the skill bar, in the style of their own era (or of the Fiends), until they are swapped for three new ones before the next turn. A borrowed Fiend skill no longer counts as a Transform skill.')))
-      + sub(x('武将牌上的牌', 'Cards on a Hero'), p(x('【妄尊加冕】的「冠」放在武将牌上，不属于手牌，所有人都能点开查看。角色阵亡或撤退时，这些牌一起弃置。', 'Coronation\'s Crowns sit on the hero card. They are not in hand, and anyone can open them to look. They are discarded when the character falls or regroups.')))
+      + sub(x('武将牌上的牌', 'Cards on a Hero'), p(x('【妄尊加冕】的「冠」放在武将牌上，不属于手牌，所有人都能点开查看。角色阵亡或撤退时，这些牌一起弃置。', 'Coronation\'s "Crowns" sit on the hero card. They are not in hand, and anyone can open them to look. They are discarded when the character falls or regroups.')))
       + sub(x('三项数值', 'The Three Values'), p(x('出牌阶段使用【杀】的次数上限、摸牌阶段的摸牌数、体力上限。【唯朕独尊】【千秋万代】会永久改变它们。', 'Your {Strike} limit in the Play phase, the number of cards you draw in the Draw phase, and your max health. Supremacy and Eternity change them for good.'))));
 
     C('victory', x('胜负', 'Victory'),
@@ -17600,12 +17600,15 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
     const close = () => { if (rbIO) rbIO.disconnect(); o.remove(); if (o.qxAfter) o.qxAfter(); else if (!this.g && !this.root.querySelector('.qx-wl,.qx-md,.qx-rb') && this.showWelcome) this.showWelcome(); };
     const rbtFit = () => o.querySelectorAll('.qx-rbtb').forEach(b => { const pw = b.parentElement.parentElement.clientWidth || 600; b.style.zoom = Math.min(1, pw / 602); }); requestAnimationFrame(rbtFit); window.addEventListener('resize', rbtFit);
     // 平板上翻规则书掉帧：看不见的章节不渲染（content-visibility），里面的演示动画也暂停；滚到附近才恢复
-    const rbIO = 'IntersectionObserver' in window ? new IntersectionObserver(es => { let fit = false; for (const en of es) { en.target.classList.toggle('qx-rbidle', !en.isIntersecting); if (en.isIntersecting) fit = true; } if (fit) rbtFit(); }, { root: sc, rootMargin: '400px 0px' }) : null;
+    // 窄屏：武将名 / 称号 / 体力 / 配音一行、技能牌匾 / 标签 / 配音一行，放不下时整行等比缩小，不换行
+    const rowFit = (box) => { (box || o).querySelectorAll('.qx-rbhh, .qx-rbsk>.qx-hvskh, .qx-rblord>.qx-hvskh').forEach(r => { const base = r.classList.contains('qx-rbhh') ? 1 : 1.55; r.style.zoom = base; const cw = r.clientWidth, sw = r.scrollWidth; if (cw && sw > cw + 1) r.style.zoom = (base * cw / sw * 0.99).toFixed(3); }); };
+    requestAnimationFrame(() => rowFit()); window.addEventListener('resize', () => { if (o.isConnected) rowFit(); });
+    const rbIO = 'IntersectionObserver' in window ? new IntersectionObserver(es => { let fit = false; for (const en of es) { en.target.classList.toggle('qx-rbidle', !en.isIntersecting); if (en.isIntersecting) { fit = true; rowFit(en.target); } } if (fit) rbtFit(); }, { root: sc, rootMargin: '400px 0px' }) : null;
     const rbObs = () => { if (!rbIO) return; rbIO.disconnect(); sc.querySelectorAll('.qx-rbsec').forEach(n => { n.classList.add('qx-rbidle'); rbIO.observe(n); }); };
     rbObs();
     o.addEventListener('click', e => {
       if (e.target === o || e.target.closest('[data-rbclose]')) { close(); return; }
-      const bk = e.target.closest('[data-rbbook]'); if (bk) { const b = bk.dataset.rbbook; if (b !== cur) { cur = b; o.qxBook = b; sc.style.scrollBehavior = 'auto'; sc.innerHTML = P[b].body; rbObs(); sc.scrollTop = 0; sc.style.scrollBehavior = ''; o.querySelectorAll('[data-rbbook]').forEach(n => n.classList.toggle('qx-on', n.dataset.rbbook === b)); o.querySelectorAll('[data-rbcl]').forEach(n => n.classList.toggle('qx-on', n.dataset.rbcl === b)); rbtFit(); spy(); } return; }
+      const bk = e.target.closest('[data-rbbook]'); if (bk) { const b = bk.dataset.rbbook; if (b !== cur) { cur = b; o.qxBook = b; sc.style.scrollBehavior = 'auto'; sc.innerHTML = P[b].body; rbObs(); requestAnimationFrame(() => rowFit()); sc.scrollTop = 0; sc.style.scrollBehavior = ''; o.querySelectorAll('[data-rbbook]').forEach(n => n.classList.toggle('qx-on', n.dataset.rbbook === b)); o.querySelectorAll('[data-rbcl]').forEach(n => n.classList.toggle('qx-on', n.dataset.rbcl === b)); rbtFit(); spy(); } return; }
       const f3 = e.target.closest('[data-rb3fl]'); if (f3) { const on = f3.classList.toggle('qx-on'); f3.closest('.qx-rb3fd').classList.toggle('qx-on', on); return; }
       const fl = e.target.closest('[data-rbflip]'); if (fl) { fl.classList.toggle('qx-on'); return; }
       const fb = e.target.closest('[data-rbflipb]'); if (fb) { const f = fb.closest('.qx-rbfw').querySelector('[data-rbflip]'); f.classList.toggle('qx-on'); return; }
@@ -18064,7 +18067,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
 @keyframes qxrt-s63{0%,61%{opacity:0}63%,93%{opacity:1}95%,100%{opacity:0}}
 @keyframes qxrt-s2b{0%,18%{opacity:1}20%,100%{opacity:0}}
 @keyframes qxrt-s2c{0%,40%{opacity:1}44%,96%{opacity:0}100%{opacity:1}}
-#qx .qx-rbhh b,#qx .qx-rbhh em{white-space:nowrap;flex:none}#qx .qx-rbhh .qx-rbhp{flex-wrap:wrap;justify-content:flex-end}
+#qx .qx-rbhh b,#qx .qx-rbhh em{white-space:nowrap;flex:none}#qx .qx-rbhh .qx-rbhp{flex-wrap:nowrap;justify-content:flex-end;flex:none}#qx .qx-rbhh{flex-wrap:nowrap}#qx .qx-rbhh>*{flex:none}#qx .qx-rbsk>.qx-hvskh>*,#qx .qx-rblord>.qx-hvskh>*{flex:none}#qx .qx-hvskh i.qx-tg{white-space:nowrap}
 #qx .qx-rbsex{font-style:normal;font:700 20px/1 'Segoe UI Symbol','Noto Sans Symbols',sans-serif;align-self:center;margin-left:-2px}#qx .qx-rbsex-m{color:#4f9df0;text-shadow:0 0 6px rgba(79,157,240,.45)}#qx .qx-rbsex-f{color:#f27fb6;text-shadow:0 0 6px rgba(242,127,182,.45)}
 #qx .qx-rbcolid{display:flex;align-items:flex-start;justify-content:center;gap:22px;margin:10px 0 16px}
 #qx .qx-rbcolf,#qx .qx-rbcola{display:flex;flex-direction:column;align-items:center;gap:8px}
