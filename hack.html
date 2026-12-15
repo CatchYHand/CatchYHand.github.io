@@ -12802,9 +12802,16 @@ function jqTutScene(k){ if(k==='empty'){ JQ=jqTS([]); }
   else if(k==='puzzle'){ JQ=jqTS(JQ_PZ,{open:true}); }
   jqRender(); }
 /* the commander reads each dispatch aloud (quiz: the question, then the explanation once answered) */
-let jqTV=null;
-function jqTutVoStop(){ if(jqTV){ try{ jqTV.pause(); }catch(e){} jqTV=null; } }
-function jqTutVo(k){ jqTutVoStop(); if(!k||SND.muted) return; try{ const a=new Audio('/assets/aud/jq/tut_'+(zh()?'zh':'en')+'_'+k+'.mp3'); a.volume=Math.max(0,Math.min(1,SND.sfx/.7)); jqTV=a; const p=a.play(); if(p&&p.catch) p.catch(()=>{}); }catch(e){} }
+let jqTV=null, jqTVt=0;
+// 教学配音：解码后走 AudioContext 播放（平板 / 手机上不会因为自动播放限制或加载慢而不出声；暂停时随音频一起停）。只留最近 6 句，并提前解码接下来的两句
+const JQTB=new Map();
+function jqTvBuf(k){ const key=(zh()?'zh':'en')+'_'+k; if(JQTB.has(key)) return JQTB.get(key); if(!AC) initAudio(); if(!AC) return Promise.resolve(null);
+  const p=fetch('/assets/aud/jq/tut_'+key+'.mp3').then(r=>r.ok?r.arrayBuffer():null).then(ab=>ab?new Promise(ok=>AC.decodeAudioData(ab,ok,()=>ok(null))):null).catch(()=>null);
+  JQTB.set(key,p); while(JQTB.size>6) JQTB.delete(JQTB.keys().next().value); return p; }
+function jqTutVoStop(){ jqTVt++; if(jqTV){ try{ jqTV.stop(); }catch(e){} jqTV=null; } }
+function jqTutVo(k){ jqTutVoStop(); if(!k||SND.muted) return; const tok=jqTVt;
+  jqTvBuf(k).then(b=>{ if(!b||tok!==jqTVt||SND.muted||!AC) return; try{ if(AC.state==='suspended'&&!paused) AC.resume(); const src=AC.createBufferSource(), g=AC.createGain(); src.buffer=b; g.gain.value=Math.max(0,Math.min(1,SND.sfx/.7)); src.connect(g); g.connect(AC.destination); src.onended=()=>{ if(jqTV===src) jqTV=null; }; src.start(); jqTV=src; }catch(e){} });
+  const i=+k.slice(1); if(isNaN(i)) return; if(k[0]==='q') jqTvBuf('w'+i); const nx=JQT&&JQT.steps&&JQT.steps[i+1]; if(nx&&(nx.say||nx.quiz)) jqTvBuf((nx.say?'s':'q')+(i+1)); }
 function jqTutNext(){ if(!JQT) return; JQT.i++; const st=JQT.steps[JQT.i]; if(!st) return jqTutExit(false);
   if(st.sc) jqTutScene(st.sc);
   const S=JQ; JQT.done=false; JQT.quizOk=false;
