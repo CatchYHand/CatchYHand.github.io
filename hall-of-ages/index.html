@@ -1580,7 +1580,7 @@
         if (reach || armor) this.cue(from, 'andes', 'use');
       }
       this.vaCue(from, card);
-      this.log('use', { seat: from.seat, card: card.name, ids: real.map(c => c.id), targets: use.targets.map(t => t.seat), virtual: !!card.virtual, skill: card.viaSkill || null, top: this.useDepth === 1 && card.name !== 'veto' });   // top：最外层的一次用牌（界面：整件事结算完之前桌上的牌都不暗）
+      this.log('use', { seat: from.seat, card: card.name, ids: real.map(c => c.id), targets: use.targets.map(t => t.seat), virtual: !!card.virtual, skill: card.viaSkill || null, via: (opts && opts.viaReason) || null, top: this.useDepth === 1 && card.name !== 'veto' });   // top：最外层的一次用牌（界面：整件事结算完之前桌上的牌都不暗）
       if (tridentFx) this.log('equipVfx', { seat: from.seat, key: 'trident' });
       if (real.length) yield* this.moveCards({ cards: real, to: 'process', by: from.seat, reason: 'use', place: d.type === 'omen' || d.type === 'equip' });   // place：之后要放进装备区 / 天兆区的牌（「失去牌后」的技能等它放好再询问）
       if (family(card) === 'strike' && opts.phase && !opts.noCount && !tmFree && !(use.targets.length && use.targets.every(t => this.q('strikeFreeVs', false, from, t, card)))) {   // 不计入次数限制的目标（如【斩草除根】）
@@ -1696,7 +1696,7 @@
       const card = this.buildCard(p, ans, ['strike'], { reason });
       if (!card) return null;
       let tgt = this.players[ans.target]; if (!candidates.includes(tgt)) tgt = candidates[0];
-      const o = Object.assign({ noCount: true, ignoreDistance: !!opts.ignoreDistance }, opts);
+      const o = Object.assign({ noCount: true, ignoreDistance: !!opts.ignoreDistance, viaReason: reason }, opts);   // viaReason：因哪个技能 / 效果出的这张【杀】（界面据此决定念牌名还是念技能台词）
       if (!this.canUseCard(p, card, [tgt], o)) { if (!opts.force) return null; }
       if (opts.onUse) opts.onUse();   // 确定出杀了才执行（如狂战士斧此时才亮出发动、播放动画）
       return yield* this.useCard(p, card, [tgt], o);
@@ -19010,8 +19010,10 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
     if (!this.g) return; const p = this.g.p(l.seat); const h = p && E.HEROES[p.hero]; const fem = h && h.gender === 'female';
     return this.voPlay(`voice/narrator_${fem ? 'f' : 'm'}_recast.mp3`, 'card', l.seat);
   };
+  const VIA_LINE = new Set(['plunder']);
   P.voCard = function (l) {
     const D = E.CARD_DEFS[l.card] || {}; const p = this.g && this.g.p(l.seat);
+    if (l.via && VIA_LINE.has(l.via) && hasLines(l.via) && owns(p, l.via)) { this.voSkill({ seat: l.seat, skill: l.via }, l); return; }   // 发动技能出的牌（如德雷克【趁火打劫】的【杀】）：念技能台词，不念牌名
     if (l.skill === 'escort') return;   // 【勤王护驾】替执笔者出的【闪】：牌名已由出闪的人念过（按他的性别），执笔者这边不再念第二遍
     if (l.skill && hasLines(l.skill) && owns(p, l.skill)) this.voSkill({ seat: l.seat, skill: l.skill }, l);   // 只有技能是用牌者自己的才说（【运筹帷幄】是别人视为使用【决斗】，台词已在克娄巴特拉发动时说过，不再用另一个座位重播一遍）
     else if (l.skill && hasLines(l.skill)) { }   // 别人的技能令其视为使用的牌：台词已在发动时说过；牌名照念
