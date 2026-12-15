@@ -10333,9 +10333,12 @@ function qxOpen(){ if(document.getElementById('qxhost')) return;
   h.innerHTML=`<iframe src="hall-of-ages/index.html" allow="fullscreen; autoplay" title="${T('The Hall of Ages','群星议会')}"></iframe><button class="qxh-back" title="${T('All Games','游戏列表')}">${T('All Games','游戏列表')}</button>`;
   // 游戏自己有返回游艺厅的按钮（它会替我们点这个隐藏的按钮），加载期间只显示封面，不显示孤零零的按钮
   // 载入画面由游戏自己显示（框架里一开始就画出来，带真实进度），这里不再叠一层旧封面
-  h.querySelector('.qxh-back').onclick=()=>{ h.remove(); bgm(4); }; document.body.appendChild(h); bgm(7); }
+  h.querySelector('.qxh-back').onclick=()=>{ h.remove(); QXP.paused=false; QXP.pend=null; try{ if(AC&&AC.state==='suspended') AC.resume(); }catch(e){} bgm(4); }; document.body.appendChild(h); bgm(7); }
+// 群星议会暂停时：音乐停住；暂停期间切回这个标签页不恢复声音，游戏里要换的音乐（如魔将变身换二阶段）等继续游戏时再换
+const QXP=window.QXP={paused:false,pend:null};
 // 群星议会打魔将模式：一阶段 / 二阶段音乐，结束后回到本游戏的大厅音乐（变身时直接切换，不淡入淡出）
-addEventListener('message',e=>{ if(e.origin!==location.origin) return; const d=e.data||{}; if(d.t!=='qxbgm'||!document.getElementById('qxhost')) return; if(d.k==='vol'){ SND.music=Math.max(0,Math.min(1,+d.v||0)); if(SND.music>0) SND.muted=false; try{ applyVol(); saveSnd(); }catch(er){} return; } if(d.k==='mute'){ SND.muted=!!d.on; try{ applyVol(); saveSnd(); }catch(er){} return; } if(d.k==='getvol'){ try{ e.source.postMessage({t:'qxvol',music:SND.music,muted:SND.muted},location.origin); }catch(er){} return; } if(d.k==='pause'){ try{ if(AC&&AC.state==='running') AC.suspend(); }catch(er){} return; } if(d.k==='resume'){ try{ if(AC&&AC.state!=='running') AC.resume(); }catch(er){} return; } if(d.k==='win'||d.k==='lose'){ qxJingle(d.k==='win'); return; } const k=d.k==='boss1'?8:d.k==='boss2'?9:d.k==='std'?10:7; bgm(k,k===9?.05:undefined); });
+addEventListener('message',e=>{ if(e.origin!==location.origin) return; const d=e.data||{}; if(d.t!=='qxbgm'||!document.getElementById('qxhost')) return; if(d.k==='vol'){ SND.music=Math.max(0,Math.min(1,+d.v||0)); if(SND.music>0) SND.muted=false; try{ applyVol(); saveSnd(); }catch(er){} return; } if(d.k==='mute'){ SND.muted=!!d.on; try{ applyVol(); saveSnd(); }catch(er){} return; } if(d.k==='getvol'){ try{ e.source.postMessage({t:'qxvol',music:SND.music,muted:SND.muted},location.origin); }catch(er){} return; } if(d.k==='pause'){ QXP.paused=true; try{ if(AC&&AC.state==='running') AC.suspend(); }catch(er){} return; } if(d.k==='resume'){ QXP.paused=false; try{ if(AC&&AC.state!=='running') AC.resume(); }catch(er){} if(QXP.pend){ const pk=QXP.pend; QXP.pend=null; e.data.k=pk; } else return; }
+  if(QXP.paused&&d.k!=='pause'){ QXP.pend=d.k; return; } if(d.k==='win'||d.k==='lose'){ qxJingle(d.k==='win'); return; } const k=d.k==='boss1'?8:d.k==='boss2'?9:d.k==='std'?10:7; bgm(k,k===9?.05:undefined); });
 // 群星议会终局：胜利 / 失败音乐（与掼蛋相同）播放一次，结束后停两秒半，再回到本游戏的大厅音乐
 async function qxJingle(won){ try{ if(!AC) initAudio(); if(!AC) return; jingleStop(); bgm(0); const gen=JING.gen, k=won?'gd-win':'gd-lose';
     if(!JING.buf[k]) JING.buf[k]=await fetch(VOX_URL(k)).then(r=>r.arrayBuffer()).then(a=>AC.decodeAudioData(a));
@@ -14038,7 +14041,7 @@ class Track{
 const TR={};
 /* one tab plays music at a time; hidden tabs go quiet */
 let bc=null; try{ bc=new BroadcastChannel('ychen-breach-audio'); bc.onmessage=e=>{ if(e.data==='claim'&&AC&&AC.state==='running') AC.suspend(); }; }catch(e){}
-document.addEventListener('visibilitychange',()=>{ if(!AC) return; if(document.hidden) AC.suspend(); else { AC.resume(); bc&&bc.postMessage('claim'); } });
+document.addEventListener('visibilitychange',()=>{ if(!AC) return; if(document.hidden) AC.suspend(); else { if(!(window.QXP&&window.QXP.paused&&document.getElementById('qxhost'))) AC.resume(); bc&&bc.postMessage('claim'); } });   // 群星议会暂停中：切回来也保持安静，等点继续
 function initAudio(){
   if(AC) return; bc&&bc.postMessage('claim'); try{ AC=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){ return; }
   musicBus=AC.createGain(); sfxBus=AC.createGain(); musicBus.connect(AC.destination); sfxBus.connect(AC.destination); applyVol();
