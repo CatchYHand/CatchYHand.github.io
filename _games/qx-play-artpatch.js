@@ -6,7 +6,7 @@ window.QX_LORD_DRAGON = "qxi/fcaea8d8fb2b70.webp";
   const oh = T.prototype.heroSrc;
   T.prototype.heroSrc = function (key, big) { const k = key + '-' + this.lang + (big ? '' : '-small'); return HERO[k] || oh.call(this, key, big); };
   // 改过效果的军备牌：用重新生成的文字面板盖住旧牌面上的文字（含风味文字）
-  const PANEL = {"trident_zh": "qxi/57d95a9fd2a308.webp", "trident_en": "qxi/d8f6eef471cbe7.webp"}, PBOX = { trident: [50, 762, 650, 290] };
+  const PANEL = {"trident_zh": "qxi/e43ec492119c56.webp", "trident_en": "qxi/e8cdb308fdc7b8.webp"}, PBOX = { trident: [50, 762, 650, 290] };
   const ot = T.prototype.tpanelHTML;
   T.prototype.tpanelHTML = function (name) { const k = this.artKey(name), src = PANEL[k + '_' + this.lang]; if (!src) return ot.call(this, name); const b = PBOX[k]; const f = n => +n.toFixed(3); return `<img class="qx-tpanel" src="${src}" alt="" style="left:${f(b[0] / 750 * 100)}%;top:${f(b[1] / 1140 * 100)}%;width:${f(b[2] / 750 * 100)}%;height:${f(b[3] / 1140 * 100)}%">`; };
 })();
