@@ -10483,7 +10483,7 @@ return { RandomAgent, SmartAgent, defaultAnswer, rel, tracker };
 #qx .qx-navbtn:hover{border-color:#b08a3c;color:#fff1cc}
 #qx .qx-nav{flex-wrap:nowrap;gap:12px}#qx .qx-navbrand{margin-right:0}
 #qx .qx-navgrps{display:flex;align-items:center;gap:8px;margin-left:auto;flex-wrap:wrap;justify-content:flex-end}
-#qx .qx-ng{display:flex;align-items:stretch;border:1px solid #6b5328;border-radius:8px;overflow:hidden;background:#1e170e;box-shadow:inset 0 1px 0 rgba(255,230,160,.06)}
+#qx .qx-ng{display:flex;align-items:stretch;min-height:33px;box-sizing:border-box;border:1px solid #6b5328;border-radius:8px;overflow:hidden;background:#1e170e;box-shadow:inset 0 1px 0 rgba(255,230,160,.06)}
 #qx .qx-nb{display:flex;align-items:center;gap:6px;font:inherit;font-size:13px;font-weight:700;letter-spacing:.02em;white-space:nowrap;padding:6px 12px;cursor:pointer;color:#e8dab6;background:transparent;border:0;border-left:1px solid #4a3a20;border-radius:0}
 #qx .qx-ng>.qx-nb:first-child{border-left:0}
 #qx button.qx-nb:hover{background:#2c2215;color:#fff1cc}
@@ -10492,7 +10492,7 @@ return { RandomAgent, SmartAgent, defaultAnswer, rel, tracker };
 #qx .qx-nb.qx-navnew{font-size:13px;font-weight:900;letter-spacing:.04em;padding:6px 14px;border-radius:0;color:#2a1a06;background:linear-gradient(#ffe08a,#c99a2e);border:0;border-left:1px solid #8a6a2a;box-shadow:none}
 #qx .qx-nb.qx-navnew .qx-nbi{stroke:#3a2408}
 #qx .qx-nb.qx-navnew:hover{filter:brightness(1.08);background:linear-gradient(#ffe08a,#c99a2e);color:#2a1a06}
-#qx .qx-nbspd{cursor:default;padding:4px 6px 4px 12px}#qx .qx-nbspd>span{margin-right:2px;color:#cdb98a;font-weight:600}
+#qx .qx-nbspd{cursor:default;padding:2px 6px 2px 12px}#qx .qx-nbspd>span{margin-right:2px;color:#cdb98a;font-weight:600}
 #qx .qx-nbspd .qx-seg{border-radius:6px}#qx .qx-nbspd .qx-seg button{padding:3px 9px;font-size:12.5px}
 #qx.qx-pre .qx-ng-set,#qx.qx-pre .qx-ng-game{display:none}
 #qx .qx-navbrand,#qx .qx-nav .qx-title{white-space:nowrap}
@@ -12053,7 +12053,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     // 顶栏全屏按钮：图标随状态切换（进入 / 退出）
     navFull(on) { const b = this.root && this.root.querySelector('.qx-nav [data-act=full]'); if (!b) return; b.innerHTML = on ? NAV_ICO.fullx : NAV_ICO.full; b.title = this.T.t(on ? 'fullExit' : 'fullOn'); b.setAttribute('aria-label', b.title); }
     // 顶栏随状态增减：还没进入对局（开始界面、选模式、没开过局）只留规则书 / 教学和音量、全屏；进入对局后再加对局设置和暂停、新开一局
-    navSync() { if (!this.root) return; const pre = !this.g || !!this.welcomeEl || !!this.root.querySelector('.qx-md'); if (this.root.classList.contains('qx-pre') !== pre) this.root.classList.toggle('qx-pre', pre); }
+    navSync() { if (!this.root) return; const pre = !this.g || !!this.welcomeEl || !!this.root.querySelector('.qx-md'); if (this.root.classList.contains('qx-pre') !== pre) { this.root.classList.toggle('qx-pre', pre); if (this.fit() && this.g) this.render(); } }   /* 控制台按钮增减后立即重新适配牌桌，不等下一次刷新才跳一下 */
     toggleFull() {
       // 嵌在本站页面里时，全屏只有一个：整站最外层页面的全屏（与简历/游戏厅顶栏的全屏按钮是同一个状态）
       const td = (() => { try { if (window.top !== window && window.top.document) return window.top.document; } catch (e) {} return null; })();
