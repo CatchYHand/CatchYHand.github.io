@@ -3727,7 +3727,7 @@
   H.wallace = { faction: 'medieval', hp: 3, gender: 'male', skills: ['schiltron', 'freedom'], name: ['华莱士', 'Wallace'], title: ['勇敢之心', 'The Guardian of Scotland'], rating: 7 };
   S.schiltron = {
     name: ['刺猬方阵', 'SCHILTRON'], type: 'normal',
-    desc: ['你可以将【杀】当【闪】、【闪】当【杀】使用或打出；若如此做，你可以获得对方的一张手牌。', 'You may use or play a {Strike} as a {Parry}, or a {Parry} as a {Strike}. If you do, you may take 1 card from your opponent\'s hand.'],
+    desc: ['你可以将【杀】当【闪】、【闪】当【杀】使用或打出；若如此做，你可以获得响应对象的一张手牌。', 'You may use or play a {Strike} as a {Parry}, or a {Parry} as a {Strike}. If you do, you may take 1 card from the hand of the character you are responding to.'],
     viewAs: { patterns: ['strike', 'parry'], count: 1, zones: 'h', filter: (g, p, c, ctx) => {
       const pats = ctx && ctx.pattern ? [].concat(ctx.pattern) : ['strike'];
       return (c.name === 'parry' && pats.includes('strike')) || (isStrike(c) && pats.includes('parry'));
@@ -3740,7 +3740,7 @@
   };
   function schiltronOpp(g, o, use) {
     if (use.opts.response) { const src = use.opts.req && use.opts.req.use ? use.opts.req.use.from : (use.opts.req && use.opts.req.source != null ? g.p(use.opts.req.source) : null); return src && src !== o && !src.dead ? [src] : []; }
-    return use.targets.filter(t => t !== o && !t.dead);
+    return [];   // 只有响应其他角色的牌时才有「响应对象」；主动使用（如出牌阶段将【闪】当【杀】使用）不获得牌
   }
   S.freedom = {
     name: ['自由之呼', 'FREEDOM'], type: 'normal',
@@ -16930,7 +16930,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
       B('调整的张数没有上限：多了就弃置，少了就摸牌。', 'There is no limit on how many cards change: extra cards are discarded, missing ones are drawn.'),
     ],
     wallace: [
-      B('「对方」是指：当【闪】用时为【杀】的使用者，当【杀】用时为目标。', '"Your opponent" is the Strike\'s user when you use it as a Parry, or your target when you use it as a Strike.'),
+      B('「响应对象」是你所响应的那张牌的使用者，例如【杀】的使用者、【决斗】中的对手、【万箭齐发】的使用者。出牌阶段主动将【闪】当【杀】使用时没有响应对象，不能获得牌。', '"The character you are responding to" is the user of the card you answer: the Strike\'s user, your Duel opponent or the Arrowstorm\'s user. Using a Parry as a Strike on your own in your Play phase answers nothing, so you take no card.'),
       B('用【自由之呼】弃置所有手牌防止伤害，也算失去最后的手牌，可以接着弃置一名角色的 X 张牌。', 'Discarding your whole hand with Freedom to prevent damage also counts as losing the last card in your hand, so you may then discard X cards from a character.'),
     ],
     marcopolo: [
