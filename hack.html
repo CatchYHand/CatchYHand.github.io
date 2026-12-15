@@ -950,7 +950,7 @@ html.embed #sheetBg{position:fixed}
 .rd-proxy>*{position:absolute;inset:0;width:100%;height:100%;margin:0}
 .rd-flip .fr>.rcol{position:absolute;inset:0;width:100%;height:100%;margin:0;transform:none!important;box-shadow:none}
 /* only the portal hidden behind an open column pauses; dialogs, toasts, the bottom bar and the sound panel keep animating */
-body:has(#reader.on.still) :is(#corp,#panel,.amb,#topo,#dossier) *:not(#reader):not(#reader *){animation-play-state:paused!important}
+body.rd-still :is(#corp,#panel,.amb,#topo,#dossier) *:not(#reader):not(#reader *){animation-play-state:paused!important}
 .reader.prep{visibility:hidden}
 .reader>*{will-change:transform} /* the window's parts sit on their own layers, so growing the clip only repaints its mask */
 .sheet-bg.rdbg{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(10,16,24,.5)}
@@ -4562,6 +4562,8 @@ html:not([lang=zh]) .gt-choose .gc-lb b{font-family:'Newsreader','Noto Serif SC'
 @keyframes phIn{from{opacity:0}}@keyframes phOut{to{opacity:0}}
 .grain{position:absolute;inset:-50%;opacity:.22;pointer-events:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .95 0 0 0 0 .85 0 0 0 1.4 -.45'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");animation:grain .5s steps(4) infinite;mix-blend-mode:screen}
 @keyframes grain{25%{transform:translate(-3%,2%)}50%{transform:translate(2%,-3%)}75%{transform:translate(-2%,-1%)}}
+/* performance mode (slow devices only, see FXQ): drop the purely decorative full-screen layers of the Army Chess overlays */
+html.gr-fxlite #gr .grain,html.gr-fxlite #gr .scr,html.gr-fxlite #gr .jq-cd .smk,html.gr-fxlite #gr .jq-cd .leak,html.gr-fxlite #gr .jq-cd .beam{display:none!important}html.gr-fxlite #gr .vig{animation:none!important}html.gr-fxlite #gr .jq-cd .n,html.gr-fxlite #gr .jq-cd .eng{filter:none!important}
 #gr .scr{position:absolute;top:-5%;bottom:-5%;width:1.5px;background:linear-gradient(180deg,transparent,rgba(240,225,190,.35) 20%,rgba(240,225,190,.1) 60%,transparent);pointer-events:none}
 .scr.s1{left:23%;animation:scr1 1.7s steps(1) infinite}.scr.s2{left:71%;animation:scr2 2.3s steps(1) infinite}
 @keyframes scr1{0%{left:23%;opacity:.8}30%{left:61%;opacity:0}55%{left:38%;opacity:.6}80%{left:84%;opacity:.3}}
@@ -4605,9 +4607,9 @@ html:not([lang=zh]) .gt-choose .gc-lb b{font-family:'Newsreader','Noto Serif SC'
 .jq-cd .rt .r0{stroke:#c4231a;stroke-width:3}.jq-cd .rt .r1{stroke:rgba(196,35,26,.55);stroke-width:1.5}.jq-cd .rt .r2{stroke:rgba(196,35,26,.5);stroke-width:1.5}
 .jq-cd .rt .tk line{stroke:#c4231a;stroke-width:2}.jq-cd .rt .ch{stroke:#c4231a;stroke-width:2.5}.jq-cd .rt .br{stroke:#e04a34;stroke-width:4}
 .jq-cd .n{position:absolute;left:50%;top:50%;width:62%;transform:translate(-50%,-50%) scale(1.5);opacity:0;filter:drop-shadow(0 6px 0 rgba(0,0,0,.6))}
-.jq-cd .n.on{animation:cdN .9s cubic-bezier(.15,.9,.3,1) both}
+.jq-cd .n.cdon{animation:cdN .9s cubic-bezier(.15,.9,.3,1) both}
 @keyframes cdN{0%{opacity:0;transform:translate(-50%,-50%) scale(1.6)}10%{opacity:1;transform:translate(-50%,-50%) scale(.95)}18%{transform:translate(-50%,-50%) scale(1)}85%{opacity:1}100%{opacity:.9;transform:translate(-50%,-50%) scale(1)}}
-.jq-cd.k .leader{animation:cdKick .25s ease-out}
+.jq-cd .leader.k{animation:cdKick .25s ease-out}
 @keyframes cdKick{30%{transform:translate(2px,-3px) scale(1.012)}}
 .jq-cd .eng{position:absolute;left:50%;top:50%;width:150%;transform:translate(-50%,-50%) scale(2.6) rotate(-8deg);opacity:0;filter:drop-shadow(0 8px 0 rgba(0,0,0,.65)) drop-shadow(0 0 30px rgba(196,35,26,.5))}
 .jq-cd.cdfin .eng{animation:engIn .35s cubic-bezier(.3,1.5,.5,1) forwards}
@@ -5105,7 +5107,7 @@ html:not([lang=zh]) .gt-choose .gc-lb b{font-family:'Newsreader','Noto Serif SC'
 #gr .jq-cd .beam.b3{left:50%;margin-left:-11vw;opacity:.75;animation:cdBeamC 9s ease-in-out infinite alternate}
 @keyframes cdBeamC{from{transform:rotate(-12deg)}to{transform:rotate(10deg)}}
 #gr .jq-cd .beam::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(255,240,205,.2),rgba(255,240,205,.06) 60%,transparent);opacity:0}
-#gr .jq-cd.k .beam::after{animation:cdBeamP .75s ease-out}
+#gr .jq-cd .beam.k::after{animation:cdBeamP .75s ease-out}
 @keyframes cdBeamP{0%{opacity:1}100%{opacity:0}}
 @media (prefers-reduced-motion:reduce){#gr .jq-cd .cdbg,#gr .jq-cd .cdbg *{animation:none!important}}
 /* the battle map behind the board: clouds drift over it, very slowly */
@@ -10779,7 +10781,8 @@ let parts=[], drawers=[], praf=0;
 // performance mode: the table effects watch the real frame rate; only when it stays under about 36 fps (a slower laptop or tablet)
 // do they switch to a lighter version for the rest of the visit (lower canvas resolution, fewer particles). At 60 fps nothing changes.
 const FXQ={lite:/[?&]fxlite=1/.test(location.search),ft:[],last:0};
-function fxFrame(now){ const dt=now-FXQ.last; FXQ.last=now; if(FXQ.lite||dt<4||dt>250) return; FXQ.ft.push(dt); if(FXQ.ft.length>40) FXQ.ft.shift(); const n=FXQ.ft.length; if(n>=40||(n>=16&&FXQ.ft.reduce((x,y)=>x+y,0)>=1200)){ const m=FXQ.ft.slice().sort((x,y)=>x-y)[Math.floor(n/4)]; if(m>28) FXQ.lite=true; } }   // only when at least three quarters of the last 40 frames (or of the last 1.2 s, on a very slow machine) were late: a few slow frames (loading, a big layout) never switch it on
+const fxLiteOn=()=>{ FXQ.lite=true; document.documentElement.classList.add('gr-fxlite'); }; if(FXQ.lite) fxLiteOn();
+function fxFrame(now){ const dt=now-FXQ.last; FXQ.last=now; if(FXQ.lite||dt<4||dt>250) return; FXQ.ft.push(dt); if(FXQ.ft.length>40) FXQ.ft.shift(); const n=FXQ.ft.length; if(n>=40||(n>=16&&FXQ.ft.reduce((x,y)=>x+y,0)>=1200)){ const m=FXQ.ft.slice().sort((x,y)=>x-y)[Math.floor(n/4)]; if(m>28) fxLiteOn(); } }   // only when at least three quarters of the last 40 frames (or of the last 1.2 s, on a very slow machine) were late: a few slow frames (loading, a big layout) never switch it on
 function pcv(){ const c=$g('.gt-pc'); if(!c) return null; const r=felt.getBoundingClientRect(), d=FXQ.lite?1:Math.min(2,devicePixelRatio||1); if(c.width!==Math.round(r.width*d)){ c.width=Math.round(r.width*d); c.height=Math.round(r.height*d); } return c; }
 const kick=()=>{ if(!praf) praf=requestAnimationFrame(tick); };
 function burst(x,y,n,o){ o=o||{}; for(let i=0;i<n;i++){ const a=(o.a0!=null?o.a0:0)+Math.random()*(o.spread||Math.PI*2), v=(o.v||5)*(.35+Math.random()*.9);
@@ -12214,8 +12217,8 @@ function jqCdDust(o){ const cv=o.querySelector('.cdbg .dust'); if(!cv) return; c
   const draw=()=>{ g.clearRect(0,0,W,H); for(const p of P){ p.ph+=.05; p.x+=p.vx+Math.sin(p.ph*.3)*.08; p.y+=p.vy;
       if(p.y<-10){ p.y=H+10; p.x=Math.random()*W; } if(p.x<-10) p.x=W+10; if(p.x>W+10) p.x=-10;
       const a=p.a*(p.e?.6+.4*Math.sin(p.ph*3):1); g.beginPath(); g.arc(p.x,p.y,p.r,0,6.283);
-      g.fillStyle=p.e?`rgba(255,${150+Math.round(60*Math.sin(p.ph))},70,${a.toFixed(3)})`:`rgba(232,216,180,${a.toFixed(3)})`; if(p.e){ g.shadowColor='rgba(255,120,40,.8)'; g.shadowBlur=6; } else g.shadowBlur=0; g.fill(); } };
-  if(reduce){ draw(); return; } const loop=()=>{ if(!o.isConnected) return; draw(); requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
+      g.fillStyle=p.e?`rgba(255,${150+Math.round(60*Math.sin(p.ph))},70,${a.toFixed(3)})`:`rgba(232,216,180,${a.toFixed(3)})`; if(p.e&&!FXQ.lite){ g.shadowColor='rgba(255,120,40,.8)'; g.shadowBlur=6; } else g.shadowBlur=0; g.fill(); } };
+  if(reduce){ draw(); return; } const loop=now=>{ if(!o.isConnected) return; fxFrame(now); draw(); requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
 // a gun fires somewhere beyond the hills
 function jqCdGun(o){ const a=[...o.querySelectorAll('.cdbg .arty')], el=a[Math.floor(Math.random()*a.length)]; if(!el) return; el.style.left=(8+Math.random()*84)+'%'; el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); }
 function jqCountdown(info){ return new Promise(done=>{ const o=document.createElement('div'); o.className='jq-cd';
@@ -12227,14 +12230,14 @@ function jqCountdown(info){ return new Promise(done=>{ const o=document.createEl
     <i class="flash"></i>${jqCdDeco()}`;
   root.appendChild(o); jqStencilFix(o); if(document.fonts&&document.fonts.ready) document.fonts.ready.then(()=>jqStencilFix(o)); requestAnimationFrame(()=>o.classList.add('on')); jqCdDust(o);
   const now=()=>AC?AC.currentTime:performance.now()/1000; let times=info&&info.dings; if(!times){ const t=now()+1.2; times=[0,1,2,3,4,5].map(i=>t+i); }
-  const sw=o.querySelector('.sweep'), rt=o.querySelector('.leader .rt'), ns=[...o.querySelectorAll('.n')], fl=o.querySelector('.flash');
+  const sw=o.querySelector('.sweep'), rt=o.querySelector('.leader .rt'), ns=[...o.querySelectorAll('.n')], fl=o.querySelector('.flash'), kick=[...o.querySelectorAll('.leader,.beam')];
   const arc=f=>{ const a=f*2*Math.PI-Math.PI/2, x=200+260*Math.cos(a), y=200+260*Math.sin(a); return f<=0?'M200 200Z':f>=1?'M200 200m-260 0a260 260 0 1 0 520 0a260 260 0 1 0 -520 0Z':`M200 200L200 -60A260 260 0 ${f>.5?1:0} 1 ${x} ${y}Z`; };
   let shown=-1; const t0=now();
-  const hit=i=>{ shown=i; ns.forEach((n,j)=>n.classList.toggle('on',j===i)); o.classList.remove('k'); void o.offsetWidth; o.classList.add('k'); jqCdGun(o); if(i===5){ jqCdGun(o); setTimeout(()=>jqCdGun(o),140); } fl.classList.remove('on'); void fl.offsetWidth; fl.classList.add('on');
+  const hit=i=>{ shown=i; ns.forEach((n,j)=>n.classList.toggle('cdon',j===i));   /* own class name: toggling the common 'on' restyled every path inside the stencil numbers */ kick.forEach(e=>e.classList.remove('k')); void o.offsetWidth; kick.forEach(e=>e.classList.add('k'));   /* restart the kick on just the elements that move (toggling it on the whole overlay restyled all ~1500 elements every second) */ jqCdGun(o); if(i===5){ jqCdGun(o); setTimeout(()=>jqCdGun(o),140); } fl.classList.remove('on'); void fl.offsetWidth; fl.classList.add('on');
       { const rg=o.querySelector('.coord .rg'); if(rg) rg.textContent=(i===5?'0':String(2400-i*480).replace(/\B(?=(\d{3})+$)/,' '))+' m'; }
       if(!info) jqSnd(i===5?'stamp':'tick');
       if(i===5){ o.classList.add('cdfin'); setTimeout(()=>{ o.classList.add('out'); setTimeout(()=>o.remove(),650); done(); },reduce?100:1500); } };
-  const loop=()=>{ if(!o.isConnected) return; const t=now(); while(shown<5&&t>=times[shown+1]-.012) hit(shown+1);
+  const loop=()=>{ if(!o.isConnected) return; fxFrame(performance.now()); const t=now(); while(shown<5&&t>=times[shown+1]-.012) hit(shown+1);
     if(shown>=0&&shown<5){ const a=times[shown], b=times[shown+1], f=Math.max(0,Math.min(1,(t-a)/(b-a))); sw.setAttribute('d',arc(f)); rt.style.transform=`rotate(${f*360}deg)`; }
     else if(shown<0){ const f=Math.max(0,Math.min(1,(t-t0)/Math.max(.3,times[0]-t0))); rt.style.transform='rotate(0deg)'; rt.style.setProperty('--dr',f.toFixed(3)); }
     if(shown>=0) rt.style.setProperty('--dr','1');
@@ -14961,7 +14964,7 @@ function ltBack(){ if(!ltOn||ltBusy) return; const ov=$('#ltOv'), sheet=ov.query
 let rdCol=null, rdIdx=0, rdCard=null, rdBusy=false;
 const RD_D=900, RD_E='cubic-bezier(.62,0,.2,1)';
 // while a column is open nothing behind it is visible, so its looping animations are paused to keep the reader smooth
-const rdStill=on=>$('#reader').classList.toggle('still',!!on);
+const rdStill=on=>{ $('#reader').classList.toggle('still',!!on); document.body.classList.toggle('rd-still',!!on); };   // a body class instead of body:has(#reader.on.still): that :has() made every 'on' toggle anywhere (game overlays too) restyle much of the page
 function readerOpen(){ return $('#reader').classList.contains('on'); }
 function rdRect(el){ const r=el.getBoundingClientRect(); return {l:r.left,t:r.top,w:r.width,h:r.height}; }
 function rdClip(el){ const r=$('#reader'), rr=r.getBoundingClientRect(), k=rr.width/(r.offsetWidth||1); if(!el||!el.isConnected) return null; const c=el.getBoundingClientRect();
