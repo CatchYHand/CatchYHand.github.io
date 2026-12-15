@@ -10776,13 +10776,17 @@ function badgeStatic(text,type){ const lk=LOOK[type]; return `<span class="fx-ba
 const GIMG_V={'jq-pc8':'jq-pc8d','jq-hd8':'jq-hd8d','gd-cover':'gd-cover2'}, GIMG=k=>'/assets/img/games/'+(GIMG_V[k]||k)+'.webp';
 const FXK=1.3; // effects linger a little longer
 let parts=[], drawers=[], praf=0;
-function pcv(){ const c=$g('.gt-pc'); if(!c) return null; const r=felt.getBoundingClientRect(), d=Math.min(2,devicePixelRatio||1); if(c.width!==Math.round(r.width*d)){ c.width=Math.round(r.width*d); c.height=Math.round(r.height*d); } return c; }
+// performance mode: the table effects watch the real frame rate; only when it stays under about 36 fps (a slower laptop or tablet)
+// do they switch to a lighter version for the rest of the visit (lower canvas resolution, fewer particles). At 60 fps nothing changes.
+const FXQ={lite:/[?&]fxlite=1/.test(location.search),ft:[],last:0};
+function fxFrame(now){ const dt=now-FXQ.last; FXQ.last=now; if(FXQ.lite||dt<4||dt>250) return; FXQ.ft.push(dt); if(FXQ.ft.length>40) FXQ.ft.shift(); const n=FXQ.ft.length; if(n>=40||(n>=16&&FXQ.ft.reduce((x,y)=>x+y,0)>=1200)){ const m=FXQ.ft.slice().sort((x,y)=>x-y)[Math.floor(n/4)]; if(m>28) FXQ.lite=true; } }   // only when at least three quarters of the last 40 frames (or of the last 1.2 s, on a very slow machine) were late: a few slow frames (loading, a big layout) never switch it on
+function pcv(){ const c=$g('.gt-pc'); if(!c) return null; const r=felt.getBoundingClientRect(), d=FXQ.lite?1:Math.min(2,devicePixelRatio||1); if(c.width!==Math.round(r.width*d)){ c.width=Math.round(r.width*d); c.height=Math.round(r.height*d); } return c; }
 const kick=()=>{ if(!praf) praf=requestAnimationFrame(tick); };
 function burst(x,y,n,o){ o=o||{}; for(let i=0;i<n;i++){ const a=(o.a0!=null?o.a0:0)+Math.random()*(o.spread||Math.PI*2), v=(o.v||5)*(.35+Math.random()*.9);
     parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-(o.up||0),g:o.g!=null?o.g:.12,life:1,dec:(o.dec||.018)*(.6+Math.random()*.8)/FXK,r:(o.r||3)*(.5+Math.random()),c:o.c?o.c[Math.floor(Math.random()*o.c.length)]:'#ffcf6a',k:o.k||'dot',rot:Math.random()*6,vr:(Math.random()-.5)*.4,grow:o.grow||0,tw:Math.random()*6}); }
   kick(); }
 function drawer(dur,fn){ drawers.push({t0:performance.now(),dur:dur*FXK,fn}); kick(); }
-function tick(now){ const c=pcv(); if(!c){ praf=0; parts=[]; drawers=[]; return; } const x=c.getContext('2d'), d=c.width/felt.clientWidth; now=performance.now(); x.clearRect(0,0,c.width,c.height);
+function tick(now){ fxFrame(now); const c=pcv(); if(!c){ praf=0; parts=[]; drawers=[]; return; } const x=c.getContext('2d'), d=c.width/felt.clientWidth; now=performance.now(); x.clearRect(0,0,c.width,c.height);
   parts=parts.filter(p=>p.life>0);
   x.globalCompositeOperation='source-over';
   parts.forEach(p=>{ if(p.k!=='sm'&&p.k!=='coin') return; p.x+=p.vx; p.y+=p.vy; p.vy+=p.g; p.vx*=.97; if(p.k==='sm') p.vy*=.97; p.life-=p.dec; p.r+=p.grow; p.rot+=p.vr;
@@ -10938,9 +10942,15 @@ const ORN=[[50,77.7],[82.6,47],[50,14.7],[16.6,47]], RC=[49.6,46.2], EYE=[61.9,3
 const dkAll=()=>$g('.gt-ring .dk-all');
 // all disc lighting is painted on one canvas (no CSS masks or filters, so nothing square can ever show)
 const DKI={}; function dkImg(k){ let o=DKI[k]; if(!o){ o=DKI[k]={im:new Image(),ok:false}; o.im.onload=()=>o.ok=true; o.im.src=GIMG(k); } return o.ok?o.im:null; }
-let DKFX=[], dkRaf=0, dkOff=null, dkMask=null;
+let DKFX=[], dkRaf=0, dkOff=null, dkMask=null, dkSm=null;
+// the blurred glow round the lit dragon: blurred on a quarter-size canvas and scaled up. A blur has no fine detail, so it looks the same,
+// but it costs a sixteenth as much as blurring the full-size disc every frame (that was what made slower laptops drop frames)
+function dkShadow(g,src,PX,col,blur){ const S=Math.max(8,Math.ceil(PX/4)), k=S/PX; if(!dkSm) dkSm=document.createElement('canvas'); if(dkSm.width!==S){ dkSm.width=dkSm.height=S; }
+  const m=dkSm.getContext('2d'); m.setTransform(1,0,0,1,0,0); m.globalCompositeOperation='source-over'; m.globalAlpha=1; m.clearRect(0,0,S,S);
+  m.shadowColor=col; m.shadowBlur=blur*k; m.shadowOffsetX=S*3; m.shadowOffsetY=0; m.drawImage(src,-S*3,0,S,S); m.shadowBlur=0; m.shadowOffsetX=0;
+  g.drawImage(dkSm,0,0,PX,PX); }
 function dkKick(){ if(!dkRaf) dkRaf=requestAnimationFrame(dkTick); }
-function dkTick(now){ dkRaf=0; const r=dkAll(); if(!r){ DKFX=[]; return; } const cv=r.querySelector('.dk-fx'); if(!cv) return; const W=r.clientWidth, d=Math.min(2,devicePixelRatio||1), PX=Math.round(W*d);
+function dkTick(now){ dkRaf=0; fxFrame(now); const r=dkAll(); if(!r){ DKFX=[]; return; } const cv=r.querySelector('.dk-fx'); if(!cv) return; const W=r.clientWidth, d=FXQ.lite?1:Math.min(2,devicePixelRatio||1), PX=Math.round(W*d);
   if(cv.width!==PX){ cv.width=cv.height=PX; } const g=cv.getContext('2d'); g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,PX,PX);
   if(!dkOff) dkOff=document.createElement('canvas'); if(dkOff.width!==PX){ dkOff.width=dkOff.height=PX; } const o=dkOff.getContext('2d');
   const cx=PX*RC[0]/100, cy=PX*RC[1]/100, dm=dkImg('gd-table-dm'), om=dkImg('gd-table-om'); DKFX=DKFX.filter(f=>now-f.t0<f.D+(f.delay||0));
@@ -10952,14 +10962,14 @@ function dkTick(now){ dkRaf=0; const r=dkAll(); if(!r){ DKFX=[]; return; } const
       if(ext>0) R2(0,ext);
       for(let k=1;k<=4;k++){ const s0=Math.max(0,ext+(k-1)*10), s1=Math.max(0,ext+k*10); if(s1<=s0) continue; mk.globalAlpha=1-k/5; R2(s0,s1); } mk.globalAlpha=1;
       o.globalCompositeOperation='destination-in'; o.drawImage(dkMask,0,0);
-      g.globalAlpha=al; g.globalCompositeOperation='lighter'; g.shadowColor=f.col; g.shadowBlur=12*d; g.drawImage(dkOff,0,0); g.shadowBlur=0; g.drawImage(dkOff,0,0); g.globalAlpha=1; g.globalCompositeOperation='source-over'; }
+      g.globalAlpha=al; g.globalCompositeOperation='lighter'; dkShadow(g,dkOff,PX,f.col,12*d); g.drawImage(dkOff,0,0); g.drawImage(dkOff,0,0); g.globalAlpha=1; g.globalCompositeOperation='source-over'; }
     if(f.k==='bolt'&&dm){ const crawl=t>320&&t<1700?(.35+.65*Math.random())*Math.max(0,1-(t-320)/1380):0, st=t<70?1:t<140?.15:t<260?1:t<320?.6:Math.max(.5*Math.exp(-(t-320)/500),crawl*.85), al=Math.max(0,st);
       o.globalCompositeOperation='source-over'; o.clearRect(0,0,PX,PX); o.drawImage(dm,0,0,PX,PX); o.globalCompositeOperation='source-in'; const bg=o.createLinearGradient(0,0,PX,PX); bg.addColorStop(0,'#ffffff'); bg.addColorStop(.5,'#d6e8ff'); bg.addColorStop(1,'#9cc4ff'); o.fillStyle=bg; o.fillRect(0,0,PX,PX);
-      g.globalCompositeOperation='lighter'; g.globalAlpha=al; g.shadowColor='#8fc0ff'; g.shadowBlur=(t<320?22:10)*d; g.drawImage(dkOff,0,0); g.shadowBlur=0; if(t<320) g.drawImage(dkOff,0,0); g.globalAlpha=1; g.globalCompositeOperation='source-over'; }
+      g.globalCompositeOperation='lighter'; g.globalAlpha=al; dkShadow(g,dkOff,PX,'#8fc0ff',(t<320?22:10)*d); g.drawImage(dkOff,0,0); if(t<320) g.drawImage(dkOff,0,0); g.globalAlpha=1; g.globalCompositeOperation='source-over'; }
     if(f.k==='orn'&&om){ const k1=f.inn, k2=f.inn+f.hold, al=t<k1?t/k1:t<k2?1:Math.max(0,1-(t-k2)/f.out), ox=PX*ORN[f.s][0]/100, oy=PX*ORN[f.s][1]/100, rr=PX*.085;
       o.globalCompositeOperation='source-over'; o.clearRect(0,0,PX,PX); o.drawImage(om,0,0,PX,PX); o.globalCompositeOperation='source-in'; o.fillStyle=f.col; o.fillRect(0,0,PX,PX); o.globalCompositeOperation='destination-in'; o.beginPath(); o.arc(ox,oy,rr,0,7); o.fill();
       g.globalCompositeOperation='lighter'; const sc=t<k1?.3+.85*(t/k1):t<k2?1.15-.15*((t-k1)/f.hold):1+.25*((t-k2)/f.out), hr=PX*.13*sc, hg=g.createRadialGradient(ox,oy,0,ox,oy,hr); hg.addColorStop(0,f.col); hg.addColorStop(.25,f.col+'88'); hg.addColorStop(1,f.col+'00'); g.globalAlpha=al*.8; g.fillStyle=hg; g.beginPath(); g.arc(ox,oy,hr,0,7); g.fill();
-      g.globalAlpha=al; g.shadowColor=f.col; g.shadowBlur=10*d; g.drawImage(dkOff,0,0); g.drawImage(dkOff,0,0); g.shadowBlur=0; g.globalAlpha=1; g.globalCompositeOperation='source-over'; }
+      g.globalAlpha=al; dkShadow(g,dkOff,PX,f.col,10*d); dkShadow(g,dkOff,PX,f.col,10*d); g.drawImage(dkOff,0,0); g.drawImage(dkOff,0,0); g.globalAlpha=1; g.globalCompositeOperation='source-over'; }
     if(f.k==='eye'){ const u=t/f.D, sc=u<.25?.3+.95*(u/.25):u<.6?1.25-.25*((u-.25)/.35):1-.2*((u-.6)/.4), al=u<.25?u/.25:u<.6?1:.9*(1-(u-.6)/.4), ex=PX*EYE[0]/100, ey=PX*EYE[1]/100, rr=PX*.035*sc;
       g.globalCompositeOperation='lighter'; g.globalAlpha=Math.max(0,al); const eg=g.createRadialGradient(ex,ey,0,ex,ey,rr*2); eg.addColorStop(0,'#fff'); eg.addColorStop(.22,f.col); eg.addColorStop(.5,f.col+'55'); eg.addColorStop(1,f.col+'00'); g.fillStyle=eg; g.beginPath(); g.arc(ex,ey,rr*2,0,7); g.fill(); g.globalAlpha=1; g.globalCompositeOperation='source-over'; } }
   if(DKFX.length) dkKick(); }
@@ -10981,29 +10991,46 @@ function diskPass(from,to,ret){ const C=ret?['#7ef0c0','126,240,192']:['#ffd36a'
 /* ---------- deal: a deck in the middle is shuffled, cut and dealt round the table ---------- */
 /* ---------- a new match: ghost fires on the four quarters, the players take their seats, the disc's centre opens and hands up two decks;
    a finished match: the cards are drawn back into the disc, the players leave ---------- */
-function fxStage(){ const fx=$g('.gt-fx'), R=felt.getBoundingClientRect(), rg=$g('.gt-ring').getBoundingClientRect(), d=Math.min(2,devicePixelRatio||1);
+// soft round sprites for the ghost-fire stage (built once): the same gradient stops the stage used to build for every particle
+let _fxSp=null;
+function fxSprites(){ if(_fxSp) return _fxSp; const mk=(n,stops)=>{ const c=document.createElement('canvas'); c.width=c.height=n; const x=c.getContext('2d'), h=n/2, gr=x.createRadialGradient(h,h,0,h,h,h); stops.forEach(s=>gr.addColorStop(s[0],s[1])); x.fillStyle=gr; x.beginPath(); x.arc(h,h,h,0,7); x.fill(); return c; };
+  _fxSp={ halo:mk(256,[[0,'rgba(120,255,220,.42)'],[.45,'rgba(40,200,190,.16)'],[1,'rgba(0,120,140,0)']]),
+    flame:mk(128,[[0,'rgba(225,255,250,.7)'],[.35,'rgba(90,250,215,.42)'],[.75,'rgba(30,150,220,.14)'],[1,'rgba(20,80,200,0)']]),
+    wisp:mk(128,[[0,'rgba(235,255,252,.95)'],[.35,'rgba(110,255,220,.55)'],[1,'rgba(30,160,200,0)']]) };
+  return _fxSp; }
+function fxStage(){ const fx=$g('.gt-fx'), R=felt.getBoundingClientRect(), rg=$g('.gt-ring').getBoundingClientRect(), d=FXQ.lite?1:Math.min(2,devicePixelRatio||1);
   const RX=p=>({x:rg.left-R.left+rg.width*p[0]/100,y:rg.top-R.top+rg.height*p[1]/100}), marks=ORN.map(RX), C=RX(RC), rw=rg.width;
   const cv=document.createElement('canvas'); cv.className='fx-stage'; cv.width=R.width*d; cv.height=R.height*d; cv.style.cssText=`position:absolute;left:0;top:0;width:${R.width}px;height:${R.height}px;pointer-events:none;z-index:4`; fx.appendChild(cv);
   const g=cv.getContext('2d'); g.scale(d,d);
   const S={C,marks,rw,fire:[0,0,0,0],fireT:[0,0,0,0],wisps:[],parts:[],iris:0,irisT:0,spin:0,alive:true};
   const W=rw*.05;
-  const loop=now=>{ if(!S.alive||!cv.isConnected){ cv.remove(); return; } g.clearRect(0,0,R.width,R.height);
+  // gradients are drawn once into small sprites and stamped each frame (same colours as before, far cheaper than a new gradient per particle)
+  const SP=fxSprites();
+  // k: how many 60 fps frames this frame stands for. At 60 fps or faster it is 1 (exactly as before); on a slow machine the motion and the trails catch up instead of stuttering
+  let lastT=0; const ek=(r,k)=>1-Math.pow(1-r,k);
+  let dd=d;
+  const loop=now=>{ if(!S.alive||!cv.isConnected){ cv.remove(); return; } if(FXQ.lite&&dd!==1){ dd=1; cv.width=Math.round(R.width); cv.height=Math.round(R.height); g.setTransform(1,0,0,1,0,0); } g.clearRect(0,0,R.width,R.height);
+    const k=lastT?Math.min(4,Math.max(1,(now-lastT)/16.67)):1; lastT=now; fxFrame(now);
     // ease every fire and the iris toward their targets
-    for(let i=0;i<4;i++) S.fire[i]+=(S.fireT[i]-S.fire[i])*.08; S.iris+=(S.irisT-S.iris)*.075; S.spin+=.004+S.iris*.02;
+    for(let i=0;i<4;i++) S.fire[i]+=(S.fireT[i]-S.fire[i])*ek(.08,k); S.iris+=(S.irisT-S.iris)*ek(.075,k); S.spin+=(.004+S.iris*.02)*k;
     // ghost fire: cold blue-green flames licking up off each quarter's mark
     g.globalCompositeOperation='lighter';
     marks.forEach((m,i)=>{ const a=S.fire[i]; if(a<.01) return; const fl=.85+.15*Math.sin(now*.017+i*2)+.08*Math.sin(now*.041+i);
-      const hg=g.createRadialGradient(m.x,m.y,0,m.x,m.y,W*2.6*fl); hg.addColorStop(0,`rgba(120,255,220,${.42*a})`); hg.addColorStop(.45,`rgba(40,200,190,${.16*a})`); hg.addColorStop(1,'rgba(0,120,140,0)'); g.fillStyle=hg; g.beginPath(); g.arc(m.x,m.y,W*2.6*fl,0,7); g.fill();
-      for(let k=0;k<4;k++) if(Math.random()<a) S.parts.push({k:'f',x:m.x+(Math.random()-.5)*W*.7,y:m.y+W*.2,vx:(Math.random()-.5)*.2,vy:-(.8+Math.random()*1.1)*W/20,r:W*(.22+Math.random()*.2),l:1,dl:.022+Math.random()*.014,ph:Math.random()*7,i}); });
-    for(let j=S.parts.length-1;j>=0;j--){ const p=S.parts[j]; p.l-=p.dl; if(p.l<=0){ S.parts.splice(j,1); continue; }
-      if(p.k==='f'){ p.x+=p.vx+Math.sin(now*.006+p.ph)*.25; p.y+=p.vy; const r=p.r*(.35+.65*p.l), al=Math.min(1,p.l*1.4)*Math.max(.15,S.fire[p.i]), gr=g.createRadialGradient(p.x,p.y,0,p.x,p.y,r);
-        gr.addColorStop(0,`rgba(225,255,250,${.7*al})`); gr.addColorStop(.35,`rgba(90,250,215,${.42*al})`); gr.addColorStop(.75,`rgba(30,150,220,${.14*al})`); gr.addColorStop(1,'rgba(20,80,200,0)'); g.fillStyle=gr; g.save(); g.translate(p.x,p.y); g.scale(.75,1.9-p.l*.6); g.translate(-p.x,-p.y); g.beginPath(); g.arc(p.x,p.y,r,0,7); g.fill(); g.restore(); }
-      else { p.x+=p.vx; p.y+=p.vy; p.vx*=.96; p.vy*=.96; g.fillStyle=`rgba(${p.c},${p.l})`; g.beginPath(); g.arc(p.x,p.y,p.r*p.l,0,7); g.fill(); } }
+      const hr=W*2.6*fl; g.globalAlpha=a; g.drawImage(SP.halo,m.x-hr,m.y-hr,hr*2,hr*2); g.globalAlpha=1;
+      const nf=Math.round((FXQ.lite?2:4)*k); for(let q=0;q<nf;q++) if(Math.random()<a) S.parts.push({k:'f',x:m.x+(Math.random()-.5)*W*.7,y:m.y+W*.2,vx:(Math.random()-.5)*.2,vy:-(.8+Math.random()*1.1)*W/20,r:W*(.22+Math.random()*.2),l:1,dl:.022+Math.random()*.014,ph:Math.random()*7,i}); });
+    const dmp=Math.pow(.96,k);
+    for(let j=S.parts.length-1;j>=0;j--){ const p=S.parts[j]; p.l-=p.dl*k; if(p.l<=0){ S.parts.splice(j,1); continue; }
+      if(p.k==='f'){ p.x+=(p.vx+Math.sin(now*.006+p.ph)*.25)*k; p.y+=p.vy*k; const r=p.r*(.35+.65*p.l), al=Math.min(1,p.l*1.4)*Math.max(.15,S.fire[p.i]), sy=1.9-p.l*.6;
+        g.globalAlpha=al; g.drawImage(SP.flame,p.x-r*.75,p.y-r*sy,r*1.5,r*2*sy); g.globalAlpha=1; }
+      else { p.x+=p.vx*k; p.y+=p.vy*k; p.vx*=dmp; p.vy*=dmp; g.fillStyle=`rgba(${p.c},${p.l})`; g.beginPath(); g.arc(p.x,p.y,p.r*p.l,0,7); g.fill(); } }
     // wisps: a will-o'-the-wisp flying between a mark and a seat
-    S.wisps=S.wisps.filter(w=>{ const u=Math.min(1,(now-w.t0)/w.dur), e=u<.5?2*u*u:1-Math.pow(-2*u+2,2)/2, mx=(w.a.x+w.b.x)/2+(w.b.y-w.a.y)*.25, my=(w.a.y+w.b.y)/2-(w.b.x-w.a.x)*.25;
-      const x=(1-e)*(1-e)*w.a.x+2*(1-e)*e*mx+e*e*w.b.x, y=(1-e)*(1-e)*w.a.y+2*(1-e)*e*my+e*e*w.b.y;
-      for(let k=0;k<3;k++) S.parts.push({k:'s',x:x+(Math.random()-.5)*4,y:y+(Math.random()-.5)*4,vx:(Math.random()-.5)*.6,vy:(Math.random()-.5)*.6-.2,r:1.2+Math.random()*2.4,l:1,dl:.035,c:Math.random()<.5?'140,255,225':'210,255,250'});
-      const hg=g.createRadialGradient(x,y,0,x,y,W*1.1); hg.addColorStop(0,'rgba(235,255,252,.95)'); hg.addColorStop(.35,'rgba(110,255,220,.55)'); hg.addColorStop(1,'rgba(30,160,200,0)'); g.fillStyle=hg; g.beginPath(); g.arc(x,y,W*1.1,0,7); g.fill();
+    S.wisps=S.wisps.filter(w=>{ const mx=(w.a.x+w.b.x)/2+(w.b.y-w.a.y)*.25, my=(w.a.y+w.b.y)/2-(w.b.x-w.a.x)*.25;
+      const at=u=>{ const e=u<.5?2*u*u:1-Math.pow(-2*u+2,2)/2; return [(1-e)*(1-e)*w.a.x+2*(1-e)*e*mx+e*e*w.b.x,(1-e)*(1-e)*w.a.y+2*(1-e)*e*my+e*e*w.b.y]; };
+      const u=Math.min(1,(now-w.t0)/w.dur), [x,y]=at(u), u0=w.u0==null?u:w.u0; w.u0=u;
+      // the trail: 3 sparks per 60 fps frame; a long frame lays its sparks along the stretch it skipped, so the tail stays continuous
+      const ns=Math.max(3,Math.round(3*k)); for(let q=0;q<ns;q++){ const f=ns>3?(q+1)/ns:1, [px,py]=f<1?at(u0+(u-u0)*f):[x,y], age=(1-f)*(k-1)*.035;
+        S.parts.push({k:'s',x:px+(Math.random()-.5)*4,y:py+(Math.random()-.5)*4,vx:(Math.random()-.5)*.6,vy:(Math.random()-.5)*.6-.2,r:1.2+Math.random()*2.4,l:1-age,dl:.035,c:Math.random()<.5?'140,255,225':'210,255,250'}); }
+      const wr=W*1.1; g.drawImage(SP.wisp,x-wr,y-wr,wr*2,wr*2);
       if(u>=1){ w.done&&w.done(); return false; } return true; });
     g.globalCompositeOperation='source-over';
     // the mechanism in the disc's centre: an ink-and-gold lotus seal ringed by the eight trigrams; its petals open on jade light
@@ -11378,7 +11405,7 @@ function fourDragons(host,Wd,Hd){ fdPreload(); return new Promise(done=>{ const 
   requestAnimationFrame(f);
   D.forEach((o,i)=>setTimeout(()=>snd(o.k.includes('red')?'roarR':'roarB'),o.d+150)); setTimeout(()=>snd('vortex'),TG-1300); setTimeout(()=>snd('gong'),TG-200); setTimeout(()=>snd('roarG'),TG+60); }); }
 /* ---------- comet on the ring: thin bright head, long time-based tail that shimmers ---------- */
-function ringComet(a,b,rgb,dur){ const r=dkAll(); if(!r||reduce) return; const cv=r.querySelector('.dk-cv'), W=r.clientWidth, d=Math.min(2,devicePixelRatio||1); if(cv.width!==Math.round(W*d)){ cv.width=Math.round(W*d); cv.height=Math.round(W*d); }
+function ringComet(a,b,rgb,dur){ const r=dkAll(); if(!r||reduce) return; const cv=r.querySelector('.dk-cv'), W=r.clientWidth, d=FXQ.lite?1:Math.min(2,devicePixelRatio||1); if(cv.width!==Math.round(W*d)){ cv.width=Math.round(W*d); cv.height=Math.round(W*d); }
   const g=cv.getContext('2d'), A=[90,0,-90,180]; const a0=A[a], dA=((A[b]-a0+540)%360)-180, cx=W*RC[0]/100, cy=W*RC[1]/100, rx=W*.33, ry=W*.315;
   const P=th=>{ const t=th*Math.PI/180; return {x:cx+rx*Math.cos(t),y:cy+ry*Math.sin(t),nx:Math.cos(t),ny:Math.sin(t)}; }, col=al=>`rgba(${rgb},${al})`, sp=[], hist=[]; const T0=performance.now(), END=dur+900, TAIL=520;
   (r._cm=r._cm||[]).push(T0);
