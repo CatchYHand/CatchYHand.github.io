@@ -4070,21 +4070,21 @@
   };
   S.unbeaten = {
     name: ['百战百胜', 'UNBEATEN'], type: 'normal',
-    desc: ['每回合限一次，当你受到伤害后，或你的牌被弃置后，若来源不为你，你可以令来源执行相同的效果，且数值改为其能执行的最大值（伤害：你对其造成等同于其体力值的伤害；弃置：其弃置所有牌）。若有角色因此进入濒死状态，你摸三张牌。',
-      'Once per turn, after you take damage, or after cards of yours are discarded, if the source is not you, you may make the source suffer the same effect at the most it can take (damage: you deal damage to them equal to their health; discarding: they discard all their cards). If any character enters the dying state this way, you draw 3.'],
+    desc: ['每回合限一次，当你受到伤害后，或你的牌被弃置后，若来源为你攻击范围内的其他角色，你可以令来源执行相同的效果，且数值改为其能执行的最大值（伤害：你对其造成等同于其体力值的伤害；弃置：其弃置所有牌）。若有角色因此进入濒死状态，你摸三张牌。',
+      'Once per turn, after you take damage, or after cards of yours are discarded, if the source is another character within your attack range, you may make the source suffer the same effect at the most it can take (damage: you deal damage to them equal to their health; discarding: they discard all their cards). If any character enters the dying state this way, you draw 3.'],
     triggers: {
-      damaged: { can: (g, o, d) => d.to === o && !o.dead && d.from && d.from !== o && !d.from.dead && d.from.hp > 0 && o.skillState.unbeaten !== turnNo(g) && !o.marks.unbBusy,
+      damaged: { can: (g, o, d) => d.to === o && !o.dead && d.from && d.from !== o && !d.from.dead && d.from.hp > 0 && g.inAttackRange(o, d.from) && o.skillState.unbeaten !== turnNo(g) && !o.marks.unbBusy,
         *on(g, o, d) {
           o.skillState.unbeaten = turnNo(g); const t = d.from; const L0 = g.logs.length; o.marks.unbBusy = true;
           try { yield* g.damage({ from: o, to: t, amount: Math.max(1, t.hp), nature: 'normal' }); } finally { o.marks.unbBusy = false; }
           if (!o.dead && g.logs.slice(L0).some(l => l.type === 'dying' && l.seat === t.seat)) yield* g.draw(o, 3, 'unbeaten');
         } },
       afterMove: { optional: false, silent: true, noCue: true,
-        can: (g, o, d) => { if (o.dead || o.marks.unbBusy || o.skillState.unbeaten === turnNo(g)) return false; const t = unbDiscSrc(g, o, d); if (t) o.marks.unbT = t.seat; return !!t; },
+        can: (g, o, d) => { if (o.dead || o.marks.unbBusy || o.skillState.unbeaten === turnNo(g)) return false; const t = unbDiscSrc(g, o, d); if (!t || !g.inAttackRange(o, t)) return false; o.marks.unbT = t.seat; return true; },   // 来源须在你的攻击范围内
         *on(g, o, d) {
           const t = unbDiscSrc(g, o, d) || (o.marks.unbT != null ? g.p(o.marks.unbT) : null); if (!t) return;
           yield* laterQ(g, function* () {
-            if (o.dead || t.dead || o.skillState.unbeaten === turnNo(g) || !g.cardsIn(t, 'he').length) return;
+            if (o.dead || t.dead || o.skillState.unbeaten === turnNo(g) || !g.cardsIn(t, 'he').length || !g.inAttackRange(o, t)) return;
             if (!(yield* g.confirm(o, 'unbeaten', { reason: 'unbeatenDisc', target: t.seat }))) return;
             o.skillState.unbeaten = turnNo(g); g.log('skill', { seat: o.seat, skill: 'unbeaten', targets: [t.seat] }); o.marks.unbBusy = true;
             try { yield* g.discard(t, g.cardsIn(t, 'he'), 'unbeaten', o); } finally { o.marks.unbBusy = false; }
@@ -4639,17 +4639,19 @@
 
   // ── 古斯塔夫 ──
   H.gustavus = { faction: 'renaissance', hp: 4, gender: 'male', skills: ['volley', 'reform'], name: ['古斯塔夫', 'Gustavus'], title: ['北方雄狮', 'The Lion of the North'], rating: 6 };
+  const vlUsed = p => (p.turnState.volleySuits = p.turnState.volleySuits || []);
   S.volley = {
     name: ['排枪齐射', 'VOLLEY'], type: 'normal',
-    desc: ['出牌阶段，你可以将两张相同颜色的手牌当【万箭齐发】使用，并可以令一名角色不成为此牌的目标。当你以此法使用的【万箭齐发】造成了伤害，于其结算后你摸一张牌。', 'During your Play phase, you may use 2 cards of the same color from your hand as {Arrowstorm}, and you may exclude one character from its targets. If the {Arrowstorm} used this way deals damage, draw 1 after it resolves.'],
+    desc: ['出牌阶段，你可以将两张手牌当【万箭齐发】使用，这两张牌的花色须为本回合你未以此法使用过的花色，并可以令一名角色不成为此牌的目标。当你以此法使用的【万箭齐发】造成了伤害，于其结算后你摸一张牌。', 'During your Play phase, you may use 2 cards from your hand as {Arrowstorm}; neither card may be of a suit you have already used this way this turn. You may exclude one character from its targets. If the {Arrowstorm} used this way deals damage, draw 1 after it resolves.'],
     active: {
-      // 选牌时：第二张必须和第一张同颜色
-      cards: { min: 2, max: 2, zones: 'h', filter: (g, p, c, sel) => !sel || !sel.length || sel.includes(c) || sel.every(x => x.color === c.color) },
+      // 选牌：任意两张手牌，但不能是本回合以此法用过的花色（用过的花色记在 turnState.volleySuits）
+      cards: { min: 2, max: 2, zones: 'h', filter: (g, p, c) => !vlUsed(p).includes(c.suit) },
       // 选牌之后直接在场上点选「不成为目标」的角色（可以不选）：按钮是「确定 / 不指定目标 / 取消」，取消 = 不发动这个技能
-      targets: { min: 0, max: 1, filter: (g, p, t) => t !== p && !t.dead }, skipBtn: true, prompt: 'volleyExclude',
-      can: (g, p) => g.alive.length > 1 && ['red', 'black'].some(co => p.hand.filter(c => c.color === co).length >= 2) && g.canUseCard(p, V('arrowstorm', []), null, { phase: true }),
-      valid: (g, p, cards, targets) => cards.length === 2 && cards.every(c => p.hand.includes(c)) && cards[0].color === cards[1].color && targets.length <= 1 && targets.every(t => t !== p),
+      targets: { min: 0, max: 1, filter: (g, p, t) => t !== p && !t.dead }, skipBtn: { ok: ['排除所选', 'Exclude'], skip: ['不排除', 'Exclude None'] }, prompt: 'volleyExclude',
+      can: (g, p) => g.alive.length > 1 && p.hand.filter(c => !vlUsed(p).includes(c.suit)).length >= 2 && g.canUseCard(p, V('arrowstorm', []), null, { phase: true }),
+      valid: (g, p, cards, targets) => cards.length === 2 && cards.every(c => p.hand.includes(c) && !vlUsed(p).includes(c.suit)) && targets.length <= 1 && targets.every(t => t !== p),
       *use(g, p, cards, targets) {
+        { const us = vlUsed(p); for (const c of cards) if (c.suit && !us.includes(c.suit)) us.push(c.suit); }   // 记下这次用掉的花色（本回合内不能再用）
         const vc = V('arrowstorm', cards, { viaSkill: 'volley' }); let ts = g.autoTargets(p, vc) || [];
         const x = targets[0]; if (x) ts = ts.filter(t => t !== x);   // 令一名角色不成为目标
         const n0 = g.logs.length; yield* g.useCard(p, vc, ts, { phase: true });
@@ -4660,8 +4662,9 @@
       play(g, me, inst, A) {
         const en = g.alive.filter(t => t !== me && A.threat(g, me, t) > 0.2).length, fr = Math.max(0, g.alive.filter(t => t !== me && A.rel(g, me, t) > 0.3).length - 1);   // 可以放过一名队友
         if (en < 1 || en * 1.2 <= fr * 0.6) return [];   // 队友多半有【闪】，误伤一名队友也值得
-        let pair = null;
-        for (const co of ['red', 'black']) { const cs = me.hand.filter(c => c.color === co).sort((a, b) => A.keep(g, me, a) - A.keep(g, me, b)); if (cs.length >= 2) { const cost = A.keep(g, me, cs[0]) + A.keep(g, me, cs[1]); if (!pair || cost < pair.cost) pair = { cs: cs.slice(0, 2), cost }; } }
+        let pair = null; const okc = me.hand.filter(c => !vlUsed(me).includes(c.suit));
+        for (const su of ['spade', 'heart', 'club', 'diamond']) { const cs = okc.filter(c => c.suit === su).sort((a, b) => A.keep(g, me, a) - A.keep(g, me, b)); if (cs.length >= 2) { const cost = A.keep(g, me, cs[0]) + A.keep(g, me, cs[1]) - 0.4; if (!pair || cost < pair.cost) pair = { cs: cs.slice(0, 2), cost }; } }   // 同花色的一对只用掉一种花色，优先
+        if (!pair && okc.length >= 2) { const cs = okc.slice().sort((a, b) => A.keep(g, me, a) - A.keep(g, me, b)); pair = { cs: cs.slice(0, 2), cost: A.keep(g, me, cs[0]) + A.keep(g, me, cs[1]) }; }
         if (!pair) return [];
         const pal = g.alive.filter(t => t !== me && A.rel(g, me, t) > 0.3).sort((a, b) => a.hp - b.hp)[0];   // 放过体力最少的队友
         return [{ score: en * 1.2 - fr * 0.6 - pair.cost / 3, ans: { action: 'skill', skill: inst.key, cardIds: pair.cs.map(c => c.id), targets: pal ? [pal.seat] : [] } }];
@@ -4669,7 +4672,7 @@
       targets: (g, me, req, A) => { const c = req.options.map(x => g.p(x)).sort((a, b) => A.rel(g, me, b) - A.rel(g, me, a)); return c.length && A.rel(g, me, c[0]) > 0.3 ? [c[0].seat] : []; },
     },
   };
-  PROMPT_TEXT.volleyExclude = ['排枪齐射：选择两张相同颜色的手牌，然后可以选择一名角色，令其不成为【万箭齐发】的目标。', 'Volley: choose 2 cards of the same color from your hand, then you may choose a character who will not be a target of the {Arrowstorm}.'];
+  PROMPT_TEXT.volleyExclude = ['排枪齐射：选择两张手牌（不能是本回合以此法用过的花色），再点一名角色将其排除在【万箭齐发】之外并点「排除所选」，或直接点「不排除」。', 'Volley: choose 2 cards from your hand (not of a suit already used this way this turn), then click a character and press Exclude to leave them out of the {Arrowstorm}, or press Exclude None.'];
   const BASICS = ['strike', 'fire_strike', 'thunder_strike', 'parry', 'remedy', 'grog'];   // 火杀、雷杀也是基本牌
   S.reform = {
     name: ['变法图强', 'REFORM'], type: 'locked', locked: true,
@@ -4991,8 +4994,8 @@
   const KANUN_KEYS = ['kanunSpade', 'kanunHeart', 'kanunClub', 'kanunDiamond'], KANUN_SUIT = { kanunSpade: 'spade', kanunHeart: 'heart', kanunClub: 'club', kanunDiamond: 'diamond' };
   S.kanun = {
     name: ['明法审令', 'KANUN'], type: 'normal',
-    desc: ['你攻击范围内的角色的出牌阶段开始时，你可以选择一种花色。若如此做，此阶段结束时，若其有此花色的牌于此阶段内进入弃牌堆，你对其造成 1 点伤害。',
-      "At the start of the Play phase of a character within your attack range, you may choose a suit. If you do, at the end of that phase, if any of their cards of that suit went to the discard pile during the phase, you deal 1 damage to them."],
+    desc: ['你攻击范围内的角色的出牌阶段开始时，你可以选择一种花色。若如此做，此阶段结束时，若其有此花色的牌于此阶段内进入弃牌堆，你对其造成 X 点伤害（X 为其于此阶段内进入弃牌堆的此花色的牌数，且至多为 2）。',
+      "At the start of the Play phase of a character within your attack range, you may choose a suit. If you do, at the end of that phase, if any of their cards of that suit went to the discard pile during the phase, you deal X damage to them (X is the number of their cards of that suit that went to the discard pile during the phase, at most 2)."],
     triggers: {
       phaseStart: { optional: false, silent: true, noCue: true,
         can: (g, o, d) => d.phase === 'play' && d.player && d.player !== o && !d.player.dead && !o.dead && g.inAttackRange(o, d.player),
@@ -5002,19 +5005,19 @@
           const a = yield* g.ask(o, { kind: 'chooseOption', options: KANUN_KEYS.slice(), reason: 'kanun', skill: 'kanun', target: t.seat });
           if (a == null || !Number.isInteger(a) || a < 0 || a > 3) return;
           const suit = KANUN_SUIT[KANUN_KEYS[a]];
-          t.marks.kanun = { by: o.seat, suit, hit: false, turn: turnNo(g) };
+          t.marks.kanun = { by: o.seat, suit, hit: false, n: 0, turn: turnNo(g) };
           g.log('skill', { seat: o.seat, skill: 'kanun', targets: [t.seat] }); g.log('kanunSet', { seat: o.seat, target: t.seat, suit });
         } },
       afterMove: { optional: false, silent: true, noCue: true,
-        can: (g, o, d) => { const t = g.current; const k = t && t.marks && t.marks.kanun; return !!k && k.by === o.seat && !k.hit && g.phase === 'play' && d.moves.some(m => m.to === 'discard' && m.fromOwner === t.seat && m.card.suit === k.suit); },
-        *on(g, o) { const t = g.current; t.marks.kanun.hit = true; g.log('kanunHit', { seat: o.seat, target: t.seat, suit: t.marks.kanun.suit }); } },
+        can: (g, o, d) => { const t = g.current; const k = t && t.marks && t.marks.kanun; return !!k && k.by === o.seat && g.phase === 'play' && d.moves.some(m => m.to === 'discard' && m.fromOwner === t.seat && m.card.suit === k.suit); },
+        *on(g, o, d) { const t = g.current; const k = t.marks.kanun; const first = !k.hit; k.hit = true; k.n += d.moves.filter(m => m.to === 'discard' && m.fromOwner === t.seat && m.card.suit === k.suit).length; if (first) g.log('kanunHit', { seat: o.seat, target: t.seat, suit: k.suit }); } },   // 记数：进入弃牌堆的此花色牌数
       phaseEnd: { optional: false, silent: true, noCue: true,
         can: (g, o, d) => d.phase === 'play' && d.player && d.player.marks && d.player.marks.kanun && d.player.marks.kanun.by === o.seat,
         *on(g, o, d) {
           const t = d.player; const k = t.marks.kanun; delete t.marks.kanun;
           if (!k.hit || o.dead || t.dead) return;
           g.log('skill', { seat: o.seat, skill: 'kanun', targets: [t.seat], quiet: true });
-          yield* g.damage({ from: o, to: t, amount: 1 });
+          yield* g.damage({ from: o, to: t, amount: Math.max(1, Math.min(2, k.n || 1)) });
         } },
       turnStart: { optional: false, silent: true, noCue: true, can: (g, o, d) => !!(d.player && d.player.marks && d.player.marks.kanun && d.player.marks.kanun.by === o.seat), *on(g, o, d) { delete d.player.marks.kanun; } },
     },
@@ -5393,7 +5396,7 @@
   const LAUREL_ALL = ['strike', 'fire_strike', 'thunder_strike', 'parry', 'remedy', 'grog'].concat(Object.keys(E.CARD_DEFS).filter(n => (E.CARD_DEFS[n] || {}).type === 'stratagem'));
   S.laurel = {
     name: ['双冠加身', 'LAUREL'], type: 'normal',
-    desc: ['每轮限两次，你可以将所有手牌当任意基本牌或谋略牌使用（每种牌名每轮限一次），然后摸 X 张牌（X 为本轮此技能已发动的次数）。', 'Twice per round, you may use your whole hand as any basic card or Stratagem (each card name once per round), then draw X (X = the number of times you have used this skill this round).'],
+    desc: ['每回合限两次，若你有手牌，你可以将所有手牌当任意一张基本牌或谋略牌使用（每种牌名每回合限两次），然后摸 X 张牌（X 为本回合此技能已发动的次数）。', 'Twice per turn, if you have cards in hand, you may use your whole hand as any one basic card or Stratagem (each card name twice per turn), then draw X (X = the number of times you have used this skill this turn).'],
     // 出牌阶段：按技能选牌名、选目标；需要使用【闪】【药】【无懈可击】等牌时：作为转化技能使用
     active: {
       cards: { min: 0, max: 0 }, targets: { min: 0, max: 0 },
@@ -5426,7 +5429,7 @@
       filter: () => true,
       as: (g, p, cs, ctx, ans) => {
         const used = laurelState(g, p).names; const pats = ctx && ctx.pattern ? [].concat(ctx.pattern) : null;
-        const ok = n => !used.includes(n) && (!pats || pats.some(x => E.matches(E.virtualCard(n, []), [x])));
+        const ok = n => used.filter(x => x === n).length < 2 && (!pats || pats.some(x => E.matches(E.virtualCard(n, []), [x])));
         if (ans && ans.asName && LAUREL_ALL.includes(ans.asName) && ok(ans.asName)) return ans.asName;
         return LAUREL_ALL.find(ok) || null;
       },
@@ -5448,9 +5451,9 @@
         const pool = good ? os.filter(q => q === me || A.rel(g, me, q) > 0.3) : os.filter(q => q !== me && A.rel(g, me, q) < 0); const pick = (pool.length ? pool : os).sort((a, b) => a.hp - b.hp)[0]; return pick && (req.min > 0 || pool.length) ? [pick.seat] : []; },
     },
   };
-  function laurelState(g, p) { let st = p.skillState.laurel; if (!st || st.r !== g.round) st = p.skillState.laurel = { r: g.round, n: 0, names: [] }; return st; }   // 按轮计数
-  function laurelLeft(g, p) { return p.hand.length > 0 && laurelState(g, p).n < 2; }   // 每轮限两次
-  function laurelNames(g, p) { const used = laurelState(g, p).names; return LAUREL_ALL.filter(n => !used.includes(n) && E.CARD_DEFS[n] && !E.CARD_DEFS[n].noActiveUse && g.playable(p, E.virtualCard(n, p.hand.slice(), { viaSkill: 'laurel' }), { phase: true })); }
+  function laurelState(g, p) { let st = p.skillState.laurel; if (!st || st.r !== turnNo(g)) st = p.skillState.laurel = { r: turnNo(g), n: 0, names: [] }; return st; }   // 按回合计数
+  function laurelLeft(g, p) { return p.hand.length > 0 && laurelState(g, p).n < 2; }   // 每回合限两次，须有手牌
+  function laurelNames(g, p) { const used = laurelState(g, p).names; return LAUREL_ALL.filter(n => used.filter(x => x === n).length < 2 && E.CARD_DEFS[n] && !E.CARD_DEFS[n].noActiveUse && g.playable(p, E.virtualCard(n, p.hand.slice(), { viaSkill: 'laurel' }), { phase: true })); }
   function laurelPick(g, me, names) {
     if (me.hp < me.maxHp && names.includes('remedy')) return 'remedy';
     const pref = ['duel', 'thunder_strike', 'fire_strike', 'strike', 'windfall', 'feast', 'pilfer', 'sabotage', 'greekfire', 'arrowstorm', 'invasion', 'chainshot'];
@@ -10928,7 +10931,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
 #qx .qx-stage .qx-ctr{top:302px}
 #qx .qx-stage .qx-prompt{top:476px;gap:3px}
 #qx .qx-stage .qx-ptxt{font-size:13.5px;line-height:1.3;padding:3px 16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:660px;box-sizing:border-box}
-#qx .qx-stage .qx-pbtns .qx-dbt{padding:3px 14px;font-size:14px;line-height:1.6}
+#qx .qx-stage .qx-pbtns .qx-dbt{padding:3px 14px;font-size:14px;line-height:1.6}#qx .qx-stage .qx-pbtns .qx-dbt[data-act=skipTg]{letter-spacing:.5px;padding:3px 10px}
 #qx .qx-hvd{position:fixed;z-index:200;pointer-events:none;transform-origin:0 0;opacity:0;transition:opacity .15s ease}
 #qx .qx-hvd.qx-on{opacity:1}
 #qx .qx-hvpor{position:absolute;left:0;top:0;border-radius:8px;overflow:hidden;border:2px solid rgba(214,176,90,.85);box-shadow:0 6px 20px rgba(0,0,0,.6);background:#120e09}
@@ -14876,7 +14879,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
         const rc = !u.req.forceUse && u.sel.length === 1 && !u.skill && !u.active && g.recastable(u.sel[0]) && !u.targets.length;
         const wpn = rc && (D[u.sel[0].name] || {}).sub === 'weapon';   // 武器：既可以装备，也可以重铸
         btns = rc ? (wpn ? btn('ok', t('playBtn'), this.canConfirm(), 'qx-primary') : '') + btn('recast', t('recast'), true, wpn ? '' : 'qx-primary') : btn('ok', t(u.skill || u.active ? 'confirm' : 'playBtn'), this.canConfirm(), 'qx-primary');   // 选了技能：按钮写「确定」
-        { const sp2 = u.active ? this.activeSpec() : null; if (sp2 && sp2.a.skipBtn) { const none = !(u.targets || []).length; btns = btn('ok', t('confirm'), this.canConfirm() && !none, 'qx-primary') + btn('skipTg', this.lang === 'zh' ? '不指定目标' : 'No Target', this.canConfirm() && none); } }   // 「确定」要选了角色才能按；「不指定目标」直接发动
+        { const sp2 = u.active ? this.activeSpec() : null; if (sp2 && sp2.a.skipBtn) { const none = !(u.targets || []).length; const L = this.lang === 'zh' ? 0 : 1, sb = typeof sp2.a.skipBtn === 'object' ? sp2.a.skipBtn : null; btns = btn('ok', sb && sb.ok ? sb.ok[L] : t('confirm'), this.canConfirm() && !none, 'qx-primary') + btn('skipTg', sb && sb.skip ? sb.skip[L] : (L ? 'No Target' : '不指定目标'), this.canConfirm() && none); } }   // 「确定」要选了角色才能按；「不指定目标」直接发动
         if (u.skill) { const c2 = this.curCard(); if (c2 && !g.autoTargets(me, c2) && D[c2.name].targets) text = this.tgText({ c: T.cardName(c2.name), min: D[c2.name].targets.min == null ? 1 : D[c2.name].targets.min, max: g.maxTargets(me, c2) }); { const ins = g.skillList(me).find(x => x.key === u.skill); if (ins && ins.pile && ins.def.viewAs && c2) { const n2 = E.vaCount(ins.def.viewAs, g, me); text = (this.lang === 'zh' ? `将 ${n2} 张手牌当【${T.cardName(c2.name)}】使用或打出。` : `Use or play ${n2} cards from your hand as a ${T.cardName(c2.name)}. `) + (text || ''); } } }   // 武将牌上的军备转化（如萨里沙长矛）：先说明在做什么
         // 选了牌、技能或目标：第二个按钮是「取消」（取消选择）；什么都没选时才是「结束出牌」，避免误触直接结束回合
         if (u.sel.length || u.skill || u.active || (u.targets || []).length) btns += btn('cancel', t('cancel'));
@@ -16839,6 +16842,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
       B('体力上限至少保留 1 点。此【决斗】不能被【无懈可击】响应。', 'You must keep at least 1 max health. This Duel cannot be answered with Veto.'),
     ],
     suleiman: [
+      B('【明法审令】按进入弃牌堆的张数算，同一张牌只算一次，至多造成 2 点伤害。', 'Kanun counts cards, each card once, and deals at most 2 damage.'),
       B('其使用、打出、被弃置的牌和判定牌都算，只看这一个出牌阶段。', "Cards they use, play or have discarded, and their Fate cards, all count; only that one Play phase matters."),
       B('拼点赢后，本阶段只能继续对同一名角色发动；获得的【杀】或【决斗】对其使用不计入次数。', 'After a win you may go again this phase, but only on the same character; a Strike or Duel you take and use on them does not count toward your limit.'),
     ],
@@ -16964,6 +16968,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
     ],
     gustavus: [
       B('「任意基本牌」包括【火杀】和【雷杀】。', '"Any Basic card" includes Fire Strike and Thunder Strike.'),
+      B('【排枪齐射】两张牌同花色时只用掉一种花色；四种花色都用过后，本回合不能再发动。', 'Volley: two cards of the same suit use up only that suit; once all four suits are used, it cannot be used again this turn.'),
     ],
     newton: [
       B('只对其他角色使用的牌生效。第 3、6、9 张分别摸 3、6、9 张。', 'Only cards others use. The 3rd, 6th and 9th cards draw 3, 6 and 9.'),
@@ -16986,8 +16991,8 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
     ],
     curie: [
       B('体力流失不是伤害：防具不能减免，也不会触发「受到伤害后」的技能。', 'Health loss is not damage: armor cannot reduce it, and it triggers nothing that reacts to damage.'),
-      B('【双冠加身】必须用掉所有手牌，没有手牌时不能发动；需要使用【闪】【药】【无懈可击】时也可以发动，打出牌时不行。', 'Laurel always uses your whole hand and needs at least 1 card. It also works when you need to use a Parry, Remedy or Veto, but not when you play 1 card.'),
-      B('「每轮」从执笔者的回合开始算起；X 包括这一次，所以第一次摸一张，第二次摸两张。', '"Per round" counts from the Chancellor\'s turn. X counts this use, so you draw 1 the first time and 2 the second.'),
+      B('【双冠加身】必须用掉所有手牌，没有手牌时不能发动；需要使用【闪】【药】【无懈可击】时也可以发动，打出牌时不行。', 'Laurel always uses your whole hand and needs at least 1 card. It also works when you need to use a Parry, Remedy or Veto, but not when you need to play a card.'),
+      B('「每回合」指当前这个回合，在其他角色的回合里也可以发动；X 包括这一次，所以第一次摸一张，第二次摸两张。', '"Per turn" means the current turn, including other characters\' turns. X counts this use, so you draw 1 the first time and 2 the second.'),
     ],
     tesla: [
       B('出牌阶段造成伤害的目标必须处于横置状态，没有横置的角色时不能发动。', 'In the Play phase the target must be chained; with no chained character, you cannot use it.'),
