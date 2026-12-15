@@ -14047,7 +14047,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
           if (pl && pl.type === 'move') { const mv = claim(m => m.logRef === pl && m.k0 === 'e:' + l.seat); if (mv.length) beats.push(() => this.flyMany(mv, mult)); }
           beats.push(() => { if (l.hp > 0) this.stSet(l.seat, 'dying', false); if (mult && this.voRecover) this.voRecover(l); return this.hitFx(l.seat, '+' + l.n, 'heal', mult, l.hp); }); }   // 药 / 酒回血：音效和回血动画同时
         else if (ty === 'hpSet' || ty === 'maxHp') beats.push(async () => { this.setHpShown(l.seat, g.p(l.seat).hp); if (l.hp > 0 && this.dSt(g.p(l.seat), 'dying')) this.stSet(l.seat, 'dying', false); });   // 体力被直接设为正数：已脱离濒死
-        else if (ty === 'voCue') beats.push(() => { if (!mult || !E.SKILLS[l.skill] || l.skill === 'anoint') return; const GL = g.logs, i1 = GL.lastIndexOf(l); if (GL.slice(Math.max(0, l.at), i1 < 0 ? GL.length : i1).some(x => x.type === 'skill' && x.seat === l.seat && x.skill === l.skill)) return; return this.skillFx(l.seat, l.skill, mult, ['limited', 'awaken'].includes((E.SKILLS[l.skill] || {}).type)); });   /* 限定技 / 觉醒技的后续生效（如【骑士幻梦】的【决斗】里把手牌当【杀】打出）：只弹小横幅，大立绘横幅只在发动时播一次 */   // 这次生效里已经记过「发动」（可能在前一批记录里）：不再弹第二次   // 不显示「发动」的技能真正生效（如【狮心无畏】改变摸牌数）：也弹出技能名横幅
+        else if (ty === 'voCue') beats.push(() => { if (!mult || !E.SKILLS[l.skill] || l.skill === 'anoint') return; const GL = g.logs, i1 = GL.lastIndexOf(l); if (GL.slice(Math.max(0, l.at), i1 < 0 ? GL.length : i1).some(x => x.type === 'skill' && x.seat === l.seat && x.skill === l.skill)) return; if (this.fxEarlyHit && this.fxEarlyHit(l)) return; return this.skillFx(l.seat, l.skill, mult, ['limited', 'awaken'].includes((E.SKILLS[l.skill] || {}).type)); });   /* 限定技 / 觉醒技的后续生效（如【骑士幻梦】的【决斗】里把手牌当【杀】打出）：只弹小横幅，大立绘横幅只在发动时播一次 */   // 这次生效里已经记过「发动」（可能在前一批记录里）：不再弹第二次   // 不显示「发动」的技能真正生效（如【狮心无畏】改变摸牌数）：也弹出技能名横幅
         else if (ty === 'skill') {
           let tg = (l.targets || []).filter(s => s !== l.seat);
           if (!tg.length && !l.active) {   // 触发技没写目标：看紧接着受影响的角色（摸牌 / 受伤 / 回复 / 被拿牌……），连线和效果同时出现，不会先出效果再出线
@@ -14059,7 +14059,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
           }
           if (!l.quiet && ['limited', 'awaken'].includes((E.SKILLS[l.skill] || {}).type)) beats.push(() => { const k = l.seat + ':' + l.skill; if (this.skMarkHold) this.skMarkHold.delete(k); this.skMarkNow = this.skMarkNow || new Set(); this.skMarkNow.add(k); this.renderTable(); this.renderMe(); setTimeout(() => { if (this.skMarkNow) { this.skMarkNow.delete(k); } }, 1200); });
           if (l.seat === this.me && (E.SKILLS[l.skill] || {}).type === 'awaken') beats.push(() => { this.skFlash = this.skFlash || new Set(); this.skFlash.add(l.skill); this.renderMe(); setTimeout(() => { if (this.skFlash) { this.skFlash.delete(l.skill); this.renderMe(); } }, 1700); });   // 觉醒技发动：按钮亮起
-          beats.push(() => { if (mult && this.voSkill && !l.quiet) this.voSkill(l); if (l.active && l.top) { this.evOpen = true; this.evAt = Date.now(); } if (l.active && tg.length) this.setAimed(tg, true); /* 主动技能的目标框保持到这次结算结束（例如交完牌之后） */ tg.forEach(s => this.drawLine(this.seatPt(l.seat), this.seatPt(s), mult)); if (mult && D[l.skill]) this.vfx(l.seat, l.skill === 'linothorax' && l.event === 'damageTaking' ? 'linothorax_fire' : l.skill); /* 军备效果发动：在装备者的武将牌上播特效 */ return this.skillFx(l.seat, l.skill, mult, l.quiet); });   /* quiet：限定技之后的连带效果（如【念念不忘】的摸 / 弃），只有小横幅，没有大立绘、没有语音 */
+          beats.push(() => { if (mult && this.voSkill && !l.quiet) this.voSkill(l); if (l.active && l.top) { this.evOpen = true; this.evAt = Date.now(); } if (l.active && tg.length) this.setAimed(tg, true); /* 主动技能的目标框保持到这次结算结束（例如交完牌之后） */ tg.forEach(s => this.drawLine(this.seatPt(l.seat), this.seatPt(s), mult)); if (mult && D[l.skill]) this.vfx(l.seat, l.skill === 'linothorax' && l.event === 'damageTaking' ? 'linothorax_fire' : l.skill); /* 军备效果发动：在装备者的武将牌上播特效 */ if (this.fxEarlyHit && this.fxEarlyHit(l)) return sleep(Math.max(120, 300 * mult)); /* 横幅已随台词弹过 */ return this.skillFx(l.seat, l.skill, mult, l.quiet); });   /* quiet：限定技之后的连带效果（如【念念不忘】的摸 / 弃），只有小横幅，没有大立绘、没有语音 */
         }
         else if (ty === 'viewRole' && l.seat === this.me) beats.push(async () => {   // 观看身份：身份牌在桌面中央渐显，然后像拿牌一样飞到那名角色的武将牌上消失，身份标签随之更新
           const role = g.p(l.target).role; if (mult) await this.introCard(this.idSrc(role, true), null, l.target, 0, this.token);
@@ -18975,10 +18975,16 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
     // 伪随机：同一个技能（同一套声音）连续两次说了同一句，下一次必定换另一句
     const pick = (key, cnt) => { this._voLast = this._voLast || {}; const h = this._voLast[key] || []; let k = 1 + Math.floor(Math.random() * cnt); if (cnt > 1 && h.length >= 2 && h[h.length - 1] === h[h.length - 2] && k === h[h.length - 1]) k = k % cnt + 1; h.push(k); if (h.length > 2) h.shift(); this._voLast[key] = h; return k; };
     const n = lord ? pick('lord:' + l.skill, 2) : 0;
+    // 技能名横幅（黑框）和台词一起出：台词不是由「发动」记录触发的（用牌时念的技能、锁定技生效、补播等），就在这里同时弹出横幅；之后同一次发动的「发动」记录不再弹第二次
+    if (src.type !== 'skill' && this.skillFx && this.animMult && this.animMult() && g) { try { const ek = l.seat + ':' + l.skill + ':' + win; this._fxEarly = this._fxEarly || new Set(); if (this._fxEarly.size > 200) this._fxEarly.clear(); this._fxEarly.add(ek); this.skillFx(l.seat, l.skill, this.animMult(), true); } catch (e) {} }
     if (lord) { const p = this.g && this.g.p(l.seat); const h = p && E.HEROES[p.hero]; return this.voPlay(`voice/lord_${h && h.gender === 'female' ? 'f' : 'm'}_${lordVo(l.skill)}${n}.mp3`, 'voice', l.seat, l.skill); }
     const vf = `voice/${v[0]}_${l.skill}${pick(v[0] + ':' + l.skill, v[1])}.mp3`;
     if (l.skill === 'hemlock' && this._vo) { const d = (this._vo.seat[l.seat] || []).find(x => !x.ended && !x.paused && !x._sk && x._vk === 'voice'); if (d) { d.addEventListener('ended', () => this.voPlay(vf, 'voice', l.seat, l.skill)); return null; } }   // 【恪守原则】与阵亡同时：等阵亡台词说完再说
     return this.voPlay(vf, 'voice', l.seat, l.skill);
+  };
+  P.fxEarlyHit = function (l) {   // 这次发动的横幅是否已随台词提前弹过
+    const g = this.g; if (!g || !g.logs || !this._fxEarly) return false; let i = g.logs.lastIndexOf(l); if (i < 0) i = g.logs.length - 1; while (i >= 0 && !['tableClear', 'phase', 'turn'].includes(g.logs[i].type)) i--;
+    return this._fxEarly.has(l.seat + ':' + l.skill + ':' + i);
   };
   P.voDeath = function (seat) { const p = this.g && this.g.p(seat); const h = p && heroKey(p.hero); if (h && VO.death.includes(h)) this.voPlay(`voice/${h}_death.mp3`, 'voice', seat, null, true); };
   P.voShift = function (seat) { const p = this.g && this.g.p(seat); const h = p && heroKey(p.hero); if (h && VO.tr.includes(h)) this.voPlay(`voice/${h}_transform.mp3`, 'voice', seat, null, true); };
