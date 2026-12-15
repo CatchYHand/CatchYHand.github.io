@@ -375,8 +375,8 @@
   "zh": "三叉戟",
   "en": "Trident",
   "range": 4,
-  "effect_zh": "你使用【杀】可以额外指定至多两名目标。若有目标未受到此【杀】造成的伤害，此【杀】对之后尚未结算的目标无效。",
-  "effect_en": "Your {Strike} may take up to 2 additional targets. If any target takes no damage from it, it has no effect on the targets that have not resolved yet.",
+  "effect_zh": "你使用【杀】可以额外指定至多两名目标。若有目标使用【闪】响应了此【杀】，此【杀】对之后尚未结算的目标无效。",
+  "effect_en": "Your {Strike} may take up to 2 additional targets. Once any target uses a {Parry} in response to it, it has no effect on the targets that have not resolved yet.",
   "flavor_zh": "海神波塞冬的三叉戟。",
   "flavor_en": "The trident of Poseidon."
  },
@@ -2272,7 +2272,7 @@
         for (let i = 0; i < need; i++) {
           const r = yield* g.askRespond(t, { pattern: ['parry'], mode: 'use', reason: 'strike', use, source: use.from.seat, need, got });
           if (t.dead) return;
-          if (!r) break; got++;
+          if (!r) break; got++; use.data.parryUsed = true;
         }
         parried = got >= need;
       }
@@ -2490,14 +2490,12 @@
     can: (g, o, d) => strikeBy(o, d.use) && !d.target.dead && g.cardsIn(o, 'he').filter(c => c.name !== 'ram').length >= 2,
     *on(g, o, d) { const cs = yield* g.askDiscard(o, 2, 2, 'he', 'ram', c => c.name !== 'ram'); if (cs.length === 2) d.hit = true; },
   } } });
-  // 三叉戟：使用【杀】可以额外指定至多两名目标；若有目标未受到此【杀】造成的伤害，此【杀】对之后尚未结算的目标无效
+  // 三叉戟：使用【杀】可以额外指定至多两名目标；若有目标使用【闪】响应了此【杀】，此【杀】对之后尚未结算的目标无效
   CARD_DEFS.trident = weapon(4, {
     mods: { maxTargets: (g, o, v, p, card) => (p === o && isStrike(card)) ? v + 2 : v },
     triggers: {
-      cardUsing: { silent: true, optional: false, can: (g, o, d) => d.use.from === o && isStrike(d.use.card) && d.use.targets.length > 1, *on(g, o, d) { d.use.data.trident = { done: [], hit: new Set() }; } },
-      damageDone: { silent: true, optional: false, can: (g, o, d) => !!(d.use && d.use.data && d.use.data.trident && d.use.from === o && d.card === d.use.card), *on(g, o, d) { d.use.data.trident.hit.add(d.to); } },
-      effectBefore: { silent: true, optional: false, can: (g, o, d) => !!(d.use && d.use.data && d.use.data.trident && d.use.from === o), *on(g, o, d) {
-        const tr = d.use.data.trident; if (tr.done.some(t => !tr.hit.has(t))) { d.cancel = true; } tr.done.push(d.target); } },
+      cardUsing: { silent: true, optional: false, can: (g, o, d) => d.use.from === o && isStrike(d.use.card) && d.use.targets.length > 1, *on(g, o, d) { d.use.data.trident = true; d.use.data.parryUsed = false; } },
+      effectBefore: { silent: true, optional: false, can: (g, o, d) => !!(d.use && d.use.data && d.use.data.trident && d.use.from === o && d.use.data.parryUsed), *on(g, o, d) { d.cancel = true; } },
     },
   });
   CARD_DEFS.arquebus = weapon(4, { triggers: { cardUsing: {
@@ -8531,7 +8529,7 @@
     berserker: ['你的【杀】被【闪】抵消后，可以对其再使用一张【杀】。', 'After your {Strike} is parried, you may use another {Strike} on the same target.'],
     sarissa: ['你可以将两张手牌当【杀】使用或打出。', 'You may use or play two cards from your hand as a {Strike}.'],
     ram: ['你的【杀】被【闪】抵消后，可以弃置两张牌，令此【杀】依然命中。', 'After your {Strike} is parried, you may discard 2 cards to make it hit anyway.'],
-    trident: ['你使用【杀】可以额外指定至多两名目标。若有目标未受到此【杀】造成的伤害，此【杀】对之后尚未结算的目标无效。', 'Your {Strike} may take up to 2 additional targets. If any target takes no damage from it, it has no effect on the targets that have not resolved yet.'],
+    trident: ['你使用【杀】可以额外指定至多两名目标。若有目标使用【闪】响应了此【杀】，此【杀】对之后尚未结算的目标无效。', 'Your {Strike} may take up to 2 additional targets. Once any target uses a {Parry} in response to it, it has no effect on the targets that have not resolved yet.'],
     arquebus: ['你可以将普通【杀】当【火杀】使用。', 'You may use a plain {Strike} as a {Fire Strike}.'],
     longbow: ['你的【杀】造成伤害时，可以弃置其一匹战马。', 'When your {Strike} deals damage, you may discard one of their mounts.'],
     aegis: ['当你需要使用或打出【闪】时，可以进行天意判定：若为红色，视为你使用或打出了一张【闪】。', 'When you need a {Parry}, you may invoke Fate: on red, it counts as a {Parry}.'],
@@ -12873,7 +12871,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
         ${!this.g.players.every(q => q.hero) ? '' : (() => { const sn = this.seatNum(p); const rn = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'][sn] || String(sn); const wide = { VII: 104, VIII: 104 }[rn]; return `<div class="qx-sno"><svg viewBox="0 0 112 104"><text x="56" y="82" text-anchor="middle"${wide ? ` textLength="${wide}" lengthAdjust="spacingAndGlyphs"` : ''}>${esc(rn)}</text></svg></div>`; })()}${this.idDealt === false ? '' : this.mysticHidden(p) ? `<div class="qx-shc qx-shcmy" data-tip="${esc(t('handHidden'))}"><i class="qx-mymist"></i><b>?</b></div>` : `<div class="qx-shc" data-tip="${esc(t('hand'))}">${this.dHandN(p)}</div>`}
         <div class="qx-srail" data-hp="${hpv}" data-max="${p.maxHp}">${(dead && !this.regrouping(p)) || !shown ? '' : this.starsHTML(p, hpv, hpv)}</div>
         ${bars}
-        ${dead ? '' : this.badgeHTML(p)}
+        ${dead && !this.regrouping(p) ? '' : this.badgeHTML(p)}
         ${shown && p.seat !== this.me ? this.skMarksHTML(p, side) : ''}
         ${!dead && shown ? this.pileBtnHTML(p) : ''}
         ${this.dSt(p, 'chained') && !dead ? this.chainHTML(p) : ''}
@@ -14812,7 +14810,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       const sc = root.querySelector('.qx-sc');
       if (sc) {
         const rail = sc.querySelector('.qx-srail'); if (rail) rail.innerHTML = '';
-        const b = sc.querySelector('.qx-sbadge'); if (b) b.remove();
+        const b = sc.querySelector('.qx-sbadge'); if (b && !this.regrouping(p)) b.remove();   /* 3 打 1 撤退修整：身份圆标保留 */
         sc.insertAdjacentHTML('beforeend', this.deadPlaque(p, true));
       }
       return sleep(Math.max(500, 1300 * mult));
@@ -16766,7 +16764,7 @@ window.QX_RB_PQDARK = {"classical-en": "data:image/webp;base64,UklGRkY6AABXRUJQV
     ],
     trident: [
       B('额外的目标同样须在你的攻击范围内。多个目标按座次依次结算。', 'The extra targets must also be within your attack range. Targets resolve in seat order.'),
-      B('一旦有目标没有受到伤害（例如用【闪】抵消了，或者【杀】对其无效），排在后面、还没结算的目标都不再受这张【杀】影响；已经结算过的不受影响。', 'As soon as one target takes no damage (it parried, or the Strike had no effect on it), the targets still waiting are no longer affected; targets already resolved are unaffected.'),
+      B('只要有目标使用了【闪】（即使需要两张【闪】而只出了一张），之后还没结算的目标都不再受这张【杀】影响；已经结算过的不受影响。目标因技能防止伤害或【杀】对其无效，不会影响后面的目标。', 'Once any target uses a Parry (even just one of two required), the targets still waiting are no longer affected; targets already resolved are unaffected. A target that prevents the damage with a skill, or on whom the Strike has no effect, does not stop the later targets.'),
     ],
     arquebus: [
       B('只能转化普通【杀】；【雷杀】不能变成【火杀】。', 'Only a normal Strike can be converted; a Thunder Strike cannot become a Fire Strike.'),
