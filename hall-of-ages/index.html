@@ -12913,6 +12913,9 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       const own = id => lim(id) && p.skills.includes(id);   // 只有现在拥有的限定技 / 觉醒技才有标记：失去技能标记就消失（不占位置），重新获得时回来，是否已发动的状态照旧；阵亡不影响
       const ids = [...new Set([...(h.skills || []), ...p.skills, ...Object.keys(st)])].filter(own);
       const toks = p.dead ? [] : Object.keys(QX_TOKENS).filter(k => QX_TOKENS[k].show ? QX_TOKENS[k].show(p) : QX_TOKENS[k].count(p) > 0);   // 标记（如「道法」）：排在限定技 / 觉醒技标记后面
+      // 排序（从第一个位置往后排，自己这一行是从右往左）：转换技标记 → 限定技 → 觉醒技 → 技能带来的标记；同一种的挨在一起，按出现的先后，新的排在后面（不挤到最前面）
+      { const RK = { limited: 0, awaken: 1 }; const ix = new Map(ids.map((x, i) => [x, i])); ids.sort((a, b) => (RK[E.SKILLS[a].type] - RK[E.SKILLS[b].type]) || (ix.get(a) - ix.get(b))); }
+      { this._tokOrd = this._tokOrd || {}; const o = (this._tokOrd[p.seat] || []).filter(k => toks.includes(k)); for (const k of toks) if (!o.includes(k)) o.push(k); this._tokOrd[p.seat] = o; toks.length = 0; toks.push(...o.filter(k => k === 'switchSk'), ...o.filter(k => k !== 'switchSk')); }
       if (!ids.length && !toks.length) return '';
       let items = ids.map(id => { const d = E.SKILLS[id]; const done = !!(p.skillState && p.skillState[id]) && !(this.skMarkHold && this.skMarkHold.has(p.seat + ':' + id));
         const off = done;   /* 限定技、觉醒技一样：没发动 / 没觉醒时亮着（觉醒技是蓝色），发动 / 觉醒之后暗下去 */ const now = this.skMarkNow && this.skMarkNow.has(p.seat + ':' + id);
@@ -12920,8 +12923,8 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       const tokArt = k => { const pl = QX_TOKENS[k].plain; const A = window.QX_NEW_ART && window.QX_NEW_ART.tok; return pl && A && A[pl.ico] ? A[pl.ico] : null; };   // 普通武将标记的正式图（GPT 生成，朴素青铜外圈）到了就用图，没到之前用同色系的剪影
       // 数字变化时整个标记做一个小动画（重绘时用负的延迟接着播，不会从头再来）
       const bump = k => { const n = QX_TOKENS[k].count(p), key = p.seat + '|' + k; this._tokChg = this._tokChg || {}; const o = this._tokChg[key]; const now = Date.now(); if (!o) { this._tokChg[key] = { n, t: 0 }; return ''; } if (o.n !== n) { o.n = n; o.t = now; } const el = now - o.t; return el < 800 ? ` qx-tokbumpOn" style="animation-delay:-${el}ms` : ''; };
-      const tokItems = toks.map(k => QX_TOKENS[k].plain && !tokArt(k) ? `<div class="qx-skmk qx-tokplain qx-tok-${k}${bump(k)}" data-skmk="${p.seat}|tok:${k}|0"><i style="--skico:url(&quot;${QX_PLAIN_ICO[QX_TOKENS[k].plain.ico]}&quot;);background:${QX_TOKENS[k].plain.grad}"></i>${QX_TOKENS[k].noNum ? '' : `<b class="qx-tokn qx-tokd${QX_TOKENS[k].count(p)}">${QX_TOKENS[k].count(p)}</b>`}</div>` : `<div class="qx-skmk qx-tokmk qx-tok-${k}${bump(k)}" data-skmk="${p.seat}|tok:${k}|0"><i style="background-image:url(&quot;${tokArt(k) || QX_TOKENS[k].icon(p)}&quot;)"></i>${QX_TOKENS[k].noNum ? '' : `<b class="qx-tokn qx-tokd${QX_TOKENS[k].count(p)}">${QX_TOKENS[k].count(p)}</b>`}</div>`).join('');
-      items += tokItems;
+      const tokItems = toks.map(k => QX_TOKENS[k].plain && !tokArt(k) ? `<div class="qx-skmk qx-tokplain qx-tok-${k}${bump(k)}" data-skmk="${p.seat}|tok:${k}|0"><i style="--skico:url(&quot;${QX_PLAIN_ICO[QX_TOKENS[k].plain.ico]}&quot;);background:${QX_TOKENS[k].plain.grad}"></i>${QX_TOKENS[k].noNum ? '' : `<b class="qx-tokn qx-tokd${QX_TOKENS[k].count(p)}">${QX_TOKENS[k].count(p)}</b>`}</div>` : `<div class="qx-skmk qx-tokmk qx-tok-${k}${bump(k)}" data-skmk="${p.seat}|tok:${k}|0"><i style="background-image:url(&quot;${tokArt(k) || QX_TOKENS[k].icon(p)}&quot;)"></i>${QX_TOKENS[k].noNum ? '' : `<b class="qx-tokn qx-tokd${QX_TOKENS[k].count(p)}">${QX_TOKENS[k].count(p)}</b>`}</div>`);
+      { const sw = toks.indexOf('switchSk'); if (sw >= 0) { const pre = tokItems.splice(sw, 1)[0]; items = pre + items; } } items += tokItems.join('');
       if (side === 'dash') { const n = ids.length + toks.length, k = n > 6 ? +(202 / (240 * n - 40)).toFixed(4) : .138; return `<div class="qx-mymks" data-mk="mymks"><div class="qx-skmks qx-skmdash" style="transform:scale(${k})">${items}</div></div>`; }   // 标记多时整体缩小，不超出左边
       return `<div class="qx-skmks ${p.seat === this.me ? 'qx-skmme' : side === 'r' ? 'qx-skml' : 'qx-skmo'}" data-mk="skm${p.seat}">${items}</div>`;
     }
