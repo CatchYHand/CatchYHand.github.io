@@ -13259,7 +13259,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       html += `<div class="qx-prompt" data-mk="prompt" style="left:${Math.round(cx - 330)}px">${txt ? `<div class="qx-ptxt${u ? '' : ' qx-pwait'}">${esc(txt)}</div>` : ''}${u ? `<div class="qx-pbtns">${this.buttonsHTML()}</div>` : ''}</div>`;
       const me = g.p(this.me);
       html += `<div class="qx-myomks" data-mk="myomk">${this.omensHTML(me, true)}</div>`;
-      if (this.heroShown(me) && g.n <= 7) html += this.skMarksHTML(me, 'dash');   /* 八人局：左下那名角色的阶段标签就在这一行，标记仍放在自己的阶段标签那一行 */   // 自己的限定技 / 觉醒技 / 标记：放在手牌区分界线上方，和自己的天兆标记同一高度，从左栏右边缘往左排（不再挤在阶段标签那一行）
+      if (this.heroShown(me)) html += this.skMarksHTML(me, 'dash');   /* 八人局也一样（不再放回阶段标签那一行） */   // 自己的限定技 / 觉醒技 / 标记：放在手牌区分界线上方，和自己的天兆标记同一高度，从左栏右边缘往左排（不再挤在阶段标签那一行）
       const bd = this.$('.qx-board'); morph(bd, html); bd.style.width = this.bw() + 'px'; this.applyAimed(); this.reHide(); this.fitNames();
       this.$('.qx-side').classList.toggle('qx-hide', !this.logOpen);
       for (const lb of this.root.querySelectorAll('[data-act="log"]')) lb.classList.toggle('qx-on', !!this.logOpen);
@@ -13407,7 +13407,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       const phase = this.phaseHTML(me);
       const meSel = u && this.seatSelectable(me) ? ' qx-sel' : ''; const mePicked = u && u.targets.includes(me) ? ' qx-picked' : '';
       const dimMe = this.targeting() && !meSel ? ' qx-dim' : '';
-      morph(dash, `${this.ctrlFx ? this.ctrlFx('dashPre', me) : ''}${phase}${this.heroShown(me) && g.n > 7 ? this.skMarksHTML(me, 'dash') : ''}
+      morph(dash, `${this.ctrlFx ? this.ctrlFx('dashPre', me) : ''}${phase}
         <div class="qx-deq">${slots}</div>
         <div class="qx-dhand" style="width:${n ? Math.round(cw + step * (n - 1)) : 0}px">${handHTML}</div>
         <div class="qx-dsep qx-dsep1"></div><div class="qx-dsep qx-dsep2"></div>${asmHTML ? `<div class="qx-dsep qx-dsep3"></div><div class="qx-dsk qx-dsk2"${skills.filter(col2).length > 5 ? ' data-scroll="1"' : ''}>${asmHTML}</div>` : ''}
