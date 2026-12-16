@@ -19005,6 +19005,7 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
     if (l.type === 'voCue') return;   // 不显示「发动」的技能真正生效了（如【狮心无畏】使摸牌数变化、手牌上限让你少弃牌）
     if (l.type === 'skill' || l.type === 'use' || l.type === 'play' || l.type === 'skillGained' || l.type === 'skillLost') return;   // 这些另有处理（或不是发动）
     const sk = typeof l.reason === 'string' ? l.reason : null; if (!sk || !hasLines(sk)) return;
+    { const L = g.logs; let i = L.lastIndexOf(l); if (i < 0) i = L.length - 1; for (let j = i - 1; j >= 0 && !['tableClear', 'phase', 'turn'].includes(L[j].type); j--) if (L[j].type === 'skill' && L[j].skill === sk) return; }   // 这次结算里已经有人「发动」了这个技能：台词和横幅归发动者，不按受影响的人（也有同名技能）再播一遍
     for (const s of [l.seat, l.by, l.from]) { if (s == null) continue; const p = g.p(s); if (owns(p, sk)) return this.voSkill({ seat: s, skill: sk }, l); }
   };
   const orn = P.render; P.render = function () { const r = orn.apply(this, arguments); try { const g = this.g; if (g && g.players && this.voOn()) { this._voHW = this._voHW || new Set(); for (const pl of g.players) if (pl.hero && !this._voHW.has(this.lang + pl.hero)) { this._voHW.add(this.lang + pl.hero); this.voWarmHero(pl.hero); } } } catch (e) {} return r; };   // 武将一确定就预热他的语音
