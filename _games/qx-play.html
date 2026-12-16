@@ -5339,11 +5339,11 @@
     },
   };
   function* founderTake(g, o, t) { g.log('aim', { seat: o.seat, targets: [t.seat] }); const [c] = yield* g.chooseOwnCards(t, 1, 1, 'he', 'founderGive', null, { skill: 'founder', to: o.seat }); if (c) yield* g.gainCards(o, [c], 'founder', t); g.log('aimEnd', { seat: o.seat, targets: [t.seat] }); }
-  // 【揭竿而起】：「抗争」标记是全场共用的（谁拥有这个技能都可以弃置任何人的「抗争」）；场上没有人拥有这个技能时全部清除（见 Game.resistSweep）
+  // 【揭竿而起】：「抗争」标记是全场共用的（谁拥有这个技能都可以弃置任何人的「抗争」标记）；场上没有人拥有这个技能时全部清除（见 Game.resistSweep）
   const resistOf = q => (q && q.marks && q.marks.resist) || 0;
   S.uprising = {
     name: ['揭竿而起', 'UPRISING'], type: 'normal',
-    desc: ['出牌阶段开始时，你可以将任意张手牌交给其他角色，以此法获得牌的角色获得 1 枚「抗争」。当拥有「抗争」的角色造成伤害时，你可以弃置其 1 枚「抗争」，令此伤害 +1。回合开始时，你可以弃置所有角色的「抗争」，令其失去等量的体力。',
+    desc: ['出牌阶段开始时，你可以将任意张手牌交给其他角色，以此法获得牌的角色获得 1 枚「抗争」标记。当拥有「抗争」标记的角色造成伤害时，你可以弃置其 1 枚「抗争」标记，令此伤害 +1。回合开始时，你可以弃置所有角色的「抗争」标记，令其失去等量的体力。',
       'At the start of your Play phase, you may give any number of cards from your hand to other characters; each character who receives cards this way gains 1 Resistance token. When a character with a Resistance token deals damage, you may discard 1 of their tokens to make that damage +1. At the start of your turn, you may discard every character\'s Resistance tokens; each loses that much health.'],
     triggers: {
       phaseStart: {
@@ -8537,13 +8537,13 @@
   Object.assign(PROMPT_TEXT, {
     volleyExclude: ['排枪齐射：选两张手牌（本回合未用过的花色）和一名角色，点「排除所选」；或点「不排除」', 'Volley: pick 2 cards (unused suits) and a character to Exclude, or Exclude None.'],
     graftTarget: ['移花接木：选你自己（失去一个非初始技能防止此效果），或一名有机关技能的角色（转移给其）', 'Graft: pick yourself (lose a gained skill) or a character with a Mechanism skill (pass it on).'],
-    yinTarget: ['坤阴之极：弃 1 枚「阴」（有 {n} 枚），对一名角色造成 1 点雷电伤害（已受伤改为减体力上限）', 'Yin: spend 1 of {n} Yin: 1 thunder damage (−1 max health if injured).'],
-    yangTarget: ['乾阳之极：弃 1 枚「阳」（有 {n} 枚），令一名角色回复 1 点体力（未受伤改为加体力上限）', 'Yang: spend 1 of {n} Yang: heal 1 (+1 max health if uninjured).'],
+    yinTarget: ['坤阴之极：弃 1 枚「阴」标记（有 {n} 枚），对一名角色造成 1 点雷电伤害（已受伤改为减体力上限）', 'Yin: spend 1 of {n} Yin: 1 thunder damage (−1 max health if injured).'],
+    yangTarget: ['乾阳之极：弃 1 枚「阳」标记（有 {n} 枚），令一名角色回复 1 点体力（未受伤改为加体力上限）', 'Yang: spend 1 of {n} Yang: heal 1 (+1 max health if uninjured).'],
     delawareShow: ['夜渡奇袭：展示一张手牌（本回合与你距离为 1 的角色不能使用或打出这种颜色的牌）', "Delaware: reveal 1 card; characters at distance 1 can't use its color this turn."],
     kanunOpt: ['明法审令：为{t}的出牌阶段选择一种花色：', "Kanun: choose a suit for {t}'s Play phase:"],
     teanoAsk: ['是否发动【功成弗居】：弃置{t}一张牌和你一张牌，同色则此【杀】对你无效？', "Teano: discard 1 of {t}'s cards and 1 of yours; same color voids the {Strike}?"],
-    roarTarget: ['九霄龙吟：选一名其他角色，弃置所有「潜渊」（{n} 枚），令其执行记录的效果', 'Ascension: pick a character and spend all {n} Dragon Scales on them.'],
-    apoRestore: ['是否发动【神威永存】：弃置所有「神格」，恢复至记录的状态并摸牌？', 'Apotheosis: spend all Divinity to return to your recorded state?'],
+    roarTarget: ['九霄龙吟：选一名其他角色，弃置所有「潜渊」标记（{n} 枚），令其执行记录的效果', 'Ascension: pick a character and spend all {n} Dragon Scales on them.'],
+    apoRestore: ['是否发动【神威永存】：弃置所有「神格」标记，恢复至记录的状态并摸牌？', 'Apotheosis: spend all Divinity to return to your recorded state?'],
     crescentTargets: ['偃月横空：可再选至多两名与{t}连成一线的角色，或直接确定', 'Crescent: add up to 2 characters in line with {t}, or OK.'],
     tyrannyGive: ['暴政苛敛：交给{t}两张手牌（至少一张谋略牌），否则受到其造成的伤害。', 'Tyranny: give {t} 2 cards (1+ Stratagem), or take damage.'],
     ravage: [PROMPT_TEXT.ravage[0], 'Ravage: discard your arsenal, or {t} Strikes you, ignoring armor.'],
@@ -9013,12 +9013,12 @@ formlockedTag: ['阵法技', 'Formation skill'], formactiveTag: ['阵法技', 'F
         case 'rewindStart': return null;
         case 'rewindDone': return ['skill', zh ? `${S(e.seat)}回溯至记录的状态` : `${S(e.seat)} is rewound to the recorded state`];
         case 'seekNone': return ['', zh ? `${S(e.seat)}没有可发现的技能` : `${S(e.seat)} finds no skill to discover`];
-        case 'resistGain': return ['', zh ? `${S(e.seat)}获得 1 枚「抗争」（现在 ${e.n} 枚）` : `${S(e.seat)} gains a Resistance token (${e.n} now)`];
-        case 'resistLose': return e.clear ? ['', zh ? `场上没有人拥有【揭竿而起】：${S(e.seat)}的 ${e.all} 枚「抗争」被清除` : `No one has Uprising: ${S(e.seat)}'s ${e.all} Resistance token${e.all === 1 ? ' is' : 's are'} removed`]
-          : e.all != null ? ['', zh ? `${S(e.seat)}的 ${e.all} 枚「抗争」被弃置` : `${S(e.seat)}'s ${e.all} Resistance token${e.all === 1 ? ' is' : 's are'} discarded`]
-          : ['', zh ? `${S(e.seat)}的 1 枚「抗争」被弃置，此伤害 +1` : `1 of ${S(e.seat)}'s Resistance tokens is discarded; the damage is +1`];
-        case 'tributeGive': return ['', zh ? `${S(e.seat)}令${S(e.to)}获得 ${e.n} 枚「贡」` : `${S(e.seat)} gave ${S(e.to)} ${e.n} Tribute tokens`];
-        case 'tributeTake': { const K = { draw: ['摸牌', 'card draw'], recover: ['回复体力', 'recovery'], maxHp: ['增加体力上限', 'max health gain'], turn: ['额外回合', 'extra turn'], skill: ['获得技能', 'skill gain'] }[e.kind] || ['', '']; return ['', zh ? `${S(e.seat)}收取了${S(e.from)}的「贡」：改由${S(e.seat)}${K[0]}（剩余 ${e.left} 枚）` : `${S(e.seat)} took ${S(e.from)}'s Tribute: the ${K[1]} goes to ${S(e.seat)} (${e.left} left)`]; }
+        case 'resistGain': return ['', zh ? `${S(e.seat)}获得 1 枚「抗争」标记（现在 ${e.n} 枚）` : `${S(e.seat)} gains a Resistance token (${e.n} now)`];
+        case 'resistLose': return e.clear ? ['', zh ? `场上没有人拥有【揭竿而起】：${S(e.seat)}的 ${e.all} 枚「抗争」标记被清除` : `No one has Uprising: ${S(e.seat)}'s ${e.all} Resistance token${e.all === 1 ? ' is' : 's are'} removed`]
+          : e.all != null ? ['', zh ? `${S(e.seat)}的 ${e.all} 枚「抗争」标记被弃置` : `${S(e.seat)}'s ${e.all} Resistance token${e.all === 1 ? ' is' : 's are'} discarded`]
+          : ['', zh ? `${S(e.seat)}的 1 枚「抗争」标记被弃置，此伤害 +1` : `1 of ${S(e.seat)}'s Resistance tokens is discarded; the damage is +1`];
+        case 'tributeGive': return ['', zh ? `${S(e.seat)}令${S(e.to)}获得 ${e.n} 枚「贡」标记` : `${S(e.seat)} gave ${S(e.to)} ${e.n} Tribute tokens`];
+        case 'tributeTake': { const K = { draw: ['摸牌', 'card draw'], recover: ['回复体力', 'recovery'], maxHp: ['增加体力上限', 'max health gain'], turn: ['额外回合', 'extra turn'], skill: ['获得技能', 'skill gain'] }[e.kind] || ['', '']; return ['', zh ? `${S(e.seat)}收取了${S(e.from)}的「贡」标记：改由${S(e.seat)}${K[0]}（剩余 ${e.left} 枚）` : `${S(e.seat)} took ${S(e.from)}'s Tribute: the ${K[1]} goes to ${S(e.seat)} (${e.left} left)`]; }
         case 'eagleMark': return e.ids && e.ids.length ? ['', zh ? `${S(e.seat)}将 ${e.ids.length} 张牌标记为「鹰」` : `${S(e.seat)} marked ${e.ids.length} card(s) as Eagles`] : null;
         case 'wolfMark': return ['', zh ? `${S(e.seat)}将【${N(e.card)}】标记为「狼」` : `${S(e.seat)} marked ${N(e.card)} as a Wolf`];
         case 'divinity': return ['', zh ? `${S(e.seat)}的「神格」标记变为 ${e.n} 枚` : `${S(e.seat)} now has ${e.n} Divinity token(s)`];
@@ -11596,7 +11596,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     wei: { name: ['「威」标记', 'Majesty Token'], noNum: true, count: p => p.marks && p.marks.wei ? 1 : 0, from: p => p.marks && p.marks.wei && p.marks.wei.by, srcSkill: 'majesty', icon: () => (window.QX_GOD_ART && window.QX_GOD_ART.tok.wei) || '' },
     // 【威震华夏】以【杀】发动：其所有技能无效（「威」弃置时恢复）
     weiNull: { name: ['技能无效', 'Skills Nullified'], noNum: true, count: p => (p.marks && p.marks.wei && p.marks.wei.null) ? 1 : 0, from: p => p.marks.wei.by, srcSkill: 'majesty', icon: () => (window.QX_GOD_ART && window.QX_GOD_ART.tok && (window.QX_GOD_ART.tok.weinull || (window.QX_GOD_ART.neg && window.QX_GOD_ART.neg.nullify))) || '' },
-    tribute: { name: ['「贡」', 'Tribute'], count: p => (p.marks && p.marks.tribute) || 0, from: p => p.marks && p.marks.tributeBy, srcSkill: 'tribute', icon: () => (window.QX_GOD_ART && window.QX_GOD_ART.tok.tribute) || '' },
+    tribute: { name: ['「贡」标记', 'Tribute'], count: p => (p.marks && p.marks.tribute) || 0, from: p => p.marks && p.marks.tributeBy, srcSkill: 'tribute', icon: () => (window.QX_GOD_ART && window.QX_GOD_ART.tok.tribute) || '' },
     // 【晦明潜渊】：数字是「潜渊」标记数；右键打开窗口，列出八种负面效果是否已记录
     abyss: { name: ['「潜渊」标记', 'Dragon Scale'], count: p => (p.marks && p.marks.abyss && p.marks.abyss.tok) || 0, show: p => !!(p.skills && p.skills.includes('abyss')),   // 开局就显示（数字 0），随时可以右键查看记录
       from: p => p.seat, srcSkill: 'abyss', icon: () => (window.QX_GOD_ART && window.QX_GOD_ART.tok.abyss) || '' },
@@ -11791,9 +11791,9 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     frenzy: q => ['获得其他角色的所有手牌，再随机分配给每个人', 'take every other hand, then deal cards back out'],
     seeker: q => ['摸一张牌，发现一个此时能发动的技能', 'draw 1 and discover a skill for this moment'],
     truename: q => ['令一名其他角色摸十张牌，进行一个由你操控的额外回合', 'a character draws 10 and takes an extra turn you control'],
-    uprising: q => q.d.ev === 'damageCausing' ? [`弃置${q.w(q.d.from)}的 1 枚「抗争」，令此伤害 +1`, `spend 1 of ${q.w(q.d.from)}'s Resistance for +1 damage`]
-      : q.d.ev === 'turnStart' ? ['弃置所有「抗争」，持有者失去等量的体力', 'discard all Resistance; holders lose that much health']
-      : ['将手牌交给其他角色，获得牌的角色得 1 枚「抗争」', 'give cards to others; each receiver gets 1 Resistance'],
+    uprising: q => q.d.ev === 'damageCausing' ? [`弃置${q.w(q.d.from)}的 1 枚「抗争」标记，令此伤害 +1`, `spend 1 of ${q.w(q.d.from)}'s Resistance for +1 damage`]
+      : q.d.ev === 'turnStart' ? ['弃置所有「抗争」标记，持有者失去等量的体力', 'discard all Resistance; holders lose that much health']
+      : ['将手牌交给其他角色，获得牌的角色得 1 枚「抗争」标记', 'give cards to others; each receiver gets 1 Resistance'],
     transmute: q => [`将${q.w(q.d.user)}使用的${q.c(q.d.card)}改为另一种牌的效果`, `change the effect of ${q.w(q.d.user)}'s ${q.c(q.d.card, 'en')}`],
     rewind: q => ['选择一名角色记录其当前状态，本回合结束时可令其回溯', 'record a character now; at the end of this turn you may rewind them'],
     usurp: q => [`即将对${q.w(q.d.to)}造成伤害，偷取其一项`, `you are about to damage ${q.w(q.d.to)}; usurp one of their effects`],
@@ -15764,8 +15764,8 @@ window.QX_OPT_ART={"suzDraw":"qxi/743d3114f70c06.webp","suzDiscard":"qxi/b0ded33
       ? `${card(zh ? '原效果' : 'Original', a.orig, 'qx-ab-orig qx-ab-faded qx-s-' + origSt, origSt)}<div class="qx-abarr">${ARROW}<span>${esc(changed ? (zh ? '已刷新' : 'Refreshed') : (zh ? '未刷新' : 'Unchanged'))}</span></div>${card(zh ? '当前效果' : 'Current', a.cur, 'qx-ab-cur qx-s-' + curSt + (changed ? ' qx-ab-chg' : ''), curSt)}`
       : card(zh ? '即将受到' : 'Incoming', a.cur, 'qx-ab-cur qx-ab-solo qx-s-' + curSt, curSt);
     const gain = !a.recorded
-      ? `<div class="qx-abgain qx-abgain-ok">${tokImg()}<span>${esc(zh ? '确定：此效果无效，记录并获得 1 枚「潜渊」' : 'Confirm: nullify, record and gain 1 Dragon Scale')}</span></div>`
-      : `<div class="qx-abgain qx-abgain-no">${tokImg()}<span>${esc(zh ? '此效果已记录，不能获得「潜渊」；确定 / 取消：直接承受此效果' : 'Already recorded: no Dragon Scale. Confirm / Cancel: take this effect')}</span></div>`;
+      ? `<div class="qx-abgain qx-abgain-ok">${tokImg()}<span>${esc(zh ? '确定：此效果无效，记录并获得 1 枚「潜渊」标记' : 'Confirm: nullify, record and gain 1 Dragon Scale')}</span></div>`
+      : `<div class="qx-abgain qx-abgain-no">${tokImg()}<span>${esc(zh ? '此效果已记录，不能获得「潜渊」标记；确定 / 取消：直接承受此效果' : 'Already recorded: no Dragon Scale. Confirm / Cancel: take this effect')}</span></div>`;
     const bt = (k, lab, cls, dis) => `<button class="qx-dbt ${cls}" data-abopt="${k}"${dis ? ' disabled' : ''}>${esc(lab)}</button>`;
     const foot = bt('abyssOk', zh ? '确定' : 'Confirm', 'qx-primary qx-abok')
       + bt('abyssRefresh', (zh ? '刷新' : 'Refresh') + (zh ? `（${a.left}）` : ` (${a.left})`), 'qx-abref', !o.includes('abyssRefresh'))
@@ -15837,7 +15837,7 @@ window.QX_OPT_ART={"suzDraw":"qxi/743d3114f70c06.webp","suzDiscard":"qxi/b0ded33
       return `<div class="qx-abcell qx-s-${s}">${i >= 0 ? `<b class="qx-abno">${i + 1}</b>` : ''}${s === 'used' ? '<em class="qx-abstamp">' + esc(zh ? '已用' : 'USED') + '</em>' : ''}${icon(k)}<div class="qx-abcn">${esc(nm(k, zh))}</div><div class="qx-abcs">${esc(sub)}</div></div>`; }).join('');
     const stat = (lab, v) => `<div class="qx-abstat"><b>${v}</b><span>${esc(lab)}</span></div>`;
     const el = document.createElement('div'); el.className = 'qx-modal qx-pilemodal';
-    el.innerHTML = `<div class="qx-box qx-ablist qx-th-god"><div class="qx-mtitle"><i></i><span>${esc(zh ? `${this.who(p.seat)}的「潜渊」` : `${this.who(p.seat) === 'You' ? 'Your' : this.who(p.seat) + "'s"} Dragon Scales`)}</span><i></i></div>
+    el.innerHTML = `<div class="qx-box qx-ablist qx-th-god"><div class="qx-mtitle"><i></i><span>${esc(zh ? `${this.who(p.seat)}的「潜渊」标记` : `${this.who(p.seat) === 'You' ? 'Your' : this.who(p.seat) + "'s"} Dragon Scales`)}</span><i></i></div>
       <div class="qx-abhead"><div class="qx-abmed">${tokImg()}<b>${tok}</b></div>${stat(zh ? '已记录' : 'Recorded', rec.length + '/8')}${stat(zh ? '已用' : 'Used', used.length)}${stat(zh ? '九霄龙吟 X' : 'Ascension X', st.total || 0)}</div>
       <div class="qx-abgrid">${cells}</div>
       <div class="qx-mfoot"><button class="qx-dbt qx-primary" data-pileclose="1">${esc(this.T.t('close'))}</button></div></div>`;
@@ -16998,9 +16998,9 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
       B('只能「使用」，不能「打出」；濒死时不能用它救自己。', 'It only works for using a card, not playing one, and cannot save you while dying.'),
     ],
     bolivar: [
-      B('「抗争」全场共用，拥有【揭竿而起】的角色都可以弃置；多人可发动时，从当前回合角色起依次询问。', 'Resistance tokens are shared: anyone with Uprising may discard them; if several can, ask in seat order from the current player.'),
-      B('每名角色每个出牌阶段至多因此获得 1 枚「抗争」。', 'Each character gains at most 1 Resistance per Play phase this way.'),
-      B('场上没有角色拥有【揭竿而起】时，「抗争」全部清除，不会再回来。', 'When no character has Uprising, all Resistance tokens are removed for good.'),
+      B('「抗争」标记全场共用，拥有【揭竿而起】的角色都可以弃置；多人可发动时，从当前回合角色起依次询问。', 'Resistance tokens are shared: anyone with Uprising may discard them; if several can, ask in seat order from the current player.'),
+      B('每名角色每个出牌阶段至多因此获得 1 枚「抗争」标记。', 'Each character gains at most 1 Resistance per Play phase this way.'),
+      B('场上没有角色拥有【揭竿而起】时，「抗争」标记全部清除，不会再回来。', 'When no character has Uprising, all Resistance tokens are removed for good.'),
     ],
     cervantes: [
       B('体力上限至少保留 1 点。此【决斗】不能被【无懈可击】响应。', 'You must keep at least 1 max health. This Duel cannot be answered with Veto.'),
@@ -17207,7 +17207,7 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
       B('「鹰」在任意角色的回合结束时，从任何区域回到你手里。', 'Eagles return to your hand from any area at the end of every turn.'),
     ],
     guanyu: [
-      B('「所有技能无效」包括锁定技、觉醒技、限定技在内的全部技能；「威」被弃置时恢复。', '"All skills nullified" covers every skill, Compulsory, Awakening and Limited skills included. They return when the Majesty token is discarded.'),
+      B('「所有技能无效」包括锁定技、觉醒技、限定技在内的全部技能；「威」标记被弃置时恢复。', '"All skills nullified" covers every skill, Compulsory, Awakening and Limited skills included. They return when the Majesty token is discarded.'),
     ],
     merlin: [
       B('「回溯」：记录后才进入其区域的牌置入弃牌堆，失去的牌回到原位；体力、体力上限和技能改回记录时的状态。回溯过程中不触发任何技能。', '"Rewind": cards that entered their areas after the record go to the discard pile and lost cards return to where they were; health, max health and skills go back to the recorded state. Nothing triggers during a rewind.'),
@@ -17310,11 +17310,11 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
     };
     const gtok = (src, name, d) => `<div class="qx-rb3tok">${src ? `<img src="${src}" alt="">` : '<i></i>'}<div><b>${esc(name)}</b><span>${esc(d)}</span></div></div>`;
     const godToks = () => `<div class="qx-rb3toks">${[
-      [GT.wei, x('「威」标记', 'Majesty token'), x('来自关羽【威震华夏】：有「威」的角色本回合首次摸牌、首次弃牌、首次使用每种牌名的牌后，关羽视为对其使用一张【杀】。', 'From Guan Yu\'s Majesty: the first time this turn its holder draws, discards, or uses each card name, Guan Yu is treated as using a Strike on them.')],
-      [GT.weinull || (window.QX_GOD_ART && window.QX_GOD_ART.neg && window.QX_GOD_ART.neg.nullify), x('技能无效', 'Skills Nullified'), x('来自关羽【威震华夏】：弃置【杀】发动时，有「威」的角色所有技能无效，此标记显示在其武将牌旁；「威」弃置时一并消失，技能恢复。', 'From Guan Yu\'s Majesty: when it is used by discarding a Strike, all of the Majesty holder\'s skills are nullified and this token appears beside them; it goes away with the Majesty token and the skills return.')],
-      [GT.tribute, x('「贡」标记', 'Tribute token'), x('来自成吉思汗【纳贡称臣】：有「贡」的角色摸至少两张牌、回复体力、增加体力上限、执行额外回合或获得技能之前，弃 1 枚「贡」，改为由成吉思汗执行。', 'From Genghis Khan\'s Tribute: before its holder draws 2+ cards, recovers, gains max health, takes an extra turn or gains a skill, one token is discarded and Genghis Khan gets it instead.')],
+      [GT.wei, x('「威」标记', 'Majesty token'), x('来自关羽【威震华夏】：有「威」标记的角色本回合首次摸牌、首次弃牌、首次使用每种牌名的牌后，关羽视为对其使用一张【杀】。', 'From Guan Yu\'s Majesty: the first time this turn its holder draws, discards, or uses each card name, Guan Yu is treated as using a Strike on them.')],
+      [GT.weinull || (window.QX_GOD_ART && window.QX_GOD_ART.neg && window.QX_GOD_ART.neg.nullify), x('技能无效', 'Skills Nullified'), x('来自关羽【威震华夏】：弃置【杀】发动时，有「威」标记的角色所有技能无效，此标记显示在其武将牌旁；「威」标记弃置时一并消失，技能恢复。', 'From Guan Yu\'s Majesty: when it is used by discarding a Strike, all of the Majesty holder\'s skills are nullified and this token appears beside them; it goes away with the Majesty token and the skills return.')],
+      [GT.tribute, x('「贡」标记', 'Tribute token'), x('来自成吉思汗【纳贡称臣】：有「贡」标记的角色摸至少两张牌、回复体力、增加体力上限、执行额外回合或获得技能之前，弃 1 枚「贡」标记，改为由成吉思汗执行。', 'From Genghis Khan\'s Tribute: before its holder draws 2+ cards, recovers, gains max health, takes an extra turn or gains a skill, one token is discarded and Genghis Khan gets it instead.')],
       [GT.abyss, x('「潜渊」标记', 'Dragon Scale token'), x('来自赵云【晦明潜渊】：每记录一种负面效果获得 1 枚，【九霄龙吟】会用到。', 'From Zhao Yun\'s Abyss: one is gained for each negative effect recorded; Ascension spends them.')],
-      [GT.divinity, x('「神格」标记', 'Divinity token'), x('来自奥古斯都【神威永存】：濒死时可以弃置所有「神格」，恢复至记录的状态。', 'From Augustus\'s Apotheosis: when dying, he may discard them all to return to his recorded state.')],
+      [GT.divinity, x('「神格」标记', 'Divinity token'), x('来自奥古斯都【神威永存】：濒死时可以弃置所有「神格」标记，恢复至记录的状态。', 'From Augustus\'s Apotheosis: when dying, he may discard them all to return to his recorded state.')],
       [GT.eagle, x('「鹰」', 'Eagle'), x('来自奥古斯都【鹰击长空】：被标记为「鹰」的基本牌，牌面上有鹰的标记；回合结束时回到奥古斯都手中。', 'From Augustus\'s Aquila: basic cards marked as Eagles carry an eagle mark and return to Augustus at the end of each turn.')],
       [GT.wolf, x('「狼」', 'Wolves'), x('来自奥古斯都【苍狼敕令】：记录的谋略牌牌名；数字是已记录的个数，右键可以查看全部。', 'From Augustus\'s Lupa: the Stratagem names recorded; the number is how many, and right-click lists them all.')],
       [GT.yang, x('「阳」标记', 'Yang token'), x('来自老子【乾阳之极】：失去红色牌后可以弃 1 枚，令一名角色回复体力。', 'From Laozi\'s Yang: after losing a red card he may spend one to heal a character.')],
@@ -17326,9 +17326,9 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
     ].map(r => gtok(r[0], r[1], r[2])).join('')}</div>`;
     const NT = (window.QX_NEW_ART && window.QX_NEW_ART.tok) || {};
     const newToks = () => `<div class="qx-rb3toks">${[
-      [NT.misjudge, x('「误判」标记', 'Misjudgment token'), x('来自芝诺比娅【放手一搏】：数字是「误判」的数量；【越战越勇】令她的拼点牌点数加上这个数。拥有 7 枚时她立即死亡。', 'From Zenobia\'s Gambit: the number is how many she has; Undaunted adds it to her contest cards. At 7 she dies at once.')],
+      [NT.misjudge, x('「误判」标记', 'Misjudgment token'), x('来自芝诺比娅【放手一搏】：数字是「误判」标记的数量；【越战越勇】令她的拼点牌点数加上这个数。拥有 7 枚时她立即死亡。', 'From Zenobia\'s Gambit: the number is how many she has; Undaunted adds it to her contest cards. At 7 she dies at once.')],
       [NT.longing, x('念念不忘', 'Longing'), x('来自萨福【念念不忘】：放在她选择的角色旁边。此后该角色每次摸牌后萨福弃一张牌，每次失去牌后萨福摸一张牌；萨福死亡时该角色获得【抒情残篇】。', 'From Sappho\'s Longing: placed beside the character she chose. Each time they draw, she discards 1 card; each time they lose cards, she draws one. When she dies, they gain Fragments.')],
-    ].map(r => gtok(r[0], r[1], r[2])).join('')}${(() => { const h = window.QX_TOK_HTML && window.QX_TOK_HTML('resist', 1); const nm = x('「抗争」标记', 'Resistance token'), d = x('来自玻利瓦尔【揭竿而起】：数字是「抗争」的数量。', 'From Bolivar\'s Uprising: the number is how many they have.'); return h.startsWith('<img') ? gtok(h.match(/src="([^"]+)"/)[1], nm, d) : `<div class="qx-rb3tok"><span class="qx-rbskm">${h}</span><div><b>${esc(nm)}</b><span>${esc(d)}</span></div></div>`; })()}</div>`;
+    ].map(r => gtok(r[0], r[1], r[2])).join('')}${(() => { const h = window.QX_TOK_HTML && window.QX_TOK_HTML('resist', 1); const nm = x('「抗争」标记', 'Resistance token'), d = x('来自玻利瓦尔【揭竿而起】：数字是「抗争」标记的数量。', 'From Bolivar\'s Uprising: the number is how many they have.'); return h.startsWith('<img') ? gtok(h.match(/src="([^"]+)"/)[1], nm, d) : `<div class="qx-rb3tok"><span class="qx-rbskm">${h}</span><div><b>${esc(nm)}</b><span>${esc(d)}</span></div></div>`; })()}</div>`;
     const godTerms = () => [
       B(['额外回合', '在当前回合结束后立即插入进行的一个回合。插入的回合结束后按原来的顺序继续，下一个回合该是谁还是谁。'], ['Extra turn', 'A turn inserted right after the current one. When it ends, play continues in the usual order: the next turn belongs to whoever it would have belonged to anyway.']),
       B(['操控', '由你做出被操控角色的全部决定（伊西斯【窃名御神】）。视角会转到这名角色，你能看到其手牌、军备区、判定区和身份；你本人在此期间的决定由 AI 代为做出。操控结束后视角回到你自己，你看过的身份不会因此标出。'], ['Control', 'You make every decision for the controlled character (Isis\'s Truename). Your view turns to that character, so you see their hand, arsenal, omen area and role; meanwhile the AI makes your own character\'s decisions. When control ends your view returns, and the role you saw is not marked.']),
