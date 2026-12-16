@@ -4828,7 +4828,7 @@
   };
 
   // ── 维萨里 ──
-  H.vesalius = Object.assign({ faction: 'renaissance', hp: 4, gender: 'male', skills: ['dissect', 'minutiae'], name: ['维萨里', 'Vesalius'], title: ['解剖学之父', 'The Anatomist'], rating: 7 }, NEWART('vesalius'));
+  H.vesalius = Object.assign({ faction: 'renaissance', hp: 3, gender: 'male', skills: ['dissect', 'minutiae'], name: ['维萨里', 'Vesalius'], title: ['解剖学之父', 'The Anatomist'], rating: 7 }, NEWART('vesalius'));
   const DIS_KEYS = ['dissectSha', 'dissectDraw', 'dissectHp'];
   const disVal = (g, o, k) => k === 'dissectSha' ? g.strikeLimit(o) : k === 'dissectDraw' ? g.statVal(o, 'draw') : o.maxHp;
   S.dissect = {
@@ -8544,18 +8544,46 @@
     roarTarget: ['九霄龙吟：选一名其他角色，弃置所有「潜渊」（{n} 枚），令其执行记录的效果', 'Ascension: pick a character and spend all {n} Dragon Scales on them.'],
     apoRestore: ['是否发动【神威永存】：弃置所有「神格」，恢复至记录的状态并摸牌？', 'Apotheosis: spend all Divinity to return to your recorded state?'],
     crescentTargets: ['偃月横空：可再选至多两名与{t}连成一线的角色，或直接确定', 'Crescent: add up to 2 characters in line with {t}, or OK.'],
-    tyrannyGive: [PROMPT_TEXT.tyrannyGive[0], 'Tyranny: give {t} 2 cards (1+ Stratagem), or take damage.'],
+    tyrannyGive: ['暴政苛敛：交给{t}两张手牌（至少一张谋略牌），否则受到其造成的伤害。', 'Tyranny: give {t} 2 cards (1+ Stratagem), or take damage.'],
     ravage: [PROMPT_TEXT.ravage[0], 'Ravage: discard your arsenal, or {t} Strikes you, ignoring armor.'],
     pursuitAsk: ['是否发动【夺魂追命】：此【杀】不能被响应且伤害 +1？你下次受到的伤害 +{n}', "Pursuit: Strike can't be answered, +1 damage? Your next damage taken is +{n}."],
-    dominionPay: [PROMPT_TEXT.dominionPay[0], 'Dominion: discard a card higher than {c}, or use the card {t} picks.'],
+    dominionPay: ['权倾朝野：弃置一张点数大于{c}的牌，否则使用一张由{t}指定的牌', 'Dominion: discard a card above {c}, or use one {t} picks.'],
     preachHit1: [PROMPT_TEXT.preachHit1[0], 'Preach: deal 1 damage to each other character?'],
     preachHit2: [PROMPT_TEXT.preachHit2[0], 'Preach: deal 1 damage to each other character?'],
     engineAsk: [PROMPT_TEXT.engineAsk ? PROMPT_TEXT.engineAsk[0] : '', 'Engine: {t} is about to deal damage for the first time this turn. Use it?'],
     purgePick: [PROMPT_TEXT.purgePick ? PROMPT_TEXT.purgePick[0] : '', 'Purge: discard 1 of the cards you drew; others discard lower cards of its type.'],
+    charmTargets: ['借刀杀人：选择至少一名角色，{u}将对他们使用手牌中所有的【杀】和谋略牌。', "Charm: pick targets for every {Strike} and Stratagem in {u}'s hand."],
+    engineOpt: [PROMPT_TEXT.engineOpt[0], 'Engine: {t} is about to deal damage. Discard 2 cards of different suits:'],
+    majestyDiscard: [PROMPT_TEXT.majestyDiscard[0], 'Majesty: discard 1 card to give {t} Majesty (a {Strike} nullifies their skills).'],
+    centralizeGain: [PROMPT_TEXT.centralizeGain[0], 'Centralize: take {c} and its namesakes from the discard pile ({n} total)?'],
+    graftTargetPass: ['移花接木：选择一名有机关技能的其他角色，令其失去一个机关技能并转移此效果。', 'Graft: pick a character with a Mechanism skill to pass the effect to.'],
+    canticle3: [PROMPT_TEXT.canticle3[0], "Canticle (3rd suit): move 1 card from a character's arsenal or omen area?"],
+    canticle2: [PROMPT_TEXT.canticle2[0], "Canticle (2nd suit): discard 1 card of another character?"],
+    crescentRetry: [PROMPT_TEXT.crescentRetry[0], 'Crescent: they must form an unbroken line with {t}. Choose again.'],
+    mirrorRetouch: [PROMPT_TEXT.mirrorRetouch[0], "Mirror: replace {t}'s Fate card ({c}) with one from your hand?"],
+    chaosAdd: [PROMPT_TEXT.chaosAdd[0], "Chaos: add another target to {u}'s {{c}}?"],
+    truenameTarget: [PROMPT_TEXT.truenameTarget[0], 'Truename: pick a character to draw 10 and take an extra turn you control.'],
+    legacyName: [PROMPT_TEXT.legacyName[0], "Legacy: pick {n} of {t}'s cards to use as a {Remedy} or {Feast}."],
+    dominionPay: [PROMPT_TEXT.dominionPay[0], 'Dominion: discard a card above {c}, or use the card {t} picks.'],
+    telescope: [PROMPT_TEXT.telescope[0], 'Telescope: click cards to keep on top (first = topmost); the rest go below.'],
+    lupaDraw: [PROMPT_TEXT.lupaDraw[0], 'Lupa: gain 2 random unmarked Stratagems from the deck and discard pile?'],
+    wrath_nullify: [PROMPT_TEXT.wrath_nullify[0], 'Wrath: nullify {n} random skill(s) of all others for as long as yours are?'],
+    wrath_loseSkill: [PROMPT_TEXT.wrath_loseSkill[0], 'Wrath: all others lose {n} random skill(s) for as long as you lose yours?'],
+    graftTarget: ['移花接木：选你自己（失去一个非初始技能防止此效果），或一名有机关技能的角色（转移给其）', 'Graft: pick yourself (lose a gained skill) or a Mechanism holder (pass it on).'],
+    elenchusNull: [PROMPT_TEXT.elenchusNull[0], "Elenchus: pick a non-Compulsory skill of {t}'s to switch off this turn."],
+    teanoSelf: [PROMPT_TEXT.teanoSelf[0], 'Teano: discard 1 of your cards (same color: the card has no effect on you).'],
+    broadsideAsk: [PROMPT_TEXT.broadsideAsk[0], "Broadside: make {u}'s {c} target every character?"],
+    codexUse: [PROMPT_TEXT.codexUse[0], 'Codex: use a card now, or cancel to switch this skill off this phase.'],
     redshirtsAsk: [PROMPT_TEXT.redshirtsAsk ? PROMPT_TEXT.redshirtsAsk[0] : '', 'Redshirts: {t} uses a {Strike} or {Pilfer} on the next character?'],
   });
   // 英文询问统一成「Skill: 做什么?」：「Use X: …」「Use X to …」改为「X: …」
   for (const k of Object.keys(PROMPT_TEXT)) { const e = PROMPT_TEXT[k]; if (!e || typeof e[1] !== 'string') continue; e[1] = e[1].replace(/^Use ([A-Z][\w'’]*(?: [①②])?): /, '$1: ').replace(/^Use ([A-Z][\w'’]*) to (\w)/, (m, n, c) => `${n}: ${c}`); }
+  Object.assign(PROMPT_TEXT, {   // 最后一轮压缩：最长的武将名代入后也要在一行内
+    dominionPay: ['权倾朝野：弃置一张点数大于{c}的牌，否则使用{t}指定的牌', 'Dominion: discard above {c}, or use a card {t} picks.'],
+    mirrorRetouch: [PROMPT_TEXT.mirrorRetouch[0], "Mirror: swap {t}'s Fate card ({c}) for one from your hand?"],
+    teanoAsk: [PROMPT_TEXT.teanoAsk[0], 'Teano: discard 1 card each from {t} and you; same color voids it?'],
+    majestyDiscard: [PROMPT_TEXT.majestyDiscard[0], 'Majesty: discard 1 to give {t} Majesty (a {Strike} nullifies their skills).'],
+  });
   return { FACTIONS, OPTION_TEXT, PROMPT_TEXT, adjacent };
 });
 
@@ -11003,7 +11031,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
 /* 两行播报上移到上方武将之下；桌面中间那排牌跟着稍下移；操作提示和按钮仍在最下面（和原来一样），文字略小以腾出空间 */
 #qx .qx-stage .qx-ctr{top:302px}
 #qx .qx-stage .qx-prompt{top:476px;gap:3px}
-#qx .qx-stage .qx-ptxt{font-size:13.5px;line-height:1.3;padding:3px 16px;white-space:normal;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;max-width:660px;box-sizing:border-box}   /* 最多两行：长提示不再被截成「…」 */
+#qx .qx-stage .qx-ptxt{font-size:13.5px;line-height:1.3;padding:3px 16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:660px;box-sizing:border-box}   /* 提示只占一行（所有提示文字都控制在一行内） */
 #qx .qx-stage .qx-pbtns .qx-dbt{padding:3px 14px;font-size:14px;line-height:1.6}#qx .qx-stage .qx-pbtns .qx-dbt[data-act=skipTg]{letter-spacing:.5px;padding:3px 10px}
 #qx .qx-hvd{position:fixed;z-index:200;pointer-events:none;transform-origin:0 0;opacity:0;transition:opacity .15s ease}
 #qx .qx-hvd.qx-on{opacity:1}
@@ -11762,8 +11790,8 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     frenzy: q => ['获得其他角色的所有手牌，再随机分配给每个人', 'take every other hand, then deal cards back out'],
     seeker: q => ['摸一张牌，发现一个此时能发动的技能', 'draw 1 and discover a skill for this moment'],
     truename: q => ['令一名其他角色摸十张牌，进行一个由你操控的额外回合', 'a character draws 10 and takes an extra turn you control'],
-    uprising: q => q.d.ev === 'damageCausing' ? [`弃置${q.w(q.d.from)}的 1 枚「抗争」，令其对${q.w(q.d.to)}造成的伤害 +1`, `discard 1 of ${q.w(q.d.from)}'s Resistance to make the damage to ${q.w(q.d.to)} +1`]
-      : q.d.ev === 'turnStart' ? (() => { const L = q.g.alive.filter(p => p.marks && p.marks.resist > 0); return [`弃置所有「抗争」：${L.map(p => q.w(p.seat) + ' 失去 ' + p.marks.resist + ' 点体力').join('，')}`, `discard all Resistance: ${L.map(p => q.w(p.seat) + ' loses ' + p.marks.resist).join(', ')}`]; })()
+    uprising: q => q.d.ev === 'damageCausing' ? [`弃置${q.w(q.d.from)}的 1 枚「抗争」，令此伤害 +1`, `spend 1 of ${q.w(q.d.from)}'s Resistance for +1 damage`]
+      : q.d.ev === 'turnStart' ? ['弃置所有「抗争」，持有者失去等量的体力', 'discard all Resistance; holders lose that much health']
       : ['将手牌交给其他角色，获得牌的角色得 1 枚「抗争」', 'give cards to others; each receiver gets 1 Resistance'],
     transmute: q => [`将${q.w(q.d.user)}使用的${q.c(q.d.card)}改为另一种牌的效果`, `change the effect of ${q.w(q.d.user)}'s ${q.c(q.d.card, 'en')}`],
     rewind: q => ['选择一名角色记录其当前状态，本回合结束时可令其回溯', 'record a character now; at the end of this turn you may rewind them'],
@@ -11771,12 +11799,12 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     thunderbolt: q => ['视为使用一张无距离限制的【雷杀】', 'use a Thunder Strike with no distance limit'],
     // q：{ me, n, d（触发时的简要信息）, w(seat)：角色名, c(name)：【牌名】 }；只有说明里看不出的信息（谁、哪张牌、多少）才需要写进来
     gordian: q => { const both = q.g.alive.every(p => p === q.me || q.g.distance(q.me, p) === 1); const z = q.c(q.d.card || 'strike', 'zh'), e = q.c(q.d.card || 'strike', 'en');
-      return both ? [`令此${z}不能被【闪】响应且伤害 +1`, `make this ${e} unanswerable with a {Parry} and deal +1 damage`] : [`令此${z}不能被【闪】响应，或令其伤害 +1`, `make this ${e} unanswerable with a {Parry}, or make it deal +1 damage`]; },
+      return both ? [`令此${z}不能被【闪】响应且伤害 +1`, `make this ${e} unanswerable by {Parry} and +1 damage`] : [`令此${z}不能被【闪】响应，或令其伤害 +1`, `make this ${e} unanswerable by {Parry}, or +1 damage`]; },
     rubicon: ['将体力上限调整为你的手牌数，然后回满体力', 'set your max health to your hand size, then heal to full'],
-    divert: q => [`视为对${q.w(q.d.from)}使用无距离限制、无视防具的【杀】，造成伤害则回复 1 点体力`, `Strike ${q.w(q.d.from)} (any range, ignores armor); heal 1 if it hits`],
+    divert: q => [`视为对${q.w(q.d.from)}使用无视距离和防具的【杀】，命中则回复 1 点体力`, `Strike ${q.w(q.d.from)} (any range, ignores armor); heal 1 if it hits`],
     defiance: q => [`摸 ${q.n} 张牌，然后${q.w(q.d.player)}视为对你使用【杀】`, `draw ${q.n}, then ${q.w(q.d.player)} is treated as using a {Strike} on you`],
     unchain: ['摸两张牌，然后将这些牌任意分配给任意角色', 'draw 2, then give them out to any characters'],
-    vengeance: q => [`判定，非红桃则${q.w(q.d.from)}弃置军备区或受到 1 点伤害`, `Fate; unless ♥, ${q.w(q.d.from)} discards their arsenal or takes 1 damage`],
+    vengeance: q => [`判定，非红桃则${q.w(q.d.from)}弃置军备区或受到 1 点伤害`, `Fate; unless ♥, ${q.w(q.d.from)} drops their arsenal or takes 1 damage`],
     pearl: ['摸 Y+1 张牌（Y 为本回合体力值变动的次数）', 'draw Y+1 (Y = health changes this turn)'],
     rally: q => [`获得对你造成伤害的${q.c(q.d.card, 'zh')}`, `take the ${q.c(q.d.card, 'en')} that damaged you`],
     calling: q => { const t = q.d.ev; const a = q.d.amount, m = q.d.delta != null ? -q.d.delta : 0, k = q.d.ncards;
@@ -11785,9 +11813,9 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
         : t === 'discarded' ? [`令一名其他角色也弃置 ${k} 张牌`, `make another character discard ${k} card${k === 1 ? '' : 's'} as well`]
         : [`令一名其他角色也受到 ${a} 点伤害`, `make another character take ${a} damage as well`]; },
     martyr: ['放弃求药，令一名其他角色回满体力并获得【感同身受】', 'give up being saved; another character heals to full and gains Calling'],
-    ransom: q => [`令${q.w(q.d.from)}观看你至多两张手牌，其拿一张防止此伤害，或弃置等量的牌`, `show ${q.w(q.d.from)} up to 2 cards; they take 1 to prevent it, or discard as many`],
+    ransom: q => [`令${q.w(q.d.from)}观看你至多两张手牌，其拿一张防伤或弃置等量的牌`, `show ${q.w(q.d.from)} up to 2 cards; they take 1 or discard as many`],
     undying: ['弃置区域内所有牌，体力回复至 2，摸 X 张（X 为存活角色数）', 'discard all your cards, go to 2 health, draw X (characters alive)'],
-    retreat: q => [`令${q.w(q.d.from)}摸一张牌，然后与其拼点，若你赢，防止此伤害`, `${q.w(q.d.from)} draws 1, then you contest them; if you win, prevent the damage`],
+    retreat: q => [`令${q.w(q.d.from)}摸一张牌并与其拼点，若你赢，防止此伤害`, `${q.w(q.d.from)} draws 1, then contest them; win to prevent it`],
     alliance: ['让你或对方的手牌数与另一方相同', 'match hand sizes with another character'],
     kingmaker: q => [`交给${q.w(q.d.player)}至少一张手牌，其交还超出体力值的手牌`, `give ${q.w(q.d.player)} 1+ cards; they return cards beyond their health`],
     schiltron: ['获得对方的一张手牌', 'take 1 card from their hand'],
@@ -11796,7 +11824,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     exile: q => [`令一名角色摸 ${q.n} 张牌并翻面`, `make a character draw ${q.n} and turn face down`],
     resurgence: q => [`令${q.w(q.d.to)}先失去 ${q.d.amount} 点体力`, `make ${q.w(q.d.to)} lose ${q.d.amount} health first`],
     escort: ['其他角色可以替你打出【闪】，打出者摸一张牌', 'other characters may play a {Parry} for you; whoever does draws 1'],
-    sophist: q => [`弃置一张牌，将此${q.c(q.d.card || 'strike', 'zh')}转移给你攻击范围内的另一名角色`, `discard 1 card to redirect this ${q.c(q.d.card || 'strike', 'en')} to another character in your range`],
+    sophist: q => [`弃置一张牌，将此${q.c(q.d.card || 'strike', 'zh')}转移给你攻击范围内的另一名角色`, `discard 1 to redirect this ${q.c(q.d.card || 'strike', 'en')} to another in range`],
     telescope: q => [`观看牌堆顶 ${q.n} 张牌，并以任意顺序置于牌堆顶或牌堆底`, `look at the top ${q.n} cards and put them back on top or bottom in any order`],
     laws: q => [`摸 ${q.n} 张牌`, `draw ${q.n}`],
     enlighten: q => [`摸 ${q.n} 张牌`, `draw ${q.n}`],
@@ -11812,7 +11840,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     fireship: q => [`令${q.w(q.d.target)}摸一张牌，然后再次视为对其使用【火攻】`, `${q.w(q.d.target)} draws 1, then you are treated as using {Greek Fire} on them again`],
     square: ['对一名角色造成 1 点伤害', 'deal 1 damage to a character'],
     cruelty: q => (q.d.amount >= 2 ? ['摸两张牌并加 1 点体力上限', 'draw 2 and gain 1 max health'] : ['摸一张牌', 'draw 1']),
-    veils: q => { const ss = [...new Set([q.d.user, ...(q.d.targets || [])].filter(s => s != null))]; return [`令${ss.map(q.w).join('、')}各摸一张牌，然后此${q.c(q.d.card, 'zh')}额外结算一次`, `${ss.map(q.w).join(', ')} each draw 1, then this ${q.c(q.d.card, 'en')} resolves once more`]; },
+    veils: q => [`使用者和目标各摸一张牌，然后此${q.c(q.d.card, 'zh')}再结算一次`, `user and targets each draw 1; this ${q.c(q.d.card, 'en')} resolves again`],
     ashes: q => { const t = q.g.p(q.d.target); const x = t ? t.hp : 0; return [`对${q.w(q.d.target)}造成 ${x} 点火焰伤害`, `deal ${x} fire damage to ${q.w(q.d.target)}`]; },
     centralize: ['摸三张牌', 'draw 3'],
     purge: ['摸两张弃一张，其他角色弃置同类型点数更小的手牌', 'draw 2, discard 1; others discard lower cards of its type'],
