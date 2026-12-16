@@ -19240,5 +19240,32 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
 })();
 
 </script>
-<script>window.qxTable = QXUI.mount(document.getElementById('qx-host'), Object.fromEntries(new URLSearchParams(location.search)));</script>
+<script>window.qxTable = QXUI.mount(document.getElementById('qx-host'), Object.fromEntries(new URLSearchParams(location.search)));
+/* touch devices: no double-tap zoom, no text inflation, no rubber-band scrolling, no pinch zoom — these made the table and
+   its banners drift on phones and tablets. On a phone opened directly (not inside the site's game room, which handles this
+   itself), the game asks to be held sideways. */
+(() => {
+  let coarse = false; try { coarse = matchMedia('(pointer:coarse)').matches; } catch (e) {}
+  const st = document.createElement('style');
+  st.textContent = 'html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulation;overscroll-behavior:none}body{overscroll-behavior:none}'
+    + '@media (pointer:coarse){#qx,#qx *{-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}}'
+    + '#qxRot{position:fixed;inset:0;z-index:2147483600;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#0d0a06;color:#f3e2b4;font:600 16px/1.5 system-ui,-apple-system,"PingFang SC","Noto Sans SC",sans-serif;text-align:center;padding:24px}'
+    + '#qxRot.on{display:flex}#qxRot svg{width:74px;height:74px;color:#e3b85b;animation:qxRot 2.4s ease-in-out infinite}#qxRot small{display:block;font-weight:400;font-size:13px;color:#a8987a;margin-top:4px}'
+    + '@keyframes qxRot{0%,20%{transform:rotate(0)}50%,70%{transform:rotate(-90deg)}100%{transform:rotate(0)}}';
+  document.head.appendChild(st);
+  if (!coarse) return;
+  document.addEventListener('gesturestart', e => e.preventDefault(), { passive: false });
+  document.addEventListener('touchmove', e => { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false });
+  if (window.top !== window || Math.min(screen.width, screen.height) > 500) return;
+  const m = document.querySelector('meta[name=viewport]'); if (m) m.setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover');
+  const o = document.createElement('div'); o.id = 'qxRot';
+  o.innerHTML = '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"><rect x="14" y="5" width="20" height="38" rx="3.5"/><path d="M21 38h6"/></svg><div><span></span><small></small></div>';
+  document.body.appendChild(o);
+  const apply = () => { const zh = (window.qxTable && window.qxTable.lang ? window.qxTable.lang === 'zh' : /zh/.test(document.documentElement.lang));
+    o.querySelector('span').textContent = zh ? '请把手机横过来' : 'Turn your phone sideways';
+    o.querySelector('small').textContent = zh ? '群星议会横屏游玩' : 'The Hall of Ages is played sideways';
+    o.classList.toggle('on', innerHeight > innerWidth * 1.05); };
+  apply(); addEventListener('resize', () => requestAnimationFrame(apply)); addEventListener('orientationchange', () => setTimeout(apply, 250));
+})();
+</script>
 </body></html>
