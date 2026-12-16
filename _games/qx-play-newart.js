@@ -1,6 +1,6 @@
 // 古典新武将的标记图（GPT 生成，朴素青铜外圈，和神将 / 魔将的标记区分开）
 window.QX_NEW_ART = window.QX_NEW_ART || {};
-window.QX_NEW_ART.tok = {"misjudge": "qxi/b9ac52b5f775e3.webp", "longing": "qxi/45d5266a68827d.webp", "switch": "qxi/d90328497682c5.webp"};
+window.QX_NEW_ART.tok = {"resist": "qxi/625b12235b4c3e.webp", "misjudge": "qxi/b9ac52b5f775e3.webp", "longing": "qxi/45d5266a68827d.webp", "switch": "qxi/d90328497682c5.webp"};
 // 【扬帆远航】换座位特效：维京长船（船头朝右）与浪花尾迹
 window.QX_NEW_ART.vfx = {"ship": "qxi/703da9f88bc11f.webp", "wake": "qxi/f654b7546fa367.webp"};
 // 文艺复兴新武将：苏莱曼【明法审令】四花色、维萨里【精密解剖】三选项图标
