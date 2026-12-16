@@ -1861,7 +1861,7 @@
             if (pool.length) { cands[a.refresh] = this.pick(pool); shown.add(cands[a.refresh]); }
             refreshed[a.refresh] = true; continue;
           }
-          key = (a && cands.includes(a.pick)) ? a.pick : (a && a.free && HEROES[a.pick] && !HEROES[a.pick].hidden && !picked.has(a.pick)) ? a.pick : cands[0];   // 点将（测试用）：可以选任意未被选走的武将
+          key = (a && cands.includes(a.pick)) ? a.pick : (a && a.free && HEROES[a.pick] && (!HEROES[a.pick].hidden || this.councilFiends(picked, new Set()).includes(a.pick)) && !picked.has(a.pick)) ? a.pick : cands[0];   // 点将（测试用）：可以选任意未被选走的武将（议会模式含魔将完全体）
         }
         picked.add(key); this.assignHero(p, key);
         if (isSov) this.log('heroChosen', { seat: p.seat, hero: key });
@@ -15424,6 +15424,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       const FO = ['classical', 'medieval', 'renaissance', 'revolution', 'god'];   // 点将：神将排在最后
       const keys = Object.keys(E.HEROES).filter(k => fiendPick ? E.HEROES[k].fiend === 1 : (!E.HEROES[k].hidden && FO.includes(E.HEROES[k].faction)));
       if (!fiendPick) keys.sort((x, y) => (FO.indexOf(E.HEROES[x].faction) - FO.indexOf(E.HEROES[y].faction)) || (E.HEROES[x].faction === 'god' && E.godRank ? E.godRank(x) - E.godRank(y) : 0));
+      if (!fiendPick && !g.colossus && g.councilFiends) keys.push(...g.councilFiends(new Set(), new Set()));   // 议会模式：魔将（完全体）排在神将后面
       return { keys, taken }; }
     freePickHTML(req) {
       const T = this.T, t = T.t; const { keys, taken } = this.freePickPool(req); const sel = this.fpSel && keys.includes(this.fpSel) && !taken.has(this.fpSel) ? this.fpSel : null;
@@ -17685,7 +17686,7 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
       + Object.keys(E.HEROES).filter(k => E.HEROES[k].god && !E.HEROES[k].hidden).sort((a, b) => E.godRank(a) - E.godRank(b)).map(heroBlock).join(''), null, 'god');
     // 魔将（议会模式）：只讲出现方式和特别规则，武将详情见三英模式规则书
     C('cfiends', x('魔将', 'Fiends'),
-      p(x('魔将是三英模式里的反派武将。议会模式里也可能出现魔将，他们直接以魔化后的完全体登场。', 'Fiends are the villains of All for One. They can also appear in Council Mode, entering play already in their transformed, complete form.'))
+      p(x('魔将是三英模式的特殊武将。议会模式里也可能出现魔将，他们直接以魔化后的完全体登场。', 'Fiends are special heroes of All for One. They can also appear in Council Mode, entering play already in their transformed, complete form.'))
       + sub(x('如何出现', 'How They Appear'), p(x('魔将不会出现在选将的候选里。选将时每点一次「换一个」，有 10% 的几率换出一名随机的神将，10% 的几率换出一名随机的魔将。电脑玩家不换将：每名电脑玩家各有 5% 的几率直接是一名神将，5% 的几率直接是一名魔将。已经被选走或已经出现过的魔将不会再换出来。', 'Fiends never appear among the starting candidates. Each time you click Swap while choosing a hero, there is a 10% chance the new candidate is a random Ascendant and a 10% chance it is a random Fiend. Computer players never swap: each computer player has a 5% chance to simply be an Ascendant and a 5% chance to simply be a Fiend. A Fiend who has already been picked or shown will not appear again.')))
       + sub(x('特别规则', 'Special Rules'), p(x('魔将使用魔化后的武将牌：体力上限为 4，拥有两个阶段的全部技能。身份和其他武将一样照常分配。魔将当执笔者时加 1 点体力上限，但没有执笔技。威慑技、阵法技和魔威滔天是三英模式专属，议会模式里没有。', 'A Fiend uses its transformed hero card: 4 max health and every skill from both stages. Roles are dealt as usual. A Fiend who is the Chancellor gains the extra 1 max health but has no Chancellor skill. Menace skills, Formation skills and Dread belong to All for One only and are not used in Council Mode.')))
       + sub(x('武将详情', 'Hero Details'), p(x('每名魔将的技能和相关名词，请查看三英模式的规则书。', 'For each Fiend\'s skills and related terms, see the All for One rulebook.'))), null, 'fiend');
