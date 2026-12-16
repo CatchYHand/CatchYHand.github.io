@@ -19111,7 +19111,7 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
     { const c = this.sfx && this.sfx.ctx; try { if (c) { if (on && c.state === 'running') c.suspend(); else if (!on && c.state === 'suspended') c.resume(); } } catch (e) {} }   // 暂停：音效、报牌名、预先解码的台词（都走 AudioContext）一起停住
     if (!V) return; for (const a of V.live) { try { if (on) { if (!a.paused) { a.pause(); a._voHold = true; } } else if (a._voHold) { a._voHold = false; a.play().catch(() => {}); } } catch (e) {} } };
   // 技能：随机播这个技能两句台词中的一句（借来的技能用原主人的声音）；阵法技 / 威慑技播通用音效
-  const EACH = new Set(['ankh']);   // 每条「发动」记录都是独立的一次发动（不按结算段合并台词）
+  const EACH = new Set(['ankh', 'cruelty']);   // 【凌虐无度】：指定多个目标时播报一次，之后每次造成伤害后摸牌也各播报一次   // 每条「发动」记录都是独立的一次发动（不按结算段合并台词）
   P.voSkill = function (l, srcLog) {
     const d = E.SKILLS[l.skill] || {};
     if ((E.FORMATIONS || []).includes(l.skill) || d.formation || (E.MENACES || []).includes(l.skill) || d.menace) return;   // 阵法技 / 威慑技：不播音效
@@ -19137,7 +19137,7 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
     return this.voPlay(vf, 'voice', l.seat, l.skill);
   };
   P.fxEarlyHit = function (l) {   // 这次发动的横幅是否已随台词提前弹过
-    const g = this.g; if (!g || !g.logs || !this._fxEarly) return false; let i = g.logs.lastIndexOf(l); if (i < 0) i = g.logs.length - 1; while (i >= 0 && !['tableClear', 'phase', 'turn'].includes(g.logs[i].type)) i--;
+    const g = this.g; if (!g || !g.logs || !this._fxEarly || EACH.has(l.skill)) return false;   // 每次发动都单独播报的技能：发动记录照常弹横幅 let i = g.logs.lastIndexOf(l); if (i < 0) i = g.logs.length - 1; while (i >= 0 && !['tableClear', 'phase', 'turn'].includes(g.logs[i].type)) i--;
     return this._fxEarly.has(l.seat + ':' + l.skill + ':' + i);
   };
   P.voDeath = function (seat) { const p = this.g && this.g.p(seat); const h = p && heroKey(p.hero); if (h && VO.death.includes(h)) this.voPlay(`voice/${h}_death.mp3`, 'voice', seat, null, true); };
