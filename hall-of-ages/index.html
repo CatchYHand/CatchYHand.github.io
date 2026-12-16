@@ -4951,8 +4951,8 @@
   const qxDuel = () => E.virtualCard('duel', [], { viaSkill: 'quixote' });
   S.quixote = {
     name: ['骑士幻梦', 'QUIXOTE'], type: 'limited',
-    desc: ['限定技，出牌阶段，你可以减少任意点体力上限并摸等量的牌，然后视为对一名其他角色使用一张不能被【无懈可击】响应的【决斗】。此【决斗】结算中，你可以将任意手牌当【杀】打出。当此【决斗】对其他角色造成伤害后，你令其将体力上限与手牌数调整至与你相同，然后你将体力上限调整为 4 并回复 3 点体力。',
-      'Limited skill. During your Play phase, you may lose any amount of max health and draw that many, then you are treated as using a {Duel} on another character that cannot be answered with {Veto}. During this {Duel}, you may play any card from your hand as a {Strike}. After this {Duel} deals damage to another character, they set their max health and hand size equal to yours, then you set your max health to 4 and recover 3 health.'],
+    desc: ['限定技，出牌阶段，你可以减少任意点体力上限并摸等量的牌，然后视为对一名其他角色使用一张不能被【无懈可击】响应的【决斗】。当此【决斗】对其他角色造成伤害后，你令其将体力上限与手牌数调整至与你相同，然后你将体力上限调整为 4 并回复 3 点体力。',
+      'Limited skill. During your Play phase, you may lose any amount of max health and draw that many, then you are treated as using a {Duel} on another character that cannot be answered with {Veto}. After this {Duel} deals damage to another character, they set their max health and hand size equal to yours, then you set your max health to 4 and recover 3 health.'],
     active: {
       cards: { min: 0, max: 0 }, targets: { min: 1, max: 1, filter: (g, p, t) => t !== p && !t.dead && g.targetAllowed(p, t, qxDuel()) },
       can: (g, p) => !p.skillState.quixote && g.alive.some(t => t !== p && g.targetAllowed(p, t, qxDuel())),
@@ -4964,10 +4964,9 @@
         x = Math.max(0, Math.min(mx, Number.isInteger(x) ? x : 0));
         if (x > 0) { yield* g.changeMaxHp(p, -x, 'quixote', p); if (p.dead) return; yield* g.draw(p, x, 'quixote'); }
         if (p.dead || t.dead) return;
-        g.qxDuel = p.seat; try { yield* g.useCard(p, E.virtualCard('duel', [], { viaSkill: 'quixote' }), [t], { noVeto: true, quixote: true }); } finally { g.qxDuel = null; }
+        yield* g.useCard(p, E.virtualCard('duel', [], { viaSkill: 'quixote' }), [t], { noVeto: true, quixote: true });
       },
     },
-    viewAs: { patterns: ['strike'], as: 'strike', count: 1, zones: 'h', locked: true, filter: (g, p) => g.qxDuel === p.seat, can: (g, p, ctx) => g.qxDuel === p.seat && !!(ctx && ctx.reason === 'duel' && ctx.use && ctx.use.opts && ctx.use.opts.quixote && ctx.use.from === p) },   // 【骑士幻梦】的【决斗】中：所有手牌都视为【杀】
     triggers: { damaged: { optional: false, silent: true, noCue: true,
       can: (g, o, d) => d.use && d.use.opts && d.use.opts.quixote && d.use.from === o && d.to && d.to !== o,
       *on(g, o, d) {
@@ -11472,6 +11471,10 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     } catch (e) {} }; im.src = url; return 1;
   };
   const QX_PLAIN_ICO = {misjudge: "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2072%2072%27%3E%3Ccircle%20cx%3D%2736%27%20cy%3D%2736%27%20r%3D%2730%27%20fill%3D%27none%27%20stroke%3D%27%23000%27%20stroke-width%3D%272.4%27/%3E%3Cpath%20d%3D%27M36%202l3.5%204.5L36%2011l-3.5-4.5zM36%2061l3.5%204.5L36%2070l-3.5-4.5zM2%2036l4.5-3.5L11%2036l-4.5%203.5zM61%2036l4.5-3.5L70%2036l-4.5%203.5z%27/%3E%3Cg%20fill%3D%27none%27%20stroke%3D%27%23000%27%20stroke-width%3D%275%27%20stroke-linecap%3D%27round%27%3E%3Cpath%20d%3D%27M30%2022c-7%200-12%205-12%2011s5%2011%2012%2011h3%27/%3E%3Cpath%20d%3D%27M42%2028h3c7%200%2012%205%2012%2011s-5%2011-12%2011c-5%200-9-3-11-7%27/%3E%3C/g%3E%3Cpath%20d%3D%27M33%2040l5-4-1%206zM38%2026l4%203-5%201z%27/%3E%3Ccircle%20cx%3D%2728%27%20cy%3D%2753%27%20r%3D%272.2%27/%3E%3Ccircle%20cx%3D%2747%27%20cy%3D%2718%27%20r%3D%271.8%27/%3E%3C/svg%3E", longing: "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2072%2072%27%3E%3Ccircle%20cx%3D%2736%27%20cy%3D%2736%27%20r%3D%2730%27%20fill%3D%27none%27%20stroke%3D%27%23000%27%20stroke-width%3D%272.4%27/%3E%3Cpath%20d%3D%27M36%202l3.5%204.5L36%2011l-3.5-4.5zM36%2061l3.5%204.5L36%2070l-3.5-4.5zM2%2036l4.5-3.5L11%2036l-4.5%203.5zM61%2036l4.5-3.5L70%2036l-4.5%203.5z%27/%3E%3Crect%20x%3D%2722%27%20y%3D%2724%27%20width%3D%2728%27%20height%3D%2726%27%20rx%3D%274%27%20transform%3D%27rotate%28-12%2036%2037%29%27/%3E%3Cpath%20d%3D%27M36%2034c-6-8-15-4-11%202%202%203%207%202%2011-2zM36%2034c6-8%2015-4%2011%202-2%203-7%202-11-2zM34%2036l-6%2014%204-1%202%204%204-15zM38%2036l4%2014%202-4%204%202-7-13z%27%20fill%3D%27%23000%27%20stroke%3D%27%23000%27%20stroke-width%3D%270.5%27/%3E%3C/svg%3E", switch: "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2072%2072%27%3E%3Ccircle%20cx%3D%2736%27%20cy%3D%2736%27%20r%3D%2730%27%20fill%3D%27none%27%20stroke%3D%27%23000%27%20stroke-width%3D%272.4%27/%3E%3Cpath%20d%3D%27M36%202l3.5%204.5L36%2011l-3.5-4.5zM36%2061l3.5%204.5L36%2070l-3.5-4.5zM2%2036l4.5-3.5L11%2036l-4.5%203.5zM61%2036l4.5-3.5L70%2036l-4.5%203.5z%27/%3E%3Cg%20fill%3D%27none%27%20stroke%3D%27%23000%27%20stroke-width%3D%275%27%20stroke-linecap%3D%27round%27%3E%3Cpath%20d%3D%27M20%2031a17%2017%200%200%201%2029-9%27/%3E%3Cpath%20d%3D%27M52%2041a17%2017%200%200%201-29%209%27/%3E%3C/g%3E%3Cpath%20d%3D%27M53%2014l-1%2013-12-3zM19%2058l1-13%2012%203z%27/%3E%3C/svg%3E"};
+  // 说明书用：画一个和牌桌上一样的技能标记（金色外壳）。kind：limited / awaken / switch；off：已发动（变暗）；n：转换技当前第几项
+  window.QX_SKM_HTML = (kind, off, n) => kind === 'switch'
+    ? `<div class="qx-skmk qx-tokplain qx-tok-switchSk"><i style="--skico:url(&quot;${QX_PLAIN_ICO.switch}&quot;);background:linear-gradient(315deg,#3c1068 0%,#7a3fc0 38%,#b98af0 70%,#f3e4ff 100%)"></i><b class="qx-tokn qx-tokd${n || 1}">${n || 1}</b></div>`
+    : `<div class="qx-skmk qx-skmk-${kind}${off ? ' qx-skmoff' : ''}"><i></i></div>`;
   const QX_TOKENS = {
     rw: { name: ['「溯时」标记', 'Rewind Token'], noNum: true, count: p => (p.marks && p.marks.rwBy != null) ? 1 : 0, from: p => p.marks.rwBy, srcSkill: 'rewind', icon: () => (window.QX_GOD_ART && window.QX_GOD_ART.tok && window.QX_GOD_ART.tok.rw) || '' },
     // 【神王攫权】第 4 项：本局游戏剩余时间内不能使用军备牌
@@ -13151,7 +13154,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       const playLit = myPlay && (!u || u.req.kind === 'play') && this._playLit && this._playLit.k === g.turnSeq ? this._playLit.ids : null;
       const handHTML = hand.map((c, i) => {
         let cls = 'qx-hc2';
-        const lit0 = noDim || (playLit && playLit.has(c.id)) || g.qxDuel === me.seat;   // 【骑士幻梦】的【决斗】中所有手牌都视为【杀】，一直亮着
+        const lit0 = noDim || (playLit && playLit.has(c.id));
         if (u) { if (u.sel.includes(c)) cls += ' qx-picked'; else if (this.cardSelectable(c)) cls += ' qx-sel'; else if (!lit0) cls += ' qx-dim'; } else if (!lit0) cls += ' qx-dim';   // 只有现在能用 / 能打出的牌是亮的；回合外、等待中、修整中都是暗的
         // 锁定的转化（如演化：闪视为酒）：这张牌在你手里时，牌面下方一直标着「当作酒」
         const la = this.lockedAs(me, c); let ch = this.cardHTML(c, cls); if (la) ch = ch.replace(/<\/div>$/, `<div class="qx-astag qx-hastag">${esc(t('asCard', { c: T.cardName(la) }))}</div></div>`);
@@ -14062,7 +14065,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
           if (pl && pl.type === 'move') { const mv = claim(m => m.logRef === pl && m.k0 === 'e:' + l.seat); if (mv.length) beats.push(() => this.flyMany(mv, mult)); }
           beats.push(() => { if (l.hp > 0) this.stSet(l.seat, 'dying', false); if (mult && this.voRecover) this.voRecover(l); return this.hitFx(l.seat, '+' + l.n, 'heal', mult, l.hp); }); }   // 药 / 酒回血：音效和回血动画同时
         else if (ty === 'hpSet' || ty === 'maxHp') beats.push(async () => { this.setHpShown(l.seat, g.p(l.seat).hp); if (l.hp > 0 && this.dSt(g.p(l.seat), 'dying')) this.stSet(l.seat, 'dying', false); });   // 体力被直接设为正数：已脱离濒死
-        else if (ty === 'voCue') beats.push(() => { if (!mult || !E.SKILLS[l.skill] || l.skill === 'anoint') return; const GL = g.logs, i1 = GL.lastIndexOf(l); if (GL.slice(Math.max(0, l.at), i1 < 0 ? GL.length : i1).some(x => x.type === 'skill' && x.seat === l.seat && x.skill === l.skill)) return; if (this.fxEarlyHit && this.fxEarlyHit(l)) return; return this.skillFx(l.seat, l.skill, mult, ['limited', 'awaken'].includes((E.SKILLS[l.skill] || {}).type)); });   /* 限定技 / 觉醒技的后续生效（如【骑士幻梦】的【决斗】里把手牌当【杀】打出）：只弹小横幅，大立绘横幅只在发动时播一次 */   // 这次生效里已经记过「发动」（可能在前一批记录里）：不再弹第二次   // 不显示「发动」的技能真正生效（如【狮心无畏】改变摸牌数）：也弹出技能名横幅
+        else if (ty === 'voCue') beats.push(() => { if (!mult || !E.SKILLS[l.skill] || l.skill === 'anoint') return; const GL = g.logs, i1 = GL.lastIndexOf(l); if (GL.slice(Math.max(0, l.at), i1 < 0 ? GL.length : i1).some(x => x.type === 'skill' && x.seat === l.seat && x.skill === l.skill)) return; if (this.fxEarlyHit && this.fxEarlyHit(l)) return; return this.skillFx(l.seat, l.skill, mult, ['limited', 'awaken'].includes((E.SKILLS[l.skill] || {}).type)); });   /* 限定技 / 觉醒技的后续生效：只弹小横幅，大立绘横幅只在发动时播一次 */   // 这次生效里已经记过「发动」（可能在前一批记录里）：不再弹第二次   // 不显示「发动」的技能真正生效（如【狮心无畏】改变摸牌数）：也弹出技能名横幅
         else if (ty === 'skill') {
           let tg = (l.targets || []).filter(s => s !== l.seat);
           if (!tg.length && !l.active) {   // 触发技没写目标：看紧接着受影响的角色（摸牌 / 受伤 / 回复 / 被拿牌……），连线和效果同时出现，不会先出效果再出线
@@ -17173,6 +17176,12 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
     const p = s => `<p>${s}</p>`;
     // 神将的标记与名词（议会模式、三英模式都会出现神将，两本规则书共用）
     const GT = (window.QX_GOD_ART && window.QX_GOD_ART.tok) || {};
+    // 技能标记（限定技 / 觉醒技 / 转换技）：和普通「标记」不同，是技能本身的状态，金色外壳
+    const skmBlock = () => { const H = window.QX_SKM_HTML; if (!H) return ''; const one = (html, name, d) => `<div class="qx-rb3tok"><span class="qx-rbskm">${html}</span><div><b>${esc(name)}</b><span>${esc(d)}</span></div></div>`;
+      return p(x('技能标记是金色外壳的圆形徽章，显示限定技、觉醒技、转换技本身的状态；只要拥有这个技能就会显示，失去技能就消失。它和下面的「标记」不同：标记是技能放上去、可以增减的东西。', 'Skill markers are gold-rimmed round badges that show the state of a Limited, Awakening or Switching skill itself. They appear while the character has that skill and vanish when it is lost. They differ from the tokens below, which are things skills place and that can be gained or spent.'))
+        + `<div class="qx-rb3toks">${one(H('switch', false, 1), x('转换技标记', 'Switching marker'), x('数字是转换技当前处于第 1 项还是第 2 项，每发动一次就切换。', 'The number shows whether the switching skill is on effect 1 or effect 2; it switches each time the skill is used.'))}${one(H('limited') + H('limited', true), x('限定技标记', 'Limited marker'), x('红色。没发动时亮着（左），发动后变暗（右）。', 'Red. Lit until the skill is used (left), then dimmed (right).'))}${one(H('awaken') + H('awaken', true), x('觉醒技标记', 'Awakening marker'), x('蓝色。没觉醒时亮着（左），觉醒后变暗（右）。', 'Blue. Lit until the skill awakens (left), then dimmed (right).'))}</div>`
+        + p(x('排列顺序：自己的标记从右往左依次是转换技、限定技、觉醒技的技能标记，然后是技能给的标记；同一种挨在一起，新出现的排在同类的最后。', 'Order: from right to left, your switching, limited and awakening markers come first, then the tokens skills give you. Markers of the same kind stay together, and a new one joins the end of its group.'));
+    };
     const gtok = (src, name, d) => `<div class="qx-rb3tok">${src ? `<img src="${src}" alt="">` : '<i></i>'}<div><b>${esc(name)}</b><span>${esc(d)}</span></div></div>`;
     const godToks = () => `<div class="qx-rb3toks">${[
       [GT.wei, x('「威」标记', 'Majesty token'), x('来自关羽【威震华夏】：有「威」的角色本回合首次摸牌、首次弃牌、首次使用每种牌名的牌后，关羽视为对其使用一张【杀】。', 'From Guan Yu\'s Majesty: the first time this turn its holder draws, discards, or uses each card name, Guan Yu is treated as using a Strike on them.')],
@@ -17193,7 +17202,6 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
     const newToks = () => `<div class="qx-rb3toks">${[
       [NT.misjudge, x('「误判」标记', 'Misjudgment token'), x('来自芝诺比娅【放手一搏】：数字是「误判」的数量；【越战越勇】令她的拼点牌点数加上这个数。拥有 7 枚时她立即死亡。', 'From Zenobia\'s Gambit: the number is how many she has; Undaunted adds it to her contest cards. At 7 she dies at once.')],
       [NT.longing, x('念念不忘', 'Longing'), x('来自萨福【念念不忘】：放在她选择的角色旁边。此后该角色每次摸牌后萨福弃一张牌，每次失去牌后萨福摸一张牌；萨福死亡时该角色获得【抒情残篇】。', 'From Sappho\'s Longing: placed beside the character she chose. Each time they draw, she discards 1 card; each time they lose cards, she draws one. When she dies, they gain Fragments.')],
-      [NT.switch, x('转换技', 'Switching skill'), x('显示转换技当前处于第 1 项还是第 2 项。', 'Shows whether the switching skill is currently on effect 1 or effect 2.')],
     ].map(r => gtok(r[0], r[1], r[2])).join('')}</div>`;
     const godTerms = () => [
       B(['额外回合', '在当前回合结束后立即插入进行的一个回合。插入的回合结束后按原来的顺序继续，下一个回合该是谁还是谁。'], ['Extra turn', 'A turn inserted right after the current one. When it ends, play continues in the usual order: the next turn belongs to whoever it would have belonged to anyway.']),
@@ -17342,13 +17350,13 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
       const S = [['emb', x('时代徽记', 'Era emblem'), x('武将所属的时代：古典、中古、文艺复兴、革新。执笔者按它获得执笔技。', 'The hero\'s era: Classical, Medieval, Renaissance or Revolution. The Chancellor\'s skill depends on it.')],
         ['name', x('武将名', 'Hero name'), x('右键（手机上长按）武将牌可以查看技能详情。', 'Right-click (long-press on a phone) the hero card to read its skills.')],
         ['badge', x('身份标记', 'Role badge'), x('问号表示身份未知。点击它可以给这名角色标记你猜测的身份；角色阵亡或身份亮出后，这里显示真正的身份。', 'A question mark means the role is unknown. Click it to mark your guess; once the character falls or is revealed, the real role shows here.')],
-        ['skmk', x('限定技 / 觉醒技标记', 'Limited / awakening marker'), x('角色拥有限定技或觉醒技时出现。没发动 / 没觉醒时亮着（觉醒技是蓝色），发动 / 觉醒后变暗；失去这个技能时标记随之消失，重新获得时回来。鼠标移上去会显示技能名以及是否已经发动。', 'Shown while the character has a Limited or Awakening skill. It is lit until the skill is used or awakened (Awakening skills glow blue), then it dims. If the character loses the skill, the marker disappears; it returns if the skill is regained. Hover it to see the skill and whether it has been used.')],
+        ['skmk', x('技能标记与标记', 'Markers and tokens'), x('技能标记（金色外壳）：角色拥有限定技、觉醒技或转换技时出现。限定技、觉醒技没发动 / 没觉醒时亮着（限定技红色、觉醒技蓝色），发动 / 觉醒后变暗；转换技标记上的数字是当前处于第几项。失去技能时技能标记随之消失，重新获得时回来。技能给的标记也排在这里。鼠标移上去可以查看说明。', 'Skill markers (gold rims) appear while the character has a Limited, Awakening or Switching skill. Limited (red) and Awakening (blue) markers stay lit until the skill is used or awakened, then dim; the number on the Switching marker shows the current effect. A skill marker disappears if the skill is lost and returns if it is regained. Tokens that skills give appear here too. Hover any of them for details.')],
         ['rail', x('体力', 'Health'), x('太阳的总数是体力上限，亮着的是当前体力，暗红色的是已经损失的体力。', 'The suns show max health: lit ones are current health, dark red ones are health already lost.')],
         ['bars', x('军备区', 'Arsenal area'), x('从上到下依次是武器（数字为攻击范围）、防具、进击战马（−1）、守御战马（+1），右边是这张牌的花色点数。', 'Top to bottom: weapon (the number is its range), armor, Charger (−1) and Destrier (+1), with each card\'s suit and rank on the right.')],
         ['oms', x('天兆区', 'Omen area'), x('这名角色天兆区里的牌。数字是判定顺序：后放进来的先判定。', 'Omens waiting on this character. The numbers give the order they are checked: the last one placed goes first.')],
         ['no', x('座位号', 'Seat number'), x('罗马数字是座位顺序，回合按座次轮流进行；对战记录里也用它标明是谁。', 'The Roman numeral is the seat order; turns pass in this order, and the battle record uses it to say who did what.')],
         ['hc', x('手牌数', 'Hand size'), x('这名角色现在有几张手牌。', 'How many cards this character holds.')]];
-      const D = [['dpor', x('你的武将牌', 'Your hero')], ['dsk', x('技能按钮：主动技能发动时会亮起，鼠标移上去可以查看说明', 'Skill buttons: active skills light up when usable; hover for details')], ['dhand', x('你的手牌：亮着的可以使用，暗的现在不能用', 'Your hand: bright cards can be used now, dimmed ones cannot')], ['deq', x('你的军备区', 'Your arsenal area')], ['phase', x('阶段标签：轮到你时显示你正处于回合的哪个阶段', 'Phase tag: on your turn, shows which phase you are in')], ['marks', x('标记区：你的限定技 / 觉醒技标记，以及技能给你的各种标记', 'Token area: your Limited / Awakening markers and any tokens skills give you')], ['oms', x('你的天兆区：放在你身上的天兆牌，数字是判定顺序', 'Your omen area: Omens placed on you; the numbers give the order they are checked')]];
+      const D = [['dpor', x('你的武将牌', 'Your hero')], ['dsk', x('技能按钮：主动技能发动时会亮起，鼠标移上去可以查看说明', 'Skill buttons: active skills light up when usable; hover for details')], ['dhand', x('你的手牌：亮着的可以使用，暗的现在不能用', 'Your hand: bright cards can be used now, dimmed ones cannot')], ['deq', x('你的军备区', 'Your arsenal area')], ['phase', x('阶段标签：轮到你时显示你正处于回合的哪个阶段', 'Phase tag: on your turn, shows which phase you are in')], ['marks', x('标记区：你的技能标记（转换技、限定技、觉醒技）和技能给你的标记，从右往左排', 'Marker area: your skill markers (Switching, Limited, Awakening) and the tokens skills give you, laid out from right to left')], ['oms', x('你的天兆区：放在你身上的天兆牌，数字是判定顺序', 'Your omen area: Omens placed on you; the numbers give the order they are checked')]];
       // 编号放在被标注的东西旁边，不盖住它
       const OFF = { emb: [-10, -5], name: [-9, 0], badge: [0, 10], skmk: [0, 10], rail: [15, 0], bars: [0, -14], oms: [-15, 0], no: [-9, 0], hc: [-9, 0], dsk: [-9, 0] }, DOFF = { phase: [5.2, 0], marks: [-3.4, 0], oms: [6, 0] };
       const pin = (pt, n, k) => { const o = OFF[k] || [0, 0]; return `<i class="qx-rbpin" style="left:${(pt[0] + o[0]).toFixed(2)}%;top:${(pt[1] + o[1]).toFixed(2)}%">${n}</i>`; };
@@ -17360,7 +17368,7 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
     const chapters = [];
     const C = (id, title, body, subs, img) => chapters.push({ id, title, body, subs: subs || [], img });
 
-    if (book === 'colossus') this.rbColossus(C, { x, p: s0 => p(T.ub(s0)), sub, T, t, L, ul, godToks, godTermsTable, newToks });
+    if (book === 'colossus') this.rbColossus(C, { x, p: s0 => p(T.ub(s0)), sub, T, t, L, ul, godToks, godTermsTable, newToks, skmBlock });
     else {
     C('intro', x('游戏简介', 'Introduction'),
       `<p class="qx-lore">${x('历史不是一条河，而是一本永远写不完的书。在所有时代之外，有一座没有门的「万代之厅」，厅中一张圆桌，桌上方悬着长明灯。每当人类走到真正的岔路口，长明灯便亮起，把各个时代最伟大的人召到圆桌前。', 'History is not a river but a book that is never finished. Beyond every age stands the Hall of Ages, a hall with no doors. In it is a round table, and above the table hangs an everlasting lamp. Whenever humanity reaches a true crossroads, the lamp kindles and summons the greatest people of every age to the table.')}</p>
@@ -17444,11 +17452,12 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
       sub(x('技能类型', 'Kinds of Skills'), `<table class="qx-rbtab qx-rbterm">
         <tr><td><i class="qx-tg qx-tg-active"><span class="qx-tgt">${esc(t('activeTag'))}</span></i></td><td>${x('由你决定是否发动。写着「出牌阶段限一次，你可以……」的，在出牌阶段点技能按钮发动；写着「当……时，你可以……」的，在条件满足时会询问你。', 'You decide whether to use it. Skills that say "once per Play phase, you may…" are used with their button in your Play phase; skills that say "when…, you may…" ask you when the moment comes.')}</td></tr>
         <tr><td><i class="qx-tg qx-tg-locked"><span class="qx-tgt">${esc(t('lockedTag'))}</span></i></td><td>${x('条件满足时必须生效，不能选择不发动。', 'Always applies when its condition is met; you cannot decline it.')}</td></tr>
-        <tr><td><i class="qx-tg qx-tg-limited"><span class="qx-tgt">${esc(t('limitedTag'))}</span></i></td><td>${x('每局游戏只能发动一次。座位上的标记显示它是否已经用过。', 'Can be used only once per game. A marker at your seat shows whether it has been used.')}</td></tr>
-        <tr><td><i class="qx-tg qx-tg-awaken"><span class="qx-tgt">${esc(t('awakenTag'))}</span></i></td><td>${x('条件满足时自动发动，通常会让武将获得新技能或失去旧技能；每局只发动一次。', 'Triggers by itself once its condition is met, usually gaining or losing skills; it happens only once per game.')}</td></tr>
-        <tr><td><i class="qx-tg qx-tg-switch"><span class="qx-tgt">${esc(t('switchTag'))}</span></i></td><td>${x('有①②两种效果。游戏开始时处于效果①；每发动一次就转换到另一种效果，下次发动时再转换回来。座位上的标记显示当前处于哪一项。', 'Has two effects, ① and ②. It starts the game on ①; each use switches it to the other effect, and the next use switches it back. A token at your seat shows which one is current.')}</td></tr>
+        <tr><td><i class="qx-tg qx-tg-limited"><span class="qx-tgt">${esc(t('limitedTag'))}</span></i></td><td>${x('每局游戏只能发动一次。座位上的技能标记显示它是否已经用过。', 'Can be used only once per game. A marker at your seat shows whether it has been used.')}</td></tr>
+        <tr><td><i class="qx-tg qx-tg-awaken"><span class="qx-tgt">${esc(t('awakenTag'))}</span></i></td><td>${x('条件满足时自动发动，通常会让武将获得新技能或失去旧技能；每局只发动一次。座位上的技能标记显示它是否已经觉醒。', 'Triggers by itself once its condition is met, usually gaining or losing skills; it happens only once per game. A marker at your seat shows whether it has awakened.')}</td></tr>
+        <tr><td><i class="qx-tg qx-tg-switch"><span class="qx-tgt">${esc(t('switchTag'))}</span></i></td><td>${x('有①②两种效果。游戏开始时处于效果①；每发动一次就转换到另一种效果，下次发动时再转换回来。座位上的技能标记显示当前处于哪一项。', 'Has two effects, ① and ②. It starts the game on ①; each use switches it to the other effect, and the next use switches it back. A marker at your seat shows which one is current.')}</td></tr>
         <tr><td><i class="qx-tg qx-tg-lord"><span class="qx-tgt">${esc(t('lordTag'))}</span></i></td><td>${x('只有身为执笔者时才拥有，按执笔者武将所属的时代决定是哪一个。', 'Only the Chancellor has one, decided by the era of the Chancellor\'s hero.')}</td></tr></table>`)
       + sub(x('术语', 'Terms'), termGrid(TERMS_ALL.filter(r => TERM_ANIM[r[0][0]])) + `<table class="qx-rbtab qx-rbterm">${TERMS_ALL.filter(r => !TERM_ANIM[r[0][0]]).map(r => `<tr><td><b>${esc(r[L][0])}</b></td><td>${esc(r[L][1])}</td></tr>`).join('')}</table>`)
+      + sub(x('技能标记', 'Skill Markers'), skmBlock())
       + sub(x('标记', 'Tokens'), p(x('有些技能会在武将牌旁放上圆形标记，所有人都能看到；鼠标悬停或右键可以查看它的说明和来源。普通武将的标记是青铜外圈的圆形徽章：', 'Some skills place round tokens beside a hero card for everyone to see; hover over one or right-click it to see what it is and where it came from. Tokens from ordinary heroes are bronze-rimmed badges:')) + newToks()));
 
     // 武将
@@ -17492,7 +17501,7 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
 
   // ── 三英模式规则书：章节内容（和议会模式共用同一个规则书窗口）──
   Table.prototype.rbColossus = function (C, K) {
-    const godToks = K.godToks, godTermsTable = K.godTermsTable, newToks = K.newToks;
+    const godToks = K.godToks, godTermsTable = K.godTermsTable, newToks = K.newToks, skmBlock = K.skmBlock;
     const { x, p, sub, T, t, L, ul } = K;
     const FA = window.QX_FIEND_ART || {}, TK = FA.tok || {};
     const ROLE = r => esc(T.role(r));
@@ -17605,6 +17614,7 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
     C('terms', x('名词解释', 'Terms'),
       sub(x('真实伤害', 'True Damage'), p(x('伤害类型的一种（如【红颜祸水】造成的伤害）。真实伤害不会触发受伤角色因此伤害进入的以下时机的技能：受到伤害时、受到伤害后、进入濒死状态时、处于濒死状态时、死亡时。真实伤害不是属性伤害，横置的角色受到后不会传导。', 'A damage type (dealt by Glamour, for example). True damage does not trigger any skill of the damaged character at these timings caused by it: when taking damage, after taking damage, on entering the dying state, while dying, and on death. True damage is not elemental, so it does not conduct through chained characters.')))
       + sub(x('负面效果', 'Negative Effects'), p(x('以下八种统称负面效果：受到伤害、失去体力、减少体力上限、弃置牌（包括弃牌阶段和发动技能的代价）、横置、翻至背面、失去技能、技能无效。【雷霆之怒】【难逃一死】等技能会用到这个说法。', 'These eight are called negative effects: taking damage, losing health, losing max health, discarding cards (including in the Discard phase and as a skill\'s cost), being chained, being turned face down, losing skills, and having skills nullified. Skills such as Wrath and Inevitable refer to them.')))
+      + sub(x('技能标记', 'Skill Markers'), skmBlock())
       + sub(x('标记', 'Tokens'), p(x('有些技能会在武将牌旁放上圆形标记，所有人都能看到；鼠标悬停或右键可以查看它的说明和来源。', 'Some skills place round tokens beside a hero card for everyone to see. Hover over one, or right-click it, to read what it does and where it came from.'))
         + `<div class="qx-rb3toks">${tok(TK.dao, x('道法标记', 'Doctrine token'), x('来自【蛊心布教】：每有 1 枚，手牌上限 −1。', 'From Preach: each one lowers the hand limit by 1.'))}${tok([TK.fate1, TK.fate2, TK.fate3], x('难逃一死', 'Inevitable'), x('显示【难逃一死】当前生效的是哪一项效果：从左到右依次是效果一（伤害后令其弃牌并翻面）、效果二（他人非锁定技与装备技能无效）、效果三（防止非属性的负面效果）。', 'Shows which effect of Inevitable is active. Left to right: effect 1 (after dealing damage, they discard 1 card and flip), effect 2 (others\' non-Compulsory and equipment skills are nullified), effect 3 (non-elemental negative effects are prevented).'))}${tok(TK.nin, x('「忍」标记', 'Endurance token'), x('来自【隐忍待时】：每有 1 枚，手牌上限便 +1。【杜鹃齐鸣】会弃置所有「忍」标记。', 'From Forbear: each one raises your hand limit by 1. Cuckoo discards all Endurance tokens.'))}${tok(TK.blood, x('血滴', 'Blood drop'), x('来自【火刑血宴】：牌面左上角有血滴的牌，是本回合以此法获得的牌。', 'From Pyre: a card with a drop of blood in its corner was gained that way this turn.'))}</div>`)
       + sub(x('普通武将的标记', 'Ordinary Hero Tokens'), p(x('盟军的普通武将也有自己的标记，是青铜外圈的圆形徽章：', 'Ordinary heroes among the Allies have tokens too, with bronze rims:')) + newToks())
@@ -18156,6 +18166,7 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
 @keyframes qxRb3Rg{0%,13%{background:rgba(226,188,98,.22);border-color:#ffd36a}15%,100%{}}
 #qx .qx-rb3toks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;margin:10px 0 16px}
 #qx .qx-rb3tok{display:flex;align-items:flex-start;gap:14px;padding:10px 12px;border-radius:10px;background:rgba(0,0,0,.22);border:1px solid rgba(201,160,50,.18)}
+#qx .qx-rb3tok .qx-rbskm{flex:none;display:flex;gap:4px;height:60px;align-items:center;margin:0;font-size:inherit;line-height:normal}#qx .qx-rb3tok .qx-rbskm .qx-skmk{flex:none;zoom:.2857;margin:0 4px}
 #qx .qx-rb3tok img,#qx .qx-rb3tok>i{flex:none;width:60px;height:60px;object-fit:contain;filter:drop-shadow(0 2px 3px rgba(0,0,0,.6))}
 #qx .qx-rb3tokm{display:flex;flex:none;gap:2px}#qx .qx-rb3tokm img{width:52px!important;height:52px!important}#qx .qx-rb3tok>div{flex:1;min-width:0;padding-top:4px}#qx .qx-rb3tok b{display:block;font-size:15px;line-height:1.3;color:#ffe2a0;margin-bottom:4px}#qx .qx-rb3tok span{display:block;font-size:13.5px;color:#d8c8a0;line-height:1.65}
 #qx .qx-rb3ordw{flex-direction:row;flex-wrap:wrap;justify-content:center;gap:18px 26px}
