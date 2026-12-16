@@ -5979,7 +5979,7 @@
   H.nero = { faction: 'fiend', hp: 8, gender: 'male', hidden: true, fiend: 1, fiendNext: 'nero_fiend', skills: ['intrigue'], name: ['尼禄', 'Nero'], title: ['戏子皇帝', 'The Performer'], rating: 9 };
   H.nero_fiend = { faction: 'fiend', hp: 4, gender: 'male', hidden: true, fiend: 2, skills: ['intrigue', 'inferno', 'ashes'], name: ['尼禄', 'Nero'], title: ['焚城暴君', 'The Arsonist'], rating: 9 };
   S.intrigue = {
-    name: ['魔策乱政', 'INTRIGUE'], type: 'normal',
+    name: ['好戏开场', 'INTRIGUE'], type: 'normal',
     desc: ['出牌阶段，你可以随机选择一名有黑桃牌的角色（可以是你），将其一张随机的黑桃手牌或军备区黑桃牌（你的军备区除外）当不能被【无懈可击】响应的【釜底抽薪】使用；若这张牌不是你的，你摸一张牌；若这张牌来自此【釜底抽薪】的目标，你对其造成 1 点火焰伤害。', 'During your Play phase, you may pick a random character who has a Spade (you included) and use one of their Spades at random as a {Sabotage} that cannot be responded to with a {Veto}: a card in their hand, or in their arsenal area unless it is yours. If that card was not yours, draw 1. If it came from the target of that {Sabotage}, deal 1 fire damage to them.'],
     active: {
       cards: { min: 0, max: 0 },
@@ -8903,7 +8903,7 @@ formlockedTag: ['阵法技', 'Formation skill'], formactiveTag: ['阵法技', 'F
         case 'regroupTurn': return ['turn', zh ? `—— ${S(e.seat)}修整 ——` : `— ${S(e.seat)} Regroups —`];
         case 'rally': return ['heal', zh ? `${S(e.seat)}修整完毕，回到战场` : `${S(e.seat)} has regrouped and returns to the battle`];
         case 'fiendShift': return ['death', zh ? `${S(e.seat)}魔化了！` : `${S(e.seat)} has transformed!`];
-        case 'intrigueSource': return ['', zh ? `【魔策乱政】随机选中了${S(e.from)}的 ${C(e.card)}` : `Intrigue picked ${S(e.from)}'s ${C(e.card)} at random`];
+        case 'intrigueSource': return ['', zh ? `【好戏开场】随机选中了${S(e.from)}的 ${C(e.card)}` : `Intrigue picked ${S(e.from)}'s ${C(e.card)} at random`];
         case 'judge': return ['', zh ? `${S(e.seat)}进行天意判定（${JR(e.reason)}）` : `${S(e.seat)} invokes Fate (${JR(e.reason)})`];
         case 'judgeResult': return ['', zh ? `　天意牌：${C(e.card)}` : `  Fate card: ${C(e.card)}`];
         case 'retouch': return ['', zh ? `${S(e.seat)}改判为 ${C(e.card)}` : `${S(e.seat)} changed the Fate card to ${C(e.card)}`];
@@ -11060,7 +11060,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
 #qx .qx-hvpq>span{position:absolute;display:flex;align-items:center;justify-content:center;white-space:nowrap;line-height:1;color:#3a2410;font-weight:bold;font-size:12px;letter-spacing:.14em;padding-left:.14em;text-shadow:0 1px 0 rgba(255,240,210,.55);font-family:"Noto Serif SC","Songti SC",serif;transform:translateY(-.11em)}   /* 中文字形视觉重心偏下，略上移才在牌匾正中 */
 #qx.qx-l-en .qx-hvpq>span{transform:none;font-family:Cinzel,Georgia,serif;font-weight:700;font-size:11px;letter-spacing:.06em;padding-left:.06em;padding-top:.12em}
 /* 各种牌匾的羊皮纸位置不同：按实测把字移到羊皮纸上下正中（阵法技、威慑技中英文都调；中古只调中文） */
-/* 中文：每种牌匾的字按实测（字形墨迹的中心对准羊皮纸区域的中心，用网页字体 Noto Serif SC 校准）单独平移；本机字体的度量差异由 --qx-zfix 另外补偿 */#qx:not(.qx-l-en) .qx-hvpq>span{transform:translate(0,-.11em)}#qx:not(.qx-l-en) .qx-hvpq.qx-hvpq-revolution>span{transform:translate(-0.043em,-0.0525em)}#qx:not(.qx-l-en) .qx-hvpq.qx-hvpq-classical>span{transform:translate(0em,0.005em)}#qx:not(.qx-l-en) .qx-hvpq.qx-hvpq-medieval>span{transform:translate(0em,-0.045em)}#qx:not(.qx-l-en) .qx-hvpq.qx-hvpq-renaissance>span{transform:translate(-0.035em,-0.096em)}#qx:not(.qx-l-en) .qx-hvpq.qx-hvpq-fiend>span{transform:translate(0em,-0.067em)}#qx:not(.qx-l-en) .qx-hvpq.qx-hvpq-god>span{transform:translate(-0.014em,-0.038em)}#qx:not(.qx-l-en) .qx-hvpq.qx-hvpq-godx>span{transform:translate(-0.029em,-0.038em)}#qx:not(.qx-l-en) .qx-hvpq.qx-hvpq-mech>span{transform:translate(0.086em,-0.038em)}#qx:not(.qx-l-en) .qx-hvpq.qx-hvpq-formation>span{transform:translate(-0.029em,0.068em)}#qx:not(.qx-l-en) .qx-hvpq.qx-hvpq-menace>span{transform:translate(-0.014em,0.034em)}#qx:not(.qx-l-en) .qx-hvpq.qx-hvpq-formation>span,#qx:not(.qx-l-en) .qx-hvpq.qx-hvpq-menace>span{font-size:11px}   /* 阵法 / 威慑牌匾的羊皮纸较矮：字小一号，上下都留出边 */#qx.qx-l-en .qx-hvpq-formation>span{transform:translateY(0.44px)}#qx.qx-l-en .qx-hvpq-menace>span{transform:translateY(-0.7px)}#qx.qx-l-en .qx-hvpq-medieval>span{transform:translateY(-1.06px)}
+/* 中文：每种牌匾的字按实测（字形墨迹的中心对准羊皮纸区域的中心，用网页字体 Noto Serif SC 校准）单独平移；本机字体的度量差异由 --qx-zfix 另外补偿 */#qx:not(.qx-l-en) .qx-hvpq>span{transform:translate(0,-.11em)}#qx:not(.qx-l-en) .qx-hvpq.qx-hvpq-revolution>span{transform:translate(-0.043em,0.0418em)}#qx:not(.qx-l-en) .qx-hvpq.qx-hvpq-classical>span{transform:translate(0em,0.056em)}#qx:not(.qx-l-en) .qx-hvpq.qx-hvpq-medieval>span{transform:translate(0em,0.0444em)}#qx:not(.qx-l-en) .qx-hvpq.qx-hvpq-renaissance>span{transform:translate(-0.035em,0.0228em)}#qx:not(.qx-l-en) .qx-hvpq.qx-hvpq-fiend>span{transform:translate(0em,0.0378em)}#qx:not(.qx-l-en) .qx-hvpq.qx-hvpq-god>span{transform:translate(-0.014em,0.01em)}#qx:not(.qx-l-en) .qx-hvpq.qx-hvpq-godx>span{transform:translate(-0.029em,0.01em)}#qx:not(.qx-l-en) .qx-hvpq.qx-hvpq-mech>span{transform:translate(0.086em,-0.0017em)}#qx:not(.qx-l-en) .qx-hvpq.qx-hvpq-formation>span{transform:translate(-0.029em,0.1351em)}#qx:not(.qx-l-en) .qx-hvpq.qx-hvpq-menace>span{transform:translate(-0.014em,0.0899em)}#qx:not(.qx-l-en) .qx-hvpq.qx-hvpq-formation>span,#qx:not(.qx-l-en) .qx-hvpq.qx-hvpq-menace>span{font-size:11px}   /* 阵法 / 威慑牌匾的羊皮纸较矮：字小一号，上下都留出边 */#qx.qx-l-en .qx-hvpq-formation>span{transform:translateY(0.44px)}#qx.qx-l-en .qx-hvpq-menace>span{transform:translateY(-0.7px)}#qx.qx-l-en .qx-hvpq-medieval>span{transform:translateY(-1.06px)}
 #qx.qx-l-en .qx-hvpq-formation>span{transform:translateY(0.64px)}#qx.qx-l-en .qx-hvpq-menace>span{transform:translateY(-0.54px)}#qx.qx-l-en .qx-hvpq-medieval>span{transform:none}
 #qx .qx-mkpkin{display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 14px;border-radius:8px;background:linear-gradient(#2e2416,#1a140c);border:1px solid #b08a3c;box-shadow:0 6px 18px rgba(0,0,0,.6);color:#f2e6c8;font-size:12px;white-space:nowrap}
 #qx .qx-mkpkin b{font-size:14px;color:#fff1cc;letter-spacing:.06em}
@@ -11445,7 +11445,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
 #qx .qx-skn{position:absolute;top:var(--skpy,0px);bottom:calc(-1 * var(--skpy,0px));left:calc(var(--skcap) + 23px);right:calc(var(--skcap) + 1px);display:flex;align-items:center;justify-content:center;white-space:nowrap;overflow:visible;color:var(--skc);font:900 15px/1 'Noto Serif SC','Songti SC',serif;letter-spacing:2px}
 #qx .qx-skbl{display:inline-block;width:0;height:0;vertical-align:baseline}
 #qx .qx-sktx{padding-left:2px}
-#qx:not(.qx-l-en) .qx-skf-revolution .qx-sktx{transform:translateY(-.06em)}   /* 革新的技能按钮：按钮面板较矮，实测字偏下约 1px */
+#qx:not(.qx-l-en) .qx-skf-classical .qx-sktx{transform:translateY(0.0538em)}#qx:not(.qx-l-en) .qx-skf-medieval .qx-sktx{transform:translateY(0.0478em)}#qx:not(.qx-l-en) .qx-skf-renaissance .qx-sktx{transform:translateY(0.0478em)}#qx:not(.qx-l-en) .qx-skf-revolution .qx-sktx{transform:translateY(0.0145em)}#qx:not(.qx-l-en) .qx-skf-fiend .qx-sktx{transform:translateY(0.0585em)}#qx:not(.qx-l-en) .qx-skf-god .qx-sktx{transform:translateY(-0.0009em)}#qx:not(.qx-l-en) .qx-skf-godx .qx-sktx{transform:translateY(-0.0009em)}#qx:not(.qx-l-en) .qx-skf-mech .qx-sktx{transform:translateY(-0.0009em)}#qx:not(.qx-l-en) .qx-skf-formation .qx-sktx{transform:translateY(0.0418em)}#qx:not(.qx-l-en) .qx-skf-menace .qx-sktx{transform:translateY(0.0425em)}   /* 中文技能按钮：按实际网页字体（Noto Serif SC）量出的字形墨迹中心，对准按钮底图羊皮纸书写区的中心 */   /* 革新的技能按钮：按钮面板较矮，实测字偏下约 1px */
 #qx .qx-tgt{display:inline-block;font:inherit;color:inherit;letter-spacing:inherit}
 #qx:not(.qx-l-en) .qx-hvpq>span,#qx:not(.qx-l-en) .qx-sktx{translate:0 calc(var(--qx-zfix, 0) * 1em)}#qx:not(.qx-l-en) .qx-tgt{translate:0 calc(var(--qx-zfix, 0) * 1em + .04em)}   /* 技能标签：实测字形略偏上半像素，再下移 .04em */   /* 中文：按实际字体度量修正上下位置（见 zhFix） */   /* 字间距会加在最后一个字后面，左边补同样的量才左右对称 */
 #qx.qx-l-en .qx-sktx{padding-left:.4px}
@@ -17215,7 +17215,7 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
     ],
     // ── 魔将 ──
     nero: [
-      B('【魔策乱政】随机选中的角色可能是你自己。', 'Intrigue may pick you.'),
+      B('【好戏开场】随机选中的角色可能是你自己。', 'Intrigue may pick you.'),
       B('【焚城劫火】第一次执行第 1 项，第二次第 2 项，之后每次都执行第 3 项。', 'Inferno does option 1 the first time, option 2 the second, and option 3 every time after that.'),
     ],
     attila: [
@@ -18482,7 +18482,7 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
   };
 
   // ── 第二课：三英 · 盟军（你：先锋汉尼拔；魔将尼禄，中坚伊丽莎白一世，大将查理曼）──
-  // 剧情：你砍尼禄一刀（【天覆】+1）；尼禄【魔策乱政】+【决斗】盯着伊丽莎白打；伊丽莎白【天赐良机】触发【海上霸权】；尼禄再两张【决斗】打得她撤退；
+  // 剧情：你砍尼禄一刀（【天覆】+1）；尼禄【好戏开场】+【决斗】盯着伊丽莎白打；伊丽莎白【天赐良机】触发【海上霸权】；尼禄再两张【决斗】打得她撤退；
   //       查理曼一刀把尼禄打到魔化；第二阶段尼禄【焚城劫火】①、砍查理曼被闪开（【圣骑之力】摸牌、【蛇蟠】摸牌）；你喝【酒】用单数【杀】打出 5 点收尾
   const SAFE = { any: c => (c[1] === 'heart' || c[1] === 'diamond') && ['remedy', 'windfall', 'feast', 'greekfire'].includes(c[0]), tag: 'safe' };   // 普通的红色牌，不是【杀】也不是【闪】
   const ALLY_DRAWS = stack([
@@ -18510,15 +18510,15 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
   };
 
   // ── 第三课：三英 · 魔将（你：魔将尼禄；先锋凯撒〔古典〕，中坚贞德〔中古〕，大将古斯塔夫〔文艺复兴〕）──
-  // 剧情：第一阶段 —— 凯撒【兵贵神速】冲你、【惊雷】劈贞德被她【感同身受】反弹、你用【魔策乱政】【铁蹄压境】、古斯塔夫【排枪齐射】把你打到魔化；
+  // 剧情：第一阶段 —— 凯撒【兵贵神速】冲你、【惊雷】劈贞德被她【感同身受】反弹、你用【好戏开场】【铁蹄压境】、古斯塔夫【排枪齐射】把你打到魔化；
   //       第二阶段 —— 【焚城劫火】①（盟军各摸两张）、「魔威滔天」多摸、再到【焚城劫火】②（弃掉所有红牌）接【烬灭无遗】，三名盟军同时撤退，魔将获胜
   const FIEND_DRAWS = stack([
-    F('parry', 'diamond', 3), F('strike', 'club', 9), F('strike', 'club', 8), F('grog', 'club', 3), F('arrowstorm', 'heart', 1), F('invasion', 'club', 7), F('remedy', 'heart', 4), F('duel', 'club', 1),   // 你（魔将）8 张：没有黑桃（【魔策乱政】只能从凯撒那里拿）；只有一张【闪】
+    F('parry', 'diamond', 3), F('strike', 'club', 9), F('strike', 'club', 8), F('grog', 'club', 3), F('arrowstorm', 'heart', 1), F('invasion', 'club', 7), F('remedy', 'heart', 4), F('duel', 'club', 1),   // 你（魔将）8 张：没有黑桃（【好戏开场】只能从凯撒那里拿）；只有一张【闪】
     F('strike', 'spade', 7), RED, RED,   // 先锋凯撒 3 张（唯一一张黑桃）
     F('strike', 'diamond', 6), F('strike', 'heart', 10), F('remedy', 'heart', 3), RED,   // 中坚贞德 4 张
     F('strike', 'club', 2), F('chainshot', 'club', 10), RED, RED, RED,   // 大将古斯塔夫 5 张（两张梅花留给【排枪齐射】）
     RED, RED, RED, RED, RED,   // 凯撒摸牌阶段 2 张、【兵贵神速】3 张
-    F('strike', 'diamond', 13), F('fire_strike', 'diamond', 5), F('pilfer', 'diamond', 4),   // 你第 1 回合摸 2 张、【魔策乱政】摸 1 张（没有【闪】：贞德那一刀躲不开）
+    F('strike', 'diamond', 13), F('fire_strike', 'diamond', 5), F('pilfer', 'diamond', 4),   // 你第 1 回合摸 2 张、【好戏开场】摸 1 张（没有【闪】：贞德那一刀躲不开）
     ...Array(28).fill(RED),   // 之后摸到的都是普通的红色牌：到【焚城劫火】②时，盟军手里只剩红色牌
   ], 61, true);
   const colFiend = {
@@ -18656,7 +18656,7 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
       say(B('阵法技发威', 'The Formation at Work'), B('双数牌本来只有 1 点，【天覆】给它加了 1 点，打出 2 点。', 'An even card normally deals 1; Heaven adds 1, so it hits for 2.'), { log: LG.ty('damage', l => l.to === FI && l.from === ME) });
       endPlay(ME, 1, B('结束出牌', 'End Your Play'), B('另一张【杀】是单数，留着关键时候用。点「结束出牌」。', 'Your other Strike is odd-ranked; save it for when it counts. Click End Play.'));
       say(B('注意行动顺序', 'Watch the Turn Order'), B('你刚结束，紧接着就是魔将的回合。第一阶段的魔将，在每个盟军的回合之后都会行动一次，一轮下来他要动三次。', 'Right after you, it\'s the Fiend\'s turn. In stage one the Fiend acts after every Ally, so three times a round.'), { log: LG.ty('turn', l => l.seat === FI), hl: $seat(FI) });
-      say(B('魔将的技能', 'The Fiend\'s Skill'), B('尼禄发动主动技【魔策乱政】：随机挑一张黑桃牌当【釜底抽薪】用。这次挑中的是他自己的黑桃，拆掉了伊丽莎白一张牌。', 'Nero used his active skill, Intrigue: a random Spade becomes a Sabotage. This time it picked one of his own Spades and knocked out one of Elizabeth\'s cards.'), { log: LG.ty('skill', l => l.seat === FI && l.skill === 'intrigue') });
+      say(B('魔将的技能', 'The Fiend\'s Skill'), B('尼禄发动主动技【好戏开场】：随机挑一张黑桃牌当【釜底抽薪】用。这次挑中的是他自己的黑桃，拆掉了伊丽莎白一张牌。', 'Nero used his active skill, Intrigue: a random Spade becomes a Sabotage. This time it picked one of his own Spades and knocked out one of Elizabeth\'s cards.'), { log: LG.ty('skill', l => l.seat === FI && l.skill === 'intrigue') });
       say(B('劫火', 'Blaze'), B('魔将回合一结束，【劫火】就烧了体力最多的盟军。你和查理曼一样多，由他来挑。', 'As the Fiend\'s turn ends, Blaze burns the healthiest Ally. You and Charlemagne are tied, so he picks.'), { log: LG.ty('damage', l => l.from === FI && l.nature === 'fire') });
       say(B('海上霸权', 'Sea Power'), B('伊丽莎白用了一张【天赐良机】，摸两张之后又多摸一张：她的【海上霸权】，每用一张谋略牌就摸一张。', 'Elizabeth played Windfall, drew two, then one more: her Sea Power draws 1 after every Stratagem she uses.'), { log: LG.ty('skill', l => l.seat === MS && l.skill === 'seapower'), hl: $seat(MS) });
       say(B('伊丽莎白倒下了', 'Elizabeth Falls'), B('魔将又连着两张【决斗】。伊丽莎白手里全是【闪】，一张【杀】都没有，接不住，倒下了。不过在三英模式里，盟军倒下不是出局，而是「撤退修整」。', 'Two more Duels. Elizabeth\'s hand is all Parries, not a single Strike, so she can\'t answer and falls. But in All for One a fallen Ally isn\'t out; she retreats to regroup.'), { at: (g, req) => req.kind === 'confirm' && req.reason === 'retreatDraw' && req.player.seat === ME, hl: $seat(MS) });
@@ -18677,7 +18677,7 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
       const ME = 0, VA = 1, MS = 2, GE = 3;
       const nth = (type, k, more) => (l, g) => l.type === type && (!more || more(l)) && g.logs.slice(0, g.logs.indexOf(l)).filter(x => x.type === type && (!more || more(x))).length === k - 1;   // 第 k 次出现
       say(B('这次你是魔将', 'This Time You\'re the Fiend'), B('欢迎来到另一边。这一局我不上场，只在旁边给你出主意：你是魔将，一个人对付三名盟军。先挑一名魔将。', 'Welcome to the other side. I\'m not playing this time, just whispering advice: you\'re the Fiend, alone against three Allies. Pick your Fiend first.'), { at: (g, req) => req.kind === 'chooseHero' });
-      heroPick('nero', B('选尼禄', 'Pick Nero'), B('每名魔将都有两个阶段，选将时两个阶段的技能都看得到。尼禄第一阶段有 8 点体力和主动技【魔策乱政】；被打到 4 点以下就会魔化，换成第二阶段的「焚城暴君」。点尼禄，再点「确定」。', 'Every Fiend has two stages, and you can read both while choosing. Stage-one Nero has 8 health and the active skill Intrigue; knocked to 4 or less, he transforms into stage two, The Arsonist. Click Nero, then Confirm.'));
+      heroPick('nero', B('选尼禄', 'Pick Nero'), B('每名魔将都有两个阶段，选将时两个阶段的技能都看得到。尼禄第一阶段有 8 点体力和主动技【好戏开场】；被打到 4 点以下就会魔化，换成第二阶段的「焚城暴君」。点尼禄，再点「确定」。', 'Every Fiend has two stages, and you can read both while choosing. Stage-one Nero has 8 health and the active skill Intrigue; knocked to 4 or less, he transforms into stage two, The Arsonist. Click Nero, then Confirm.'));
       say(B('挑威慑技', 'Pick a Menace Skill'), B('盟军也选好了：先锋凯撒、中坚贞德、大将古斯塔夫，一个古典、一个中古、一个文艺复兴。魔将还要挑一个威慑技，它专门对付盟军，魔化后也一直保留。', 'The Allies have chosen: Caesar the Vanguard, Joan the Mainstay and Gustavus the General, one each from the Classical, Medieval and Renaissance eras. You also pick a Menace skill; it targets the Allies and stays with you after transforming.'), { at: (g, req) => req.kind === 'chooseSkill' && req.reason === 'menacePick' });
       boostPick('thunderclap', 'menacePick', B('选【惊雷】', 'Pick Thunderclap'), B('【惊雷】：你每个回合开始时，对体力最少的盟军造成 1 点雷电伤害。第一阶段你一轮要动三次，它就劈三次，专挑残血的下手。点它，再点「确定」。', 'Thunderclap: at the start of each of your turns, deal 1 thunder damage to the Ally with the least health. In stage one you act three times a round, so it strikes three times, always at the weakest. Click it, then Confirm.'));
       say(B('8 张起手', 'Eight Cards'), B('你起手 8 张，盟军只有 3 到 5 张：一打三，家底要厚。这手很好，留着。', 'You start with 8 cards; the Allies get 3 to 5. Fighting three at once, you need deep pockets. This hand is great, keep it.'), { at: (g, req) => req.kind === 'mulligan' });
@@ -18687,7 +18687,7 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
       say(B('轮到你了', 'Your Turn'), B('第一阶段的魔将在每名盟军之后都行动一次。回合一开始，【惊雷】先发动：凯撒刚减了上限，和贞德一样只剩 3 点，打平了就由你来挑。', 'In stage one the Fiend acts after every Ally. Your turn opens with Thunderclap: Caesar just lost max health and is tied with Joan at 3, so you pick.'), { at: (g, req) => req.kind === 'chooseTargets' && req.reason === 'thunderclap' && myTurns(g, ME) === 1 });
       doit(B('劈贞德', 'Strike Joan'), B('点贞德，再点「确定」。', 'Click Joan, then Confirm.'), (g, req) => req.kind === 'chooseTargets' && req.player.seat === ME && req.reason === 'thunderclap' && myTurns(g, ME) === 1, any(A.seat(MS), A.act('ok')), t => ((t.ui && t.ui.targets) || []).length ? t.$('[data-act="ok"]') : $seat(MS)(t));
       say(B('雷劈回来了', 'It Bounced Back'), B('贞德发动【感同身受】：她受伤、失去体力或弃牌之后，可以让另一名角色也承受同样的效果。这道雷原样劈回了你身上。打贞德之前，先想想值不值。', 'Joan used Calling: after she is hurt, loses health or discards, she can make someone else suffer the same. The bolt came straight back at you. Think twice before hitting Joan.'), { log: LG.ty('damage', l => l.to === ME && l.from === MS), hl: $seat(MS) });
-      say(B('魔策乱政', 'Intrigue'), B('出牌阶段到了。右边那个按钮是尼禄的主动技【魔策乱政】：随机挑一名手里或军备区有黑桃的角色，把他一张随机的黑桃当【釜底抽薪】用，而且不能被【无懈可击】。牌不是你的，你摸一张；牌正好来自目标本人，再烧他 1 点火。', 'Now your Play phase. The button on the right is Nero\'s active skill, Intrigue: it picks a random character holding a Spade and uses one of their Spades as a Sabotage that can\'t be Vetoed. If the card isn\'t yours, you draw 1; if it came from the target, you also burn them for 1 fire damage.'), { at: isPlay(ME, 1) });
+      say(B('好戏开场', 'Intrigue'), B('出牌阶段到了。右边那个按钮是尼禄的主动技【好戏开场】：随机挑一名手里或军备区有黑桃的角色，把他一张随机的黑桃当【釜底抽薪】用，而且不能被【无懈可击】。牌不是你的，你摸一张；牌正好来自目标本人，再烧他 1 点火。', 'Now your Play phase. The button on the right is Nero\'s active skill, Intrigue: it picks a random character holding a Spade and uses one of their Spades as a Sabotage that can\'t be Vetoed. If the card isn\'t yours, you draw 1; if it came from the target, you also burn them for 1 fire damage.'), { at: isPlay(ME, 1) });
       doit(B('对凯撒用', 'Aim at Caesar'), B('牌堆是我排的，我知道：全场只有凯撒手里有黑桃。所以对他用，三样好处全拿到。点技能按钮，点凯撒，再点「确定」。', 'I stacked the deck, so I know: only Caesar holds a Spade. Aim it at him and you get all three bonuses. Click the skill button, click Caesar, then Confirm.'),
         (g, req) => isPlay(ME, 1)(g, req) && !skillUsed(g, ME, 'intrigue', 1), any(A.skill('intrigue'), A.seat(VA), A.act('ok')),
         t => { const u = t.ui || {}; if (!u.active) return t.$('.qx-dsk [data-active*="intrigue"]'); if (!(u.targets || []).length) return $seat(VA)(t); return t.$('[data-act="ok"]'); });
@@ -18708,7 +18708,7 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
       say(B('排枪齐射', 'Volley'), B('古斯塔夫发动【排枪齐射】：两张同色手牌当【万箭齐发】用，还把只剩 1 点的凯撒排除在外。他的【变法图强】让自己的谋略牌伤害再 +1，打中你就是 2 点。', 'Gustavus uses Volley: two same-colored cards become an Arrowstorm, and he leaves 1-health Caesar out of it. His Reform adds +1 to his Stratagem damage, so it hits you for 2.'), { at: (g, req) => req.kind === 'respond' && req.player.seat === ME && (req.pattern || []).includes('parry') && g.current && g.current.seat === GE });
       doit(B('这次别躲', 'Don\'t Dodge This Time'), B('你手里有【闪】，但这次让它打中：5 - 2 = 3，体力降到 4 以下，你就会魔化，而魔化后的尼禄强得多。点「取消」，不出闪。', 'You have a Parry, but let this one hit: 5 − 2 = 3, below 4, and you transform. Stage-two Nero is far stronger. Click Cancel and don\'t Parry.'), (g, req) => req.kind === 'respond' && req.player.seat === ME && g.current && g.current.seat === GE, A.act('cancel'), $q('[data-act="cancel"]'));
       say(B('魔化！', 'Transformation!'), B('体力掉到 3，你立刻魔化。正在结算的【万箭齐发】中止，身上的状态和标记清空，体力上限变成 4 并回满，换上第二阶段的武将牌。从现在起由你开新的一轮，四个人按座次轮流。', 'You drop to 3 and transform on the spot. The Arrowstorm stops resolving, your states and tokens clear, your max health becomes 4 and refills, and you switch to your stage-two card. From now on you open each round, and all four go in seat order.'), { log: LG.ty('fiendShift'), hl: $q('.qx-dpor') });
-      peek(B('看看新技能', 'Your New Skills'), B('右键你自己的武将牌。【魔策乱政】还在，多了两个标着「变身技」的：【焚城劫火】和【烬灭无遗】。', 'Right-click your own hero card. Intrigue is still there, plus two skills tagged "Transform": Inferno and Ashes.'), $q('.qx-dpor'), pkIn('.qx-dpor,.qx-dash'));
+      peek(B('看看新技能', 'Your New Skills'), B('右键你自己的武将牌。【好戏开场】还在，多了两个标着「变身技」的：【焚城劫火】和【烬灭无遗】。', 'Right-click your own hero card. Intrigue is still there, plus two skills tagged "Transform": Inferno and Ashes.'), $q('.qx-dpor'), pkIn('.qx-dpor,.qx-dash'));
       say(B('焚城劫火 ①', 'Inferno, Part One'), B('新的一轮一开始，【焚城劫火】执行第 1 项：盟军各摸两张。看着像送礼？别急，下次执行的是第 2 项：所有盟军弃掉全部红色牌。', 'The new round opens with Inferno, option 1: every Ally draws two. A gift? Not quite. Next time it does option 2: every Ally discards all their red cards.'), { log: nth('skill', 1, l => l.skill === 'inferno') });
       say(B('凯撒撤退', 'Caesar Retreats'), B('【惊雷】劈倒了只剩 1 点的凯撒。盟军倒下不会出局，而是撤退修整 6 轮。你的胜利条件：在牌堆第四次洗牌之前，让三名盟军同时处于撤退中。', 'Thunderclap fells Caesar at 1 health. A fallen Ally isn\'t out; he retreats for 6 rounds. You win if, before the deck\'s fourth shuffle, all three Allies are retreating at once.'), { log: LG.ty('death', l => l.seat === VA), hl: $seat(VA) });
       say(B('魔威滔天', 'Dread'), B('这个摸牌阶段你一口气摸了 5 张。魔化后的魔将有一条规矩「魔威滔天」：摸牌阶段额外摸 X 张，X 是还在场上的角色数。', 'You just drew 5 in your Draw phase. A transformed Fiend follows Dread: in the Draw phase, draw X extra, X being the number of characters still in play.'), { log: LG.ty('draw', l => l.seat === ME && l.reason === 'phase' && l.n > 2) });
