@@ -11930,7 +11930,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       for (const f of ['seatgen/frame.webp', 'seatgen/star-on.png', 'seatgen/star-off.png']) core.add(this.asset(f));
       if (this.sfxList) for (const f of this.sfxList()) core.add(this.asset(f));
       for (const k of Object.keys(E.HEROES)) { try { full.add(this.heroSrc(k)); full.add(this.heroSrc(k, true)); full.add(this.seatArtSrc(k)); } catch (e) {} }
-      { const dir = this.lang === 'zh' ? 'voice_zh/' : 'voice/'; for (const f of Object.keys(MAN)) if (f.startsWith(dir)) full.add(this.asset(f)); }
+      { const dir = (this.voZh ? this.voZh() : this.lang === 'zh') ? 'voice_zh/' : 'voice/'; for (const f of Object.keys(MAN)) if (f.startsWith(dir)) full.add(this.asset(f)); }
       for (const f of (window.QX_QXI || [])) full.add('qxi/' + f);   // 从页面里拆出来的界面图片（原画补丁、面板、徽记等）：后台下载进缓存
       const ok = u => typeof u === 'string' && !u.startsWith('data:') && (rel(u) == null || !Object.keys(MAN).length || MAN[rel(u)] != null);   // 只载真的存在的文件
       const A = [...core].filter(ok), Bl = [...full].filter(u => ok(u) && !core.has(u));
@@ -18996,6 +18996,9 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
   const FOLLOW = new Set(['anoint']);   // 一次发动、稍后才结算完的技能（如查理曼【四方来朝】阶段结束时交还牌）：后续结算不再说话，只在发动时说
   const heroKey = h => (h || '').replace(/_fiend$/, '');
   P.voOn = function () { return !!(this.sfx && this.sfx.on); };
+  // 配音语言：跟随界面 / 中文 / English（存在浏览器里）。只管武将台词、阵亡、变身、执笔技、报牌名；新手教学的讲解始终跟随界面语言
+  P.voLangSet = function (v) { if (v) { this._voLang = v; try { localStorage.setItem('qx-volang', v); } catch (e) {} return v; } if (this._voLang) return this._voLang; let x = 'auto'; try { x = localStorage.getItem('qx-volang') || 'auto'; } catch (e) {} return (this._voLang = ['auto', 'zh', 'en'].includes(x) ? x : 'auto'); };
+  P.voZh = function () { const v = this.voLangSet(); return v === 'zh' || (v === 'auto' && this.lang === 'zh'); };
   P.voGain = function (kind) { const S = this.sfx; if (!S) return 1; return (kind === 'sfx' || kind === 'csfx') ? S.ve : S.vv; };   // 语音 / 音效两路音量
   // 顶栏「音量」按钮：弹出两条音量滑杆 + 静音开关（关掉时立即停掉正在播放的声音）
   // 顶栏音量按钮只画图标：静音时是带叉的喇叭
@@ -19010,22 +19013,30 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
     const row = (k, a, b) => `<label class="qx-sndr"><span class="qx-sndkey"><b>${a}</b><i>${b}</i></span><input type="range" min="0" max="100" step="5" data-vol="${k}" value="${Math.round(cur(k) * 100)}"><em>${Math.round(cur(k) * 100)}</em></label>`;
     if (host) { if (!this._bgmLis) { this._bgmLis = e => { const d = e.data || {}; if (e.origin !== location.origin || d.t !== 'qxvol') return; this._bgmVol = +d.music || 0; const i = this._sndP && this._sndP.querySelector('[data-vol="m"]'); if (i) { i.value = Math.round(this._bgmVol * 100); i.nextElementSibling.textContent = i.value; } }; window.addEventListener('message', this._bgmLis); } try { host.postMessage({ t: 'qxbgm', k: 'getvol' }, location.origin); } catch (e) {} }
     el.innerHTML = `${host ? row('m', zh ? '背景音乐' : 'Music', zh ? '大厅与对局音乐' : 'Lobby and battle music') : ''}${row('v', zh ? '语音' : 'Voice', zh ? '武将台词、报牌名' : 'Hero lines, card callouts')}${row('e', zh ? '音效' : 'Effects', zh ? '出牌、受伤、装备、技能动画' : 'Cards, damage, equipment, skill effects')}
+      <div class="qx-sndl"><span class="qx-sndkey"><b>${zh ? '配音' : 'Voice-over'}</b><i>${zh ? '台词与报牌名的语言' : 'Language of lines and callouts'}</i></span><div class="qx-sndseg">${[['auto', zh ? '跟随界面' : 'Match UI'], ['zh', '中文'], ['en', 'English']].map(([k, t]) => `<button type="button" data-volang="${k}" class="${this.voLangSet() === k ? 'qx-on' : ''}">${t}</button>`).join('')}</div></div>
       <button class="qx-navbtn qx-sndmute${S.on ? '' : ' qx-on'}" data-sndmute>${S.on ? (zh ? '全部静音' : 'Mute all') : (zh ? '取消静音' : 'Unmute')}</button>`;
     const r = btn.getBoundingClientRect(), R = this.root.getBoundingClientRect();
     el.style.top = Math.round(r.bottom - R.top + 6) + 'px'; el.style.right = Math.max(8, Math.round(R.right - r.right)) + 'px';
     el.addEventListener('input', e => { const i = e.target.closest('[data-vol]'); if (!i) return; const v = (+i.value) / 100; if (i.dataset.vol === 'm') { this._bgmVol = v; i.nextElementSibling.textContent = i.value; try { host.postMessage({ t: 'qxbgm', k: 'vol', v }, location.origin); } catch (er) {} return; } S.vol(i.dataset.vol, v); i.nextElementSibling.textContent = i.value; this.voVolSync(); });
     el.addEventListener('change', e => { const i = e.target.closest('[data-vol]'); if (i && i.dataset.vol !== 'm' && S.on && +i.value > 0) { S.ensure(); this.voPlay(i.dataset.vol === 'v' ? `voice/narrator_m_strike.mp3` : 'sfx/equip_weapon.mp3', i.dataset.vol === 'v' ? 'card' : 'sfx'); } });   // 松开滑杆时试听一下
-    el.addEventListener('click', e => { e.stopPropagation(); if (e.target.closest('[data-sndmute]')) { S.set(!S.on); if (host) try { host.postMessage({ t: 'qxbgm', k: 'mute', on: !S.on }, location.origin); } catch (er) {} if (!S.on) { if (this.voStop) this.voStop(); } else S.ensure(); if (btn.classList.contains('qx-nbio') || btn.classList.contains('qx-wlib')) { btn.innerHTML = this.sndIco(); btn.title = this.sndLabel(); } else btn.textContent = this.sndLabel(); this._sndP.remove(); this._sndP = null; this.sndPanel(btn); } });
+    el.addEventListener('click', e => { e.stopPropagation(); const lb = e.target.closest('[data-volang]'); if (lb) { const was = this.voZh(); this.voLangSet(lb.dataset.volang); el.querySelectorAll('[data-volang]').forEach(b => b.classList.toggle('qx-on', b === lb)); if (this.voZh() !== was) this.voLangChanged(); return; } if (e.target.closest('[data-sndmute]')) { S.set(!S.on); if (host) try { host.postMessage({ t: 'qxbgm', k: 'mute', on: !S.on }, location.origin); } catch (er) {} if (!S.on) { if (this.voStop) this.voStop(); } else S.ensure(); if (btn.classList.contains('qx-nbio') || btn.classList.contains('qx-wlib')) { btn.innerHTML = this.sndIco(); btn.title = this.sndLabel(); } else btn.textContent = this.sndLabel(); this._sndP.remove(); this._sndP = null; this.sndPanel(btn); } });
     this.root.appendChild(el); this._sndP = el;
     const off = e => { if (!this._sndP) { document.removeEventListener('pointerdown', off, true); return; } if (!this._sndP.contains(e.target) && !btn.contains(e.target)) { this._sndP.remove(); this._sndP = null; document.removeEventListener('pointerdown', off, true); } };
     setTimeout(() => document.addEventListener('pointerdown', off, true), 0);
   };
+  // 换了配音语言：报牌名和桌上武将的台词换成另一套预先解码，并试听一句
+  P.voLangChanged = function () { try { this.voCardsLoad(); const g = this.g; if (g && g.players) for (const pl of g.players) if (pl.hero) { const k = this.voZh() + pl.hero; this._voHW = this._voHW || new Set(); if (!this._voHW.has(k)) { this._voHW.add(k); this.voWarmHero(pl.hero); } } if (this.sfx && this.sfx.on) { this.sfx.ensure && this.sfx.ensure(); this.voPlay('voice/narrator_m_strike.mp3', 'card'); } } catch (e) {} };
   P.voVolSync = function () { const V = this._vo; if (!V) return; for (const a of V.live) if (a._vk) a.volume = Math.min(1, (VOL[a._vk] || 1) * this.voGain(a._vk)); };
   if (typeof document !== 'undefined' && !document.getElementById('qx-snd-style')) { const st = document.createElement('style'); st.id = 'qx-snd-style';
     st.textContent = `#qx .qx-sndp{position:absolute;z-index:5000;width:300px;padding:12px 14px 12px;border-radius:10px;background:linear-gradient(#2a2114,#1a140c);border:1px solid #8a6f3a;box-shadow:0 8px 28px rgba(0,0,0,.6);color:#eadfc2}
 #qx .qx-sndr{display:grid;grid-template-columns:1fr 34px;grid-template-rows:auto auto;align-items:center;column-gap:8px;margin-bottom:10px;cursor:default}
 #qx .qx-sndkey{grid-column:1/3;display:flex;align-items:baseline;gap:8px}#qx .qx-sndkey b{font-size:14px;color:#f3d88f}#qx .qx-sndkey i{font-style:normal;font-size:11.5px;color:#a8987a}
 #qx .qx-sndr input{width:100%;accent-color:#d6ad55;cursor:pointer}#qx .qx-sndr em{font-style:normal;font-size:12px;text-align:right;color:#d8c9a4}
+#qx .qx-sndl{margin:2px 0 12px}#qx .qx-sndl .qx-sndkey{margin-bottom:6px}
+#qx .qx-sndseg{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid #8a6f3a;border-radius:7px;overflow:hidden}
+#qx .qx-sndseg button{padding:6px 0;border:0;background:transparent;color:#d8c9a4;font:600 12.5px/1.2 inherit;cursor:pointer;white-space:nowrap}
+#qx .qx-sndseg button+button{border-left:1px solid rgba(138,111,58,.7)}#qx .qx-sndseg button:hover{background:rgba(214,173,85,.12);color:#f3d88f}
+#qx .qx-sndseg button.qx-on{background:linear-gradient(#d6ad55,#a8822f);color:#1c1306}
 #qx .qx-sndmute{width:100%;padding:6px 0}#qx .qx-sndmute.qx-on{background:#5a2a18;border-color:#b0603a}`;
     document.head.appendChild(st); }
   // 用 AudioContext 播放一段解码好的语音，接口和 <audio> 一样（ended / paused / pause() / play() / volume / addEventListener），原有的打断、暂停逻辑不用改
@@ -19060,8 +19071,8 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
         if (!prio) { const pr = cur.find(x => x._prio && x._vk !== 'card'); if (pr) { const tq = Date.now(); (pr._after || (pr._after = [])).length < 2 && pr._after.push(() => { if (Date.now() - tq < 5000) this.voPlay(file, kind, seat, skill); }); return null; } }   // 变身 / 阵亡台词还在说：新的技能台词排在它后面说，不打断它
         if (skill && cur.some(x => x._sk === skill)) return null;   // 同一技能的上一句还没说完：让它说完，这次不再开口
         for (const x of cur) if (x._vk !== 'card' && (!skill || !x._sk)) { if (!x._started) this.voFail(x._file, 'cut-before-start'); x._cut = true; try { x.pause(); } catch (e) {} this._vo.live.delete(x); } } }
-    if (this.lang === 'zh' && file.startsWith('voice/') && ZH_PENDING.has(file.slice(6).split('_')[0])) return null;   // 中文配音还没做好的武将：中文界面不播英文台词
-    if (this.lang === 'zh' && file.startsWith('voice/')) file = 'voice_zh/' + file.slice(6);   // 中文界面：中文配音
+    if (this.voZh() && file.startsWith('voice/') && ZH_PENDING.has(file.slice(6).split('_')[0])) return null;   // 中文配音还没做好的武将：中文配音下不播英文台词
+    if (this.voZh() && file.startsWith('voice/')) file = 'voice_zh/' + file.slice(6);   // 中文配音
     if ((kind === 'sfx' || kind === 'csfx') && file.startsWith('sfx/') && !this._voPaused) { const r = this.sfxBuf(file, (VOL[kind] || 1) * gk); if (r) return r; }
     if (kind === 'card' && !this._voPaused) { const r = this.sfxBuf(file, (VOL[kind] || 1) * gk); if (r) return r; }   // 报牌名：用预先解码好的声音，立即播放   // 音效：预先解码好，立即播放（和动画同步，没有加载延迟）
     const vol = Math.min(1, (VOL[kind] || 1) * gk); const VB = this._voB && this._voB[file]; const ctx = this.sfx && this.sfx.ctx;
@@ -19086,9 +19097,11 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
     const dec = f => fetch(this.asset(f)).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(ab => new Promise((ok, no) => c.decodeAudioData(ab, ok, no))).then(buf => { this._sfxB[f] = buf; }).catch(() => {});
     for (const n of SFX_FILES) dec('sfx/' + n + '.mp3');
     // 报牌名也预先解码：出牌的那一刻立即开口，不会因为临时下载 / 解码而晚到（晚到会和下一张牌的报名叠在一起）
-    { const dir = this.lang === 'zh' ? 'voice_zh/' : 'voice/'; for (const g of ['m', 'f']) { for (const cn of CARDS) dec(`${dir}narrator_${g}_${cn}.mp3`); dec(`${dir}narrator_${g}_recast.mp3`); } } };
+    this._sfxDec = dec; this.voCardsLoad(); };
+  // 报牌名预先解码（当前配音语言那一套；切换配音时再解码另一套）
+  P.voCardsLoad = function () { const dec = this._sfxDec; if (!dec) return; const dir = this.voZh() ? 'voice_zh/' : 'voice/'; this._cardDirs = this._cardDirs || new Set(); if (this._cardDirs.has(dir)) return; this._cardDirs.add(dir); for (const g of ['m', 'f']) { for (const cn of CARDS) dec(`${dir}narrator_${g}_${cn}.mp3`); dec(`${dir}narrator_${g}_recast.mp3`); } };
   // 语音预热：报牌名（男女两套）开局就下载进缓存；每位武将选定后，下载他的技能台词 / 阵亡 / 变身语音（播放时直接从缓存读，几乎没有延迟）
-  P.voWarm = function (files, dec) { this._voWarmed = this._voWarmed || new Set(); const dir = this.lang === 'zh' ? 'voice_zh/' : 'voice/'; for (const f of files) { if (this.lang === 'zh' && ZH_PENDING.has(f.split('_')[0])) continue; const u = this.asset(dir + f); if (this._voWarmed.has(u)) continue; this._voWarmed.add(u); if (dec) this.voDecode(dir + f); else fetch(u).catch(() => {}); } };
+  P.voWarm = function (files, dec) { this._voWarmed = this._voWarmed || new Set(); const dir = this.voZh() ? 'voice_zh/' : 'voice/'; for (const f of files) { if (this.voZh() && ZH_PENDING.has(f.split('_')[0])) continue; const u = this.asset(dir + f); if (this._voWarmed.has(u)) continue; this._voWarmed.add(u); if (dec) this.voDecode(dir + f); else fetch(u).catch(() => {}); } };
   P.voWarmHero = function (hero) { const h = heroKey(hero); if (!h) return; const fs = []; for (const [sk, v] of Object.entries(VO.sk)) if (v[0] === h) for (let i = 1; i <= v[1]; i++) fs.push(`${h}_${sk}${i}.mp3`); if (VO.death.includes(h)) fs.push(`${h}_death.mp3`); if (VO.tr.includes(h)) fs.push(`${h}_transform.mp3`); this.voWarm(fs, true); };
   P.sfxBuf = function (file, vol) { if (!this._sfxB) this.sfxPreload(); const B = this._sfxB && this._sfxB[file]; const c = this.sfx && this.sfx.ctx; if (!B || !c) return null;
     if (c.state === 'suspended') { if (this._voPaused) return null; c.resume().catch(() => {}); } const src = c.createBufferSource(); src.buffer = B; const g = c.createGain(); g.gain.value = vol; src.connect(g); g.connect(c.destination); src.start();
@@ -19113,16 +19126,16 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
       const c1 = (sex, lab, nm) => { const tp = zh ? `播放牌名语音（${nm}）` : `Play card name (${nm})`; return `<span class="qx-rbvog"><i class="qx-rbvosx qx-rbvosx-${sex}" aria-label="${nm}">${lab}</i><button type="button" class="qx-rbvo qx-rbvo-sk" data-rbvo="voice/narrator_${sex}_${key}.mp3" aria-label="${tp}"><svg viewBox="0 0 22 22" aria-hidden="true"><g transform="translate(11 11) scale(.92) translate(-10.2 -12)">${SPK}</g></svg></button></span>`; };
       return `<span class="qx-rbvos qx-rbvocard">${c1('m', '♂', zh ? '男声' : 'male')}${c1('f', '♀', zh ? '女声' : 'female')}</span>`;
     }
-    if (type === 'sk') { const v = VO.sk[key]; if (!v || (zh && ZH_PENDING.has(v[0]))) return '';   // 每句台词一个小喇叭，并排放，右下角标 1、2……
+    if (type === 'sk') { const v = VO.sk[key]; if (!v || (this.voZh() && ZH_PENDING.has(v[0]))) return '';   // 每句台词一个小喇叭，并排放，右下角标 1、2……
       return Array.from({ length: v[1] }, (_, i) => { const tp = zh ? `播放技能语音 ${i + 1}` : `Play skill line ${i + 1}`; return `<button type="button" class="qx-rbvo qx-rbvo-sk" data-rbvo="voice/${v[0]}_${key}${i + 1}.mp3" aria-label="${tp}"><svg viewBox="0 0 22 22" aria-hidden="true"><g transform="translate(11 11) scale(.92) translate(-10.2 -12)">${SPK}</g></svg><sub>${i + 1}</sub></button>`; }).join(''); }
-    else { const h = heroKey(key); if (!(type === 'death' ? VO.death : VO.tr).includes(h) || (zh && ZH_PENDING.has(h))) return ''; files = [`voice/${h}_${type === 'death' ? 'death' : 'transform'}.mp3`]; tip = type === 'death' ? (zh ? '播放阵亡语音' : 'Play death line') : (zh ? '播放变身语音' : 'Play transformation line'); }
+    else { const h = heroKey(key); if (!(type === 'death' ? VO.death : VO.tr).includes(h) || (this.voZh() && ZH_PENDING.has(h))) return ''; files = [`voice/${h}_${type === 'death' ? 'death' : 'transform'}.mp3`]; tip = type === 'death' ? (zh ? '播放阵亡语音' : 'Play death line') : (zh ? '播放变身语音' : 'Play transformation line'); }
     return `<button type="button" class="qx-rbvo qx-rbvo-${type}" data-rbvo="${files.join('|')}" aria-label="${tip}"><svg viewBox="0 0 22 22" aria-hidden="true"><g transform="translate(11 11) scale(.92) translate(-10.2 -12)">${SPK}</g></svg><i class="qx-rbvomk"><svg viewBox="0 0 12 12">${MARK[type]}</svg></i></button>`;
   };
   P.rbVoPlay = function (btn) {
     const fs = (btn.dataset.rbvo || '').split('|').filter(Boolean); if (!fs.length) return;
     this._rbLast = this._rbLast || {}; const k = btn.dataset.rbvo; const last = this._rbLast[k];
     let i = Math.floor(Math.random() * fs.length); if (fs.length > 1 && i === last) i = (i + 1 + Math.floor(Math.random() * (fs.length - 1))) % fs.length; this._rbLast[k] = i;   // 每次都和上一次不同
-    let f = fs[i]; if (this.lang === 'zh' && f.startsWith('voice/')) f = 'voice_zh/' + f.slice(6);
+    let f = fs[i]; if (this.voZh() && f.startsWith('voice/')) f = 'voice_zh/' + f.slice(6);
     if (this._rbA) { try { this._rbA.pause(); } catch (e) {} } if (this._rbBtn) this._rbBtn.classList.remove('qx-on');
     const a = new Audio(this.asset(f)); a.volume = VOL.voice; this._rbA = a; this._rbBtn = btn; btn.classList.add('qx-on');
     const off = () => { btn.classList.remove('qx-on'); if (this._rbA === a) this._rbA = null; }; a.addEventListener('ended', off); a.addEventListener('pause', off);
@@ -19196,7 +19209,7 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
     { const L = g.logs; let i = L.lastIndexOf(l); if (i < 0) i = L.length - 1; for (let j = i - 1; j >= 0 && !['tableClear', 'phase', 'turn'].includes(L[j].type); j--) if (L[j].type === 'skill' && L[j].skill === sk) return; }   // 这次结算里已经有人「发动」了这个技能：台词和横幅归发动者，不按受影响的人（也有同名技能）再播一遍
     for (const s of [l.seat, l.by, l.from]) { if (s == null) continue; const p = g.p(s); if (owns(p, sk)) return this.voSkill({ seat: s, skill: sk }, l); }
   };
-  const orn = P.render; P.render = function () { const r = orn.apply(this, arguments); try { const g = this.g; if (g && g.players && this.voOn()) { this._voHW = this._voHW || new Set(); for (const pl of g.players) if (pl.hero && !this._voHW.has(this.lang + pl.hero)) { this._voHW.add(this.lang + pl.hero); this.voWarmHero(pl.hero); } } } catch (e) {} return r; };   // 武将一确定就预热他的语音
+  const orn = P.render; P.render = function () { const r = orn.apply(this, arguments); try { const g = this.g; if (g && g.players && this.voOn()) { this._voHW = this._voHW || new Set(); for (const pl of g.players) if (pl.hero && !this._voHW.has(this.voZh() + pl.hero)) { this._voHW.add(this.voZh() + pl.hero); this.voWarmHero(pl.hero); } } } catch (e) {} return r; };   // 武将一确定就预热他的语音
   const onew = P.newGame; P.newGame = function () { this._voB = {}; this._voBP = {}; this._voHW = new Set(); this._voWarmed = new Set(); return onew.apply(this, arguments); };   // 新开一局：上一局武将解码好的语音全部释放，只留本局的
   const ocf = P.capFollow; P.capFollow = function (l) { try { if (this.voLog) this.voLog(l); } catch (e) {} return ocf.apply(this, arguments); };
   P.voPassive = function (l) {   // 用牌时自动生效的锁定技
