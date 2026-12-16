@@ -13092,9 +13092,9 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       const dead = this.isDeadShown(p); const hpv = this.hpOf(p);
       const showId = this.shownCards && this.shownCards[p.seat];
       const showC = showId != null && this.g.card(showId);
-      return `<div class="qx-por qx-sw" style="width:${w}px;height:${h}px"${shown ? ` data-zoomhero="${p.hero}"` : ''}><div class="qx-sc${p.faction === 'fiend' && shown ? ' qx-sfiend' : ''}${p.faction === 'god' && shown ? ' qx-sgod' : ''}" style="transform:scale(${s})">
+      return `<div class="qx-por qx-sw" style="width:${w}px;height:${h}px"${shown ? ` data-zoomhero="${p.hero}"` : ''}><div class="qx-sc${p.faction === 'fiend' && shown ? (this.g.colossus ? ' qx-sfiend' : ' qx-sfiendc') : ''}${p.faction === 'god' && shown ? ' qx-sgod' : ''}" style="transform:scale(${s})">
         <div class="qx-sart">${art}</div>${this.dSt(p, 'drunk') && !dead ? '<i class="qx-drunkfx"></i>' + this.grogBadge() : ''}${this.dSt(p, 'dying') && !dead ? `<i class="qx-dyingtx">${this.lang === 'zh' ? '救我……' : 'Save Me...'}</i>` : ''}${this.dSt(p, 'faceDown') && !dead ? `<img class="qx-fdback" src="${this.asset('seatgen/art/ui-heroback.webp')}" alt="" draggable="false">` : ''}
-        <img class="qx-sfr" src="${this.asset((p.faction === 'fiend' && (shown || this.g.colossus)) || (this.fiendMarked && this.g.colossus && p.role === 'fiend') ? 'seatgen/frame-fiend.webp' : p.faction === 'god' && shown ? 'seatgen/frame-god.webp' : 'seatgen/frame.webp')}"${this.fmkSeat === p.seat ? ' style="opacity:0"' : ''} alt="" draggable="false">
+        <img class="qx-sfr" src="${this.asset((p.faction === 'fiend' && this.g.colossus) || (this.fiendMarked && this.g.colossus && p.role === 'fiend') ? 'seatgen/frame-fiend.webp' : p.faction === 'god' && shown ? 'seatgen/frame-god.webp' : 'seatgen/frame.webp')}"${this.fmkSeat === p.seat ? ' style="opacity:0"' : ''} alt="" draggable="false">
         ${cfg ? `<div class="qx-sstrip" style="background:${cfg.strip}"></div>${cfg.emblem ? `<img class="qx-semb" src="${this.asset(cfg.emblem)}" alt="" draggable="false">` : ''}${this.nameHTML(p, cfg)}` : ''}
         ${!this.g.players.every(q => q.hero) ? '' : (() => { const sn = this.seatNum(p); const rn = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'][sn] || String(sn); const wide = { VII: 104, VIII: 104 }[rn]; return `<div class="qx-sno"><svg viewBox="0 0 112 104"><text x="56" y="82" text-anchor="middle"${wide ? ` textLength="${wide}" lengthAdjust="spacingAndGlyphs"` : ''}>${esc(rn)}</text></svg></div>`; })()}${this.idDealt === false ? '' : this.mysticHidden(p) ? `<div class="qx-shc qx-shcmy" data-tip="${esc(t('handHidden'))}"><i class="qx-mymist"></i><b>?</b></div>` : (p.seat === this.me && !p.dead && this.g.q('handHidden', false, p)) ? `<div class="qx-shc qx-shcmy qx-shcmyme" data-tip="${esc(t('hand'))}"><i class="qx-mymist"></i><b>${this.dHandN(p)}</b></div>` : `<div class="qx-shc" data-tip="${esc(t('hand'))}">${this.dHandN(p)}</div>`}
         <div class="qx-srail" data-hp="${hpv}" data-max="${p.maxHp}">${(dead && !this.regrouping(p)) || !shown ? '' : this.starsHTML(p, hpv, hpv)}</div>
@@ -15683,6 +15683,11 @@ window.QX_FIEND_ART = {"hero": {"nero-zh": "fiend/nero-zh.webp", "nero-en": "fie
 #qx .qx-sfiend .qx-hpgrp{width:122px}
 #qx .qx-sfiend .qx-sbar{left:143px;width:784px;margin-top:-33px}
 #qx .qx-sfiend .qx-snm{text-shadow:0 0 18px rgba(200,120,255,.6),0 4px 8px #000}
+/* 议会模式的魔将：用普通武将的边框，只把左侧名称条和体力槽换成魔将边框里的紫色纹理（直接取魔将边框原图的对应区域） */
+#qx .qx-sfiendc .qx-sstrip{background:url(${A.seatFrame}) -16.9px -178.4px/1147.5px 1468px no-repeat!important}
+#qx .qx-sfiendc .qx-srail::before{content:'';position:absolute;left:2px;top:-53px;width:114px;height:676px;border-radius:18px;background:url(${A.seatFrame}) -854.1px -830px/982.6px 1548.8px no-repeat;pointer-events:none}
+#qx .qx-sfiendc .qx-snm{text-shadow:0 0 18px rgba(200,120,255,.6),0 4px 8px #000}
+#qx .qx-sdead .qx-sfiendc .qx-srail::before,#qx .qx-sdead.qx-sfiendc .qx-srail::before{filter:grayscale(1) brightness(.62)}
 #qx .qx-por:has(.qx-dretreat) .qx-fxl{z-index:8}
 #qx .qx-dretreat{gap:30px}
 #qx .qx-dretreat .qx-dplq b{color:#e8e2d6;font-size:110px;letter-spacing:12px;padding-left:12px}
