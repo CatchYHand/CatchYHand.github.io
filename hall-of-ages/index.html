@@ -17056,11 +17056,9 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
       B('分配的牌可以留给自己；「体力值大于你」不包括相等。', 'You may keep some cards yourself. "More health than you" does not include equal health.'),
     ],
     boudica: [
-      B('牌堆中已经没有某种战马时，就不装备那一种。', 'If the deck has no mount of a kind left, you skip that kind.'),
-      B('坐骑加成可以叠加：两匹战马都在时，你的【杀】可以额外指定一名目标、无视防具，且造成的伤害 +1。看的是使用【杀】时军备区里的坐骑。', 'The mount bonuses stack: with both mounts, your Strike may take 1 additional target, ignores armor, and deals +1 damage. What counts is the mounts in your arsenal area when you use the Strike.'),
-      B('只获得其他角色的坐骑牌（被弃置、被替换等进入弃牌堆的）；你自己的坐骑进入弃牌堆不会回到你手里。', 'Only other characters\' mount cards are gained (discarded, replaced, and so on); your own mounts entering the discard pile do not come back to you.'),
-      B('【血债血偿】伤害来源的军备区里没有牌时，不能选第 1 项，直接执行第 2 项。每次受到伤害只能发动一次，与伤害点数无关。', 'Vengeance: if the source has no cards in their arsenal area, option 1 cannot be chosen and option 2 happens directly. It triggers once per instance of damage, however much damage it is.'),
-      B('【血债血偿】需要有伤害来源，没有来源的伤害（如【达摩克利斯之剑】）不能发动。', 'Vengeance needs a damage source, so sourceless damage such as Damocles does not trigger it.'),
+      B('牌堆里没有某种战马时，就不装备那一种。两匹战马的加成可以叠加。', 'If the deck has no mount of a kind, you skip it. The two mounts\' bonuses stack.'),
+      B('只获得其他角色进入弃牌堆的坐骑牌。', 'Only other characters\' mounts entering the discard pile are gained.'),
+      B('【血债血偿】需要伤害来源；来源的军备区没有牌时，直接执行第 2 项。', 'Vengeance needs a damage source; if their arsenal is empty, option 2 applies.'),
     ],
     cleopatra: [
       B('这张【决斗】由第一名角色视为使用，伤害来源也是对应的角色，而不是你。', 'The first character is treated as using the Duel, so the damage source is one of them, not you.'),
@@ -17648,21 +17646,26 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
     };
     // 牌堆变化：被换掉的牌 → 换上的牌（花色点数不变）
     const deckFig = () => {
+      // 一行三组【流连忘返】、一行两组【加特林】；每组「原牌 → 换成」，牌在框里放得下
       const deck = E.Game.defaultDeck ? E.Game.defaultDeck() : []; const SW = { lotus: ['duel', 'arrowstorm', 'invasion'], gatling: ['ram', 'excalibur'] }, used = { lotus: 0, gatling: 0 };
-      const rows = deck.filter(c => SW[c[0]]).map(([n, su, rk]) => { const to = SW[n][used[n]++]; return `<div class="qx-rb3sw"><div><small>${esc(x('原牌', 'Removed'))}</small>${this.cardHTML({ name: n, suit: su, rank: rk }, 'qx-rbtcd')}</div><i>→</i><div><small>${esc(x('换成', 'Added'))}</small>${this.cardHTML({ name: to, suit: su, rank: rk }, 'qx-rbtcd')}</div></div>`; }).join('');
-      return `<div class="qx-rb3swg">${rows}</div>`;
+      const pair = ([n, su, rk]) => { const to = SW[n][used[n]++]; return `<div class="qx-rbdk2-p"><div><small>${esc(x('原牌', 'Removed'))}</small>${this.cardHTML({ name: n, suit: su, rank: rk }, 'qx-rbdk2-c')}</div><i>→</i><div><small>${esc(x('换成', 'Added'))}</small>${this.cardHTML({ name: to, suit: su, rank: rk }, 'qx-rbdk2-c')}</div></div>`; };
+      const row = nm => `<div class="qx-rbdk2-r">${deck.filter(c => c[0] === nm).map(pair).join('')}</div>`;
+      return `<div class="qx-rbdk2">${row('lotus')}${row('gatling')}</div>`;
     };
     // 行动顺序：两行依次点亮
     const orderFig = () => {
-      // 座位：上 魔将、左 先锋、下 中坚、右 大将；按顺序依次点亮边框
-      const POS = { fiend: 'qx-rb3pt', vanguard: 'qx-rb3pl', mainstay: 'qx-rb3pb', general: 'qx-rb3pr' };
-      const tableFig = (seq, cls, head) => {
+      // 圆桌 + 四枚身份徽章（上 魔将、左 先锋、下 中坚、右 大将）；轮到谁，谁的徽章亮起光环，对应的次序金币同时点亮；桌边的金色箭头环表示逆时针轮转
+      const POS = { fiend: 'qx-rbo2-t', vanguard: 'qx-rbo2-l', mainstay: 'qx-rbo2-b', general: 'qx-rbo2-r' };
+      const ring = `<svg class="qx-rbo2-ring" viewBox="0 0 300 300" aria-hidden="true"><defs><linearGradient id="qxRbo2G" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe7a3"/><stop offset=".5" stop-color="#c8963c"/><stop offset="1" stop-color="#7a5a24"/></linearGradient><marker id="qxRbo2M" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="#e2bc62"/></marker></defs>`
+        + ['M118,62 A92,92 0 0 0 62,118', 'M62,182 A92,92 0 0 0 118,238', 'M182,238 A92,92 0 0 0 238,182', 'M238,118 A92,92 0 0 0 182,62'].map(d => `<path d="${d}" fill="none" stroke="url(#qxRbo2G)" stroke-width="2.4" stroke-linecap="round" marker-end="url(#qxRbo2M)" opacity=".85"/>`).join('') + `</svg>`;
+      const tableFig = (seq, cls, head, mark) => {
+        const n = seq.length;
         const seats = ['fiend', 'vanguard', 'mainstay', 'general'].map(r => {
           const steps = seq.map((q, i) => q === r ? i : -1).filter(i => i >= 0);
-          return `<div class="qx-rb3ps ${POS[r]}${r === 'fiend' ? ' qx-rb3psf' : ''}">${steps.map(i => `<i style="--d:${i}"></i>`).join('')}<b>${ROLE1(r)}</b><small>${steps.map(i => i + 1).join(' · ')}</small></div>`; }).join('');
-        return `<div class="qx-rb3tw ${cls}"><div class="qx-rb3th">${esc(head)}</div><div class="qx-rb3tb"><div class="qx-rb3tt"></div>${seats}</div></div>`;
+          return `<div class="qx-rbo2-s ${POS[r]}${r === 'fiend' ? ' qx-rbo2-f' : ''}"><span class="qx-rbo2-md">${steps.map(i => `<i style="--d:${i}"></i>`).join('')}<img src="${this.asset('seat/badge-' + r + '.png')}" alt=""></span><b>${ROLE1(r)}</b><span class="qx-rbo2-cn">${steps.map(i => `<em style="--d:${i}">${i + 1}</em>`).join('')}</span></div>`; }).join('');
+        return `<div class="qx-rbo2-w ${cls}" style="--n:${n}"><div class="qx-rbo2-h">${esc(head)}</div><div class="qx-rbo2-box">${ring}<div class="qx-rbo2-tb"><span>${mark}</span></div>${seats}</div></div>`;
       };
-      return `<figure class="qx-rb3fig qx-rb3ordw">${tableFig(['vanguard', 'fiend', 'mainstay', 'fiend', 'general', 'fiend'], 'qx-rb3o6', x('第一阶段：每名盟军行动后，魔将都行动一次', 'Stage one: the Fiend acts after every Ally'))}${tableFig(['fiend', 'vanguard', 'mainstay', 'general'], 'qx-rb3o4', x('第二阶段：魔将先行动，然后按座次轮转', 'Stage two: the Fiend goes first, then seat order'))}<figcaption>${esc(x('亮起的座位就是正在行动的角色；座位下的数字是一轮里的行动次序。', 'The lit seat is the one taking its turn; the numbers show its place in the round.'))}</figcaption></figure>`;
+      return `<figure class="qx-rb3fig qx-rbo2">${tableFig(['vanguard', 'fiend', 'mainstay', 'fiend', 'general', 'fiend'], 'qx-rbo2-6', x('第一阶段：每名盟军行动后，魔将都行动一次', 'Stage one: the Fiend acts after every Ally'), 'Ⅰ')}${tableFig(['fiend', 'vanguard', 'mainstay', 'general'], 'qx-rbo2-4', x('第二阶段：魔将先行动，然后按座次轮转', 'Stage two: the Fiend goes first, then seat order'), 'Ⅱ')}<figcaption>${esc(x('亮起的徽章就是正在行动的角色；徽章下的金币是一轮里的行动次序。', 'The glowing badge is the one taking its turn; the coins below show its place in the round.'))}</figcaption></figure>`;
     };
     // 魔化：第一阶段武将牌 → 第二阶段武将牌
     const shiftFig = () => `<figure class="qx-rb3fig qx-rb3shift"><div><img src="${this.heroSrc('nero')}" alt=""><b>${esc(x('第一阶段', 'Stage one'))}</b></div><i class="qx-rb3sharr">${esc(x('体力 ≤ 4', 'Health ≤ 4'))}<b>⟶</b></i><div><img src="${this.heroSrc('nero_fiend')}" alt=""><b>${esc(x('第二阶段（魔化）', 'Stage two (transformed)'))}</b></div></figure>`;
@@ -17745,8 +17748,7 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
       + sub(x('技能标记', 'Skill Markers'), skmBlock())
       + sub(x('标记', 'Tokens'), p(x('有些技能会在武将牌旁放上圆形标记，所有人都能看到；鼠标悬停或右键可以查看它的说明和来源。', 'Some skills place round tokens beside a hero card for everyone to see. Hover over one, or right-click it, to read what it does and where it came from.'))
         + `<div class="qx-rb3toks">${tok(TK.dao, x('道法标记', 'Doctrine token'), x('来自【蛊心布教】：每有 1 枚，手牌上限 −1。', 'From Preach: each one lowers the hand limit by 1.'))}${tok([TK.fate1, TK.fate2, TK.fate3], x('难逃一死', 'Inevitable'), x('显示【难逃一死】当前生效的是哪一项效果：从左到右依次是效果一（伤害后令其弃牌并翻面）、效果二（他人非锁定技与装备技能无效）、效果三（防止非属性的负面效果）。', 'Shows which effect of Inevitable is active. Left to right: effect 1 (after dealing damage, they discard 1 card and flip), effect 2 (others\' non-Compulsory and equipment skills are nullified), effect 3 (non-elemental negative effects are prevented).'))}${tok(TK.nin, x('「忍」标记', 'Endurance token'), x('来自【隐忍待时】：每有 1 枚，手牌上限便 +1。【杜鹃齐鸣】会弃置所有「忍」标记。', 'From Forbear: each one raises your hand limit by 1. Cuckoo discards all Endurance tokens.'))}${tok(TK.blood, x('血滴', 'Blood drop'), x('来自【火刑血宴】：牌面左上角有血滴的牌，是本回合以此法获得的牌。', 'From Pyre: a card with a drop of blood in its corner was gained that way this turn.'))}</div>`)
-      + sub(x('普通武将的标记', 'Ordinary Hero Tokens'), p(x('盟军的普通武将也有自己的标记，是青铜外圈的圆形徽章：', 'Ordinary heroes among the Allies have tokens too, with bronze rims:')) + newToks())
-      + sub(x('神将的标记与名词', 'Ascendant Tokens and Terms'), p(x('神将也可能作为盟军出现（选将时换将有几率换出）。神将的标记是金框白玉的圆形徽章：', 'Ascendants can join as Allies too (a hero swap may roll one). Their tokens are round gold-and-pearl badges:')) + godToks() + godTermsTable(true))
+      + sub(x('神将相关名词', 'Ascendant Terms'), p(x('神将也可能作为盟军出现（选将时换将有几率换出）。', 'Ascendants can join as Allies too (a hero swap may roll one).')) + godTermsTable(true))
       + sub(x('借来的技能', 'Borrowed Skills'), p(x('【兼收并蓄】每回合开始前借来的三个技能，放在技能栏左边单独的一栏，按钮和牌匾沿用它们原本时代（或魔将）的样式，直到下个回合开始前换成新的三个。借来的魔将技能不再算变身技。', 'The three skills Assimilate borrows before each turn sit in their own column to the left of the skill bar, in the style of their own era (or of the Fiends), until they are swapped for three new ones before the next turn. A borrowed Fiend skill no longer counts as a Transform skill.')))
       + sub(x('武将牌上的牌', 'Cards on a Hero'), p(x('【妄尊加冕】的「冠」放在武将牌上，不属于手牌，所有人都能点开查看。角色阵亡或撤退时，这些牌一起弃置。', 'Coronation\'s "Crowns" sit on the hero card. They are not in hand, and anyone can open them to look. They are discarded when the character falls or regroups.')))
       + sub(x('三项数值', 'The Three Values'), p(x('出牌阶段使用【杀】的次数上限、摸牌阶段的摸牌数、体力上限。【唯朕独尊】【千秋万代】会永久改变它们。', 'Your {Strike} limit in the Play phase, the number of cards you draw in the Draw phase, and your max health. Supremacy and Eternity change them for good.'))));
@@ -18266,6 +18268,12 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
 #qx .qx-rb3sn{fill:#ffd36a;font:700 11.5px sans-serif;text-anchor:middle}
 #qx .qx-rb3f .qx-rb3sr{fill:#ecd8ff}
 #qx.qx-l-en .qx-rb3sr{font-size:12.5px}
+#qx .qx-rbdk2{display:flex;flex-direction:column;align-items:center;gap:12px;margin:12px 0 14px}
+#qx .qx-rbdk2-r{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}
+#qx .qx-rbdk2-p{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:10px;border:1px solid rgba(226,188,98,.3);background:rgba(0,0,0,.2)}
+#qx .qx-rbdk2-p>div{display:flex;flex-direction:column;align-items:center;gap:4px}
+#qx .qx-rbdk2-p small{font-size:12.5px;color:#b8a678}
+#qx .qx-rbdk2-p i{font-style:normal;font-size:24px;color:#ffd36a}
 #qx .qx-rb3swg{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin:12px 0 14px}
 #qx .qx-rb3sw{display:flex;align-items:center;justify-content:center;gap:14px;padding:10px 8px;border-radius:10px;border:1px solid rgba(226,188,98,.3);background:rgba(0,0,0,.2)}
 #qx .qx-rb3sw>div{display:flex;flex-direction:column;align-items:center;gap:4px}
@@ -18299,6 +18307,34 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
 #qx .qx-rb3tokm{display:flex;flex:none;gap:2px}#qx .qx-rb3tokm img{width:52px!important;height:52px!important}#qx .qx-rb3tok>div{flex:1;min-width:0;padding-top:4px}#qx .qx-rb3tok b{display:block;font-size:15px;line-height:1.3;color:#ffe2a0;margin-bottom:4px}#qx .qx-rb3tok span{display:block;font-size:13.5px;color:#d8c8a0;line-height:1.65}
 #qx .qx-rb3ordw{flex-direction:row;flex-wrap:wrap;justify-content:center;gap:18px 26px}
 #qx .qx-rb3ordw figcaption{flex-basis:100%}
+#qx .qx-rbo2{display:flex;flex-wrap:wrap;justify-content:center;gap:18px 40px;padding:16px 12px 12px;border:1px solid rgba(226,188,98,.3);border-radius:12px;background:radial-gradient(ellipse at 50% 30%,rgba(80,56,24,.28),rgba(0,0,0,.2) 70%)}
+#qx .qx-rbo2 figcaption{flex-basis:100%;text-align:center;font-size:13px;color:#cdbd94}
+#qx .qx-rbo2-w{display:flex;flex-direction:column;align-items:center;gap:6px}
+#qx .qx-rbo2-h{font-size:13.5px;color:#e6d4a6;letter-spacing:.02em}
+#qx .qx-rbo2-box{position:relative;width:320px;height:340px}
+#qx .qx-rbo2-ring{position:absolute;left:10px;top:20px;width:300px;height:300px}
+#qx .qx-rbo2-tb{position:absolute;left:98px;top:108px;width:124px;height:124px;border-radius:50%;background:radial-gradient(circle at 42% 36%,#7a5630 0%,#4a321a 45%,#2a1b0c 100%);box-shadow:0 0 0 3px #b48a3c,0 0 0 6px #3a2a14,0 0 0 7px #8a6a30,0 10px 22px rgba(0,0,0,.6),inset 0 0 22px rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center}
+#qx .qx-rbo2-tb::before{content:'';position:absolute;inset:14px;border-radius:50%;border:1px solid rgba(226,188,98,.35);box-shadow:inset 0 0 0 5px rgba(0,0,0,.12)}
+#qx .qx-rbo2-tb span{font:700 34px/1 Cinzel,Georgia,serif;color:#e8c678;text-shadow:0 2px 3px rgba(0,0,0,.8),0 0 12px rgba(232,198,120,.35)}
+#qx .qx-rbo2-s{position:absolute;width:96px;display:flex;flex-direction:column;align-items:center;gap:2px}
+#qx .qx-rbo2-t{left:112px;top:0}#qx .qx-rbo2-b{left:112px;top:244px}#qx .qx-rbo2-l{left:-4px;top:142px}#qx .qx-rbo2-r{right:-4px;top:142px}
+#qx .qx-rbo2-md{position:relative;width:56px;height:56px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#3a2c18,#120d07);box-shadow:0 0 0 2px #c8963c,0 0 0 4px #2a1e0e,0 4px 10px rgba(0,0,0,.6)}
+#qx .qx-rbo2-f .qx-rbo2-md{background:radial-gradient(circle at 40% 35%,#3a2050,#120818);box-shadow:0 0 0 2px #b890e0,0 0 0 4px #24102e,0 4px 10px rgba(0,0,0,.6)}
+#qx .qx-rbo2-md img{position:absolute;inset:4px;width:48px;height:48px;object-fit:contain;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
+#qx .qx-rbo2-md>i{position:absolute;inset:-7px;border-radius:50%;border:2px solid #ffd36a;box-shadow:0 0 18px 4px rgba(255,211,106,.6),inset 0 0 10px rgba(255,211,106,.4);opacity:0;animation:qxRbo2Lit6 6s infinite;animation-delay:calc(var(--d) * 1s)}
+#qx .qx-rbo2-f .qx-rbo2-md>i{border-color:#e9c2ff;box-shadow:0 0 18px 4px rgba(200,150,255,.6),inset 0 0 10px rgba(220,180,255,.4)}
+#qx .qx-rbo2-s b{font:800 13px sans-serif;color:#f3e2bd;text-shadow:0 1px 2px #000;margin-top:4px}
+#qx .qx-rbo2-f b{color:#ecd8ff}
+#qx .qx-rbo2-cn{display:flex;gap:4px}
+#qx .qx-rbo2-cn em{font:800 11px/18px sans-serif;font-style:normal;width:18px;height:18px;border-radius:50%;text-align:center;color:#3a2a10;background:radial-gradient(circle at 35% 30%,#a08a5a,#6a5630);box-shadow:inset 0 0 0 1px rgba(255,230,160,.35);animation:qxRbo2Coin6 6s infinite;animation-delay:calc(var(--d) * 1s)}
+#qx .qx-rbo2-4 .qx-rbo2-md>i{animation-name:qxRbo2Lit4;animation-duration:4s}
+#qx .qx-rbo2-4 .qx-rbo2-cn em{animation-name:qxRbo2Coin4;animation-duration:4s}
+@keyframes qxRbo2Lit6{0%,15%{opacity:1}17%,100%{opacity:0}}
+@keyframes qxRbo2Lit4{0%,23%{opacity:1}25%,100%{opacity:0}}
+@keyframes qxRbo2Coin6{0%,15%{color:#2a1a04;background:radial-gradient(circle at 35% 30%,#fff1b8,#e0a83a);box-shadow:0 0 10px rgba(255,211,106,.8)}17%,100%{color:#3a2a10;background:radial-gradient(circle at 35% 30%,#a08a5a,#6a5630);box-shadow:inset 0 0 0 1px rgba(255,230,160,.35)}}
+@keyframes qxRbo2Coin4{0%,23%{color:#2a1a04;background:radial-gradient(circle at 35% 30%,#fff1b8,#e0a83a);box-shadow:0 0 10px rgba(255,211,106,.8)}25%,100%{color:#3a2a10;background:radial-gradient(circle at 35% 30%,#a08a5a,#6a5630);box-shadow:inset 0 0 0 1px rgba(255,230,160,.35)}}
+#qx.qx-l-en .qx-rbo2-s b{font-size:12px}
+@media (max-width:760px){#qx .qx-rbo2-box{transform:scale(.85);margin:-25px}}
 #qx .qx-rb3tw{display:flex;flex-direction:column;align-items:center;gap:8px}
 #qx .qx-rb3th{font-size:13.5px;color:#d8c8a0}
 #qx .qx-rb3tb{position:relative;width:300px;height:230px}
