@@ -635,7 +635,10 @@
       // 可选技能的「发动」记录先挂起：确认发动后若在第一个选择里点了取消，就当作没发动；一旦真正产生效果（任何其他记录）就先把它记上
       const oc = this._optCtx; if (oc) { if (oc.pending && type !== 'skill') { const pe = oc.pending; oc.pending = null; this.logs.push(pe); if (this.onLog) this.onLog(pe, this); } if (type !== 'skill') oc.first = false; }
       const e = Object.assign({ type }, data || {}); this.logs.push(e); if (this.onLog) this.onLog(e, this);
+      if (this._resist) this.resistSweep();
     }
+    // 「抗争」标记：场上没有存活角色拥有【揭竿而起】时全部清除；之后即使又有人获得这个技能，标记也不会回来
+    resistSweep() { if (this.alive.some(q => q.skills.includes('uprising'))) return; this._resist = false; for (const q of this.players) if (q.marks && q.marks.resist) { const n = q.marks.resist; q.marks.resist = 0; this.log('resistLose', { seat: q.seat, n: 0, all: n, clear: true }); } }
     shuffle(arr) { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(this.rand() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; } return arr; }
     pick(arr) { return arr[Math.floor(this.rand() * arr.length)]; }
     get alive() { return this.players.filter(p => !p.dead); }
@@ -1572,12 +1575,6 @@
       if (this.current === from && this.skillList(from).some(k => k.id === 'fabian')) {   // 【进退自如】这张牌的目标只有靠距离 -1 才够得着：播台词
         const lim = family(card) === 'strike' ? this.attackRange(from) : (['pilfer', 'blockade'].includes(card.name) ? 1 : null);
         if (lim != null && use.targets.some(t => { if (t === from) return false; const d = this.distance(from, t); this._noFabian = true; let d0; try { d0 = this.distance(from, t); } finally { this._noFabian = false; } return d <= lim && d0 > lim; })) this.log('voCue', { seat: from.seat, skill: 'fabian', event: 'reach' });
-      }
-      if (this.skillList(from).some(k => k.id === 'andes') && use.targets.some(t => t !== from)) {   // 【出其不意】靠距离 -1 才够得着，或【杀】的目标有防具：播报一次
-        const lim = family(card) === 'strike' ? this.attackRange(from) : (['pilfer', 'blockade'].includes(card.name) ? 1 : null);
-        const reach = lim != null && use.targets.some(t => { if (t === from) return false; const d = this.distance(from, t); this._noAndes = true; let d0; try { d0 = this.distance(from, t); } finally { this._noAndes = false; } return d <= lim && d0 > lim; });
-        const armor = family(card) === 'strike' && use.targets.some(t => t !== from && t.equips && t.equips.armor);
-        if (reach || armor) this.cue(from, 'andes', 'use');
       }
       this.vaCue(from, card);
       this.log('use', { seat: from.seat, card: card.name, ids: real.map(c => c.id), targets: use.targets.map(t => t.seat), virtual: !!card.virtual, skill: card.viaSkill || null, via: (opts && opts.viaReason) || null, top: this.useDepth === 1 && card.name !== 'veto' });   // top：最外层的一次用牌（界面：整件事结算完之前桌上的牌都不暗）
@@ -2645,6 +2642,7 @@
     proofGive: ['集思广益：选择一张牌交给{t}。', 'Proof: choose 1 card to give to {t}.'],
     defianceDiscard: ['宁死不降：请弃置 {n} 张牌。', 'Defiance: discard {n} cards.'],
     vengeanceDiscard: ['血债血偿：请弃置 {n} 张手牌。', 'Vengeance: discard {n} cards from your hand.'],
+    uprisingGive: ['揭竿而起：选手牌和一名其他角色，点「确定」交给他。', 'Uprising: pick cards and another character, then OK.'],
     unchainGive: ['挣脱枷锁：将 {c} 交给一名角色（可以是自己）。', 'Unchain: give {c} to a character (yourself included).'],
     narrows: ['一夫当关：可以立即对{t}使用一张【杀】。', 'Narrows: you may immediately use a {Strike} on {t}.'],
     defianceOpt: ['宁死不降：你的【杀】造成了伤害，选择一项：', 'Defiance: your {Strike} dealt damage. Choose one:'],
@@ -5331,7 +5329,7 @@
   };
 
   // ── 玻利瓦尔 ──
-  H.bolivar = { faction: 'revolution', hp: 4, gender: 'male', skills: ['founder', 'andes'], name: ['玻利瓦尔', 'Bolivar'], title: ['南美解放者', 'The Liberator'], rating: 7 };
+  H.bolivar = { faction: 'revolution', hp: 4, gender: 'male', skills: ['founder', 'uprising'], name: ['玻利瓦尔', 'Bolivar'], title: ['南美解放者', 'The Liberator'], rating: 7 };
   S.founder = {
     name: ['众望所归', 'FOUNDER'], type: 'locked', locked: true,
     desc: ['锁定技，其他角色的出牌阶段开始时和结束时，若其手牌数不小于你，其交给你一张牌。', 'Compulsory skill. At the start and end of another character\'s Play phase, if they have at least as many cards in hand as you, they give you 1 card.'],
@@ -5341,14 +5339,59 @@
     },
   };
   function* founderTake(g, o, t) { g.log('aim', { seat: o.seat, targets: [t.seat] }); const [c] = yield* g.chooseOwnCards(t, 1, 1, 'he', 'founderGive', null, { skill: 'founder', to: o.seat }); if (c) yield* g.gainCards(o, [c], 'founder', t); g.log('aimEnd', { seat: o.seat, targets: [t.seat] }); }
-  S.andes = {
-    name: ['出其不意', 'ANDES'], type: 'locked', locked: true,
-    desc: ['锁定技，你使用的【杀】无视目标的防具；你计算与其他角色的距离 −1。', 'Compulsory skill. Your {Strike} cards ignore armor, and you count your distance to other characters as 1 less.'],
-    mods: { distance: (g, o, v, a, b) => g._noAndes ? v : (a === o && b !== o) ? v - 1 : v },
+  // 【揭竿而起】：「抗争」标记是全场共用的（谁拥有这个技能都可以弃置任何人的「抗争」）；场上没有人拥有这个技能时全部清除（见 Game.resistSweep）
+  const resistOf = q => (q && q.marks && q.marks.resist) || 0;
+  S.uprising = {
+    name: ['揭竿而起', 'UPRISING'], type: 'normal',
+    desc: ['出牌阶段开始时，你可以将任意张手牌交给其他角色，以此法获得牌的角色获得 1 枚「抗争」。当拥有「抗争」的角色造成伤害时，你可以弃置其 1 枚「抗争」，令此伤害 +1。回合开始时，你可以弃置所有角色的「抗争」，令其失去等量的体力。',
+      'At the start of your Play phase, you may give any number of cards from your hand to other characters; each character who receives cards this way gains 1 Resistance token. When a character with a Resistance token deals damage, you may discard 1 of their tokens to make that damage +1. At the start of your turn, you may discard every character\'s Resistance tokens; each loses that much health.'],
     triggers: {
-      targetConfirmed: { silent: true, can: (g, o, d) => strikeBy(o, d.use), *on(g, o, d) { d.use.data.ignoreArmor = d.use.data.ignoreArmor || new Set(); d.use.targets.forEach(t => d.use.data.ignoreArmor.add(t)); } },
+      phaseStart: {
+        can: (g, o, d) => d.player === o && d.phase === 'play' && o.hand.length > 0 && g.alive.some(q => q !== o),
+        *on(g, o) {
+          const got = new Set(); let gave = 0;
+          while (!o.dead && o.hand.length) {
+            const others = g.alive.filter(q => q !== o); if (!others.length) break;
+            const a = yield* g.ask(o, { kind: 'distribute', skill: 'uprising', reason: 'uprisingGive', options: o.hand.map(c => c.id), targets: others.map(q => q.seat), gave, endLabel: gave > 0 });
+            if (!a || !Array.isArray(a.cards) || !a.cards.length || a.target == null) break;
+            const t = g.p(a.target); const give = o.hand.filter(c => a.cards.includes(c.id));
+            if (!t || t.dead || t === o || !give.length) break;
+            yield* g.gainCards(t, give, 'uprising', o); gave++;
+            if (!got.has(t) && !t.dead) { got.add(t); t.marks.resist = resistOf(t) + 1; g._resist = true; g.log('resistGain', { seat: t.seat, by: o.seat, n: t.marks.resist }); }
+          }
+        },
+      },
+      damageCausing: {
+        can: (g, o, d) => !!d.from && !d.from.dead && resistOf(d.from) > 0 && !d.conducted,
+        *on(g, o, d) { if (resistOf(d.from) <= 0) return; d.from.marks.resist = resistOf(d.from) - 1; g.log('resistLose', { seat: d.from.seat, by: o.seat, n: d.from.marks.resist }); d.amount += 1; },
+      },
+      turnStart: {
+        can: (g, o, d) => d.player === o && g.players.some(q => !q.dead && resistOf(q) > 0),
+        *on(g, o) {
+          const hit = g.sortBySeat(g.alive.filter(q => resistOf(q) > 0), o).map(q => [q, resistOf(q)]);
+          for (const [q, n] of hit) { q.marks.resist = 0; g.log('resistLose', { seat: q.seat, by: o.seat, n: 0, all: n }); }
+          for (const [q, n] of hit) if (!q.dead) yield* g.loseHp(q, n, 'uprising', o);
+        },
+      },
+    },
+    ai: {
+      confirm: (g, me, req, A) => {
+        const d = req.data || {}; const ev = req.event;
+        if (ev === 'damageCausing') return !!d.to && A.rel(g, me, d.to) < -0.15;
+        if (ev === 'turnStart') { let v = 0; for (const q of g.alive) { const n = resistOf(q); if (!n) continue; const r = A.rel(g, me, q); v += (r < -0.15 ? 1 : r > 0.15 ? -1.2 : 0) * Math.min(n, Math.max(1, q.hp)) + (r < -0.15 && q.hp <= n ? 3 : 0) - (r > 0.15 && q.hp <= n ? 6 : 0); } return v > 0; }
+        return g.alive.some(q => q !== me && A.rel(g, me, q) < -0.15) && me.hand.length >= 2;
+      },
+      distribute: (g, me, req, A) => {   // 每名敌人塞一张最没用的牌（回合开始时让他们失去体力）；手牌留至少两张
+        if (me.hand.length <= 2) return null;
+        const done = new Set((g.logs.slice(-40).filter(l => l.type === 'resistGain' && l.by === me.seat)).map(l => l.seat));
+        const foe = g.alive.filter(q => q !== me && req.targets.includes(q.seat) && A.rel(g, me, q) < -0.15 && !done.has(q.seat)).sort((a, b) => a.hp - b.hp)[0];
+        if (!foe) return null;
+        const junk = me.hand.slice().sort((a, b) => A.keep(g, me, a) - A.keep(g, me, b))[0];
+        return junk ? { cards: [junk.id], target: foe.seat } : null;
+      },
     },
   };
+
 
   // ── 南丁格尔 ──
   H.nightingale = { faction: 'revolution', hp: 3, gender: 'female', skills: ['lamp', 'tend'], name: ['南丁格尔', 'Nightingale'], title: ['提灯女士', 'The Lady with the Lamp'], rating: 7 };
@@ -8155,7 +8198,7 @@
   // 以后新增武将：在技能定义里写 seekAt: [...]，或补进这张表
   // 不收录：【时光回溯】（回合开始时记录、回合结束时才回溯，发现的技能在准备阶段结束时就失去了，回溯永远发生不了）
   const SEEK_AT = {
-    turnStart: ['preach', 'redemption', 'slumber', 'telescope', 'enlighten', 'destiny', 'inferno', 'coronation', 'inevitable', 'eternity', 'cuckoo', 'ambition', 'lupa', 'apotheosis', 'tribute', 'roar', 'mandate', 'automata'],
+    turnStart: ['preach', 'redemption', 'slumber', 'telescope', 'enlighten', 'destiny', 'inferno', 'coronation', 'inevitable', 'eternity', 'cuckoo', 'ambition', 'lupa', 'apotheosis', 'tribute', 'roar', 'mandate', 'automata', 'uprising'],
     finish: ['pearl', 'telescope', 'favor', 'vendetta', 'overhang', 'aquila', 'automata', 'homeward'],   // 【魂归故里】：回合结束时（没有「魂」才发动）
     damaged: ['divert', 'narrows', 'unchain', 'vengeance', 'calling', 'trade', 'exile', 'ravage', 'wrath', 'centralize', 'forbear', 'treason', 'purge', 'frenzy', 'pillage', 'mandate', 'unbeaten', 'guernsey'],   // 【百战百胜】受到伤害后令来源执行相同效果；【孤岛藏锋】受到伤害后与来源交换手牌
     play: ['schiltron', 'reform', 'eppur', 'vici', 'allure', 'lever', 'lecture', 'proof', 'anoint', 'domesday', 'alliance', 'journal', 'codex', 'invert', 'scheme', 'fireship', 'volley', 'emancipate', 'address', 'lamp', 'laurel', 'coil', 'intrigue', 'marrow', 'beguile', 'dominion', 'slander', 'purge', 'charm',
@@ -8560,7 +8603,7 @@
   const UI = {
     title: ['群星议会', 'The Hall of Ages'],
     newGame: ['新开一局', 'New Game'], allGames: ['游艺厅', 'Game Room'], cfmNew: ['确定要放弃当前对局，重新开一局吗？', 'Abandon this game and start a new one?'], cfmLeave: ['确定要离开群星议会，返回游艺厅吗？当前对局不会保存。', 'Leave The Hall of Ages and return to the Game Room? This game will not be saved.'],
-    distBtn: ['分发', 'Give'], distTip: ['挣脱枷锁：选牌和一名角色，点「分发」交给他；点「取消」全部留下。', 'Unchain: pick cards and a character, then Give. Cancel keeps them.'],
+    distBtn: ['分发', 'Give'], endGive: ['结束分配', 'Done'], distTip: ['挣脱枷锁：选牌和一名角色，点「分发」交给他；点「取消」全部留下。', 'Unchain: pick cards and a character, then Give. Cancel keeps them.'],
         fullOn: ['全屏', 'Full Screen'], fullExit: ['退出全屏', 'Exit Full Screen'],
     fbBtn: ['问题反馈', 'Report Issue'], fbTitle: ['记录一个问题', 'Note an Issue'], fbPh: ['哪里不对？比如：刚才弃牌动画卡住了', 'What looked wrong? e.g. the discard animation just froze'],
     fbSave: ['记下', 'Save Note'], fbClose: ['关闭', 'Close'], fbExport: ['下载反馈文件', 'Download Feedback File'], fbCopy: ['复制反馈内容', 'Copy Feedback'],
@@ -8917,6 +8960,10 @@ formlockedTag: ['阵法技', 'Formation skill'], formactiveTag: ['阵法技', 'F
         case 'rewindStart': return null;
         case 'rewindDone': return ['skill', zh ? `${S(e.seat)}回溯至记录的状态` : `${S(e.seat)} is rewound to the recorded state`];
         case 'seekNone': return ['', zh ? `${S(e.seat)}没有可发现的技能` : `${S(e.seat)} finds no skill to discover`];
+        case 'resistGain': return ['', zh ? `${S(e.seat)}获得 1 枚「抗争」（现在 ${e.n} 枚）` : `${S(e.seat)} gains a Resistance token (${e.n} now)`];
+        case 'resistLose': return e.clear ? ['', zh ? `场上没有人拥有【揭竿而起】：${S(e.seat)}的 ${e.all} 枚「抗争」被清除` : `No one has Uprising: ${S(e.seat)}'s ${e.all} Resistance token${e.all === 1 ? ' is' : 's are'} removed`]
+          : e.all != null ? ['', zh ? `${S(e.seat)}的 ${e.all} 枚「抗争」被弃置` : `${S(e.seat)}'s ${e.all} Resistance token${e.all === 1 ? ' is' : 's are'} discarded`]
+          : ['', zh ? `${S(e.seat)}的 1 枚「抗争」被弃置，此伤害 +1` : `1 of ${S(e.seat)}'s Resistance tokens is discarded; the damage is +1`];
         case 'tributeGive': return ['', zh ? `${S(e.seat)}令${S(e.to)}获得 ${e.n} 枚「贡」` : `${S(e.seat)} gave ${S(e.to)} ${e.n} Tribute tokens`];
         case 'tributeTake': { const K = { draw: ['摸牌', 'card draw'], recover: ['回复体力', 'recovery'], maxHp: ['增加体力上限', 'max health gain'], turn: ['额外回合', 'extra turn'], skill: ['获得技能', 'skill gain'] }[e.kind] || ['', '']; return ['', zh ? `${S(e.seat)}收取了${S(e.from)}的「贡」：改由${S(e.seat)}${K[0]}（剩余 ${e.left} 枚）` : `${S(e.seat)} took ${S(e.from)}'s Tribute: the ${K[1]} goes to ${S(e.seat)} (${e.left} left)`]; }
         case 'eagleMark': return e.ids && e.ids.length ? ['', zh ? `${S(e.seat)}将 ${e.ids.length} 张牌标记为「鹰」` : `${S(e.seat)} marked ${e.ids.length} card(s) as Eagles`] : null;
@@ -11470,8 +11517,10 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       if (sc !== 1) document.querySelectorAll('#qx .qx-skmk.qx-tokmk i').forEach(e => { if (e.style.backgroundImage.includes(url.slice(-40))) e.style.scale = sc; });
     } catch (e) {} }; im.src = url; return 1;
   };
-  const QX_PLAIN_ICO = {misjudge: "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2072%2072%27%3E%3Ccircle%20cx%3D%2736%27%20cy%3D%2736%27%20r%3D%2730%27%20fill%3D%27none%27%20stroke%3D%27%23000%27%20stroke-width%3D%272.4%27/%3E%3Cpath%20d%3D%27M36%202l3.5%204.5L36%2011l-3.5-4.5zM36%2061l3.5%204.5L36%2070l-3.5-4.5zM2%2036l4.5-3.5L11%2036l-4.5%203.5zM61%2036l4.5-3.5L70%2036l-4.5%203.5z%27/%3E%3Cg%20fill%3D%27none%27%20stroke%3D%27%23000%27%20stroke-width%3D%275%27%20stroke-linecap%3D%27round%27%3E%3Cpath%20d%3D%27M30%2022c-7%200-12%205-12%2011s5%2011%2012%2011h3%27/%3E%3Cpath%20d%3D%27M42%2028h3c7%200%2012%205%2012%2011s-5%2011-12%2011c-5%200-9-3-11-7%27/%3E%3C/g%3E%3Cpath%20d%3D%27M33%2040l5-4-1%206zM38%2026l4%203-5%201z%27/%3E%3Ccircle%20cx%3D%2728%27%20cy%3D%2753%27%20r%3D%272.2%27/%3E%3Ccircle%20cx%3D%2747%27%20cy%3D%2718%27%20r%3D%271.8%27/%3E%3C/svg%3E", longing: "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2072%2072%27%3E%3Ccircle%20cx%3D%2736%27%20cy%3D%2736%27%20r%3D%2730%27%20fill%3D%27none%27%20stroke%3D%27%23000%27%20stroke-width%3D%272.4%27/%3E%3Cpath%20d%3D%27M36%202l3.5%204.5L36%2011l-3.5-4.5zM36%2061l3.5%204.5L36%2070l-3.5-4.5zM2%2036l4.5-3.5L11%2036l-4.5%203.5zM61%2036l4.5-3.5L70%2036l-4.5%203.5z%27/%3E%3Crect%20x%3D%2722%27%20y%3D%2724%27%20width%3D%2728%27%20height%3D%2726%27%20rx%3D%274%27%20transform%3D%27rotate%28-12%2036%2037%29%27/%3E%3Cpath%20d%3D%27M36%2034c-6-8-15-4-11%202%202%203%207%202%2011-2zM36%2034c6-8%2015-4%2011%202-2%203-7%202-11-2zM34%2036l-6%2014%204-1%202%204%204-15zM38%2036l4%2014%202-4%204%202-7-13z%27%20fill%3D%27%23000%27%20stroke%3D%27%23000%27%20stroke-width%3D%270.5%27/%3E%3C/svg%3E", switch: "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2072%2072%27%3E%3Ccircle%20cx%3D%2736%27%20cy%3D%2736%27%20r%3D%2730%27%20fill%3D%27none%27%20stroke%3D%27%23000%27%20stroke-width%3D%272.4%27/%3E%3Cpath%20d%3D%27M36%202l3.5%204.5L36%2011l-3.5-4.5zM36%2061l3.5%204.5L36%2070l-3.5-4.5zM2%2036l4.5-3.5L11%2036l-4.5%203.5zM61%2036l4.5-3.5L70%2036l-4.5%203.5z%27/%3E%3Cg%20fill%3D%27none%27%20stroke%3D%27%23000%27%20stroke-width%3D%275%27%20stroke-linecap%3D%27round%27%3E%3Cpath%20d%3D%27M20%2031a17%2017%200%200%201%2029-9%27/%3E%3Cpath%20d%3D%27M52%2041a17%2017%200%200%201-29%209%27/%3E%3C/g%3E%3Cpath%20d%3D%27M53%2014l-1%2013-12-3zM19%2058l1-13%2012%203z%27/%3E%3C/svg%3E"};
+  const QX_PLAIN_ICO = {resist: "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20x%3D%2217%22%20y%3D%2210%22%20width%3D%225%22%20height%3D%2254%22%20rx%3D%222%22%20fill%3D%22%23fff%22%2F%3E%3Cpath%20d%3D%22M22%2012c9-5%2016%204%2026-1%204-2%207-3%209-2v24c-2-1-5%200-9%202-10%205-17-4-26%201z%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%2219.5%22%20cy%3D%229%22%20r%3D%224%22%20fill%3D%22%23fff%22%2F%3E%3C%2Fsvg%3E", misjudge: "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2072%2072%27%3E%3Ccircle%20cx%3D%2736%27%20cy%3D%2736%27%20r%3D%2730%27%20fill%3D%27none%27%20stroke%3D%27%23000%27%20stroke-width%3D%272.4%27/%3E%3Cpath%20d%3D%27M36%202l3.5%204.5L36%2011l-3.5-4.5zM36%2061l3.5%204.5L36%2070l-3.5-4.5zM2%2036l4.5-3.5L11%2036l-4.5%203.5zM61%2036l4.5-3.5L70%2036l-4.5%203.5z%27/%3E%3Cg%20fill%3D%27none%27%20stroke%3D%27%23000%27%20stroke-width%3D%275%27%20stroke-linecap%3D%27round%27%3E%3Cpath%20d%3D%27M30%2022c-7%200-12%205-12%2011s5%2011%2012%2011h3%27/%3E%3Cpath%20d%3D%27M42%2028h3c7%200%2012%205%2012%2011s-5%2011-12%2011c-5%200-9-3-11-7%27/%3E%3C/g%3E%3Cpath%20d%3D%27M33%2040l5-4-1%206zM38%2026l4%203-5%201z%27/%3E%3Ccircle%20cx%3D%2728%27%20cy%3D%2753%27%20r%3D%272.2%27/%3E%3Ccircle%20cx%3D%2747%27%20cy%3D%2718%27%20r%3D%271.8%27/%3E%3C/svg%3E", longing: "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2072%2072%27%3E%3Ccircle%20cx%3D%2736%27%20cy%3D%2736%27%20r%3D%2730%27%20fill%3D%27none%27%20stroke%3D%27%23000%27%20stroke-width%3D%272.4%27/%3E%3Cpath%20d%3D%27M36%202l3.5%204.5L36%2011l-3.5-4.5zM36%2061l3.5%204.5L36%2070l-3.5-4.5zM2%2036l4.5-3.5L11%2036l-4.5%203.5zM61%2036l4.5-3.5L70%2036l-4.5%203.5z%27/%3E%3Crect%20x%3D%2722%27%20y%3D%2724%27%20width%3D%2728%27%20height%3D%2726%27%20rx%3D%274%27%20transform%3D%27rotate%28-12%2036%2037%29%27/%3E%3Cpath%20d%3D%27M36%2034c-6-8-15-4-11%202%202%203%207%202%2011-2zM36%2034c6-8%2015-4%2011%202-2%203-7%202-11-2zM34%2036l-6%2014%204-1%202%204%204-15zM38%2036l4%2014%202-4%204%202-7-13z%27%20fill%3D%27%23000%27%20stroke%3D%27%23000%27%20stroke-width%3D%270.5%27/%3E%3C/svg%3E", switch: "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2072%2072%27%3E%3Ccircle%20cx%3D%2736%27%20cy%3D%2736%27%20r%3D%2730%27%20fill%3D%27none%27%20stroke%3D%27%23000%27%20stroke-width%3D%272.4%27/%3E%3Cpath%20d%3D%27M36%202l3.5%204.5L36%2011l-3.5-4.5zM36%2061l3.5%204.5L36%2070l-3.5-4.5zM2%2036l4.5-3.5L11%2036l-4.5%203.5zM61%2036l4.5-3.5L70%2036l-4.5%203.5z%27/%3E%3Cg%20fill%3D%27none%27%20stroke%3D%27%23000%27%20stroke-width%3D%275%27%20stroke-linecap%3D%27round%27%3E%3Cpath%20d%3D%27M20%2031a17%2017%200%200%201%2029-9%27/%3E%3Cpath%20d%3D%27M52%2041a17%2017%200%200%201-29%209%27/%3E%3C/g%3E%3Cpath%20d%3D%27M53%2014l-1%2013-12-3zM19%2058l1-13%2012%203z%27/%3E%3C/svg%3E"};
   // 说明书用：画一个和牌桌上一样的技能标记（金色外壳）。kind：limited / awaken / switch；off：已发动（变暗）；n：转换技当前第几项
+  // 说明书用：普通武将标记（还没有正式图时用剪影）
+  window.QX_TOK_HTML = (k, n) => { const T = QX_TOKENS[k]; if (!T || !T.plain) return ''; const A = window.QX_NEW_ART && window.QX_NEW_ART.tok && window.QX_NEW_ART.tok[T.plain.ico]; return A ? `<img src="${A}" alt="">` : `<div class="qx-skmk qx-tokplain qx-tok-${k}"><i style="--skico:url(&quot;${QX_PLAIN_ICO[T.plain.ico]}&quot;);background:${T.plain.grad}"></i>${n != null ? `<b class="qx-tokn qx-tokd${n}">${n}</b>` : ''}</div>`; };
   window.QX_SKM_HTML = (kind, off, n) => kind === 'switch'
     ? `<div class="qx-skmk qx-tokplain qx-tok-switchSk"><i style="--skico:url(&quot;${QX_PLAIN_ICO.switch}&quot;);background:linear-gradient(315deg,#3c1068 0%,#7a3fc0 38%,#b98af0 70%,#f3e4ff 100%)"></i><b class="qx-tokn qx-tokd${n || 1}">${n || 1}</b></div>`
     : `<div class="qx-skmk qx-skmk-${kind}${off ? ' qx-skmoff' : ''}"><i></i></div>`;
@@ -11500,6 +11549,8 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       from: p => p.seat, srcSkill: 'abyss', icon: () => (window.QX_GOD_ART && window.QX_GOD_ART.tok.abyss) || '' },
     divinity: { name: ['「神格」标记', 'Divinity Token'], count: p => (p.marks && p.marks.divinity) || 0, from: p => p.seat, srcSkill: 'apotheosis', icon: () => (window.QX_GOD_ART && window.QX_GOD_ART.tok.divinity) || '' },
     // 古典新武将：【放手一搏】的「误判」标记、【念念不忘】的标记、转换技当前处于哪一项（①/②）
+    resist: { name: ['「抗争」标记', 'Resistance Token'], count: p => (p.marks && p.marks.resist) || 0, from: p => { const g = window.qxTable && window.qxTable.g; const l = g && [...g.logs].reverse().find(x => x.type === 'resistGain' && x.seat === p.seat); return l ? l.by : p.seat; }, srcSkill: 'uprising', plain: { ico: 'resist', grad: 'linear-gradient(315deg,#6a0c0c 0%,#b8262a 40%,#f0763a 72%,#ffd27a 100%)' },
+      desc: p => [`当前 ${(p.marks && p.marks.resist) || 0} 枚。此角色造成伤害时，拥有【揭竿而起】的角色可以弃置 1 枚令伤害 +1；其回合开始时可以弃置所有「抗争」令持有者失去等量体力。`, `${(p.marks && p.marks.resist) || 0} now. When this character deals damage, a holder of Uprising may discard 1 to make it +1; at the start of their turn they may discard all Resistance tokens, and each holder loses that much health.`] },
     misjudge: { name: ['「误判」标记', 'Misjudgment Token'], count: p => (p.marks && p.marks.misjudge) || 0, from: p => p.seat, srcSkill: 'gambit', plain: { ico: 'misjudge', grad: 'linear-gradient(315deg,#7a0c10 0%,#c0262a 40%,#f07a3a 72%,#ffd27a 100%)' } },
     kanun: { name: ['律令', 'Decree'], noNum: true, count: p => (p.marks && p.marks.kanun) ? 1 : 0, from: p => p.marks.kanun.by, srcSkill: 'kanun',   // 【明法审令】：本出牌阶段的律令花色
       title: p => { const k = { spade: ['黑桃', 'Spades'], heart: ['红桃', 'Hearts'], club: ['梅花', 'Clubs'], diamond: ['方片', 'Diamonds'] }[p.marks.kanun.suit] || ['', '']; return [k[0] + (p.marks.kanun.hit ? '（已触犯）' : ''), k[1] + (p.marks.kanun.hit ? ' (broken)' : '')]; },
@@ -11675,6 +11726,9 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
   const NAT_TITLE = {"fire_small_zh":"qxi/aaf78c0efcb109.webp","thunder_small_zh":"qxi/977e92f8c26cfe.webp","fire_small_en":"qxi/4700c9fd1c5d99.webp","thunder_small_en":"qxi/5a6d46e0bfb617.webp","fire_large_zh":"qxi/d6ae383355f7ce.webp","thunder_large_zh":"qxi/ed696062101b11.webp","fire_large_en":"qxi/fc16f03ca0f958.webp","thunder_large_en":"qxi/fc89c96d7c0a19.webp"};
   // 询问「是否发动」时跟在后面的一句：告诉玩家发动后会发生什么。q：{ me, n, t }（n 为当时就能算出来的数）
   const CONFIRM_HINT = {
+    uprising: q => q.d.ev === 'damageCausing' ? [`弃置${q.w(q.d.from)}的 1 枚「抗争」，令其对${q.w(q.d.to)}造成的伤害 +1`, `discard 1 of ${q.w(q.d.from)}'s Resistance to make the damage to ${q.w(q.d.to)} +1`]
+      : q.d.ev === 'turnStart' ? (() => { const L = q.g.alive.filter(p => p.marks && p.marks.resist > 0); return [`弃置所有「抗争」：${L.map(p => q.w(p.seat) + ' 失去 ' + p.marks.resist + ' 点体力').join('，')}`, `discard all Resistance: ${L.map(p => q.w(p.seat) + ' loses ' + p.marks.resist).join(', ')}`]; })()
+      : ['将手牌交给其他角色，获得牌的角色得 1 枚「抗争」', 'give cards to others; each receiver gets 1 Resistance'],
     transmute: q => [`将${q.w(q.d.user)}使用的${q.c(q.d.card)}改为另一种牌的效果`, `change the effect of ${q.w(q.d.user)}'s ${q.c(q.d.card, 'en')}`],
     rewind: q => ['选择一名角色记录其当前状态，本回合结束时可令其回溯', 'record a character now; at the end of this turn you may rewind them'],
     usurp: q => [`即将对${q.w(q.d.to)}造成伤害，偷取其一项`, `you are about to damage ${q.w(q.d.to)}; usurp one of their effects`],
@@ -14926,8 +14980,9 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
         // 群体锦囊结算时：可以选「本轮不使用无懈可击」，之后这张牌对别人生效时不再问我（对我生效时照样问）
         { const rt = this.vetoRoot(req); if (rt && rt === req.vetoOf && rt.multi && rt.uid != null) btns += btn('noVetoRound', t('noVetoRound', { c: T.cardName('veto') }), true, 'qx-cancel qx-novr'); }
       } else if (k === 'distribute') {
-        text = t('distTip');
-        btns = btn('ok', t('distBtn'), this.canConfirm(), 'qx-primary') + btn('cancel', t('cancel'));
+        if (req.reason === 'uprisingGive') { text = T.prompt('uprisingGive'); btns = btn('ok', t('confirm'), this.canConfirm(), 'qx-primary') + btn('cancel', req.endLabel ? t('endGive') : t('cancel')); }   // 【揭竿而起】：分配过一次后「取消」变成「结束分配」
+        else { text = t('distTip');
+        btns = btn('ok', t('distBtn'), this.canConfirm(), 'qx-primary') + btn('cancel', t('cancel')); }
       } else if (k === 'useStrike') {
         text = T.prompt(req.reason, { t: this.who(req.options[0]) }) || t(req.reason === 'berserker' ? 'us_berserker' : 'us_generic', { t: this.who(req.options[0]) });
         btns = btn('ok', t('confirm'), this.canConfirm(), 'qx-primary') + btn('cancel', t('cancel'));
@@ -16874,6 +16929,13 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
       B('回合内手牌数要正好比体力值多 1，回合外正好少 1。几项同时满足时由你选择增加哪一项。', 'During your turn your hand must be exactly 1 above your health, outside it exactly 1 below. If several numbers match, you choose which to increase.'),
       B('只能「使用」，不能「打出」；濒死时不能用它救自己。', 'It only works for using a card, not playing one, and cannot save you while dying.'),
     ],
+    bolivar: [
+      B('「抗争」标记全场共用：拥有【揭竿而起】的角色都可以弃置任何人的「抗争」，不论是谁给的。同时有几名角色可以发动时，从当前回合角色起按座次依次询问。', 'Resistance tokens are shared: anyone with Uprising may discard anyone\'s tokens, whoever gave them. If several characters could use it, they are asked in seat order starting from the current player.'),
+      B('交牌时，每次选一名角色和任意张手牌；可以多次交给同一名角色，但每名角色每个出牌阶段最多因此获得 1 枚「抗争」。交出的牌背面朝上，其他角色只看到张数。', 'Each time, pick one character and any cards from your hand; you may give to the same character again, but each character gains at most 1 Resistance per Play phase. The cards are given face down: others only see how many.'),
+      B('令伤害 +1 不限伤害目标，对谁造成的都可以；同一次伤害只能弃置 1 枚。', 'The +1 works whoever the damage is dealt to, but only 1 token may be discarded for each instance of damage.'),
+      B('回合开始时的效果一次弃置所有角色的「抗争」，不能只挑其中几名。', 'At the start of your turn it discards every character\'s tokens at once; you cannot pick only some.'),
+      B('场上没有存活角色拥有【揭竿而起】时，所有「抗争」立即清除；之后即使又有角色获得这个技能，清除的标记也不会回来。', 'When no living character has Uprising, all Resistance tokens are removed at once; they do not come back even if someone gains the skill later.'),
+    ],
     cervantes: [
       B('体力上限至少保留 1 点。此【决斗】不能被【无懈可击】响应。', 'You must keep at least 1 max health. This Duel cannot be answered with Veto.'),
     ],
@@ -17179,7 +17241,7 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
     // 技能标记（限定技 / 觉醒技 / 转换技）：和普通「标记」不同，是技能本身的状态，金色外壳
     const skmBlock = () => { const H = window.QX_SKM_HTML; if (!H) return ''; const one = (html, name, d) => `<div class="qx-rb3tok"><span class="qx-rbskm">${html}</span><div><b>${esc(name)}</b><span>${esc(d)}</span></div></div>`;
       return p(x('技能标记是金色外壳的圆形徽章，显示限定技、觉醒技、转换技本身的状态；只要拥有这个技能就会显示，失去技能就消失。它和下面的「标记」不同：标记是技能放上去、可以增减的东西。', 'Skill markers are gold-rimmed round badges that show the state of a Limited, Awakening or Switching skill itself. They appear while the character has that skill and vanish when it is lost. They differ from the tokens below, which are things skills place and that can be gained or spent.'))
-        + `<div class="qx-rb3toks">${one(H('switch', false, 1), x('转换技标记', 'Switching marker'), x('数字是转换技当前处于第 1 项还是第 2 项，每发动一次就切换。', 'The number shows whether the switching skill is on effect 1 or effect 2; it switches each time the skill is used.'))}${one(H('limited') + H('limited', true), x('限定技标记', 'Limited marker'), x('红色。没发动时亮着（左），发动后变暗（右）。', 'Red. Lit until the skill is used (left), then dimmed (right).'))}${one(H('awaken') + H('awaken', true), x('觉醒技标记', 'Awakening marker'), x('蓝色。没觉醒时亮着（左），觉醒后变暗（右）。', 'Blue. Lit until the skill awakens (left), then dimmed (right).'))}</div>`
+        + `<div class="qx-rb3toks">${one(H('switch', false, 1) + H('switch', false, 2), x('转换技标记', 'Switching marker'), x('紫色。数字是当前处于第 1 项（左）还是第 2 项（右），每发动一次就切换。', 'Purple. The number shows whether it is on effect 1 (left) or effect 2 (right); it switches each time the skill is used.'))}${one(H('limited') + H('limited', true), x('限定技标记', 'Limited marker'), x('红色。没发动时亮着（左），发动后变暗（右）。', 'Red. Lit until the skill is used (left), then dimmed (right).'))}${one(H('awaken') + H('awaken', true), x('觉醒技标记', 'Awakening marker'), x('蓝色。没觉醒时亮着（左），觉醒后变暗（右）。', 'Blue. Lit until the skill awakens (left), then dimmed (right).'))}</div>`
         + p(x('排列顺序：自己的标记从右往左依次是转换技、限定技、觉醒技的技能标记，然后是技能给的标记；同一种挨在一起，新出现的排在同类的最后。', 'Order: from right to left, your switching, limited and awakening markers come first, then the tokens skills give you. Markers of the same kind stay together, and a new one joins the end of its group.'));
     };
     const gtok = (src, name, d) => `<div class="qx-rb3tok">${src ? `<img src="${src}" alt="">` : '<i></i>'}<div><b>${esc(name)}</b><span>${esc(d)}</span></div></div>`;
@@ -17202,7 +17264,7 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
     const newToks = () => `<div class="qx-rb3toks">${[
       [NT.misjudge, x('「误判」标记', 'Misjudgment token'), x('来自芝诺比娅【放手一搏】：数字是「误判」的数量；【越战越勇】令她的拼点牌点数加上这个数。拥有 7 枚时她立即死亡。', 'From Zenobia\'s Gambit: the number is how many she has; Undaunted adds it to her contest cards. At 7 she dies at once.')],
       [NT.longing, x('念念不忘', 'Longing'), x('来自萨福【念念不忘】：放在她选择的角色旁边。此后该角色每次摸牌后萨福弃一张牌，每次失去牌后萨福摸一张牌；萨福死亡时该角色获得【抒情残篇】。', 'From Sappho\'s Longing: placed beside the character she chose. Each time they draw, she discards 1 card; each time they lose cards, she draws one. When she dies, they gain Fragments.')],
-    ].map(r => gtok(r[0], r[1], r[2])).join('')}</div>`;
+    ].map(r => gtok(r[0], r[1], r[2])).join('')}${(() => { const h = window.QX_TOK_HTML && window.QX_TOK_HTML('resist', 1); const nm = x('「抗争」标记', 'Resistance token'), d = x('来自玻利瓦尔【揭竿而起】：数字是「抗争」的数量。此角色造成伤害时，拥有【揭竿而起】的角色可以弃置 1 枚令伤害 +1；其回合开始时可以弃置所有「抗争」，令持有者失去等量的体力。', 'From Bolivar\'s Uprising: the number is how many they have. When this character deals damage, a holder of Uprising may discard 1 to make it +1; at the start of their turn they may discard all Resistance tokens, and each holder loses that much health.'); return h.startsWith('<img') ? gtok(h.match(/src="([^"]+)"/)[1], nm, d) : `<div class="qx-rb3tok"><span class="qx-rbskm">${h}</span><div><b>${esc(nm)}</b><span>${esc(d)}</span></div></div>`; })()}</div>`;
     const godTerms = () => [
       B(['额外回合', '在当前回合结束后立即插入进行的一个回合。插入的回合结束后按原来的顺序继续，下一个回合该是谁还是谁。'], ['Extra turn', 'A turn inserted right after the current one. When it ends, play continues in the usual order: the next turn belongs to whoever it would have belonged to anyway.']),
       B(['操控', '由你做出被操控角色的全部决定（伊西斯【窃名御神】）。视角会转到这名角色，你能看到其手牌、军备区、判定区和身份；你本人在此期间的决定由 AI 代为做出。操控结束后视角回到你自己，你看过的身份不会因此标出。'], ['Control', 'You make every decision for the controlled character (Isis\'s Truename). Your view turns to that character, so you see their hand, arsenal, omen area and role; meanwhile the AI makes your own character\'s decisions. When control ends your view returns, and the role you saw is not marked.']),
@@ -19038,7 +19100,6 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
     const p = this.g && this.g.p(l.seat); if (!p || l.type !== 'use') return;
     const strike = /strike$/.test(l.card); const tg = (l.targets || []).map(s => this.g.p(s)).filter(Boolean);
     if (strike && owns(p, 'cannae')) return this.voSkill({ seat: l.seat, skill: 'cannae' }, l);   // 汉尼拔的【杀】：无距离限制、无视防具、可指定三个目标
-    if (strike && owns(p, 'andes') && tg.some(t => t.equips && t.equips.armor)) return this.voSkill({ seat: l.seat, skill: 'andes' }, l);   // 玻利瓦尔：无视防具
   };
   P.voEmpty = function (seat) { const p = this.g && this.g.p(seat); if (p && owns(p, 'neverlost') && !p.dead && p.hand.length === 0) this.voSkill({ seat, skill: 'neverlost' }); };   // 塔布曼没有手牌：不能成为【杀】【决斗】目标
   // 重铸（如【铁索连环】）：按重铸者的性别念「重铸」
