@@ -130,7 +130,7 @@
 })();
 </script>
 </div>
-<script src="qx-play-assets.js?v=7d42fb9c2c"></script><div id="qx-host"></div>
+<script src="qx-play-assets.js?v=1094f538a9"></script><div id="qx-host"></div>
 <script>
 /* 群星议会 — 游戏牌资料（由 qunxing-cards/cards.json 生成，名字、效果、攻击范围、坐骑距离以此为准） */
 (function (root, factory) {
@@ -4828,7 +4828,7 @@
   };
 
   // ── 维萨里 ──
-  H.vesalius = Object.assign({ faction: 'renaissance', hp: 3, gender: 'male', skills: ['dissect', 'minutiae'], name: ['维萨里', 'Vesalius'], title: ['解剖学之父', 'The Anatomist'], rating: 7 }, NEWART('vesalius'));
+  H.vesalius = Object.assign({ faction: 'renaissance', hp: 3, gender: 'male', skills: ['dissect', 'minutiae'], name: ['维萨里', 'Vesalius'], title: ['解剖学之父', 'The Anatomist'], rating: 7 }, NEWART('vesalius'), { artFile: 'vesalius3' });
   const DIS_KEYS = ['dissectSha', 'dissectDraw', 'dissectHp'];
   const disVal = (g, o, k) => k === 'dissectSha' ? g.strikeLimit(o) : k === 'dissectDraw' ? g.statVal(o, 'draw') : o.maxHp;
   S.dissect = {
@@ -12438,7 +12438,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     smallSrc(name) { const k = `${this.artKey(name)}-${this.lang}`; const O = window.QX_NEW_ART && window.QX_NEW_ART.small; return (O && O[k]) || this.asset(`small/${k}.webp`); }   // 修过的小卡图优先
     largeSrc(name) { const k = `${this.artKey(name)}-${this.lang}`; const O = window.QX_NEW_ART && window.QX_NEW_ART.large; return (O && O[k]) || this.asset(`large/${k}.webp`); }
     idSrc(role, big) { return this.asset(`identity/${role}-${this.lang}${big ? '' : '-small'}.webp`); }
-    heroSrc(key, big) { const h = E.HEROES[key]; if (h && h.artDir) return this.asset(`${h.artDir}/${key}-${this.lang}${big ? '' : '-small'}.webp`); return this.asset(`heroes/${h.faction}/${key}-${this.lang}${big ? '' : '-small'}.webp`); }
+    heroSrc(key, big) { const h = E.HEROES[key]; if (h && h.artDir) return this.asset(`${h.artDir}/${h.artFile || key}-${this.lang}${big ? '' : '-small'}.webp`); return this.asset(`heroes/${h.faction}/${key}-${this.lang}${big ? '' : '-small'}.webp`); }
     heroPicHTML(p, size) { // 座位武将牌：小图 + 身份牌角标
       const shown = this.heroShown(p);
       const cls = ['qx-hpic']; if (size === 'big') cls.push('qx-hbig'); if (p.dead) cls.push('qx-hdead'); else if (p.faceDown) cls.push('qx-hflip');
