@@ -19173,7 +19173,8 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
     return this.voPlay(vf, 'voice', l.seat, l.skill);
   };
   P.fxEarlyHit = function (l) {   // 这次发动的横幅是否已随台词提前弹过
-    const g = this.g; if (!g || !g.logs || !this._fxEarly || EACH.has(l.skill)) return false;   // 每次发动都单独播报的技能：发动记录照常弹横幅 let i = g.logs.lastIndexOf(l); if (i < 0) i = g.logs.length - 1; while (i >= 0 && !['tableClear', 'phase', 'turn'].includes(g.logs[i].type)) i--;
+    const g = this.g; if (!g || !g.logs || !this._fxEarly || EACH.has(l.skill)) return false;   // 每次发动都单独播报的技能：发动记录照常弹横幅
+    let i = g.logs.lastIndexOf(l); if (i < 0) i = g.logs.length - 1; while (i >= 0 && !['tableClear', 'phase', 'turn'].includes(g.logs[i].type)) i--;
     return this._fxEarly.has(l.seat + ':' + l.skill + ':' + i);
   };
   P.voDeath = function (seat) { const p = this.g && this.g.p(seat); const h = p && heroKey(p.hero); if (h && VO.death.includes(h)) this.voPlay(`voice/${h}_death.mp3`, 'voice', seat, null, true); };
