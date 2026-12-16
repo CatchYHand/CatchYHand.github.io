@@ -6060,7 +6060,8 @@
   };
   S.cruelty = {
     name: ['凌虐无度', 'CRUELTY'], type: 'normal',
-    desc: ['当你造成伤害后，若伤害不小于 2 点，你可以摸两张牌并加 1 点体力上限；否则你可以摸一张牌。', 'After you deal damage, if it was 2 or more, you may draw 2 and gain 1 max health. Otherwise, you may draw 1.'],
+    desc: ['你使用【杀】可以额外指定至多两名目标。当你造成伤害后，若伤害不小于 2 点，你可以摸两张牌并加 1 点体力上限；否则你可以摸一张牌。', 'Your {Strike} may take up to 2 additional targets. After you deal damage, if it was 2 or more, you may draw 2 and gain 1 max health. Otherwise, you may draw 1.'],
+    mods: { maxTargets: (g, o, v, p, card) => (p === o && isStrike(card)) ? v + 2 : v },   // 【杀】额外至多两名目标
     triggers: { damageDone: { can: (g, o, d) => d.from === o && !o.dead && d.amount >= 1, *on(g, o, d) { if (d.amount < 2) { yield* g.draw(o, 1, 'cruelty'); return; } yield* g.draw(o, 2, 'cruelty'); if (!o.dead) yield* g.changeMaxHp(o, 1, 'cruelty'); } } },
     ai: { confirm: () => true },
   };
@@ -19163,7 +19164,8 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
   P.voPassive = function (l) {   // 用牌时自动生效的锁定技
     const p = this.g && this.g.p(l.seat); if (!p || l.type !== 'use') return;
     const strike = /strike$/.test(l.card); const tg = (l.targets || []).map(s => this.g.p(s)).filter(Boolean);
-    if (strike && owns(p, 'cannae')) return this.voSkill({ seat: l.seat, skill: 'cannae' }, l);   // 汉尼拔的【杀】：无距离限制、无视防具、可指定三个目标
+    if (strike && owns(p, 'cannae')) return this.voSkill({ seat: l.seat, skill: 'cannae' }, l);
+    if (strike && owns(p, 'cruelty') && tg.length > 1) return this.voSkill({ seat: l.seat, skill: 'cruelty' }, l);   // 阿提拉的【杀】指定了额外目标：播报【凌虐无度】   // 汉尼拔的【杀】：无距离限制、无视防具、可指定三个目标
   };
   P.voEmpty = function (seat) { const p = this.g && this.g.p(seat); if (p && owns(p, 'neverlost') && !p.dead && p.hand.length === 0) this.voSkill({ seat, skill: 'neverlost' }); };   // 塔布曼没有手牌：不能成为【杀】【决斗】目标
   // 重铸（如【铁索连环】）：按重铸者的性别念「重铸」
