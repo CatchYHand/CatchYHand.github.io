@@ -1802,7 +1802,7 @@
         return a && opts.includes(a.pick) ? a.pick : opts[0];
       };
       const MEN = this.constructor.MENACES || [], FORM = this.constructor.FORMATIONS || [];
-      if (MEN.length) { const m = yield* choose(this, f, draw3(MEN, BC.menace), 'menacePick'); f.skills.push(m); this.log('boostPicked', { seat: f.seat, skill: m, cat: 'menace' }); }
+      if (MEN.length) { const m = yield* choose(this, f, draw3(MEN, BC.menace), 'menacePick'); f.skills.push(m); f.menacePicked = [m]; this.log('boostPicked', { seat: f.seat, skill: m, cat: 'menace' }); }
       const taken = [];
       for (const r of ALLIES) {
         const p = this.players.find(q => q.role === r); if (!p || !FORM.length) continue;
@@ -2048,7 +2048,7 @@
       p.chained = false; p.faceDown = false; p.marks = {};
       const old = { hero: p.hero, skills: p.skills.slice(), maxHp: p.maxHp, hp: p.hp };
       const nx = (HEROES[p.hero] || {}).fiendNext;
-      if (nx && HEROES[nx]) { const asm = (p.skillState.assim && p.skillState.assim.ids) || []; const keep = p.skills.filter(id => SKILLS[id] && (SKILLS[id].menace || asm.includes(id))); p.hero = nx; p.skills = HEROES[nx].skills.slice().concat(keep.filter(id => !HEROES[nx].skills.includes(id))); }   // 威慑技魔化后保留
+      if (nx && HEROES[nx]) { const asm = (p.skillState.assim && p.skillState.assim.ids) || []; const keep = p.skills.filter(id => SKILLS[id] && (SKILLS[id].menace || asm.includes(id))).concat((p.menacePicked || []).filter(id => SKILLS[id] && !p.skills.includes(id))); p.hero = nx; p.skills = HEROES[nx].skills.slice().concat(keep.filter(id => !HEROES[nx].skills.includes(id))); }   // 威慑技魔化后保留；魔化前失去的（如被【伏兵四起】失去所有技能），魔化后和第一阶段的技能一样回来
       if (SKILLS.dread && !p.skills.includes('dread')) p.skills.push('dread');   // 所有魔将魔化后共有的特性
       p.maxHp = 4; p.hp = 4; this.hpChanges++;
       this.log('fiendShift', { seat: p.seat, hero: p.hero, old });
@@ -17775,7 +17775,7 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
     C('boost', x('威慑技与阵法技', 'Menace and Formation Skills'),
       p(x('武将都选好后，按下面的顺序各挑一个额外的技能，选好的技能立即亮出，所有人都能看到：', 'Once every hero is chosen, each player picks one extra skill in the order below. Each choice is revealed at once for everyone to see:'))
       + `<ol class="qx-rb3ol"><li>${esc(x('魔将从随机三个威慑技中挑选一个。', 'The Fiend picks one of three random Menace skills.'))}</li><li>${esc(x('先锋、中坚、大将依次从随机三个阵法技中各挑选一个。已被盟友选走的阵法技不会再出现，三名盟军的阵法技互不相同。', 'The Vanguard, the Mainstay and the General each pick one of three random Formation skills. A Formation skill already taken by an ally will not be offered again, so the three Allies never share one.'))}</li><li>${esc(x('然后发起始手牌，游戏正式开始。', 'Then starting hands are dealt and the game begins.'))}</li></ol>`
-      + sub(x('威慑技', 'Menace Skills'), p(x('魔将的威慑技针对所有盟军，魔化后仍然保留。需要选择目标的威慑技由魔将选择；没有符合条件的盟军角色时不发动。第一阶段魔将每轮行动三次，所以「回合开始时」「回合结束时」的威慑技每轮会触发三次。', 'The Fiend\'s Menace skill works against every Ally and is kept after transforming. When a Menace skill needs a target, the Fiend chooses; if no Ally qualifies, it does nothing. In stage one the Fiend takes three turns a round, so a Menace skill that triggers at the start or end of a turn fires three times a round.'))
+      + sub(x('威慑技', 'Menace Skills'), p(x('魔将的威慑技针对所有盟军，魔化后仍然保留；魔化前失去的，魔化后也会回来。需要选择目标的威慑技由魔将选择；没有符合条件的盟军角色时不发动。第一阶段魔将每轮行动三次，所以「回合开始时」「回合结束时」的威慑技每轮会触发三次。', 'The Fiend\'s Menace skill works against every Ally and is kept after transforming; if it was lost before the transformation, it comes back then. When a Menace skill needs a target, the Fiend chooses; if no Ally qualifies, it does nothing. In stage one the Fiend takes three turns a round, so a Menace skill that triggers at the start or end of a turn fires three times a round.'))
         + (E.MENACES || []).map(id => boostRow(id, 'menace')).join(''))
       + sub(x('阵法技', 'Formation Skills'), p(x('阵法技对所有盟军生效，不只对持有者本人。持有者撤退修整期间，他的阵法技仍然生效；只有持有者体力上限降到 0 而真正阵亡时，他的阵法技才失效。', 'A Formation skill helps every Ally, not just its holder. It keeps working while its holder is regrouping; it stops only when its holder is truly defeated because their max health dropped to 0.'))
         + (E.FORMATIONS || []).map(id => boostRow(id, 'formation')).join('')));
