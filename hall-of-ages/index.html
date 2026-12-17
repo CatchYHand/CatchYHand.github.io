@@ -919,6 +919,8 @@
       this.log('pindianSet', { seat: a.seat, card: ca.id });
       const [cb] = yield* this.chooseOwnCards(b, 1, 1, 'h', 'pindian', null, { pindianWith: a.seat, initiator: false, why: reason });
       this.log('pindianSet', { seat: b.seat, card: cb.id });
+      let res = null;
+      yield* this.holdTriggers(function* () {   // 拼点牌离手引发的时机（如老子【乾阳之极】）：等两张拼点牌亮出、结果出来之后再结算，不在拼点窗口还开着时插进来
       yield* this.moveCards({ cards: [ca, cb], to: 'process', reason: 'pindian' });
       // 拼点点数可以被技能修正（如【越战越勇】），但最终点数始终在 A(1) ~ K(13) 之间；点数相同算发起者没赢
       const clampR = v => Math.max(1, Math.min(13, v));
@@ -926,7 +928,9 @@
       const win = ra > rb;
       for (const [x, c, r] of [[a, ca, ra], [b, cb, rb]]) if (((x.marks && x.marks.misjudge) || 0) > 0) this.cue(x, 'undaunted', 'pindian');   // 【越战越勇】拼点点数真的被修正了：播台词
       this.log('pindian', { a: a.seat, b: b.seat, ca: ca.id, cb: cb.id, ra, rb, win, reason });
-      return { win, ca, cb, ra, rb };
+      res = { win, ca, cb, ra, rb };
+      }.bind(this));
+      return res;
     }
     // ── 观看牌堆顶 n 张并重新排列（顶/底）──
     *arrangeTop(p, n, reason, extra) {
@@ -11060,7 +11064,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
 #qx .qx-sbi.qx-sbval{font:700 92px/1 Cinzel,Georgia,serif;color:#ffd678}
 #qx .qx-sbn{flex:1 1 auto!important}
 #qx .qx-sbr{min-width:118px;text-align:right;margin-left:0!important}
-#qx .qx-st.qx-tgt .qx-por,#qx .qx-dpor.qx-tgt .qx-por{box-shadow:0 0 0 2px #ff5a3c,0 0 16px 4px rgba(255,64,40,.7);animation:qx-tgtp 1s ease-in-out infinite alternate}
+#qx .qx-st.qx-aimon .qx-por,#qx .qx-dpor.qx-aimon .qx-por{box-shadow:0 0 0 2px #ff5a3c,0 0 16px 4px rgba(255,64,40,.7);animation:qx-tgtp 1s ease-in-out infinite alternate}
 @keyframes qx-tgtp{from{box-shadow:0 0 0 2px #ff5a3c,0 0 10px 2px rgba(255,64,40,.5)}to{box-shadow:0 0 0 3px #ff7a5a,0 0 22px 6px rgba(255,64,40,.8)}}
 #qx .qx-dash.qx-cur .qx-dpor .qx-por{box-shadow:0 0 0 2px #e8c55a,0 0 14px 2px rgba(232,197,90,.55)}
 #qx .qx-rvc.qx-rvoff{opacity:.42;filter:grayscale(.6);pointer-events:none}
@@ -11414,7 +11418,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
 #qx .qx-wins > .qx-win.qx-wdrag,#qx .qx-modal .qx-box.qx-wdrag{cursor:grabbing;transition:none}
 #qx .qx-wins > .qx-win button,#qx .qx-modal .qx-box button{cursor:pointer}
 /* 目标嵌套：自己在选人时，先前的红框暂时变成很淡的红边，候选是绿框，选中的是金框 + 「已选」标签 */
-#qx.qx-choosing .qx-st.qx-tgt .qx-por,#qx.qx-choosing .qx-dpor.qx-tgt .qx-por{animation:none;box-shadow:0 0 0 1px rgba(255,90,60,.45)}
+#qx.qx-choosing .qx-st.qx-aimon .qx-por,#qx.qx-choosing .qx-dpor.qx-aimon .qx-por{animation:none;box-shadow:0 0 0 1px rgba(255,90,60,.45)}
 #qx.qx-choosing .qx-st.qx-sel .qx-por,#qx.qx-choosing .qx-dpor.qx-sel .qx-por{box-shadow:0 0 0 2px #7fd08f,0 0 14px 2px rgba(127,208,143,.65)}
 #qx.qx-choosing .qx-st.qx-picked .qx-por,#qx.qx-choosing .qx-dpor.qx-picked .qx-por{box-shadow:0 0 0 4px #f6d873,0 0 24px 6px rgba(246,216,115,.95)}
 #qx .qx-pkb{position:absolute;left:50%;top:25%;transform:translate(-50%,-50%);z-index:6;padding:3px 14px;border-radius:4px;background:linear-gradient(#f6d873,#c9a03a);color:#2a1a06;font:900 18px/1.2 "Ma Shan Zheng","Noto Serif SC",serif;letter-spacing:2px;box-shadow:0 0 0 2px #2a1a06,0 4px 12px rgba(0,0,0,.7);pointer-events:none;white-space:nowrap;animation:qxpdst .3s cubic-bezier(.2,1.6,.4,1) both}
@@ -13761,8 +13765,8 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       const A = this.aimed || new Set();
       this.root.classList.toggle('qx-choosing', !!(this.ui && this.targeting && this.targeting()));   // 我正在选目标：别人的红色「被指定」光效暂时退到后面，结束后自动恢复
       const on = s => A.has(s) && !(this.g && this.isDeadShown(this.g.p(s)));   // 阵亡的角色：「成为目标」的框立刻消失
-      this.root.querySelectorAll('.qx-st').forEach(e => e.classList.toggle('qx-tgt', on(+e.dataset.seat)));
-      const dp = this.$('.qx-dpor'); if (dp) dp.classList.toggle('qx-tgt', on(this.me));
+      this.root.querySelectorAll('.qx-st').forEach(e => e.classList.toggle('qx-aimon', on(+e.dataset.seat)));
+      const dp = this.$('.qx-dpor'); if (dp) dp.classList.toggle('qx-aimon', on(this.me));   /* 「成为目标」用独立的类名（qx-tgt 是技能标签文字的类，会带上位移） */
     }
     // 清空中央（upto：只清掉在第 upto 条日志之前放上去的牌）
     // 中央出牌区清理（参照无名杀第八节）：淡出 0.5 秒；弃置的牌另有 1 秒计时，这里不提前清
@@ -15047,7 +15051,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       if (this.deadHold) this.deadHold.delete(seat);
       if (this.aimed) this.aimed.delete(seat);
       const p = this.g.p(seat); const root = seat === this.me ? this.$('.qx-dpor') : this.$(`.qx-st[data-seat="${seat}"]`);
-      if (root) root.classList.remove('qx-tgt');
+      if (root) root.classList.remove('qx-aimon');
       if (!root) return sleep(0);
       root.classList.add('qx-sdead'); root.classList.remove('qx-sdying');
       const sc = root.querySelector('.qx-sc');
@@ -15684,7 +15688,8 @@ window.QX_FIEND_ART = {"hero": {"nero-zh": "fiend/nero-zh.webp", "nero-en": "fie
 #qx .qx-sfiend .qx-sbar{left:143px;width:784px;margin-top:-33px}
 #qx .qx-sfiend .qx-snm{text-shadow:0 0 18px rgba(200,120,255,.6),0 4px 8px #000}
 /* 议会模式的魔将：用普通武将的边框，只把左侧名称条和体力槽换成魔将边框里的紫色纹理（直接取魔将边框原图的对应区域） */
-#qx .qx-sfiendc .qx-sstrip{background:url(${A.seatFrame}) -16.9px -178.4px/1147.5px 1468px no-repeat!important}
+#qx .qx-sfiendc .qx-sstrip{top:150px;height:1280px;background:url(${A.seatFrame}) -16.9px -183px/1147.5px 1505.6px no-repeat!important}   /* 名称条往上延伸到徽记下面，看不出分界 */
+#qx .qx-sc.qx-sfiendc .qx-semb{left:-55px;top:-63px;width:266px;height:286px}   /* 魔将徽记的圆环在图里画得小一圈：放大到和其他时代徽记的圆环一样大，圆心不变 */
 #qx .qx-sfiendc .qx-srail::before{content:'';position:absolute;left:2px;top:-53px;width:114px;height:676px;border-radius:18px;background:url(${A.seatFrame}) -854.1px -830px/982.6px 1548.8px no-repeat;pointer-events:none}
 #qx .qx-sfiendc .qx-snm{text-shadow:0 0 18px rgba(200,120,255,.6),0 4px 8px #000}
 #qx .qx-sdead .qx-sfiendc .qx-srail::before,#qx .qx-sdead.qx-sfiendc .qx-srail::before{filter:grayscale(1) brightness(.62)}
