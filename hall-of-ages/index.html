@@ -2072,7 +2072,7 @@
     *turn(p, extra) {
       this.current = p; p.turnState = {}; p.phaseState = {};
       if (extra && p.marks.extraTag && p.marks.extraTag.length) p.turnState.extraTag = p.marks.extraTag.shift();
-      if (extra && p.turnState.extraTag === 'extraPlay') { p.turnState.extraPlay = true; yield* this.pressFlush(); this.log('extraPlayStart', { seat: p.seat }); yield* this.runPhase(p, 'play'); this.phase = null; return; }   // 额外的出牌阶段（如【悖逆反骨】）：不是回合，只进行一个出牌阶段，不触发回合开始 / 结束的效果
+      if (extra && p.turnState.extraTag === 'playOnly') p.turnState.playOnly = true;   // 仅有出牌阶段的额外回合（如【悖逆反骨】）：回合开始时 / 回合结束时照常
       if (extra) p.turnState.isExtra = true;   // 由哪个技能给的额外回合
       yield* this.pressFlush();   // 保险：上一段结算里没清桌面时，印刷牌也要在回合开始前收回
       this.log('turn', { seat: p.seat, extra: !!extra }); this.hpChanges = 0; this.turnSeq = (this.turnSeq || 0) + 1;
@@ -2085,7 +2085,9 @@
     }
     *turnBody(p) {
       yield* this.trigger('beforeTurn', { player: p }); if (p.dead) return;   // 「回合开始前」：比「回合开始时」更早（如【兼收并蓄】换技能后，换来的「回合开始时」技能也能发动）
-      const phases = PHASES.slice(); p.turnState.phases = phases; p.turnState.skip = p.turnState.skip || new Set();
+      const phases = p.turnState.playOnly ? ['play'] : PHASES.slice(); p.turnState.phases = phases;
+      if (p.turnState.playOnly && !p.turnState.startFired) { p.turnState.startFired = true; yield* this.trigger('turnStart', { player: p }); if (p.dead) return; }   // 没有准备阶段：回合开始时的时机照样有
+      p.turnState.skip = p.turnState.skip || new Set();
       for (let i = 0; i < phases.length; i++) {
         if (p.dead || p.turnState.endNow) break;   // 「令当前回合结束」：剩下的阶段都不再进行
         const ph = phases[i];
@@ -2105,8 +2107,6 @@
     endTurnNow() { const c = this.current; if (c && c.turnState) { c.turnState.endNow = true; this.log('turnEnded', { seat: c.seat }); } }
     // 插入一个额外回合：当前回合结束后立即进行，之后按原来的顺序继续
     giveExtraTurn(p, tag) { { const by = this.tributeTo(p, 'turn'); if (by) p = by; } (p.marks.extraTag = p.marks.extraTag || []).push(tag || null); this.extraTurns.unshift(p); this.log('extraTurn', { seat: p.seat }); }
-    // 插入一个额外的出牌阶段：当前回合结束后立即进行（不是回合，不受「获得额外回合」相关效果影响）
-    giveExtraPlay(p) { (p.marks.extraTag = p.marks.extraTag || []).push('extraPlay'); this.extraTurns.unshift(p); this.log('extraPlay', { seat: p.seat }); }
     skipPhase(p, ph) { (p.turnState.skip = p.turnState.skip || new Set()).add(ph); }
     *runPhase(p, ph) {
       this.phase = ph; p.phaseState = {};
@@ -6923,11 +6923,11 @@
   PROMPT_TEXT.chaosAdd = ['是否发动【祸乱朝纲】，令另一名角色也成为{u}使用的【{c}】的目标？', 'Use Chaos: make another character a target of the {{c}} used by {u} as well?'];
   S.treason = {
     name: ['悖逆反骨', 'TREASON'], type: 'locked', locked: true, fiend: true,
-    desc: ['当你受到的伤害结算结束后，你令当前回合结束，然后你进行一个额外的出牌阶段。此技能于你的额外出牌阶段内不会触发。', 'After damage dealt to you has been fully resolved, end the current turn, then take an extra Play phase. This skill does not trigger during your extra Play phases.'],
+    desc: ['当你受到的伤害结算结束后，你令当前回合结束，然后你进行一个仅有出牌阶段的额外回合。此技能于你的额外回合内不会触发。', 'After damage dealt to you has been fully resolved, end the current turn, then take an extra turn with only a Play phase. This skill does not trigger during your extra turns.'],
     triggers: { damaged: {
       optional: false,
-      can: (g, o, d) => d.to === o && !o.dead && !g.over && !(g.current === o && g.current.turnState.extraPlay),   // 你的额外出牌阶段内不触发（防止无限循环）
-      *on(g, o) { g.endTurnNow(); g.giveExtraPlay(o); },
+      can: (g, o, d) => d.to === o && !o.dead && !g.over && !(g.current === o && g.current.turnState.isExtra),   // 你的额外回合内不触发（防止无限循环）
+      *on(g, o) { g.endTurnNow(); g.giveExtraTurn(o, 'playOnly'); },
     } },
   };
   S.rapine = {
@@ -9056,8 +9056,6 @@ formlockedTag: ['阵法技', 'Formation skill'], formactiveTag: ['阵法技', 'F
         case 'ninGain': return ['skill', zh ? `${S(e.seat)}现在有 ${e.n} 枚「忍」标记` : `${S(e.seat)} now has ${e.n} Endurance token${e.n === 1 ? '' : 's'}`];
         case 'skillChanged': return ['skill', zh ? `${S(e.seat)}的【${skillName(e.from)}】改变了` : `${S(e.seat)}'s ${skillName(e.from)} has changed`];
         case 'turnEnded': return ['', zh ? `${S(e.seat)}的回合被强制结束` : `${S(e.seat)}'s turn is ended`];
-        case 'extraPlay': return ['skill', zh ? `${S(e.seat)}将进行一个额外的出牌阶段` : `${S(e.seat)} will take an extra Play phase`];
-        case 'extraPlayStart': return ['', zh ? `${S(e.seat)}进行额外的出牌阶段` : `${S(e.seat)} takes an extra Play phase`];
         case 'extraTurn': return ['skill', zh ? `${S(e.seat)}将进行一个额外的回合` : `${S(e.seat)} will take an extra turn`];
         case 'skillLost': return ['skill', zh ? `${S(e.seat)}失去了技能【${skillName(e.skill)}】` : `${S(e.seat)} lost ${skillName(e.skill)}`];
         case 'skillGained': return ['skill', zh ? `${S(e.seat)}获得了技能【${skillName(e.skill)}】` : `${S(e.seat)} gained ${skillName(e.skill)}`];
@@ -15802,6 +15800,7 @@ window.QX_OPT_ART={"suzDraw":"qxi/743d3114f70c06.webp","suzDiscard":"qxi/b0ded33
 #qx .qx-skf-mech{--skimg:url(${A.skbtnM || A.skbtn});--skcap:25px;--skc:#1d2a3e}
 #qx .qx-skf-godx{--skimg:url(${A.skbtn});--skcap:25px;--skc:#3b2a12}
 #qx .qx-card .qx-eaglemk{position:absolute;left:5%;top:26%;width:24%;aspect-ratio:1;background:center/contain no-repeat;z-index:3;pointer-events:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.85)) drop-shadow(0 0 3px rgba(120,200,255,.55))}
+#qx .qx-sc.qx-sgod .qx-sstrip{left:14px;top:150px;width:126px;height:1282px;border-radius:0 0 12px 12px;box-shadow:none}   /* 神将的名字竖条：铺满边框里整条竖栏（到金边为止、往上伸到徽记下面），去掉内阴影，和边框融为一体看不出分界 */
 #qx .qx-sc.qx-sgod .qx-snm,#qx .qx-sc.qx-sgod .qx-snm.qx-sndk{color:#14264a!important;-webkit-text-stroke:5px rgba(0,0,0,.9)!important;paint-order:stroke fill;text-shadow:0 0 10px rgba(0,0,0,.35)!important}   /* 神将的名字：与体力栏同色的深蓝，不描黑边 */
 #qx .qx-apbox{width:min(94vw,900px)}
 #qx .qx-aphp{display:flex;align-items:center;gap:10px;margin:2px 0 10px;padding:8px 14px;background:linear-gradient(180deg,rgba(236,222,182,.12),rgba(186,148,78,.08));border:1px solid #6a5630;border-radius:8px}
@@ -17346,7 +17345,7 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
       B('【兼收并蓄】获得的技能只保留到你的下个回合开始前。', 'Assimilate\'s skills last only until the start of your next turn.'),
     ],
     anlushan: [
-      B('【悖逆反骨】在额外的出牌阶段内不会触发，所以不会无限循环。额外的出牌阶段不是回合，不会触发回合开始、回合结束时的效果。', 'Treason does not trigger during your extra Play phase, so it cannot loop forever. An extra Play phase is not a turn: start-of-turn and end-of-turn effects do not trigger.'),
+      B('【悖逆反骨】在你的额外回合内不会触发，所以不会无限循环。这个额外回合只有出牌阶段，但仍是一个完整的回合：回合开始时、回合结束时的效果照常触发，「每回合限一次」的次数也重新计算。', 'Treason does not trigger during your extra turns, so it cannot loop forever. The extra turn has only a Play phase, but it is still a full turn: start-of-turn and end-of-turn effects trigger, and once-per-turn limits reset.'),
     ],
     olympias: [
       B('【斩草除根】：在你的回合内，手牌比你少的其他角色体力降到 0 时直接死亡，不能求药。', 'Eradicate: during your turn, another character with fewer cards than you dies at 0 health without a chance to be saved.'),
