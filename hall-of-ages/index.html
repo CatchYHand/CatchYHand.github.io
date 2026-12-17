@@ -12931,10 +12931,11 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       const full = this.root.classList.contains('qx-full');
       const W = wrap.clientWidth || 1280;
       const top = full ? 0 : Math.max(0, wrap.getBoundingClientRect().top + (parseFloat(getComputedStyle(wrap).paddingTop) || 0) - this.root.getBoundingClientRect().top);
-      const H = (typeof window !== 'undefined' && window.innerHeight) ? window.innerHeight - (full ? 0 : top + 12) : 760;
+      const fsOn0 = (() => { try { const d = window.top.document; return !!(d.fullscreenElement || d.webkitFullscreenElement); } catch (e) { return !!(document.fullscreenElement || document.webkitFullscreenElement); } })();
+      const H = (typeof window !== 'undefined' && window.innerHeight) ? window.innerHeight - (full ? 0 : top + (fsOn0 ? 0 : 12)) : 760;   // 全屏时底部不留边
       let s = Math.max(H, 240) / 760, LW = W / s, LH = 760;   // 横屏手机高度只有三百多像素：牌桌按实际可用高度缩小，不能超出屏幕（原来最少按 380 算，底部手牌会被截掉）
-      if (LW < 1280) { s = W / 1280; LW = 1280; if (full) LH = Math.max(760, H / s); }
       const fsOn = (() => { try { const d = window.top.document; return !!(d.fullscreenElement || d.webkitFullscreenElement); } catch (e) { return !!(document.fullscreenElement || document.webkitFullscreenElement); } })();
+      if (LW < 1280) { s = W / 1280; LW = 1280; if (full || fsOn) LH = Math.max(760, H / s); }   // 屏幕比 16:9 更方（如平板 4:3）：全屏时（不论是牌桌自己的全屏还是外层页面的全屏）牌桌向下铺满，不留空白
       if (!full && !fsOn && s > 1.6) { s = 1.6; LW = W / s; LH = Math.max(760, H / s); }   // 窗口模式的大屏：牌桌不再继续放大，但向下铺满可用高度（不留空白）；整页全屏时按高度铺满
       LW = Math.min(1920, Math.floor(LW)); LH = Math.min(1100, Math.floor(LH)); s = Math.max(0.3, s);
       const changed = LW !== this.LW || LH !== this.LH; this.LW = LW; this.LH = LH; this.scale = s; this.root.style.setProperty('--qx-s', s.toFixed(4));   // 弹窗跟牌桌同样缩放：弹窗里的牌和桌上窗口（如五谷丰登）里的牌一样大
