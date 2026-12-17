@@ -15900,7 +15900,7 @@ window.QX_OPT_ART={"suzDraw":"qxi/743d3114f70c06.webp","suzDiscard":"qxi/b0ded33
     const draw = () => {
       const tgs = req.options.map(s => { const q = g.p(s); return `<div class="qx-rtg${pick === s ? ' qx-on' : ''}" data-rtg="${s}"><div class="qx-rtgimg"><img src="${this.heroSrc(q.hero)}" alt=""></div><div class="qx-rtgnm">${esc(this.who(s))}</div></div>`; }).join('');
       const rows = R.kinds.map((k, i) => `<div class="qx-rrow">${CORNERS}<span class="qx-rno">${i + 1}</span>${icon(k)}<span class="qx-rtx">${esc((t => zh ? t : t.charAt(0).toUpperCase() + t.slice(1))(T.negTxt(k === 'nullify' ? 'nullifyP' : k, R.noVal.includes(k) ? 0 : R.n)))}</span></div>`).join('');
-      let bx = el.querySelector('.qx-roarbox'); if (!bx) { el.innerHTML = '<div class="qx-box qx-roarbox qx-th-god"></div>'; bx = el.firstElementChild; }   // 只换窗口里面的内容：窗口本身不重建，位置不会跳
+      let bx = el.querySelector('.qx-roarbox'); if (!bx) { el.innerHTML = '<div class="qx-box qx-roarbox qx-th-god"></div>'; bx = el.firstElementChild; bx.style.width = Math.max(740, req.options.length * 108 - 12 + 52 + 48) + 'px'; }   /* 目标多（八人局最多 7 名）时窗口跟着加宽，每张武将牌两边留出空隙 */   // 只换窗口里面的内容：窗口本身不重建，位置不会跳
       bx.innerHTML = `<div class="qx-mtitle"><i></i><span>${esc(T.skillName('roar'))}</span><i></i></div>
         <div class="qx-msub">${esc(zh ? `弃置所有「潜渊」标记（${R.n} 枚），令一名其他角色依次执行以下效果` : `Discard all ${R.n} Dragon Scale${R.n === 1 ? '' : 's'}: another character suffers these effects in order`)}</div>
         <div class="qx-rsec">${esc(zh ? '选择目标' : 'Choose a target')}</div>
@@ -16111,7 +16111,7 @@ window.QX_OPT_ART={"suzDraw":"qxi/743d3114f70c06.webp","suzDiscard":"qxi/b0ded33
 #qx .qx-rtgnm{font-size:13px;line-height:18px;height:18px;color:#e9dcb8;white-space:nowrap;max-width:96px;overflow:hidden;text-overflow:ellipsis}
 #qx .qx-rtg:hover .qx-rtgimg{transform:translateY(-3px);border-color:#c9a85a}
 #qx .qx-rtg.qx-on .qx-rtgimg{transform:translateY(-6px);border-color:#f6d873;box-shadow:0 0 0 2px #f6d873,0 0 18px rgba(246,216,115,.7)}#qx .qx-rtg.qx-on .qx-rtgnm{color:#f6d873;font-weight:bold}
-#qx .qx-rrows{flex:none;display:flex;flex-wrap:wrap;justify-content:center;align-content:center;gap:8px 14px;height:200px}
+#qx .qx-rrows{flex:none;display:grid;grid-template-columns:repeat(2,322px);justify-content:center;align-content:center;gap:8px 14px;height:200px}   /* 两列排：单数时最后一个留在左列，不单独居中 */
 #qx .qx-rrow{position:relative;width:322px;height:44px;box-sizing:border-box;display:flex;align-items:center;gap:10px;padding:0 12px 0 10px;border-radius:9px;background:linear-gradient(90deg,rgba(90,24,18,.75),rgba(30,12,10,.75));border:1px solid #a8743a;box-shadow:inset 0 0 0 2px rgba(0,0,0,.35)}
 #qx .qx-rrow>b{display:none}
 #qx .qx-rno{width:22px;height:22px;flex:none;border-radius:50%;background:#c9a043;color:#1d1405;font:700 12px/22px Cinzel,Georgia,serif;text-align:center}
