@@ -2803,7 +2803,7 @@
   H.leonidas = { faction: 'classical', hp: 4, gender: 'male', skills: ['narrows', 'defiance'], name: ['列奥尼达', 'Leonidas'], title: ['斯巴达王', 'The Spartan King'], rating: 7 };
   S.narrows = {
     name: ['一夫当关', 'NARROWS'], type: 'locked', locked: true,
-    desc: ['锁定技，当你受到伤害后，直到本回合结束，所有其他角色使用的【杀】和谋略牌对你无效。当你即将对其他角色造成伤害时，将该伤害值调整为目标角色当前体力值的一半（向上取整）。', 'Compulsory skill. After you take damage, other characters\' {Strike} cards and Stratagems have no effect on you until the end of the turn. When you are about to deal damage to another character, that damage becomes half of their current health (rounded up).'],
+    desc: ['锁定技，当你受到伤害后，直到本回合结束，所有其他角色使用的【杀】和谋略牌对你无效。当你对其他角色造成伤害时，将该伤害值调整为目标角色当前体力值的一半（向上取整）。', 'Compulsory skill. After you take damage, other characters\' {Strike} cards and Stratagems have no effect on you until the end of the turn. When you deal damage to another character, that damage becomes half of their current health (rounded up).'],
     triggers: {
       damaged: { can: (g, o, d) => d.to === o && !o.dead, *on(g, o) { o.marks.narrows = g.turnSeq || 0; } },
       effectBefore: {
@@ -3648,7 +3648,7 @@
   H.william = { faction: 'medieval', hp: 4, gender: 'male', skills: ['retreat', 'domesday'], name: ['威廉一世', 'William'], title: ['征服者', 'The Conqueror'], rating: 6 };
   S.retreat = {
     name: ['佯败诱敌', 'RETREAT'], type: 'normal',
-    desc: ['当你即将受到其他角色造成的伤害时，你可以令其摸一张牌，然后与其拼点：若你赢，防止此伤害并获得对方的拼点牌；若你没赢，此伤害改为 1 点，你收回你的拼点牌。', 'When another character would damage you, you may let them draw 1, then contest them: if you win, prevent the damage and take their card; otherwise the damage becomes 1 and you take back your card.'],
+    desc: ['当你受到其他角色造成的伤害时，你可以令其摸一张牌，然后与其拼点：若你赢，防止此伤害并获得对方的拼点牌；若你没赢，此伤害改为 1 点，你收回你的拼点牌。', 'When another character deals damage to you, you may let them draw 1, then contest them: if you win, prevent the damage and take their card; otherwise the damage becomes 1 and you take back your card.'],
     triggers: { damageTaking: {
       can: (g, o, d) => d.to === o && d.from && d.from !== o && !d.from.dead && o.hand.length > 0,
       *on(g, o, d) {
@@ -3768,7 +3768,7 @@
   }
   S.freedom = {
     name: ['自由之呼', 'FREEDOM'], type: 'normal',
-    desc: ['当你受到伤害时，若你有手牌，你可以弃置所有手牌并防止此伤害；若你没有手牌，你可以翻面，然后将手牌数补至体力上限。当你失去最后的手牌后，你可以弃置一名角色的 X 张牌（X 为你的体力值，不足 X 张则全部弃置）。', 'When you take damage, if you have cards in hand, you may discard your whole hand to prevent it. If you have none, you may flip your hero card, then draw until your hand equals your max health. After you lose the last card in your hand, you may discard X cards from a character (X = your health; all of them if they have fewer).'],
+    desc: ['当你受到伤害时，若你有手牌，你可以弃置所有手牌并防止此伤害；若你没有手牌，你可以翻面，然后将手牌数补至体力上限。当你失去最后的手牌后，你可以弃置一名角色的 X 张牌（X 为你的体力值）。', 'When you take damage, if you have cards in hand, you may discard your whole hand to prevent it. If you have none, you may flip your hero card, then draw until your hand equals your max health. After you lose the last card in your hand, you may discard X cards from a character (X = your health).'],
     triggers: { damageTaking: {
       optional: false, silent: true,   // 是否发动由下面两种情况各自询问（不先问一次笼统的「是否发动」），确认发动后才记一条发动记录
       can: (g, o, d) => d.to === o && !o.dead && !d.prevented && d.amount > 0 && (o.hand.length > 0 || o.hand.length < o.maxHp),
@@ -4034,8 +4034,8 @@
   H.saladin = Object.assign({ faction: 'medieval', hp: 3, gender: 'male', skills: ['lure', 'magnanimity'], name: ['萨拉丁', 'Saladin'], title: ['仁义苏丹', 'The Chivalrous Sultan'], rating: 7 }, NEWART('saladin'));
   S.lure = {
     name: ['诱敌深入', 'LURE'], type: 'normal',
-    desc: ['当你需要使用【闪】时，若你背面朝上，你可以翻至正面朝上，视为使用之。当你使用【闪】响应其他角色对你使用的【杀】时，你可以弃置至少一张手牌，然后其弃置等量的牌（不足则全部弃置）。当你失去最后的手牌后，你可以将手牌摸至体力上限，然后翻面。',
-      'When you need to use a {Parry} while face down, you may turn face up and be treated as using one. When you use a {Parry} in response to another character\'s {Strike} on you, you may discard at least 1 card from your hand; they then discard that many cards (all, if they have fewer). After you lose the last card in your hand, you may draw until your hand equals your max health, then flip your hero card.'],
+    desc: ['当你需要使用【闪】时，若你背面朝上，你可以翻至正面朝上，视为使用之。当你使用【闪】响应其他角色对你使用的【杀】时，你可以弃置至少一张手牌，然后其弃置等量的牌。当你失去最后的手牌后，你可以将手牌摸至体力上限，然后翻面。',
+      'When you need to use a {Parry} while face down, you may turn face up and be treated as using one. When you use a {Parry} in response to another character\'s {Strike} on you, you may discard at least 1 card from your hand; they then discard that many cards. After you lose the last card in your hand, you may draw until your hand equals your max health, then flip your hero card.'],
     triggers: {
       askResponse: { can: (g, o, d) => d.player === o && o.faceDown && !d.result && d.req.mode === 'use' && d.req.pattern.includes('parry'),
         *on(g, o, d) { yield* g.setFaceDown(o, false, o); d.result = E.virtualCard('parry', [], { viaSkill: 'lure' }); } },
@@ -4094,8 +4094,8 @@
   };
   S.unbeaten = {
     name: ['百战百胜', 'UNBEATEN'], type: 'normal',
-    desc: ['每回合限一次，当你受到伤害后，或你的牌被弃置后，若来源为你攻击范围内的其他角色，你可以令来源执行相同的效果，且数值改为其能执行的最大值（伤害：你对其造成等同于其体力值的伤害；弃置：其弃置所有牌）。若有角色因此进入濒死状态，你摸三张牌。',
-      'Once per turn, after you take damage, or after cards of yours are discarded, if the source is another character within your attack range, you may make the source suffer the same effect at the most it can take (damage: you deal damage to them equal to their health; discarding: they discard all their cards). If any character enters the dying state this way, you draw 3.'],
+    desc: ['每回合限一次，当你受到伤害后，或你的牌被弃置后，若来源为你攻击范围内的其他角色，你可以令来源执行相同的效果，且数值改为其能执行的最大值。若有角色因此进入濒死状态，你摸三张牌。',
+      'Once per turn, after you take damage, or after cards of yours are discarded, if the source is another character within your attack range, you may make the source suffer the same effect at the most it can take. If any character enters the dying state this way, you draw 3.'],
     triggers: {
       damaged: { can: (g, o, d) => d.to === o && !o.dead && d.from && d.from !== o && !d.from.dead && d.from.hp > 0 && g.inAttackRange(o, d.from) && o.skillState.unbeaten !== turnNo(g) && !o.marks.unbBusy,
         *on(g, o, d) {
@@ -5189,7 +5189,12 @@
     laurelHeal: ['双冠加身：选择展示红色牌的角色回复 1 点体力（可以不选）。', 'Laurel: choose who revealed a red card to recover 1 health (optional).'],
     coilChain: ['电闪雷鸣：选择至多 {n} 名角色横置。', 'Coil: choose up to {n} characters to chain.'],
     coilTarget: ['电闪雷鸣：选择一名角色受到 2 点雷电伤害。', 'Coil: choose a character to take 2 thunder damage.'],
-    joyTarget: ['与众同乐：选择至多 {n} 名其他角色各摸牌。', 'Joy: choose up to {n} other characters to draw cards.'],
+    joyTarget: ['与众同乐：你可以令一名角色翻面（翻至正面朝上则回复体力至体力上限）。', 'Joy: you may have a character flip (if they turn face up, they recover to full).'],
+    destinyLose: ['命运叩门：是否失去 1 点体力？（所选角色同样执行）', 'Destiny: lose 1 health? (The chosen characters do the same.)'],
+    destinyFlip: ['命运叩门：是否翻面？（所选角色同样执行）', 'Destiny: flip your hero card? (The chosen characters do the same.)'],
+    destinyDisc: ['命运叩门：是否弃置任意张牌？（所选角色弃置等量的牌）', 'Destiny: discard any number of cards? (The chosen characters discard the same number.)'],
+    destinyDiscSelf: ['命运叩门：请弃置任意张牌。', 'Destiny: discard any number of cards.'],
+    destinyDiscard: ['命运叩门：请弃置 {n} 张牌。', 'Destiny: discard {n} cards.'],
     railroadOpt: ['暗度陈仓：选择一项：', 'Railroad: choose one:'],
     railroadTake: ['暗度陈仓：获得{t}的一张牌。', 'Railroad: take one of {t}\'s cards.'],
     evolveTarget: ['物竞天择：选择一名其他角色失去 1 点体力。', 'Evolve: choose another character to lose 1 health.'],
@@ -5576,36 +5581,91 @@
   };
   // ── 贝多芬 ──
   H.beethoven = { faction: 'revolution', hp: 3, gender: 'male', skills: ['destiny', 'joy'], name: ['贝多芬', 'Beethoven'], title: ['乐圣', 'The Titan'], rating: 7 };
+  // 【命运叩门】：出牌阶段限一次，选至多 X 名其他角色，你依次选择是否失去 1 点体力 / 翻面 / 弃置任意张牌，这些角色执行同样的效果；上个出牌阶段执行过的效果这次不能选
+  const DESTINY_FX = ['lose', 'flip', 'disc'];
   S.destiny = {
-    name: ['命运叩门', 'DESTINY'], type: 'locked', locked: true,
-    desc: ['锁定技，准备阶段开始时，所有其他角色随机展示一张手牌：若黑色牌多，你失去 1 点体力并摸两张牌；若红色牌多，你将手牌摸至全场唯一最多；若一样多，你获得这些展示的牌。', 'Compulsory skill. At the start of your Prepare phase, every other character shows 1 random card from hand. More black: lose 1 health and draw 2. More red: draw until you alone have the most cards in hand. Tied: take the revealed cards.'],
-    triggers: { phaseStart: {   // 准备阶段开始时（晚于「回合开始时」）
-      can: (g, o, d) => d.player === o && d.phase === 'prepare',
-      *on(g, o) {
-        const shown = [];
-        const items = []; for (const q of others(g, o)) if (q.hand.length) { const c = g.pick(q.hand); shown.push(c); items.push({ seat: q.seat, card: c.id }); }
-        if (items.length) g.log('show', { seat: items[0].seat, card: items[0].card, items });   // 同时展示：一条记录，一起上桌
-        const b = shown.filter(c => c.color === 'black').length, r = shown.filter(c => c.color === 'red').length;
-        if (b > r) { yield* g.loseHp(o, 1, 'destiny'); if (!o.dead) yield* g.draw(o, 2, 'destiny'); }
-        else if (r > b) { const top = Math.max(0, ...others(g, o).map(q => q.hand.length)); const n = top + 1 - o.hand.length; if (n > 0) yield* g.draw(o, n, 'destiny'); }   // 摸至全场唯一最多
-        else if (shown.length) yield* g.gainCards(o, shown, 'destiny');
-      },
+    name: ['命运叩门', 'DESTINY'], type: 'normal',
+    desc: ['出牌阶段限一次，你可以选择至多 X 名其他角色（X 为你的体力值），然后你依次选择是否失去 1 点体力、翻面、弃置任意张牌（不能以此法执行上个出牌阶段执行过的效果），若如此做，这些角色与你执行相同的效果。',
+      'Once per Play phase, you may choose up to X other characters (X = your health), then choose in turn whether to lose 1 health, flip your hero card, and discard any number of cards (you cannot choose an effect you carried out this way in your previous Play phase). Those characters then carry out the same effects you did.'],
+    triggers: { phaseStart: { optional: false, silent: true, noCue: true,   // 每个出牌阶段开始：这次能用的效果按「上个出牌阶段」执行过的算
+      can: (g, o, d) => d.player === o && d.phase === 'play',
+      *on(g, o) { o.marks.destinyPrev = o.marks.destinyNow || []; o.marks.destinyNow = []; },
     } },
+    active: {
+      cards: { min: 0, max: 0 },
+      targets: { min: 1, max: (g, p) => Math.max(1, p.hp), filter: (g, p, t) => t !== p },
+      can: (g, p) => !p.phaseState.destinyUsed && g.alive.some(t => t !== p),
+      valid: (g, p, cards, targets) => !cards.length && targets.length >= 1 && targets.length <= Math.max(1, p.hp),
+      *use(g, p, cards, targets) {
+        p.phaseState.destinyUsed = true; const ban = p.marks.destinyPrev || []; const done = []; let n = 0;
+        p.marks.destinyNow = p.marks.destinyNow || [];
+        for (const k of DESTINY_FX) {
+          if (p.dead) return;   // 你阵亡了：技能直接结束
+          if (ban.includes(k)) continue;
+          if (k === 'disc' && !g.cardsIn(p, 'he').length) continue;
+          if (!(yield* g.confirm(p, 'destiny', { reason: k === 'lose' ? 'destinyLose' : k === 'flip' ? 'destinyFlip' : 'destinyDisc' }))) continue;
+          done.push(k); p.marks.destinyNow.push(k);
+          if (k === 'lose') yield* g.loseHp(p, 1, 'destiny', p);
+          else if (k === 'flip') yield* g.setFaceDown(p, !p.faceDown, p);
+          else { const all = g.cardsIn(p, 'he'); const cs = yield* g.askDiscard(p, 1, all.length, 'he', 'destinyDiscSelf', null, { skill: 'destiny' }); n = cs.length; }
+        }
+        if (p.dead || !done.length) return;
+        const order = g.seatOrderFrom ? g.seatOrderFrom(p).filter(q => targets.includes(q)) : targets;   // 从你的下家开始，按座次
+        for (const t of order) {
+          if (t.dead || p.dead) continue;
+          for (const k of done) {
+            if (t.dead) break;
+            if (k === 'lose') yield* g.loseHp(t, 1, 'destiny', p);
+            else if (k === 'flip') yield* g.setFaceDown(t, !t.faceDown, p);
+            else if (n > 0 && g.cardsIn(t, 'he').length) yield* g.askDiscard(t, n, n, 'he', 'destinyDiscard', null, { skill: 'destiny', n, forcedBy: p });
+          }
+        }
+      },
+    },
+    ai: {
+      play(g, me, inst, A) {
+        if (me.phaseState.destinyUsed) return [];
+        const X = Math.max(1, me.hp); const ban = me.marks.destinyPrev || [];
+        const foes = g.alive.filter(t => t !== me && A.rel(g, me, t) < -0.15).sort((a, b) => a.hp - b.hp).slice(0, X);
+        if (!foes.length) return [];
+        const canLose = !ban.includes('lose') && me.hp >= 3, canFlip = !ban.includes('flip') && (me.faceDown || foes.length >= 2);
+        if (!canLose && !canFlip && (ban.includes('disc') || foes.length < 2)) return [];
+        return [{ score: 1.5 + foes.length * 0.6, ans: { action: 'skill', skill: inst.key, targets: foes.map(t => t.seat) } }];
+      },
+      confirm: (g, me, req, A) => {
+        if (req.reason === 'destinyLose') return me.hp >= 3;
+        if (req.reason === 'destinyFlip') return me.faceDown || g.alive.filter(t => t !== me && A.rel(g, me, t) < -0.15).length >= 2;
+        if (req.reason === 'destinyDisc') return me.hand.length + me.equipList.length >= 3 || me.skills.includes('joy');
+        return undefined;
+      },
+    },
   };
   S.joy = {
     name: ['与众同乐', 'JOY'], type: 'normal',
-    desc: ['每回合限一次，当你一次性获得不少于两张牌后，你可以令一名其他角色摸等量的牌。', 'Once per turn, after you gain two or more cards at once, you may have another character draw the same number of cards.'],
+    desc: ['当你失去最后的手牌后，你可以令一名角色翻面，若其以此法翻至正面朝上，你令其回复体力至体力上限。', 'After you lose the last card in your hand, you may have a character flip their hero card. If they turn face up this way, they recover health up to their max health.'],
     triggers: { afterMove: {
-      can: (g, o, d) => !o.dead && o.marks.joy !== (g.turnSeq || 0) && joyGain(o, d) >= 2 && g.alive.length > 1,
-      *on(g, o, d) {
-        o.marks.joy = g.turnSeq || 0; const n = joyGain(o, d);
-        const [t] = yield* g.chooseTargets(o, g.alive.filter(q => q !== o), 1, 1, 'joyTarget', { skill: 'joy', n });
-        if (t) yield* g.draw(t, n, 'joy');
+      optional: false, silent: true, noCue: true,
+      can: (g, o, d) => !o.dead && d.moves.some(m => m.from && m.from.seat === o.seat && m.from.zone === 'hand' && !(m.toSeat === o.seat && m.to === 'hand')) && (!o.hand.length || !!(d.handEmptied && d.handEmptied.has(o.seat))),
+      *on(g, o) {
+        const ask = function* () {
+          if (o.dead) return;
+          const [t] = yield* g.chooseTargets(o, g.alive.slice(), 0, 1, 'joyTarget', { skill: 'joy', optional: true });
+          if (!t || t.dead) return;
+          g.log('skill', { seat: o.seat, skill: 'joy', targets: [t.seat] });
+          const was = !!t.faceDown; yield* g.setFaceDown(t, !t.faceDown, o);
+          if (was && !t.faceDown && !t.dead && t.hp < t.maxHp) yield* g.recover(t, t.maxHp - t.hp, o);
+        };
+        if (g.useDepth > 0 && !g.responding) { g.afterUse = g.afterUse || []; g.afterUse.push(ask); } else yield* ask();   // 用牌途中失去最后的手牌：等这次用牌结算完再询问
       },
     } },
-    ai: { confirm: (g, me, req, A) => g.alive.some(q => q !== me && A.rel(g, me, q) > 0.4), targets: (g, me, req, A) => { const c = req.options.map(s2 => g.p(s2)).sort((a, b) => A.rel(g, me, b) - A.rel(g, me, a)); return c.length && A.rel(g, me, c[0]) > 0.4 ? [c[0].seat] : []; } },
+    ai: { targets: (g, me, req, A) => {
+      if (req.reason !== 'joyTarget') return undefined; const os = req.options.map(s2 => g.p(s2));
+      const up = os.filter(t => t.faceDown && A.rel(g, me, t) > 0.3 || t === me && t.faceDown).sort((a, b) => (b.maxHp - b.hp) - (a.maxHp - a.hp))[0];
+      if (up) return [up.seat];
+      const down = os.filter(t => !t.faceDown && t !== me && A.rel(g, me, t) < -0.15).sort((a, b) => b.hp - a.hp)[0];
+      return down ? [down.seat] : [];
+    } },
   };
-  function joyGain(o, d) { return d.moves.filter(m => m.to === 'hand' && m.toSeat === o.seat && !(m.from && m.from.zone === 'hand' && m.from.seat === o.seat)).length; }
 
   // ── 达尔文 ──
   H.darwin = { faction: 'revolution', hp: 3, gender: 'male', skills: ['evolve', 'fittest'], name: ['达尔文', 'Darwin'], title: ['博物学家', 'The Naturalist'], rating: 6 };
@@ -7077,7 +7137,7 @@
   const liveSkills = t => t.skills.filter(id => { const s = E.SKILLS[id]; return s && !s.formation && !s.menace && !(t.nullSkills && t.nullSkills[id]); });
   S.glamour = {
     name: ['红颜祸水', 'GLAMOUR'], type: 'locked', locked: true, fiend: true,
-    desc: ['锁定技，当其他角色使用基本牌或谋略牌指定你为目标时，你令其也成为此牌的目标。当其他角色即将受到伤害时，你将此伤害改为真实伤害，并令其随机一个未被无效的技能无效，直到其下个回合结束。', 'Compulsory skill. When another character uses a basic or Stratagem card that targets you, they also become a target of it. Whenever another character is about to take damage, it becomes true damage, and one of their random non-nullified skills is nullified until the end of their next turn.'],
+    desc: ['锁定技，当其他角色使用基本牌或谋略牌指定你为目标时，你令其也成为此牌的目标。当其他角色受到伤害时，你将此伤害改为真实伤害，并令其随机一个未被无效的技能无效，直到其下个回合结束。', 'Compulsory skill. When another character uses a basic or Stratagem card that targets you, they also become a target of it. When another character takes damage, it becomes true damage, and one of their random non-nullified skills is nullified until the end of their next turn.'],
     triggers: {
       targeting: {
         optional: false,
@@ -7125,7 +7185,7 @@
   H.pizarro_fiend = { faction: 'fiend', hp: 4, gender: 'male', hidden: true, fiend: 2, skills: ['pillage', 'ambition'], name: ['皮萨罗', 'Pizarro'], title: ['黄金侯爵', 'The Golden Marquis'], rating: 9 };
   S.pillage = {
     name: ['巧取豪夺', 'PILLAGE'], type: 'normal',
-    desc: ['1. 每回合限一次，当你即将摸牌时，你可以改为随机获得其他角色等量的牌；2. 每轮限一次，当你受到伤害后，你可以随机偷取其他角色等量的体力。', '1. Once per turn, when you would draw cards, you may instead take that many cards at random from other characters. 2. Once per round, after you take damage, you may steal that much health at random from other characters.'],
+    desc: ['1. 每回合限一次，当你摸牌时，你可以改为随机获得其他角色等量的牌；2. 每轮限一次，当你受到伤害后，你可以随机偷取其他角色等量的体力。', '1. Once per turn, when you draw cards, you may instead take that many cards at random from other characters. 2. Once per round, after you take damage, you may steal that much health at random from other characters.'],
     triggers: {
       beforeDraw: {
         optional: false, silent: true,
@@ -7207,7 +7267,7 @@
   };
   S.cloud = {
     name: ['云垂', 'CLOUD'], type: 'locked', locked: true, formation: true,
-    desc: ['锁定技，每回合限三次，当魔将使用【杀】时，你令其弃置两张牌（不足两张则全部弃置）。', 'Compulsory skill. Three times per turn, when the Fiend uses a {Strike}, it discards 2 cards (all of them if it has fewer).'],
+    desc: ['锁定技，每回合限三次，当魔将使用【杀】时，你令其弃置两张牌。', 'Compulsory skill. Three times per turn, when the Fiend uses a {Strike}, it discards 2 cards.'],
     triggers: { targetConfirmed: { optional: false, can: (g, o, d) => { const u = d.use; return !u.data.cloud && (!g.current || (g.current.turnState.cloudN || 0) < 3) && isStrike(u.card) && u.from && u.from.role === 'fiend' && !u.from.dead && u.from.cardCount > 0; },
       *on(g, o, d) { d.use.data.cloud = true; if (g.current) g.current.turnState.cloudN = (g.current.turnState.cloudN || 0) + 1; const f = d.use.from; const k = Math.min(2, f.cardCount); const cs = yield* g.chooseOwnCards(f, k, k, 'he', 'cloudDiscard', null, { skill: 'cloud', discard: true, n: k }); if (cs.length) yield* g.discard(f, cs, 'cloud', o); } } },
   };
@@ -7238,7 +7298,7 @@
   };
   S.frost = {
     name: ['玄冰', 'FROST'], type: 'locked', locked: true, menace: true,
-    desc: ['锁定技，回合开始时，你令一名有手牌的盟军角色弃置两张手牌（不足两张则全部弃置）。', 'Compulsory skill. At the start of your turn, choose an Ally with cards in hand; they discard 2 cards from their hand (all of them if they have fewer).'],
+    desc: ['锁定技，回合开始时，你令一名有手牌的盟军角色弃置两张手牌。', 'Compulsory skill. At the start of your turn, choose an Ally with cards in hand; they discard 2 cards from their hand.'],
     triggers: { turnStart: { optional: false, can: (g, o, d) => d.player === o && !o.dead && alliesAlive(g).some(q => q.hand.length), *on(g, o) {
       const t = yield* pickAlly(g, o, alliesAlive(g).filter(q => q.hand.length), 'frost'); if (!t) return; g.log('aim', { seat: o.seat, targets: [t.seat] });
       const k = Math.min(2, t.hand.length); const cs = k === t.hand.length ? t.hand.slice() : yield* g.chooseOwnCards(t, k, k, 'h', 'frostDiscard', null, { skill: 'frost', discard: true, n: k }); if (cs.length) yield* g.discard(t, cs, 'frost', o); } } },
@@ -8229,11 +8289,11 @@
   // 以后新增武将：在技能定义里写 seekAt: [...]，或补进这张表
   // 不收录：【时光回溯】（回合开始时记录、回合结束时才回溯，发现的技能在准备阶段结束时就失去了，回溯永远发生不了）
   const SEEK_AT = {
-    turnStart: ['preach', 'redemption', 'slumber', 'telescope', 'enlighten', 'destiny', 'inferno', 'coronation', 'inevitable', 'eternity', 'cuckoo', 'ambition', 'lupa', 'apotheosis', 'tribute', 'roar', 'mandate', 'automata', 'uprising'],
+    turnStart: ['preach', 'redemption', 'slumber', 'telescope', 'enlighten', 'inferno', 'coronation', 'inevitable', 'eternity', 'cuckoo', 'ambition', 'lupa', 'apotheosis', 'tribute', 'roar', 'mandate', 'automata', 'uprising'],
     finish: ['pearl', 'telescope', 'favor', 'vendetta', 'overhang', 'aquila', 'automata', 'homeward'],   // 【魂归故里】：回合结束时（没有「魂」才发动）
     damaged: ['divert', 'narrows', 'unchain', 'vengeance', 'calling', 'trade', 'exile', 'ravage', 'wrath', 'centralize', 'forbear', 'treason', 'purge', 'frenzy', 'pillage', 'mandate', 'unbeaten', 'guernsey'],   // 【百战百胜】受到伤害后令来源执行相同效果；【孤岛藏锋】受到伤害后与来源交换手牌
     play: ['schiltron', 'reform', 'eppur', 'vici', 'allure', 'lever', 'lecture', 'proof', 'anoint', 'domesday', 'alliance', 'journal', 'codex', 'invert', 'scheme', 'fireship', 'volley', 'emancipate', 'address', 'lamp', 'laurel', 'coil', 'intrigue', 'marrow', 'beguile', 'dominion', 'slander', 'purge', 'charm',
-      'elenchus', 'longing', 'suzerain', 'gambit', 'voyage', 'lucky', 'press', 'minutiae', 'lepanto', 'quixote', 'siege', 'delaware', 'candlesticks', 'revolutionary'],   // 新武将：逐个对照描述，只收出牌阶段主动发动的技能（【抒情残篇】【宽仁厚德】【曲诉衷肠】【精密解剖】等出牌阶段内被动触发的不算）
+      'elenchus', 'longing', 'suzerain', 'gambit', 'voyage', 'lucky', 'press', 'minutiae', 'lepanto', 'quixote', 'siege', 'delaware', 'candlesticks', 'revolutionary', 'destiny'],   // 新武将：逐个对照描述，只收出牌阶段主动发动的技能（【抒情残篇】【宽仁厚德】【曲诉衷肠】【精密解剖】等出牌阶段内被动触发的不算）
   };
   const seekAt = (id, ev) => { const d = S[id]; return !!d && ((d.seekAt && d.seekAt.includes(ev)) || SEEK_AT[ev].includes(id)); };
   E.SEEK_AT = SEEK_AT;
@@ -11181,6 +11241,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
 #qx .qx-tipbox{display:none!important}
 /* 弹出窗口：统一样式，位于中央，足够大 */
 #qx .qx-modal{position:fixed;inset:0;align-items:center;justify-content:center;padding:0;background:rgba(0,0,0,.4);z-index:120}
+#qx .qx-top{z-index:126}   /* 选将、选牌等弹窗打开时，顶部任务栏仍在遮罩上面，可以点（规则书、确认框、暂停等更高层的窗口不受影响） */
 #qx .qx-box{position:relative;width:min(92vw,760px);min-height:min(56vh,400px);max-width:none;max-height:92vh;overflow:auto;display:flex;flex-direction:column;background:radial-gradient(ellipse at 50% 0%,#3c2f1c 0%,#221a10 60%,#18120b 100%);border:2px solid #b08a3c;border-radius:10px;box-shadow:0 0 0 4px #1a1209,0 0 0 5px #6b5328,0 18px 60px rgba(0,0,0,.85);padding:16px 22px 18px}
 #qx .qx-box.qx-mwide{width:min(94vw,860px)}
 #qx .qx-box.qx-mhero{width:min(96vw,1100px)}
@@ -11881,7 +11942,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       : ['将手牌交给其他角色，获得牌的角色得 1 枚「抗争」标记', 'give cards to others; each receiver gets 1 Resistance'],
     transmute: q => [`将${q.w(q.d.user)}使用的${q.c(q.d.card)}改为另一种牌的效果`, `change the effect of ${q.w(q.d.user)}'s ${q.c(q.d.card, 'en')}`],
     rewind: q => ['选择一名角色记录其当前状态，本回合结束时可令其回溯', 'record a character now; at the end of this turn you may rewind them'],
-    usurp: q => [`即将对${q.w(q.d.to)}造成伤害，偷取其一项`, `you are about to damage ${q.w(q.d.to)}; usurp one of their effects`],
+    usurp: q => [`对${q.w(q.d.to)}造成伤害时，偷取其一项`, `dealing damage to ${q.w(q.d.to)}: usurp one of their effects`],
     thunderbolt: q => ['视为使用一张无距离限制的【雷杀】', 'use a Thunder Strike with no distance limit'],
     // q：{ me, n, d（触发时的简要信息）, w(seat)：角色名, c(name)：【牌名】 }；只有说明里看不出的信息（谁、哪张牌、多少）才需要写进来
     gordian: q => { const both = q.g.alive.every(p => p === q.me || q.g.distance(q.me, p) === 1); const z = q.c(q.d.card || 'strike', 'zh'), e = q.c(q.d.card || 'strike', 'en');
@@ -11918,7 +11979,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     austerlitz: q => [`对此${q.c(q.d.card, 'zh')}的目标再视为使用【杀】，未造成伤害则失去 1 点体力`, `Strike its targets again; lose 1 health if it deals no damage`],
     tend: q => [`令${q.w(q.d.player)}体力上限调整为 3 并回满体力，然后其可以更换武将`, `${q.w(q.d.player)} gets 3 max health and heals to full, then may switch hero`],
     coil: q => [`少摸一张牌，令至多 ${q.me.hp} 名角色横置`, `draw one fewer to chain up to ${q.me.hp} character${q.me.hp === 1 ? '' : 's'}`],
-    joy: ['令一名其他角色摸等量的牌', 'have another character draw as many cards'],
+    joy: ['令一名角色翻面', 'have a character flip'],
     evolve: ['令一名其他角色失去 1 点体力', 'make another character lose 1 health'],
     railroad: q => [`获得${q.w(q.d.user)}的一张牌，然后为此${q.c(q.d.card || 'strike', 'zh')}选择一项效果`, `take 1 card from ${q.w(q.d.user)}, then choose an effect for this ${q.c(q.d.card || 'strike', 'en')}`],
     tragedy: ['获得其所有牌和至多两个技能', 'take all their cards and up to two skills'],
@@ -17254,8 +17315,8 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
       B('出牌阶段造成伤害的目标必须处于横置状态，没有横置的角色时不能发动。', 'In the Play phase the target must be chained; with no chained character, you cannot use it.'),
     ],
     beethoven: [
-      B('没有手牌的角色不展示；黑红一样多（包括都为 0）时获得展示的牌。', 'Characters without cards show nothing. If black and red are equal (zero each included), you gain the shown cards.'),
-      B('「全场唯一最多」是指摸到比其他每名角色的手牌都多为止；已经是唯一最多时不摸牌。', '"Alone have the most" means drawing until you hold more cards than every other character; if you already do, draw nothing.'),
+      B('【命运叩门】只限制你上个出牌阶段用它执行过的效果；上个出牌阶段没有发动，就没有限制。所选角色从你的下家开始依次执行；你在执行中阵亡，他们不再执行。', 'Destiny only bars the effects you carried out with it in your previous Play phase; if you did not use it then, nothing is barred. The chosen characters act in seat order starting after you; if you die partway, they do nothing.'),
+      B('【与众同乐】可以选择你自己。', 'Joy may choose you.'),
     ],
     darwin: [
       B('你的【闪】都算作【酒】，所以你不能用【闪】抵消【杀】。', 'Your Parries are Grog, so you cannot cancel a Strike with them.'),
