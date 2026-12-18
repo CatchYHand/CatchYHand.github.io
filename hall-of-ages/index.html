@@ -1946,7 +1946,7 @@
         }
       }
     }
-    // 每轮开始时：先移除到期的宿命，再触发「每轮开始时」（如【窥劫】）
+    // 每轮开始时：先移除到期的宿命，再触发「每轮开始时」（如【诸神黄昏】）
     *roundBegin() {
       for (const q of this.players) { const L = q.wyrd; if (!L || !L.length) continue; const gone = L.filter(w => w.end < this.round); if (!gone.length) continue; q.wyrd = L.filter(w => w.end >= this.round); for (const w of gone) this.log('wyrdEnd', { seat: q.seat, rune: w.rune, uid: w.uid }); }
       this.log('roundStart', { round: this.round });
@@ -8746,7 +8746,7 @@
     }
   };
 
-  // ── 奥丁：彻见 / 窥劫；宿命（24 个效果）；临时牌 ──
+  // ── 奥丁：卢恩启示 / 诸神黄昏；宿命（24 个效果）；临时牌 ──
   H.odin = { faction: 'god', god: true, seatArt: 'fiend/seat-odin.webp', hp: 8, gender: 'male', skills: ['allseeing', 'doomsight'], name: ['奥丁', 'Odin'], title: ['众神之父', 'The Allfather'], rating: 10 };
   // 临时牌：牌名随机（从所有牌名里等概率），花色点数随机或由技能指定；进入弃牌堆时改为移出游戏（见引擎 moveCards）
   const tempNames = () => { const D = (E.Game.defaultDeck ? E.Game.defaultDeck() : []); return [...new Set(D.map(x => x[0]))].filter(n => E.CARD_DEFS[n]); };
@@ -8767,7 +8767,7 @@
   const canHurt = c => !!c && (E.family(c) === 'strike' || DMG_CARDS.has(c.name));
   const cTypeO = c => (E.CARD_DEFS[c.name] || {}).type;
   // ── 宿命 ──
-  // 四个花色各六个效果；X（1~3）轮内有效：在第 R 轮开始时揭示的，持续第 R 至 R+X-1 轮，第 R+X 轮开始时（【窥劫】之前）移除
+  // 四个花色各六个效果；X（1~3）轮内有效：在第 R 轮开始时揭示的，持续第 R 至 R+X-1 轮，第 R+X 轮开始时（【诸神黄昏】之前）移除
   const WYRD = {
     diamond: { name: ['宿命·烈阳', 'Wyrd of the Sun'], kind: ['吉', 'Boon'], motto: ['日轮高悬，万途皆明', 'The sun rides high; every road lies clear'], runes: ['dagaz', 'algiz', 'jera', 'fehu', 'laguz', 'sowilo'] },
     heart: { name: ['宿命·恩赐', 'Wyrd of the Gift'], kind: ['惠', 'Aid'], motto: ['有施有受，福泽相承', 'What is given returns; blessings pass on'], runes: ['ingwaz', 'berkano', 'othala', 'ansuz', 'wunjo', 'gebo'] },
@@ -8841,7 +8841,7 @@
       *on(g, o, d, inst) { wfx(g, o, inst); let red = false; yield* g.judge(o, 'wy_wunjo', function* (c) { red = c.color === 'red'; }); if (red && !o.dead) yield* gainTemps(g, o, 5, 'wunjo'); } } },
     ai: { confirm: () => true } });
   E.Game.judgeOk.wy_wunjo = c => c.color === 'red';
-  E.Game.judgeOk.allseeing = c => c.color === 'red'; E.Game.judgeOk.doomsight = () => true;   // 【窥劫】的天意判定：无论什么花色都生效（打勾）
+  E.Game.judgeOk.allseeing = c => c.color === 'red'; E.Game.judgeOk.doomsight = () => true;   // 【诸神黄昏】的天意判定：无论什么花色都生效（打勾）
   const GEBO = ['maxHp', 'draw', 'strike'];
   const geboGo = function* (g, o, inst) {
     if (o.dead) return; const k = g.pick(GEBO); wfx(g, o, inst, { k });
@@ -8923,10 +8923,10 @@
   // 宿命一条效果的说明（带 X 轮）
   E.wyrdText = (rune, x, lang) => { const d = S['wy_' + rune]; const L = lang === 'en' ? 1 : 0; return L ? `For ${x} round${x === 1 ? '' : 's'}: ${d.desc[1]}` : `${x} 轮内，${d.desc[0]}`; };
 
-  // ── 彻见 ──
+  // ── 卢恩启示 ──
   const AS_GOOD = new Set(['remedy', 'windfall', 'feast', 'respite', 'grog']);
   S.allseeing = {
-    name: ['彻见', 'ALLSEEING'], type: 'locked', locked: true,
+    name: ['卢恩启示', 'RUNECASTING'], type: 'locked', locked: true,
     desc: ['锁定技，当你成为其他角色使用的【杀】或谋略牌的目标时，你可以进行一次天意判定，若结果为红色，此牌对你无效。当任意角色的天意牌生效前，你可以失去 1 点体力，然后以一张你指定花色和点数的随机临时牌代替之；此牌生效后，你获得之。',
       'Compulsory skill. When you become the target of a {Strike} or Stratagem used by another character, you may invoke Fate; if red, it has no effect on you. Before any Fate card takes effect, you may lose 1 health to replace it with a random temporary card of the suit and rank you choose; after it takes effect, you gain it.'],
     triggers: {
@@ -8964,9 +8964,9 @@
       },
     },
   };
-  PROMPT_TEXT.allseeingRetouch = ['彻见：失去 1 点体力，以一张你指定花色和点数的随机临时牌代替{t}的天意牌（当前为 {c}）？', "Allseeing: lose 1 health to replace {t}'s Fate card ({c}) with a random temporary card of your chosen suit and rank?"];
+  PROMPT_TEXT.allseeingRetouch = ['卢恩启示：失去 1 点体力，以一张你指定花色和点数的随机临时牌代替{t}的天意牌（当前为 {c}）？', "Runecasting: lose 1 health to replace {t}'s Fate card ({c}) with a random temporary card of your chosen suit and rank?"];
 
-  // ── 窥劫 ──
+  // ── 诸神黄昏 ──
   // 宿命效果的价值（给自己 / 队友为正、给敌人为负），AI 用
   const WY_VAL = { dagaz: 7, algiz: 4, jera: 4, fehu: 6, laguz: 3, sowilo: 5, ingwaz: 4, berkano: 2, othala: 3, ansuz: 4, wunjo: 3, gebo: 4,
     isa: -4, uruz: -4, nauthiz: -3, perthro: -5, raidho: -6, ehwaz: -6, thurisaz: -3, hagalaz: -3, tiwaz: -4, eihwaz: -3, kenaz: -6, mannaz: -4 };
@@ -8976,7 +8976,7 @@
     (t.wyrd = t.wyrd || []).push(w); g.log('wyrdGain', { seat: t.seat, rune, x, uid: w.uid, by: w.by }); return w;
   };
   S.doomsight = {
-    name: ['窥劫', 'DOOMSIGHT'], type: 'locked', locked: true,
+    name: ['诸神黄昏', 'RAGNAROK'], type: 'locked', locked: true,
     desc: ['锁定技，每轮开始时，你减少 1 点体力上限并进行一次天意判定，然后从与结果花色对应的「宿命」中随机揭示三个效果，选择其中一个令至少一名角色获得之。',
       'Compulsory skill. At the start of each round, lose 1 max health and invoke Fate. Reveal 3 random effects from the Wyrd matching its suit; choose one and give it to one or more characters.'],
     triggers: { roundStart: { optional: false, can: (g, o) => !o.dead,
@@ -9009,8 +9009,8 @@
       },
     },
   };
-  PROMPT_TEXT.doomPick = ['窥劫：选择一个宿命效果。', 'Doomsight: choose a Wyrd effect.'];
-  PROMPT_TEXT.doomGive = ['窥劫：选择至少一名角色获得「{w}」。', 'Doomsight: choose one or more characters to receive "{w}".'];
+  PROMPT_TEXT.doomPick = ['诸神黄昏：选择一个宿命效果。', 'Ragnarok: choose a Wyrd effect.'];
+  PROMPT_TEXT.doomGive = ['诸神黄昏：选择至少一名角色获得「{w}」。', 'Ragnarok: choose one or more characters to receive "{w}".'];
   return { FACTIONS, OPTION_TEXT, PROMPT_TEXT, adjacent };
 });
 
@@ -11994,6 +11994,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     }
     while (cur) { const nx = cur.nextSibling; a.removeChild(cur); cur = nx; }
   }
+  const g0dim = (t, id) => { const c = t.g.card(id); return !!c && (!c.loc || c.loc.zone !== 'process'); };   // 已经离开处理区（被代替）的牌
   function morph(el, html) { const t = document.createElement(el.tagName === 'svg' ? 'div' : el.tagName); t.innerHTML = html; morphChildren(el, t); }
   const HPK_BURN_MS = 1100, HPK_FLIP_MS = 550;   // 选将「换一个」：从下往上烧掉，再翻面
   function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
@@ -13493,7 +13494,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       const toks = p.dead ? [] : Object.keys(QX_TOKENS).filter(k => QX_TOKENS[k].show ? QX_TOKENS[k].show(p) : QX_TOKENS[k].count(p) > 0);   // 标记（如「道法」）：排在限定技 / 觉醒技标记后面
       // 排序（从第一个位置往后排，自己这一行是从右往左）：转换技标记 → 限定技 → 觉醒技 → 技能带来的标记；同一种的挨在一起，按出现的先后，新的排在后面（不挤到最前面）
       { const RK = { limited: 0, awaken: 1 }; const ix = new Map(ids.map((x, i) => [x, i])); ids.sort((a, b) => (RK[E.SKILLS[a].type] - RK[E.SKILLS[b].type]) || (ix.get(a) - ix.get(b))); }
-      { this._tokOrd = this._tokOrd || {}; const o = (this._tokOrd[p.seat] || []).filter(k => toks.includes(k)); for (const k of toks) if (!o.includes(k)) o.push(k); this._tokOrd[p.seat] = o; toks.length = 0; toks.push(...o.filter(k => k === 'switchSk'), ...o.filter(k => k !== 'switchSk')); }
+      { this._tokOrd = this._tokOrd || {}; const o = (this._tokOrd[p.seat] || []).filter(k => toks.includes(k)); for (const k of toks) if (!o.includes(k)) o.push(k); this._tokOrd[p.seat] = o; toks.length = 0; let ar = o.filter(k => k !== 'switchSk'); { const wi = ar.findIndex(k => k.startsWith('wy_')); if (wi >= 0) { const wy = ar.filter(k => k.startsWith('wy_')), rest = ar.filter(k => !k.startsWith('wy_')); const at = ar.slice(0, wi).filter(k => !k.startsWith('wy_')).length; ar = [...rest.slice(0, at), ...wy, ...rest.slice(at)]; } }   /* 宿命标记聚在一起，中间不夹别的标记 */ toks.push(...o.filter(k => k === 'switchSk'), ...ar); }
       if (!ids.length && !toks.length) return '';
       let items = ids.map(id => { const d = E.SKILLS[id]; const done = !!(p.skillState && p.skillState[id]) && !(this.skMarkHold && this.skMarkHold.has(p.seat + ':' + id));
         const off = done;   /* 限定技、觉醒技一样：没发动 / 没觉醒时亮着（觉醒技是蓝色），发动 / 觉醒之后暗下去 */ const now = this.skMarkNow && this.skMarkNow.has(p.seat + ':' + id);
@@ -14911,6 +14912,29 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       for (const [k, arr] of groups) jobs.push(this.flyStack(arr, k, mult));
       return Promise.all(jobs);
     }
+    // 临时牌凝聚上桌：桌上原有的牌平移让位 → 临时牌在空出的位置由光凝聚成形 → 被代替的牌变暗、淡出，临时牌平移到正中
+    async tempConjure(mv, mult) {
+      const ctr = this.$('.qx-ctr'); const pe = (this.center || []).find(e => e.id === mv.id); const sc = this.scale || 1; const D = Math.max(450, 750 * mult);
+      if (this.flyingC) this.flyingC.delete(mv.id); this.dispSet(mv.id, 'center'); (this.landedC = this.landedC || new Set()).add(mv.id);
+      if (!ctr || !pe) return;
+      pe.pend = false;
+      const flip = (doIt, dur) => { const pos = new Map([...ctr.querySelectorAll('.qx-cc[data-cid]')].map(e => [e.dataset.cid, e.getBoundingClientRect().left])); doIt(); const all = [...ctr.querySelectorAll('.qx-cc')]; all.forEach(e => { e.style.transition = 'none'; });
+        for (const e of all) { const b = pos.get(e.dataset.cid); if (b == null) continue; const dx = (b - e.getBoundingClientRect().left) / sc; if (Math.abs(dx) > 1) e.animate([{ transform: `translateX(${dx}px)` }, { transform: 'translateX(0)' }], { duration: dur, easing: 'cubic-bezier(.3,.7,.3,1)' }); }
+        void ctr.offsetWidth; requestAnimationFrame(() => all.forEach(e => { e.style.transition = ''; })); };
+      flip(() => morph(ctr, this.centerHTML()), D * .7);
+      const te = ctr.querySelector(`[data-cid="${mv.id}"]`); if (!te) return;
+      te.style.visibility = '';
+      if (this.tempConjureFx) this.tempConjureFx(te, D);
+      await te.animate([{ opacity: 0, transform: 'translateY(-10px) scale(.88)', filter: 'brightness(3) saturate(.2) blur(6px)' }, { opacity: 1, offset: .6, transform: 'translateY(-2px) scale(.98)', filter: 'brightness(1.5) saturate(.7) blur(0)' }, { opacity: 1, transform: 'none', filter: 'none' }], { duration: D * 1.1, delay: D * .3, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards' }).finished.catch(() => {});
+      await sleep(Math.max(200, 380 * mult));
+      // 被代替的天意牌：变暗、淡出；临时牌平移到正中
+      const olds = (this.center || []).filter(e => e.id !== mv.id && e.judge && g0dim(this, e.id)); if (!olds.length) return;
+      const ids = olds.map(e => e.id); this.dimmed = this.dimmed || new Set(); ids.forEach(id => this.dimmed.add(id));
+      const fx = this.$('.qx-fx');
+      for (const id of ids) { const oe = ctr.querySelector(`[data-cid="${id}"]`); if (!oe || !fx) continue; const r = this.rel(oe); const gh = oe.cloneNode(true); gh.style.cssText = `position:absolute;left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px;margin:0;z-index:5;pointer-events:none`; fx.appendChild(gh); gh.animate([{ opacity: 1, filter: 'brightness(.6)' }, { opacity: 0, filter: 'brightness(.4)', transform: 'translateX(-24px)' }], { duration: D * .8, easing: 'ease-in', fill: 'forwards' }).onfinish = () => gh.remove(); }
+      flip(() => { this.center = this.center.filter(e => !ids.includes(e.id)); this.centerIds = new Set(this.center.filter(e => e.kind !== 'equip' && e.kind !== 'show').map(e => e.id)); this.centerN = this.center.length; morph(ctr, this.centerHTML()); }, D * .8);
+      await sleep(D * .8);
+    }
     centerSlot() { const list = this.center || []; return { x: this.bw() / 2 - 50, y: 316, w: 100, h: 152 }; }
     fly(mv, delay, mult, prevGhost) {
       // 依次飞进我手里的牌（连摸几张、起始手牌）：等轮到这张时再起飞，这样每张都先在手里占好位置，全部从右侧平移进来，动画完全一样
@@ -14923,6 +14947,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
         const toCtr = !mv.copyOnly && (mv.k1 === 'center' || mv.k1 === 'pile') && mv.k0 !== 'center'; if (toCtr) (this.flyingC = this.flyingC || new Set()).add(mv.id);   // 正在飞向桌面的牌：桌上那张先不显示，落地再显示
         const landed = () => { if (toCtr && this.flyingC) { this.flyingC.delete(mv.id); const ce = this.$(`.qx-ctr [data-cid="${mv.id}"]`); if (ce) ce.style.visibility = ''; } if (!mv.keep && !mv.copyOnly) this.dispSet(mv.id, mv.k1); if ((mv.k1 === 'center' || (mv.k1 === 'pile' && (this.center || []).some(e => e.id === mv.id))) && !mv.copyOnly) (this.landedC = this.landedC || new Set()).add(mv.id); };   // 弃牌落到桌上（之后还要飞回手里的牌也一样）：落地就显示，和同一批其他弃牌同步   // copyOnly：只是一张影子（如展示），真牌不动
         // 飞进我手里的牌：先在手里留出（隐藏的）位置，牌飞到那个位置再显示；其余的牌飞走时立刻从原处消失
+        if (c.temp && mv.k1 === 'center' && mv.k0 === 'deck' && !mv.copyOnly && mult) { this.tempConjure(mv, mult).then(res); return; }   // 刚生成的临时牌（如【卢恩启示】改判）：在桌上让出的位置凭空凝聚出来
         const toMyHand = mv.k1 === 'h:' + this.me && !mv.keep && !mv.toRect && !!this.disp;
         const goAir = () => { if (mv.copyOnly) return; if (toMyHand) { this.hideSet = this.hideSet || new Set(); this.hideSet.add(mv.id); this.dispSet(mv.id, mv.k1, true); } else this.dispSet(mv.id, 'air'); };
         if (delay) setTimeout(goAir, delay); else goAir();
@@ -17246,7 +17271,7 @@ window.QX_OPT_ART={"suzDraw":"qxi/743d3114f70c06.webp","suzDiscard":"qxi/b0ded33
     document.head.appendChild(st); }
 })();
 
-/* 奥丁：宿命标记（符文）、临时牌外观、【彻见】改判窗口、【窥劫】选效果窗口、阶段改为另一阶段的动画 */
+/* 奥丁：宿命标记（符文）、临时牌外观、【卢恩启示】改判窗口、【诸神黄昏】选效果窗口、阶段改为另一阶段的动画 */
 (function () {
   const QX = window.QXUI, E = window.QXEngine; if (!QX || !QX.Table || !E || !E.WYRD) return;
   const P = QX.Table.prototype; const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -17265,7 +17290,7 @@ window.QX_OPT_ART={"suzDraw":"qxi/743d3114f70c06.webp","suzDiscard":"qxi/b0ded33
     show: p => !p.dead && (p.wyrd || []).some(w => w.rune === r),
     from: p => [...new Set((p.wyrd || []).filter(w => w.rune === r).map(w => w.by).filter(x => x != null))], srcSkill: 'doomsight',
     desc: p => { const T0 = window.qxTable && window.qxTable.T; const U = x => T0 && T0.ub ? T0.ub(x) : x; const g = gNow(); const L = (p.wyrd || []).filter(w => w.rune === r).map(w => left(w, g)).sort((a, b) => b - a); const d = E.SKILLS['wy_' + r].desc;
-      return [`${d[0]}${L.length > 1 ? `（叠加 ${L.length} 个，剩余 ${L.join('、')} 轮）` : `（剩余 ${L[0]} 轮）`}`, `${U(d[1])} (${L.length > 1 ? `${L.length} stacked, ${L.join(', ')} rounds left` : `${L[0]} round${L[0] === 1 ? '' : 's'} left`})`]; },
+      return [`${d[0]}\n${L.length > 1 ? `叠加 ${L.length} 个，剩余 ${L.join('、')} 轮` : `剩余 ${L[0]} 轮`}`, `${U(d[1])}\n${L.length > 1 ? `${L.length} stacked, ${L.join(', ')} rounds left` : `${L[0]} round${L[0] === 1 ? '' : 's'} left`}`]; },
     icon: () => RUNE_IMG[r],
   };
   // ── 临时牌：银蓝流光 + 发光虚线描边 + 右下角沙漏 ──
@@ -17275,7 +17300,7 @@ window.QX_OPT_ART={"suzDraw":"qxi/743d3114f70c06.webp","suzDiscard":"qxi/b0ded33
     h = h.replace('class="qx-card qx-pic ', 'class="qx-card qx-pic qx-tmpc ').replace(/data-zoom="([^"]*)"/, 'data-zoom="$1|tmp"');
     const i = h.lastIndexOf('</div>'); return h.slice(0, i) + `<i class="qx-tmpsheen"></i><i class="qx-tmpedge"></i><i class="qx-tmpglass" style="background-image:url(&quot;${GLASS}&quot;)"></i>` + h.slice(i);
   };
-  const tmpBar = (h, c) => { if (!c || !c.temp) return h; h = h.replace(/class="(qx-ebar|qx-sbar|qx-omk)/, 'class="$1 qx-tmpeq').replace(/data-zoom="([^"]*)"/, 'data-zoom="$1|tmp"'); const i = h.lastIndexOf('</div>'); return h.slice(0, i) + `<i class="qx-tmpsheen"></i><i class="qx-tmpglass" style="background-image:url(&quot;${GLASS}&quot;)"></i>` + h.slice(i); };
+  const tmpBar = (h, c) => { if (!c || !c.temp) return h; h = h.replace(/class="(qx-ebar|qx-sbar|qx-omk)/, 'class="$1 qx-tmpeq').replace(/data-zoom="([^"]*)"/, 'data-zoom="$1|tmp"'); const i = h.lastIndexOf('</div>'); return h.slice(0, i) + `<i class="qx-tmpsheen"></i>` + h.slice(i); };
   const oeb = P.ebarHTML; P.ebarHTML = function (c) { return tmpBar(oeb.apply(this, arguments), c); };
   const osb = P.sbarHTML; P.sbarHTML = function (c) { return tmpBar(osb.apply(this, arguments), c); };
   const oom = P.omensHTML; P.omensHTML = function (p, mine) { let h = oom.apply(this, arguments); for (const c of this.dOmens(p)) if (c.temp) h = h.replace(`<div class="qx-omk" data-cid="${c.id}"`, `<div class="qx-omk qx-tmpeq" data-cid="${c.id}"`).replace(new RegExp(`(data-cid="${c.id}" data-zoom="[^"]*)"`), '$1|tmp"'); return h; };
@@ -17384,7 +17409,7 @@ window.QX_OPT_ART={"suzDraw":"qxi/743d3114f70c06.webp","suzDiscard":"qxi/b0ded33
   P.wyDraw = function (seat, rune, dur, opts) {
     opts = opts || {}; const fx = this.$('.qx-fx'), pe = this.porEl(seat); if (!fx || !pe) return Promise.resolve();
     const R = this.rel(pe); const C = WY_COL[E.RUNE_SUIT[rune]]; const S = RUNE_STROKES[rune] || [];
-    const size = Math.min(R.w * .82, R.h * .62); const box = document.createElement('div'); box.className = 'qx-wydraw qx-wyd-' + E.RUNE_SUIT[rune];
+    const size = Math.min(R.w * .58, R.h * .44); const box = document.createElement('div'); box.className = 'qx-wydraw qx-wyd-' + E.RUNE_SUIT[rune];
     box.style.cssText = `left:${R.x + R.w / 2}px;top:${R.y + R.h * .5}px;width:${size}px;height:${size * 1.2}px;--g:${C.glow};--c:${C.core};--r:${C.ring}`;
     const ringL = 2 * Math.PI * 56;
     box.innerHTML = `<svg viewBox="-10 -10 120 140"><defs><filter id="qxwyb${seat}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3.2"/></filter></defs>
@@ -17433,30 +17458,41 @@ window.QX_OPT_ART={"suzDraw":"qxi/743d3114f70c06.webp","suzDiscard":"qxi/b0ded33
     if (m === 'spikes') { for (let i = 0; i < 10; i++) { const a = i * 36 + Math.random() * 12; shape(`left:${cx}px;top:${cy}px;width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-bottom:${R.w * .34}px solid ${pick()};margin-left:-5px;transform-origin:50% 0;filter:drop-shadow(0 0 4px ${c[1]})`, [{ transform: `rotate(${a + 180}deg) scaleY(0)`, opacity: 0 }, { transform: `rotate(${a + 180}deg) scaleY(1)`, opacity: 1, offset: .3 }, { transform: `rotate(${a + 180}deg) scaleY(1)`, opacity: 0 }], { easing: 'cubic-bezier(.2,1.4,.4,1)' }); } return; }
     if (m === 'shake') { pe.animate([{ transform: 'translate(0,0) rotate(0)' }, { transform: `translate(-4px,0) rotate(${cfg.fall ? -2 : -1}deg)` }, { transform: `translate(4px,${cfg.fall ? 3 : 0}px) rotate(${cfg.fall ? 2 : 1}deg)` }, { transform: 'translate(-3px,0)' }, { transform: 'translate(0,0) rotate(0)' }], { duration: Math.min(500, D * .6), delay: dl }); for (let i = 0; i < 14; i++) { const x = R.x + R.w * (.1 + Math.random() * .8), y = R.y + R.h * .92; dot(x, y, 6 + Math.random() * 6, pick()).animate([{ transform: 'translate(0,0) scale(.4)', opacity: 0 }, { opacity: .9, offset: .2 }, { transform: `translate(${(Math.random() - .5) * 60}px,${-20 - Math.random() * 30}px) scale(1.6)`, opacity: 0 }], { duration: D * .8, delay: dl + Math.random() * 150, easing: 'ease-out', fill: 'both' }); } return; }
   };
+  // 宿命生效：符文直接显现（不再书写），亮一下后淡出，不到 1 秒
   P.wyTrigger = function (seat, rune, mult) {
-    if (!mult) return; const D = Math.max(500, 1000 * mult); const cfg = Object.assign({ d: D }, WY_FX[rune] || { mode: 'burst' });
-    this.wyDraw(seat, rune, D * 1.1, { sparks: false }); this.wyMotif(seat, Object.assign({}, cfg, { delay: D * .25 }));
-    const t = this.wyTokEl(seat, rune); if (t) t.animate([{ transform: 'scale(1)', filter: 'brightness(1)' }, { transform: 'scale(1.35)', filter: 'brightness(2) drop-shadow(0 0 6px #fff)', offset: .3 }, { transform: 'scale(1)', filter: 'brightness(1)' }], { duration: Math.max(400, 700 * mult), easing: 'ease-out' });
+    if (!mult) return; const fx = this.$('.qx-fx'), pe = this.porEl(seat); if (!fx || !pe) return;
+    const R = this.rel(pe); const C = WY_COL[E.RUNE_SUIT[rune]]; const S = RUNE_STROKES[rune] || []; const size = Math.min(R.w * .5, R.h * .38);
+    const box = document.createElement('div'); box.className = 'qx-wydraw qx-wyd-' + E.RUNE_SUIT[rune];
+    box.style.cssText = `left:${R.x + R.w / 2}px;top:${R.y + R.h * .5}px;width:${size}px;height:${size * 1.2}px;--g:${C.glow};--c:${C.core};--r:${C.ring}`;
+    box.innerHTML = `<svg viewBox="-10 -10 120 140"><defs><filter id="qxwyt${seat}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3.2"/></filter></defs><circle class="qx-wydr" cx="50" cy="60" r="56"/>${S.map(d => `<path class="qx-wydg" d="${d}" filter="url(#qxwyt${seat})"/><path class="qx-wyds" d="${d}"/>`).join('')}</svg>`;
+    fx.appendChild(box); const D = Math.max(450, 800 * mult);
+    box.animate([{ opacity: 0, transform: 'translate(-50%,-50%) scale(.6)', filter: 'brightness(2.4)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1.08)', filter: 'brightness(1.8)', offset: .3 }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1)', filter: 'brightness(1.1)', offset: .65 }, { opacity: 0, transform: 'translate(-50%,-50%) scale(1.04)', filter: 'brightness(1)' }], { duration: D, easing: 'ease-out', fill: 'both' }).onfinish = () => box.remove();
+    const t = this.wyTokEl(seat, rune); if (t) t.animate([{ transform: 'scale(1)', filter: 'brightness(1)' }, { transform: 'scale(1.3)', filter: 'brightness(2) drop-shadow(0 0 6px #fff)', offset: .3 }, { transform: 'scale(1)', filter: 'brightness(1)' }], { duration: D, easing: 'ease-out' });
   };
+  // 临时牌凝聚：四周的光点向牌心汇聚
+  P.tempConjureFx = function (el, D) { const fx = this.$('.qx-fx'); if (!fx) return; const R = this.rel(el); const cx = R.x + R.w / 2, cy = R.y + R.h / 2;
+    for (let i = 0; i < 26; i++) { const a = Math.random() * 6.283, d = 60 + Math.random() * 60; const s0 = document.createElement('i'); s0.className = 'qx-tmpmote'; s0.style.cssText = `left:${cx}px;top:${cy}px`; fx.appendChild(s0);
+      s0.animate([{ transform: `translate(${Math.cos(a) * d}px,${Math.sin(a) * d * 1.2}px) scale(1.1)`, opacity: 0 }, { opacity: 1, offset: .3 }, { transform: 'translate(0,0) scale(.3)', opacity: 0 }], { duration: D * (.8 + Math.random() * .4), delay: Math.random() * D * .25, easing: 'cubic-bezier(.5,0,.6,1)', fill: 'both' }); setTimeout(() => s0.remove(), D * 2); } };
+
   // 动画
   const obeat = P.godBeat; P.godBeat = function (l, beats, mult) {
     const ty = l.type; const zh = this.lang === 'zh';
     if (ty === 'tempVoid') { beats.push(() => this.tempVoidFx(l, mult)); return true; }
     if (ty === 'wyrdReveal') { beats.push(async () => { if (l.seat === this.me && !this.replay) return; await this.wyReveal(l, mult); }); return true; }
-    if (ty === 'wyrdGain') { beats.push(async () => {   // 同一次【窥劫】给的所有人：同时在各自武将牌中间画出符文（2 秒），画完标记出现
+    if (ty === 'wyrdGain') { beats.push(async () => {   // 同一次【诸神黄昏】给的所有人：同时在各自武将牌中间画出符文（2 秒），画完标记出现
       if (this._wyRev) await this.wyRevealDone(l.rune, mult);
       const L = this.g.logs; const k = L.indexOf(l); if (k > 0 && L[k - 1].type === 'wyrdGain' && L[k - 1].rune === l.rune && L[k - 1].by === l.by) { this.render(); return; }
       const grp = [l]; for (let q = k + 1; q < L.length && L[q].type === 'wyrdGain' && L[q].rune === l.rune && L[q].by === l.by; q++) grp.push(L[q]);
       if (mult) { this._wyHold = new Set(grp.map(x => x.seat + '|' + x.rune)); this.render(); if (this.evSfx) this.evSfx('ev_rune'); await Promise.all(grp.map(x => this.wyDraw(x.seat, x.rune, 2000))); this._wyHold = null; }
       this.render(); }); return true; }
     if (ty === 'wyrdEnd') { beats.push(async () => { const t = this.wyTokEl(l.seat, l.rune); if (t && mult) await t.animate([{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.4)', filter: 'brightness(2.5) blur(2px)' }], { duration: Math.max(250, 500 * mult), fill: 'forwards' }).finished.catch(() => {}); this.render(); }); return true; }
-    if (ty === 'wyrdFx') { beats.push(() => { this.wyTrigger(l.seat, l.rune, mult); return new Promise(r => setTimeout(r, mult ? Math.max(300, 700 * mult) : 0)); }); return true; }
+    if (ty === 'wyrdFx') { beats.push(() => { this.wyTrigger(l.seat, l.rune, mult); return new Promise(r => setTimeout(r, mult ? Math.max(250, 500 * mult) : 0)); }); return true; }
     if (ty === 'phaseSwap') { beats.push(async () => { this.setPhaseShown(l.seat, l.from, true); const el = this.$(`.qx-phase[data-mk="ph${l.seat}"] .qx-phin`); if (el && mult) { el.classList.add('qx-phswap'); el.insertAdjacentHTML('beforeend', '<i class="qx-phx"></i>'); } await new Promise(r => setTimeout(r, Math.max(300, 700 * mult))); }); return true; }
     return obeat ? obeat.call(this, l, beats, mult) : false;
   };
   // 提示文字：{w} = 宿命名称
   const opv = P.pvars; P.pvars = function (req) { const v = opv.call(this, req); if (req && req.rune) v.w = wyNm(req.rune, this.lang === 'zh' ? 0 : 1); return v; };
-  // 【窥劫】选效果：自己的窗口（不走通用选项窗口）
+  // 【诸神黄昏】选效果：自己的窗口（不走通用选项窗口）
   const ochoice = P.openChoiceModal; P.openChoiceModal = function () { const u = this.ui; if (u && u.req && u.req.reason === 'doomPick') return; return ochoice.apply(this, arguments); };
   const CORNERS = '';
   P.doomWinSync = function () {
@@ -17484,7 +17520,7 @@ window.QX_OPT_ART={"suzDraw":"qxi/743d3114f70c06.webp","suzDiscard":"qxi/b0ded33
     this.root.appendChild(el); this._doomWin = el; this._doomReq = req;
     if (this.modalToTable) { this.modalToTable(el); setTimeout(() => { if (el.isConnected) this.modalToTable(el); }, 450); }
   };
-  // 【彻见】改判：选点数和花色（技能名横排居中放在最上面）
+  // 【卢恩启示】改判：选点数和花色（技能名横排居中放在最上面）
   P.srWinSync = function () {
     const u = this.ui, req = u && u.req; const want = !!(req && req.kind === 'chooseSuitRank' && req.player && req.player.seat === this.me);
     if (!want) { if (this._srWin) { this._srWin.remove(); this._srWin = null; this._srReq = null; } return; }
@@ -17574,12 +17610,12 @@ window.QX_OPT_ART={"suzDraw":"qxi/743d3114f70c06.webp","suzDiscard":"qxi/b0ded33
 #qx .qx-wyd-spade .qx-wyds{stroke-width:9}#qx .qx-wyd-spade .qx-wydr{fill:rgba(40,0,8,.45)}
 #qx .qx-wymote{position:absolute;border-radius:50%;pointer-events:none;z-index:61}#qx .qx-wymote.qx-wyleaf{border-radius:0 70% 0 70%}#qx .qx-wymote.qx-wyfire{border-radius:50% 50% 50% 50%/60% 60% 40% 40%}
 #qx .qx-wyshape{position:absolute;pointer-events:none;z-index:61}#qx svg.qx-wycrack{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:61;overflow:visible}
-#qx .qx-mkpk.qx-wypk .qx-mkpkin{max-width:300px;white-space:normal}#qx .qx-mkpk.qx-wypk .qx-mkpkin span{white-space:normal;line-height:1.5}#qx .qx-mkpk.qx-wypk b img{width:22px;height:22px;vertical-align:-5px;margin-right:4px}
-#qx .qx-ebar.qx-tmpeq,#qx .qx-sbar.qx-tmpeq,#qx .qx-omk.qx-tmpeq{outline:1.5px dashed rgba(200,232,255,.95);outline-offset:-1px;box-shadow:0 0 8px rgba(120,190,255,.75)}
-#qx .qx-tmpeq{position:relative;overflow:hidden}#qx .qx-sbar.qx-tmpeq{outline-width:5px;outline-offset:-4px;box-shadow:0 0 22px 4px rgba(120,190,255,.8)}#qx .qx-sbar.qx-tmpeq .qx-tmpglass{max-height:none;height:70%;bottom:14%;left:14%}#qx .qx-tmpeq .qx-tmpsheen{position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 30%,rgba(225,242,255,.5) 47%,rgba(170,210,255,.2) 53%,transparent 62%);background-size:260% 100%;mix-blend-mode:screen;animation:qxtmpsh 3.2s linear infinite}
+#qx .qx-mkpk.qx-wypk .qx-mkpkin{max-width:300px;white-space:normal}#qx .qx-mkpk.qx-wypk .qx-mkpkin span{white-space:pre-line;line-height:1.5}#qx .qx-mkpk.qx-wypk b img{width:22px;height:22px;vertical-align:-5px;margin-right:4px}
+#qx .qx-ebar.qx-tmpeq,#qx .qx-sbar.qx-tmpeq{outline:1.5px dashed rgba(200,232,255,.95);outline-offset:-1px;box-shadow:0 0 8px rgba(120,190,255,.75)}
+#qx .qx-ebar.qx-tmpeq,#qx .qx-sbar.qx-tmpeq{position:relative;overflow:hidden}#qx .qx-omk.qx-tmpeq::after{content:'';position:absolute;inset:-2px;border-radius:50%;border:1.5px dashed rgba(210,236,255,.98);box-shadow:0 0 7px rgba(120,190,255,.95),inset 0 0 5px rgba(120,190,255,.6);pointer-events:none;z-index:1}#qx .qx-omk.qx-tmpeq b{z-index:2}#qx .qx-sbar.qx-tmpeq{outline-width:5px;outline-offset:-4px;box-shadow:0 0 22px 4px rgba(120,190,255,.8)}#qx .qx-sbar.qx-tmpeq .qx-tmpglass{max-height:none;height:70%;bottom:14%;left:14%}#qx .qx-tmpeq .qx-tmpsheen{position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 30%,rgba(225,242,255,.5) 47%,rgba(170,210,255,.2) 53%,transparent 62%);background-size:260% 100%;mix-blend-mode:screen;animation:qxtmpsh 3.2s linear infinite}
 #qx .qx-tmpeq .qx-tmpglass{position:absolute;left:2px;bottom:1px;height:78%;aspect-ratio:3/4;max-height:18px;background-size:contain;background-repeat:no-repeat;filter:drop-shadow(0 0 2px rgba(140,200,255,.95));pointer-events:none}
 #qx .qx-hvwy{margin-top:10px;padding-top:8px;border-top:1px solid rgba(220,190,120,.35)}#qx .qx-hvwyt{color:#e8cf90;font-weight:700;margin-bottom:6px}
-#qx .qx-hvwyi{display:flex;gap:8px;align-items:flex-start;margin:6px 0}#qx .qx-hvwyi img{width:34px;height:34px;flex:none}#qx .qx-hvwyi b{color:#fff0c8}#qx .qx-hvwyi small{color:#cbb588;margin-left:6px}#qx .qx-hvwyi p{margin:2px 0 0;font-size:13px;line-height:1.5;color:#e8dcc0}`;
+#qx .qx-hvwyi{display:flex;gap:7px;align-items:flex-start;margin:4px 0}#qx .qx-hvwyi img{width:26px;height:26px;flex:none}#qx .qx-hvwyi b{color:#fff0c8;font-size:inherit}#qx .qx-hvwyi small{color:#cbb588;margin-left:6px;font-size:inherit}#qx .qx-hvwyi p{margin:1px 0 0;font-size:inherit;line-height:inherit;text-align:justify}#qx .qx-hvwyt{font-size:inherit}`;
     document.head.appendChild(st); }
 })();
 </script>
@@ -17970,14 +18006,8 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
       B('交换体力值不算受到伤害，也不算回复体力。', 'Swapping health is neither damage nor recovery.'),
     ],
     odin: [
-      B('「临时牌」：牌名随机（每种牌名机会相同），花色点数随机或由技能指定；进入弃牌堆时改为移出游戏。', 'A "temporary card" has a random name (every card name equally likely) and a random or chosen suit and rank. When it would go to the discard pile, it is removed from the game instead.'),
-      B('【彻见】带锁定技标签，只是为了不被「非锁定技无效」影响；两个效果都由你决定是否发动，次数不限。与阿基米德同时在场时，从当前回合角色开始按座次依次询问是否代替天意牌。', 'Allseeing carries the Compulsory tag only so that effects nullifying non-compulsory skills do not touch it; you still choose whether to use each part, any number of times. With Archimedes in play, each is asked in seat order from the current player.'),
-      B('以【彻见】代替的天意牌生效后由你获得，其他「天意牌生效后获得之」的效果不能获得它。天兆牌不算谋略牌。', 'The temporary card you put in place is gained by you after it takes effect; no other effect can take it. Omens are not Stratagems.'),
-      B('「宿命」不是技能，不会被失去或无效；奥丁阵亡后照样有效。同一效果可以叠加，每一个单独计算、单独计时。', 'A Wyrd is not a skill: it cannot be lost or nullified, and it stays after Odin dies. The same effect can stack; each copy works and counts down on its own.'),
-      B('X 轮：第 R 轮开始时获得的宿命持续第 R 轮至第 R+X−1 轮，第 R+X 轮开始时（【窥劫】之前）移除。每个宿命的 X 各自随机为 1～3。【彻见】可以修改【窥劫】的天意判定。', 'X rounds: a Wyrd gained at the start of round R lasts rounds R to R+X−1 and is removed at the start of round R+X, before Doomsight. Each X is random from 1 to 3. Allseeing can change Doomsight\'s Fate card.'),
-      B('能造成伤害的牌：任意【杀】、【决斗】、【火攻】、【铁蹄压境】、【万箭齐发】。负面效果：受到伤害、失去体力、减少体力上限、弃置牌、横置、翻面、失去技能、技能无效。', 'Cards that can deal damage: any Strike, Duel, Greek Fire, Invasion and Arrowstorm. Negative effects: taking damage, losing health, losing max health, discarding cards, being chained, being flipped, losing a skill, having a skill nullified.'),
-      B('【丰饶】【逆旅】改成的阶段就是那个阶段：例如判定阶段改为摸牌阶段后，天兆牌不判定。【神谕】获得的技能、【命签】失去的技能都是永久的。【野牛】可以对自己使用【决斗】。', 'A phase changed by Wealth or Journey is fully that phase: e.g. a Judge phase turned into a Draw phase checks no Omens. Skills gained by Oracle and lost to Lot are permanent. Aurochs can make you Duel yourself.'),
-      ...Object.keys(E.RUNE_SUIT).map(r => { const W = E.WYRD[E.RUNE_SUIT[r]], d = E.SKILLS['wy_' + r]; return B(`${W.name[0]}·${d.name[0]}（${E.RUNE_GLYPH[r]}）：${d.desc[0]}`, `${W.name[1]}: ${d.name[1].charAt(0) + d.name[1].slice(1).toLowerCase()} (${E.RUNE_GLYPH[r]}): ${d.desc[1]}`); }),
+      B('临时牌：牌名随机（每种牌名机会相同），花色和点数随机或由技能指定；进入弃牌堆时改为移出游戏。', 'Temporary card: its name is random (every card name equally likely), and its suit and rank are random or set by the skill. When it would go to the discard pile, it is removed from the game instead.'),
+      B('宿命效果：不是技能，不会被失去或无效，奥丁阵亡后照样有效；同一效果可以叠加，每一个单独计算。在第 R 轮开始时获得、持续 X 轮的效果，到第 R+X 轮开始时（【诸神黄昏】之前）移除。', 'Wyrd effects are not skills: they cannot be lost or nullified, and they stay after Odin dies. The same effect can stack, and each copy works on its own. An effect gained at the start of round R that lasts X rounds is removed at the start of round R+X, before Ragnarok.'),
     ],
     zeus: [
       B('「偷取」：对方失去这一项，由你获得；偷来的技能是你的，对方不再拥有。', '"Steal": they lose it and you gain it. A stolen skill becomes yours and they no longer have it.'),
