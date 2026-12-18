@@ -8938,6 +8938,8 @@
         } },
       judgeRetouch: { optional: false, silent: true, noCue: true, can: (g, o, j) => !o.dead && o.hp > 0 && !!j.card,
         *on(g, o, j) {
+          const ok = yield* g.ask(o, { kind: 'confirm', reason: 'allseeingRetouch', skill: 'allseeing', judgeSeat: j.player.seat, judgeReason: j.reason, judgeCard: j.card.id });   /* 先问要不要改判，确定后才弹出选花色点数的窗口 */
+          if (!ok) return;
           const a = yield* g.ask(o, { kind: 'chooseSuitRank', reason: 'allseeingRetouch', skill: 'allseeing', optional: true, judgeSeat: j.player.seat, judgeReason: j.reason, judgeCard: j.card.id });
           if (!a || !SUITS4.includes(a.suit) || !(a.rank >= 1 && a.rank <= 13)) return;
           g.log('skill', { seat: o.seat, skill: 'allseeing' });
@@ -8952,7 +8954,7 @@
         *on(g, o, j) { yield* g.gainCards(o, [j.card], 'allseeing'); } },
     },
     ai: {
-      confirm: (g, me, req) => { const c = req.data && req.data.card; return !AS_GOOD.has(c); },
+      confirm: (g, me, req, A) => { if (req.reason === 'allseeingRetouch') return E.SKILLS.allseeing.ai.suitRank(g, me, Object.assign({}, req, { kind: 'chooseSuitRank' }), A) != null; const c = req.data && req.data.card; return !AS_GOOD.has(c); },
       suitRank: (g, me, req, A) => {
         const GOOD = { lotus: c => c.suit === 'heart', blockade: c => c.suit === 'club', damocles: c => !(c.suit === 'spade' && c.rank >= 2 && c.rank <= 9), aegis: c => c.color === 'red', vengeance: c => c.suit !== 'heart', allseeing: c => c.color === 'red', wy_wunjo: c => c.color === 'red' };
         const IMP = { lotus: 4, blockade: 3, damocles: 6, aegis: 3, vengeance: 3, allseeing: 3, wy_wunjo: 3 };
@@ -8965,7 +8967,7 @@
       },
     },
   };
-  PROMPT_TEXT.allseeingRetouch = ['卢恩启示：失去 1 点体力，以一张你指定花色和点数的随机临时牌代替{t}的天意牌（当前为 {c}）？', "Runecasting: lose 1 health to replace {t}'s Fate card ({c}) with a random temporary card of your chosen suit and rank?"];
+  PROMPT_TEXT.allseeingRetouch = ['卢恩启示：失去 1 点体力，以临时牌代替{t}的天意牌（{c}）？', "Runecasting: lose 1 health to replace {t}'s Fate card ({c}) with a temporary card?"];
 
   // ── 诸神黄昏 ──
   // 宿命效果的价值（给自己 / 队友为正、给敌人为负），AI 用
@@ -9658,13 +9660,15 @@ function rel(g, me, T) {
       const sov = alive.find(p => p.role === 'chancellor');
       const ls = (sov ? sov.hp + 1 : 0) + G.reduce((x, p) => x + p.hp + 1, 0);
       const rs = Rs.reduce((x, p) => x + p.hp + 1, 0);
+      const S2 = alive.filter(p => p.role === 'schemer').length > 1;   /* 还有另一名伏笔者：执笔者此时死了算焚卷人赢，必须先除掉对方，最后再打执笔者 */
       const mode = Rs.length === 0 ? 'endgame' : G.length === 0 ? 'helpLoyal' : rs > ls * 1.15 ? 'helpLoyal' : rs < ls * 0.85 ? 'helpInsurgent' : 'neutral';
       const tab = {
         helpLoyal: { chancellor: 0.7, keeper: 0.2, insurgent: -0.9 },
         neutral: { chancellor: 0.35, keeper: -0.25, insurgent: -0.3 },
         helpInsurgent: { chancellor: 0.2, keeper: -0.9, insurgent: 0.1 },
-        endgame: { chancellor: G.length ? 0.2 : -1, keeper: -1, insurgent: -1 },
+        endgame: { chancellor: G.length || S2 ? 0.25 : -1, keeper: -1, insurgent: -1 },
       }[mode];
+      if (!known && mode === 'endgame' && !G.length && S2 && !T.roleShown) return -1;   /* 只剩执笔者和伏笔者：没亮身份的必然是另一名伏笔者 */
       if (known === 'schemer') return mode === 'endgame' ? -1 : -0.5;   // 另一名伏笔者：最终只能有一个人赢
       if (alive.length <= 2 && known === 'chancellor') return -1;
       if (known) return tab[known] != null ? tab[known] : 0;
@@ -17334,7 +17338,7 @@ window.QX_OPT_ART={"suzDraw":"qxi/743d3114f70c06.webp","suzDiscard":"qxi/b0ded33
     const fx = this.$('.qx-fx'); if (!mult || !fx) return Promise.resolve();
     const el = this.$(`.qx-ctr [data-cid="${l.card}"]`) || (this.cardEl && this.cardEl(l.card)); if (!el) return Promise.resolve();
     const R = this.rel(el); const D = Math.max(600, 1000 * mult);
-    if (this.evSfx) this.evSfx('ev_tempvoid');
+    
     const gh = document.createElement('div'); gh.className = 'qx-tmpghost'; gh.style.cssText = `left:${R.x}px;top:${R.y}px;width:${R.w}px;height:${R.h}px`; fx.appendChild(gh);
     gh.animate([{ opacity: 0 }, { opacity: 1, offset: .25 }, { opacity: 0 }], { duration: D, easing: 'ease-out', fill: 'both' });
     el.animate([{ opacity: 1, filter: 'none' }, { opacity: 0, filter: 'brightness(2.4) saturate(.3) blur(3px)' }], { duration: D * .7, fill: 'forwards' });
@@ -17489,11 +17493,11 @@ window.QX_OPT_ART={"suzDraw":"qxi/743d3114f70c06.webp","suzDiscard":"qxi/b0ded33
       if (this._wyRev) await this.wyRevealDone(l.rune, mult);
       const L = this.g.logs; const k = L.indexOf(l); if (k > 0 && L[k - 1].type === 'wyrdGain' && L[k - 1].rune === l.rune && L[k - 1].by === l.by) { if (this._wyPend) this._wyPend.delete(l.uid); this.render(); return; }
       const grp = [l]; for (let q = k + 1; q < L.length && L[q].type === 'wyrdGain' && L[q].rune === l.rune && L[q].by === l.by; q++) grp.push(L[q]);
-      if (mult) { if (this.evSfx) this.evSfx('ev_rune'); await Promise.all(grp.map(x => this.wyDraw(x.seat, x.rune, 2000))); }
+      if (mult) { if (this.evSfx) this.evSfx('wyrd_gain_' + E.RUNE_SUIT[l.rune]); await Promise.all(grp.map(x => this.wyDraw(x.seat, x.rune, 2000))); }
       if (this._wyPend) for (const x of grp) this._wyPend.delete(x.uid);
       this.render(); }); return true; }
     if (ty === 'wyrdEnd') { beats.push(async () => { const t = this.wyTokEl(l.seat, l.rune); if (t && mult) await t.animate([{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.4)', filter: 'brightness(2.5) blur(2px)' }], { duration: Math.max(250, 500 * mult), fill: 'forwards' }).finished.catch(() => {}); this.render(); }); return true; }
-    if (ty === 'wyrdFx') { beats.push(() => { this.wyTrigger(l.seat, l.rune, mult); return new Promise(r => setTimeout(r, mult ? Math.max(250, 500 * mult) : 0)); }); return true; }
+    if (ty === 'wyrdFx') { beats.push(() => { if (mult && this.evSfx) this.evSfx('wyrd_fx_' + E.RUNE_SUIT[l.rune]); this.wyTrigger(l.seat, l.rune, mult); return new Promise(r => setTimeout(r, mult ? Math.max(250, 500 * mult) : 0)); }); return true; }
     if (ty === 'phaseSwap') { beats.push(async () => { this.setPhaseShown(l.seat, l.from, true); const el = this.$(`.qx-phase[data-mk="ph${l.seat}"] .qx-phin`); if (el && mult) { el.classList.add('qx-phswap'); el.insertAdjacentHTML('beforeend', '<i class="qx-phx"></i>'); } await new Promise(r => setTimeout(r, Math.max(300, 700 * mult))); }); return true; }
     return obeat ? obeat.call(this, l, beats, mult) : false;
   };
@@ -17540,10 +17544,13 @@ window.QX_OPT_ART={"suzDraw":"qxi/743d3114f70c06.webp","suzDiscard":"qxi/b0ded33
       let bx = el.querySelector('.qx-srbox'); if (!bx) { el.innerHTML = '<div class="qx-box qx-srbox qx-th-god"></div>'; bx = el.firstElementChild; }
       const rks = Array.from({ length: 13 }, (_, i) => i + 1).map(r => `<button class="qx-srrk${rank === r ? ' qx-on' : ''}" data-srr="${r}">${esc(T.rank(r))}</button>`).join('');
       const sts = SUITS.map(s => `<button class="qx-srst${suit === s ? ' qx-on' : ''}${s === 'heart' || s === 'diamond' ? ' qx-red' : ''}" data-srs="${s}">${this.suitSVG(s)}</button>`).join('');
-      const prev = rank && suit ? `<span class="qx-srnew${suit === 'heart' || suit === 'diamond' ? ' qx-red' : ''}">${this.suitSVG(suit)}<b>${esc(T.rank(rank))}</b></span>` : `<span class="qx-srnew qx-srq">?</span>`;
+      const doom = req.judgeReason === 'doomsight', red = suit === 'heart' || suit === 'diamond';   /* 改【诸神黄昏】的判定：选了花色后，临时牌框里流动对应「宿命」颜色的光 */
+      const W = doom && suit && E.WYRD[suit], fl = W ? ` qx-srfl qx-srfl-${suit}" style="--qx-srfd:-${((Date.now() % 12000) / 1000).toFixed(2)}s` : '';
+      const flx = W ? `<i class="qx-srflx"></i><em class="qx-srfln">${esc(W.name[zh ? 0 : 1].replace(/^宿命·|^Wyrd of the /, ''))}<small>${esc(W.kind[zh ? 0 : 1])}</small></em>` : '';
+      const prev = rank || suit ? `<span class="qx-srnew${red ? ' qx-red' : ''}${fl}">${flx}${suit ? this.suitSVG(suit) : '<b class="qx-srqm">?</b>'}<b>${rank ? esc(T.rank(rank)) : '?'}</b></span>` : `<span class="qx-srnew qx-srq">?</span>`;
       bx.innerHTML = `<div class="qx-mtitle"><i></i><span>${esc(T.skillName('allseeing'))}</span><i></i></div>
         <div class="qx-msub">${esc(zh ? `失去 1 点体力（现在 ${me.hp} 点），以一张你指定花色和点数的随机临时牌代替${this.who(req.judgeSeat)}的天意牌` : `Lose 1 health (now ${me.hp}) to replace ${req.judgeSeat === this.me ? 'your' : this.who(req.judgeSeat) + "'s"} Fate card with a random temporary card of your chosen suit and rank`)}</div>
-        <div class="qx-srcmp"><div class="qx-srcur">${cur ? this.cardHTML(cur, 'qx-tiny') : ''}<small>${esc(zh ? '当前天意牌' : 'Current')}</small></div><i class="qx-srarr"></i><div class="qx-srcur">${prev}<small>${esc(zh ? '临时牌' : 'Temporary')}</small></div></div>
+        <div class="qx-srcmp"><div class="qx-srcur">${cur ? this.cardHTML(cur, 'qx-tiny') : ''}<small>${esc(zh ? '当前天意牌' : 'Current')}</small></div><svg class="qx-srarw" viewBox="0 0 64 28" aria-hidden="true"><defs><linearGradient id="qxsrag" x1="0" x2="1"><stop offset="0" stop-color="#ffe7a8" stop-opacity=".15"/><stop offset=".55" stop-color="#ffd77a" stop-opacity=".85"/><stop offset="1" stop-color="#fff3cf"/></linearGradient></defs><path class="qx-srarw-t" d="M2 14 6 10.5 10 14 6 17.5Z"/><path d="M11 13.2 44 12 44 16 11 14.8Z" fill="url(#qxsrag)"/><path class="qx-srarw-c qx-srarw-c1" d="M26 7.5 34 14 26 20.5 28.6 14Z"/><path class="qx-srarw-c qx-srarw-c2" d="M34 6 43 14 34 22 37 14Z"/><path class="qx-srarw-h" d="M41 3 62 14 41 25 46.5 14Z"/></svg><div class="qx-srcur">${prev}<small>${esc(zh ? '临时牌' : 'Temporary')}</small></div></div>
         <div class="qx-srsec">${esc(zh ? '点数' : 'Rank')}</div><div class="qx-srrks">${rks}</div>
         <div class="qx-srsec">${esc(zh ? '花色' : 'Suit')}</div><div class="qx-srsts">${sts}</div>
         <div class="qx-mfoot"><button class="qx-dbt qx-primary" data-sryes="1"${rank && suit ? '' : ' disabled'}>${esc(zh ? '确定' : 'Confirm')}</button><button class="qx-dbt qx-cancel" data-srno="1">${esc(zh ? '不发动' : 'Skip')}</button></div>`;
@@ -17597,11 +17604,33 @@ window.QX_OPT_ART={"suzDraw":"qxi/743d3114f70c06.webp","suzDiscard":"qxi/b0ded33
 #qx .qx-srcmp{display:flex;align-items:center;justify-content:center;gap:18px;margin:12px 0 6px}
 #qx .qx-srcur{display:flex;flex-direction:column;align-items:center;gap:4px}#qx .qx-srcur small{color:#cbb588;font-size:12px}
 #qx .qx-srcur .qx-card.qx-tiny{width:88px;height:134px;max-width:none;flex:none}#qx .qx-srcur .qx-card.qx-tiny img{width:100%;height:100%;object-fit:cover}
-#qx .qx-srarr{width:34px;height:2px;background:linear-gradient(90deg,rgba(255,215,122,.2),#ffd77a);position:relative}#qx .qx-srarr::after{content:'';position:absolute;right:-2px;top:-5px;border:6px solid transparent;border-left:9px solid #ffd77a}
+#qx .qx-srarw{width:64px;height:28px;flex:none;overflow:visible;filter:drop-shadow(0 0 4px rgba(255,200,90,.65))}#qx .qx-srarw-h{fill:#ffe39a;stroke:#fff6d8;stroke-width:.8;stroke-linejoin:round}#qx .qx-srarw-t{fill:#ffd77a;opacity:.7}#qx .qx-srarw-c{fill:#ffd77a;opacity:.25;animation:qxsrarwc 1.6s ease-in-out infinite}#qx .qx-srarw-c2{animation-delay:.25s}
+@keyframes qxsrarwc{0%,100%{opacity:.2}35%{opacity:.95}}
 #qx .qx-srnew{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;box-sizing:border-box;width:88px;height:134px;border-radius:6px;border:1.5px dashed rgba(200,232,255,.95);background:linear-gradient(160deg,rgba(60,90,140,.55),rgba(20,34,60,.75));box-shadow:0 0 10px rgba(140,200,255,.6);color:#eef6ff}
-#qx .qx-srnew svg{width:24px;height:24px}#qx .qx-srnew b{font:700 24px/1 Cinzel,Georgia,serif;font-variant-numeric:lining-nums}#qx .qx-srnew.qx-red{color:#ff8a8a}#qx .qx-srnew.qx-srq{font:700 30px/1 Georgia,serif;color:#a9c4e6}
+#qx .qx-srnew svg{width:24px;height:24px}#qx .qx-srnew{position:relative;overflow:hidden}#qx .qx-srnew>svg,#qx .qx-srnew>b{position:relative;z-index:2}#qx .qx-srnew .qx-srqm{font-size:24px}
+#qx .qx-srnew.qx-srfl.qx-srfl{border-style:solid;color:#fff}#qx .qx-srfl>svg,#qx .qx-srfl>b{filter:drop-shadow(0 1px 2px rgba(0,0,0,.85)) drop-shadow(0 0 5px rgba(0,0,0,.5))}#qx .qx-srfl::before,#qx .qx-srfl::after,#qx .qx-srflx{content:'';position:absolute;pointer-events:none;animation-delay:var(--qx-srfd,0s)!important}
+#qx .qx-srfln{position:absolute;left:0;right:0;bottom:7px;z-index:2;font:700 13px/1.15 'Noto Serif SC',Georgia,serif;font-style:normal;letter-spacing:1px;text-align:center;text-shadow:0 1px 3px #000,0 0 6px rgba(0,0,0,.8)}#qx .qx-srfln small{display:block;font-size:10.5px;font-weight:600;opacity:.85;letter-spacing:.5px}
+#qx .qx-srfl-diamond{border-color:#ffd25e;background:radial-gradient(circle at 50% 38%,#fff2b8 0,#ffc843 22%,#b86a10 62%,#3a1c04 100%);box-shadow:0 0 14px rgba(255,200,80,.85),inset 0 0 18px rgba(255,230,150,.5)}
+#qx .qx-srfl-diamond::before{left:-60%;top:-40%;width:220%;height:180%;background:repeating-conic-gradient(from 0deg at 50% 47%,rgba(255,246,200,.3) 0 6deg,transparent 7deg 22deg);animation:qxsrsun 9s linear infinite;mix-blend-mode:screen}
+#qx .qx-srfl-diamond::after{inset:0;background:linear-gradient(115deg,transparent 30%,rgba(255,255,230,.75) 48%,transparent 66%);background-size:100% 300%;animation:qxsrsheen 3.2s ease-in-out infinite;mix-blend-mode:screen}
+#qx .qx-srfl-diamond .qx-srflx{left:50%;top:38%;width:60px;height:60px;margin:-30px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,220,.95),rgba(255,210,90,.3) 45%,transparent 70%);animation:qxsrpulse 2.4s ease-in-out infinite}
+#qx .qx-srfl-heart{border-color:#ff8a76;background:radial-gradient(ellipse at 50% 110%,#ff9d7a 0,#d8303a 40%,#6a0c1e 80%,#2c0410 100%);box-shadow:0 0 14px rgba(255,110,90,.85),inset 0 0 18px rgba(255,170,150,.45)}
+#qx .qx-srfl-heart::before{left:0;right:0;top:0;height:300%;background:radial-gradient(circle at 20% 10%,rgba(255,230,210,.95) 0 1.6px,transparent 2.6px),radial-gradient(circle at 70% 25%,rgba(255,210,190,.9) 0 1.2px,transparent 2.2px),radial-gradient(circle at 45% 45%,rgba(255,240,220,.95) 0 2px,transparent 3px),radial-gradient(circle at 85% 62%,rgba(255,200,180,.85) 0 1.4px,transparent 2.4px),radial-gradient(circle at 30% 80%,rgba(255,230,210,.9) 0 1.8px,transparent 2.8px);background-size:100% 33.34%;animation:qxsrrise 4.5s linear infinite}
+#qx .qx-srfl-heart::after{inset:-20%;background:radial-gradient(ellipse at 50% 100%,rgba(255,190,150,.7),transparent 60%);animation:qxsrbreath 2.8s ease-in-out infinite;mix-blend-mode:screen}
+#qx .qx-srfl-heart .qx-srflx{left:-50%;top:0;width:200%;height:100%;background:linear-gradient(100deg,transparent 35%,rgba(255,220,200,.45) 50%,transparent 65%);animation:qxsrsweep 3.6s ease-in-out infinite}
+#qx .qx-srfl-club{border-color:#9fd8ff;background:linear-gradient(170deg,#d8f2ff 0,#5fb0ea 30%,#1c5a96 65%,#071a36 100%);box-shadow:0 0 14px rgba(120,200,255,.85),inset 0 0 18px rgba(210,240,255,.5)}
+#qx .qx-srfl-club::before{inset:-30%;background:repeating-linear-gradient(60deg,rgba(235,250,255,.2) 0 1px,transparent 1px 13px),repeating-linear-gradient(-60deg,rgba(235,250,255,.2) 0 1px,transparent 1px 13px),repeating-linear-gradient(0deg,rgba(235,250,255,.12) 0 1px,transparent 1px 13px);animation:qxsrfrost 7s linear infinite}
+#qx .qx-srfl-club::after{left:-50%;top:0;width:200%;height:100%;background:linear-gradient(105deg,transparent 38%,rgba(240,252,255,.9) 49%,rgba(180,230,255,.4) 53%,transparent 62%);animation:qxsrsweep 2.6s cubic-bezier(.5,0,.3,1) infinite}
+#qx .qx-srfl-club .qx-srflx{inset:0;background:radial-gradient(circle at 25% 20%,#fff 0 1px,transparent 2px),radial-gradient(circle at 75% 35%,#fff 0 1.2px,transparent 2.2px),radial-gradient(circle at 40% 70%,#fff 0 1px,transparent 2px),radial-gradient(circle at 80% 85%,#fff 0 1px,transparent 2px);animation:qxsrtwk 1.8s steps(2) infinite}
+#qx .qx-srfl-spade{border-color:#b98cff;background:radial-gradient(ellipse at 50% 45%,#6a3aa8 0,#2e1050 50%,#0e0418 100%);box-shadow:0 0 14px rgba(170,110,255,.8),inset 0 0 20px rgba(120,40,200,.6)}
+#qx .qx-srfl-spade::before{inset:-60%;background:conic-gradient(from 0deg,transparent 0 8%,rgba(200,140,255,.55) 12%,transparent 20% 33%,rgba(150,60,230,.5) 42%,transparent 50% 66%,rgba(220,170,255,.5) 75%,transparent 83%);animation:qxsrswirl 6s linear infinite;mix-blend-mode:screen;filter:blur(3px)}
+#qx .qx-srfl-spade::after{inset:0;background:linear-gradient(35deg,transparent 46%,rgba(20,0,30,.9) 47% 49%,transparent 50%) 0 0/34px 34px,linear-gradient(-35deg,transparent 46%,rgba(20,0,30,.85) 47% 49%,transparent 50%) 10px 6px/28px 28px;opacity:.55;animation:qxsrthorn 5s linear infinite}
+#qx .qx-srfl-spade .qx-srflx{inset:0;background:radial-gradient(ellipse at 50% 40%,rgba(230,190,255,.55),transparent 55%);animation:qxsrbreath 2.2s ease-in-out infinite}
+@keyframes qxsrsun{to{transform:rotate(360deg)}}@keyframes qxsrsheen{0%{background-position:0 100%}100%{background-position:0 -200%}}@keyframes qxsrpulse{0%,100%{transform:scale(.85);opacity:.75}50%{transform:scale(1.15);opacity:1}}
+@keyframes qxsrrise{from{transform:translateY(0)}to{transform:translateY(-33.34%)}}@keyframes qxsrbreath{0%,100%{opacity:.45}50%{opacity:1}}@keyframes qxsrsweep{0%{transform:translateX(-30%)}100%{transform:translateX(30%)}}
+@keyframes qxsrfrost{from{transform:translateY(0)}to{transform:translateY(26px)}}@keyframes qxsrtwk{0%{opacity:.2}50%{opacity:1}100%{opacity:.2}}@keyframes qxsrswirl{to{transform:rotate(-360deg)}}@keyframes qxsrthorn{from{background-position:0 0,10px 6px}to{background-position:34px 34px,-18px 34px}}#qx .qx-srnew b{font:700 24px/1 Cinzel,Georgia,serif;font-variant-numeric:lining-nums}#qx .qx-srnew.qx-red{color:#ff8a8a}#qx .qx-srnew.qx-srq{font:700 30px/1 Georgia,serif;color:#a9c4e6}
 #qx .qx-srsec{margin:10px 0 6px;color:#d8c08a;font-size:13px;letter-spacing:2px;text-align:center}
-#qx .qx-srrks{display:grid;grid-template-columns:repeat(7,52px);gap:8px;justify-content:center}
+#qx .qx-srrks{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;width:412px;max-width:100%;margin:0 auto}#qx .qx-srrks .qx-srrk{width:52px;flex:none}
 #qx .qx-srrk,#qx .qx-srst{height:40px;border-radius:8px;cursor:pointer;background:linear-gradient(180deg,#3a2f1c,#1d170c);border:1.5px solid rgba(220,190,120,.5);color:#f4e4bc;font:700 18px/1 Cinzel,Georgia,serif;font-variant-numeric:lining-nums;display:flex;align-items:center;justify-content:center;padding:0;transition:transform .12s,border-color .12s,box-shadow .12s}
 #qx .qx-srrk:hover,#qx .qx-srst:hover{transform:translateY(-2px);border-color:rgba(255,220,140,.9)}
 #qx .qx-srrk.qx-on,#qx .qx-srst.qx-on{border-color:#ffd77a;background:linear-gradient(180deg,#7a5a20,#3c2a0c);box-shadow:0 0 0 2px rgba(255,215,122,.5),0 0 14px rgba(255,200,100,.5)}
