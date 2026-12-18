@@ -9277,7 +9277,7 @@
     return [kind, kind];
   };
   E.ntTxt = ntTxt;
-  const ntGainPool = (g, t) => { const out = new Set(); for (const f of ['classical', 'medieval', 'renaissance', 'revolution']) for (const id of facSkills(f)) out.add(id); return [...out].filter(id => !t.skills.includes(id) && g.canGainSkill(t, id) && S[id] && !S[id].hidden); };
+  const ntGainPool = (g, t) => { const out = new Set(); for (const f of ['classical', 'medieval', 'renaissance', 'revolution', 'god', 'fiend']) for (const id of facSkills(f)) out.add(id);   /* 四个时代、神将、魔将的技能；互斥的技能由 canGainSkill 排除 */ return [...out].filter(id => !t.skills.includes(id) && g.canGainSkill(t, id) && S[id] && !S[id].hidden); };
   const ntOwnSk = t => t.skills.filter(id => S[id] && !S[id].hidden);
   // 随机一项结果；涉及技能的先定下是哪个技能（窗口里要写出来）
   const ntRoll = (g, t) => {
@@ -18798,6 +18798,7 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
     scheherazade: [
       B('可被改写的原效果：正面效果（见「正面效果」）与负面效果（见「负面效果」）。', 'Effects that can be rewritten: positive effects and negative effects (see the Terms).'),
       B('改写后的结果从 14 种数值为 1 的效果中随机，正负混合：回复 1 点体力、加 1 点体力上限、使用【杀】的次数上限 +1、摸一张牌、手牌上限 +1、获得一个技能、重置；受到 1 点伤害、失去 1 点体力、减少 1 点体力上限、翻至背面、随机弃置一张牌、失去一个技能、一个技能本回合无效。结果对该角色没有作用时（如已经是正面朝上时重置）照样算作改写。', 'The result is random among 14 value-1 effects, positive and negative mixed: recover 1, gain 1 max health, Strike limit +1, draw 1, hand limit +1, gain a skill, reset; take 1 damage, lose 1 health, lose 1 max health, flip face down, discard 1 random card, lose a skill, a skill nullified this turn. A result that does nothing to that character still counts.'),
+      B('「获得一个技能」从四个时代的武将、神将和魔将的技能中随机抽取（不含主公技、阵法技、威慑技）；与已有技能互斥的技能不会抽到。', '"Gain a skill" draws at random from the skills of all era heroes, gods and fiends (no Lord, Formation or Menace skills); a skill that clashes with one already held is never drawn.'),
       B('改写后的伤害，来源为原效果的来源。', 'Rewritten damage comes from the original source.'),
       B('永久失去的阶段不再进行，也不会触发该阶段的时机。', 'A lost phase never happens again, and nothing triggers at it.'),
     ],
