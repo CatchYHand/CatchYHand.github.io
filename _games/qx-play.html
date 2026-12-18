@@ -9235,13 +9235,14 @@
   PROMPT_TEXT.lyreSwap = ['七弦神律：选择两个弦音交换位置。', 'Heptachord: choose two Notes to swap.'];
 
   // ── 山鲁佐德：天方夜谭 / 悬而未决 ──
-  H.scheherazade = { faction: 'god', god: true, seatArt: 'fiend/seat-scheherazade.webp', hp: 3, gender: 'female', skills: ['nights', 'cliffhanger'], name: ['山鲁佐德', 'Scheherazade'], title: ['千夜的讲述者', 'Teller of a Thousand Nights'], rating: 10 };
+  H.scheherazade = { faction: 'god', god: true, seatArt: 'fiend/seat-scheherazade.webp', hp: 2, gender: 'female', skills: ['nights', 'cliffhanger'], name: ['山鲁佐德', 'Scheherazade'], title: ['千夜的讲述者', 'Teller of a Thousand Nights'], rating: 10 };
   E.GOD_ORDER.push('scheherazade');
   // 可被改写的效果（正面 8 种、负面 8 种）；改写后的结果只从 15 种数值为 1 的效果里随机（不含横置）
-  const NT_POS = ['recover', 'maxHpUp', 'strike', 'faceUp', 'draw', 'hand', 'gainSkill', 'unchain'];
-  const NT_NEG = ['damage', 'loseHp', 'maxHp', 'flip', 'discard', 'loseSkill', 'nullify', 'chain'];
-  const NT_RES = [...NT_POS, ...NT_NEG.filter(k => k !== 'chain')];
-  const NT_NOVAL = ['faceUp', 'unchain', 'flip', 'chain', 'gainSkill', 'loseSkill', 'nullify'];
+  // 结果：正面 7 种（「重置」= 解除横置并翻至正面）、负面 7 种；横置、单独的翻至正面 / 解除横置只会是被改写的原效果
+  const NT_POS = ['recover', 'maxHpUp', 'strike', 'draw', 'hand', 'gainSkill', 'reset'];
+  const NT_NEG = ['damage', 'loseHp', 'maxHp', 'flip', 'discard', 'loseSkill', 'nullify'];
+  const NT_RES = [...NT_POS, ...NT_NEG];
+  const NT_NOVAL = ['faceUp', 'unchain', 'reset', 'flip', 'chain', 'gainSkill', 'loseSkill', 'nullify'];
   E.NT_POS = NT_POS; E.NT_NEG = NT_NEG;
   const skN = (id, i) => (S[id] && S[id].name ? S[id].name[i] : id);
   // 效果的文字：[中, 英]；ids = 涉及的技能
@@ -9255,7 +9256,8 @@
       case 'draw': return [`摸 ${n} 张牌`, `draw ${n}`];
       case 'hand': return [`手牌上限 +${n}`, `hand limit +${n}`];
       case 'gainSkill': return [`获得${sk(0)}`, `gain ${sk(1)}`];
-      case 'unchain': return ['重置', 'become unchained'];
+      case 'unchain': return ['解除横置', 'become unchained'];
+      case 'reset': return ['重置', 'reset'];
       case 'damage': return [`受到 ${n} 点伤害`, `take ${n} damage`];
       case 'loseHp': return [`失去 ${n} 点体力`, `lose ${n} health`];
       case 'maxHp': return [`减 ${n} 点体力上限`, `lose ${n} max health`];
@@ -9282,17 +9284,16 @@
   // 执行改写后的效果（由本技能产生：不会再被【天方夜谭】改写）
   const ntApply = function* (g, o, t, r, by) {
     if (!t || t.dead) return;
-    const sk = g._nightsSkip || (g._nightsSkip = []); const tok = { p: t, kind: r.kind }; sk.push(tok);
+    const sk = g._nightsSkip || (g._nightsSkip = []); const toks = r.kind === 'reset' ? [{ p: t, kind: 'unchain' }, { p: t, kind: 'faceUp' }] : [{ p: t, kind: r.kind }]; sk.push(...toks);
     try {
       switch (r.kind) {
         case 'recover': yield* g.recover(t, 1, o); break;
         case 'maxHpUp': yield* g.changeMaxHp(t, 1, 'nights', o); break;
         case 'strike': yield* g.setStat(t, 'strike', g.statVal(t, 'strike') + 1, 'nights', o); break;
-        case 'faceUp': yield* g.setFaceDown(t, false, o); break;
         case 'draw': yield* g.draw(t, 1, 'nights'); break;
         case 'hand': { t.statAdj = t.statAdj || {}; t.statAdj.hand = (t.statAdj.hand || 0) + 1; g.log('statChange', { seat: t.seat, k: 'hand', delta: 1, val: g.handLimit(t) }); break; }
         case 'gainSkill': if (r.ids && r.ids.length && g.canGainSkill(t, r.ids[0])) g.gainSkill(t, r.ids[0]); break;
-        case 'unchain': yield* g.setChained(t, false, o); break;
+        case 'reset': if (t.chained) yield* g.setChained(t, false, o); if (!t.dead && t.faceDown) yield* g.setFaceDown(t, false, o); break;
         case 'damage': yield* g.damage({ from: by && !by.dead ? by : null, to: t, amount: 1 }); break;
         case 'loseHp': yield* g.loseHp(t, 1, 'nights', o); break;
         case 'maxHp': yield* g.changeMaxHp(t, -1, 'nights', o); break;
@@ -9303,7 +9304,7 @@
         case 'loseSkill': if (r.ids && r.ids.length && t.skills.includes(r.ids[0])) yield* g.loseSkills(t, r.ids, null, o); break;
         case 'nullify': if (r.ids && r.ids.length && t.skills.includes(r.ids[0])) yield* g.nullifySkills(t, r.ids, 'turnEnd', o); break;
       }
-    } finally { const i = sk.indexOf(tok); if (i >= 0) sk.splice(i, 1); }
+    } finally { for (const tk of toks) { const i = sk.indexOf(tk); if (i >= 0) sk.splice(i, 1); } }
   };
   // AI：一项效果对受到它的角色值多少（正数 = 好处）
   const ntVal = (g, t, kind, n, ids) => {
@@ -9311,7 +9312,7 @@
     switch (kind) {
       case 'recover': return wounded ? 1.5 * Math.min(n, t.maxHp - t.hp) + (t.hp <= 1 ? 1.5 : 0) : 0.1;
       case 'maxHpUp': return 1.1 * n; case 'strike': return 0.5 * n; case 'faceUp': return t.faceDown ? 2.2 : 0; case 'draw': return 0.75 * n; case 'hand': return 0.35 * n;
-      case 'gainSkill': return ids && ids.length ? 2 : 0; case 'unchain': return t.chained ? 0.4 : 0;
+      case 'gainSkill': return ids && ids.length ? 2 : 0; case 'unchain': return t.chained ? 0.4 : 0; case 'reset': return (t.chained ? 0.4 : 0) + (t.faceDown ? 2.2 : 0);
       case 'damage': return -1.6 * n - (t.hp <= n ? 4 : 0); case 'loseHp': return -1.5 * n - (t.hp <= n ? 4 : 0); case 'maxHp': return -1.7 * n - (t.maxHp <= n ? 6 : 0);
       case 'flip': return t.faceDown ? 0 : -2.2; case 'discard': return -0.6 * Math.min(n, t.hand.length + t.equipList.length);
       case 'loseSkill': return ids && ids.length ? -3 * ids.length : 0; case 'nullify': return ids && ids.length ? -0.8 * ids.length : 0; case 'chain': return t.chained ? 0 : -0.35;
@@ -9320,8 +9321,8 @@
   };
   S.nights = {
     name: ['天方夜谭', 'NIGHTS'], type: 'normal',
-    desc: ['每轮开始时，你于本轮获得两盏「夜灯」。每回合限三次，当一名角色受到不是由本技能产生的正面或负面效果前，你可以将此效果改为随机一项数值为 1 的效果，然后你摸一张牌，并于本轮获得一盏「夜灯」。改写前，你可以移去一盏「夜灯」，重新随机一次。',
-      'At the start of each round, gain 2 Lamps for this round. Up to 3 times per turn, before a character receives a positive or negative effect not produced by this skill, you may change it into a random effect with a value of 1, then draw 1 and gain a Lamp for this round. Before the change, you may remove a Lamp to roll again.'],
+    desc: ['每轮开始时，你获得 2 枚「夜灯」标记（本轮结束时弃置）。每回合限三次，当一名角色受到不是由本技能产生的正面或负面效果前，你可以将此效果改为随机一项数值为 1 的效果，然后你摸一张牌并获得 1 枚「夜灯」标记；改为前，你可以弃置 1 枚「夜灯」标记，重新随机一次。',
+      'At the start of each round, gain 2 Lamps (discarded at the end of the round). Up to three times per turn, before a character receives a positive or negative effect not produced by this skill, you may change it into a random effect with a value of 1, then draw 1 and gain 1 Lamp. Before the change, you may discard 1 Lamp to roll again.'],
     // 由引擎在每个正面 / 负面效果结算前调用；返回 true = 原效果不再结算
     *hook(g, t, kind, n, by, extra, pos) {
       if (!t || t.dead || !g.inPlay || g._ntAsking) return false;
@@ -9381,8 +9382,8 @@
   const CL_PH = ['prepare', 'judge', 'draw', 'play', 'discard', 'finish'];
   S.cliffhanger = {
     name: ['悬而未决', 'CLIFFHANGER'], type: 'normal',
-    desc: ['当你减体力上限后，若你的体力上限为 1，你可以选择一名角色，令其永久失去其回合的一个阶段。',
-      'After you lose max health, if your max health is 1, you may choose a character: they permanently lose one phase of their turn.'],
+    desc: ['当你减少体力上限后，若你的体力上限为 1，你可以选择一名角色，令其永久失去其回合的一个阶段。',
+      'After you lose max health, if your max health is 1, you may choose a character; they permanently lose one phase of their turn.'],
     triggers: {
       maxHpChanged: { optional: false, silent: true, noCue: true, can: (g, o, d) => d.player === o && !o.dead && d.delta < 0 && o.maxHp === 1 && g.alive.some(q => ((q.marks && q.marks.lostPhases) || []).length < CL_PH.length),
         *on(g, o) {
@@ -9772,8 +9773,8 @@ formlockedTag: ['阵法技', 'Formation skill'], formactiveTag: ['阵法技', 'F
         case 'wyrdGain': { const W = E.WYRD[E.RUNE_SUIT[e.rune]]; const nm = E.SKILLS['wy_' + e.rune].name; return ['skill', zh ? `${S(e.seat)}获得「${W.name[0]}·${nm[0]}」（${e.x} 轮）` : `${S(e.seat)} receives ${W.name[1]}: ${nm[1].charAt(0) + nm[1].slice(1).toLowerCase()} (${e.x} round${e.x === 1 ? '' : 's'})`]; }
         case 'wyrdEnd': { const W = E.WYRD[E.RUNE_SUIT[e.rune]]; const nm = E.SKILLS['wy_' + e.rune].name; return ['', zh ? `${S(e.seat)}的「${W.name[0]}·${nm[0]}」结束` : `${S(e.seat)}'s ${W.name[1]}: ${nm[1].charAt(0) + nm[1].slice(1).toLowerCase()} ends`]; }
         case 'nightsTurn': return ['', zh ? `${S(e.seat)}将${S(e.target)}即将受到的「${e.from[0]}」改写为「${e.to[0]}」` : `${S(e.seat)} rewrites "${e.from[1]}" for ${S(e.target)} into "${e.to[1]}"`];
-        case 'nightsRe': return ['', zh ? `${S(e.seat)}移去一盏「夜灯」，将「${e.from[0]}」重抽为「${e.to[0]}」（剩余 ${e.lamps} 盏）` : `${S(e.seat)} removes a Lamp and rolls "${e.from[1]}" again into "${e.to[1]}" (${e.lamps} left)`];
-        case 'nightsLamp': return e.fresh ? ['', zh ? `${S(e.seat)}于本轮获得两盏「夜灯」` : `${S(e.seat)} gains 2 Lamps for this round`] : ['', zh ? `${S(e.seat)}获得一盏「夜灯」（共 ${e.lamps} 盏）` : `${S(e.seat)} gains a Lamp (${e.lamps} in total)`];
+        case 'nightsRe': return ['', zh ? `${S(e.seat)}弃置 1 枚「夜灯」标记，将「${e.from[0]}」重新随机为「${e.to[0]}」（剩余 ${e.lamps} 枚）` : `${S(e.seat)} discards 1 Lamp and rerolls "${e.from[1]}" into "${e.to[1]}" (${e.lamps} left)`];
+        case 'nightsLamp': return e.fresh ? ['', zh ? `${S(e.seat)}获得 2 枚「夜灯」标记` : `${S(e.seat)} gains 2 Lamps`] : ['', zh ? `${S(e.seat)}获得 1 枚「夜灯」标记（共 ${e.lamps} 枚）` : `${S(e.seat)} gains 1 Lamp (${e.lamps} in total)`];
         case 'cliffLost': return ['', zh ? `${S(e.target)}永久失去${PHASE[e.phase][0]}阶段` : `${S(e.target)} permanently loses the ${PHASE[e.phase][1]} phase`];
         case 'lyreSet': return ['', zh ? `${S(e.seat)}的弦音（第 1～7 点体力）：${e.notes.map(n => E.LY_NOTES[n]).join(' ')}` : `${S(e.seat)}'s Notes (health 1-7): ${e.notes.map(n => E.LY_NOTES[n]).join(' ')}`];
         case 'lyreShift': return ['', zh ? `${S(e.seat)}的体力值由 ${e.from} 改为 ${e.to}` : `${S(e.seat)} sets health from ${e.from} to ${e.to}`];
@@ -13503,6 +13504,11 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     openPause(away) {
       if (!this.g || this.g.over || !this.root || !document.contains(this.root) || this.root.querySelector('.qx-pz')) return;
       if (away && this.root.querySelector('.qx-rb,.qx-md,.qx-wl,.qx-cfm')) return;
+      if (away) {   // 切走窗口时：只在正式对局进行中、且没有在问自己（响应、选择、弹窗）时才弹暂停；选将、看规则书、教学等都不弹
+        if (!this.g.inPlay || this.tut || this.tutOn) return;
+        const r = this.ui && this.ui.req; if (r && !(r.kind === 'play' && r.player && r.player.seat === this.me)) return;
+        const m = this.root.querySelector('.qx-modal'); if (m && !m.classList.contains('qx-hidden') && m.firstElementChild) return;
+      }
       const zh = this.lang === 'zh'; const x = (a, b) => zh ? a : b;
       const MB = window.QX_MODE_ART && window.QX_MODE_ART.banners; const art = (MB && MB.pause) || this.asset('fiend/pz-banner.webp');
       const o = document.createElement('div'); o.className = 'qx-pz';
@@ -18250,17 +18256,23 @@ window.QX_SCH_ART = {"bg": "qxi/75ab5a6fb541ad.webp", "lamp": "qxi/1dbd863d2da4e
       label: p => { const L = (p.marks && p.marks.lostPhases) || []; const T = window.qxTable && window.qxTable.T; const nm = ph => T ? T.phaseLabel(ph) : ph; return ['「失章」：' + L.map(nm).join('、'), 'Lost Chapter: ' + L.map(nm).join(', ')]; } };
   }
   // ── 改写窗口 ──
-  const card = (lab, e, cls, zh) => { const pos = e.pos; return `<div class="qx-ntcard ${cls} ${pos ? 'qx-ntpos' : 'qx-ntneg'}"><div class="qx-ntlab">${esc(lab)}</div><div class="qx-nttype">${esc(pos ? (zh ? '正面效果' : 'Positive') : (zh ? '负面效果' : 'Negative'))}</div><div class="qx-nttx">${esc((t => zh ? t : t.charAt(0).toUpperCase() + t.slice(1))(e.txt[zh ? 0 : 1]))}</div></div>`; };
+  const card = (lab, e, cls, zh) => { const pos = e.pos; return `<div class="qx-ntcol"><div class="qx-ntlab">${esc(lab)}</div><div class="qx-ntcard ${cls} ${pos ? 'qx-ntpos' : 'qx-ntneg'}"><div class="qx-nttype">${esc(pos ? (zh ? '正面效果' : 'Positive') : (zh ? '负面效果' : 'Negative'))}</div><div class="qx-nttx">${esc((t => zh ? t : t.charAt(0).toUpperCase() + t.slice(1))(e.txt[zh ? 0 : 1]))}</div></div></div>`; };
+  // 箭头：金色羽箭（箭杆渐显、中段菱形饰、三角箭头），带一点光晕
+  const ARR = `<svg viewBox="0 0 150 48" class="qx-ntarrsvg"><defs><linearGradient id="qxntag1" x1="0" x2="1"><stop offset="0" stop-color="#9a7a32" stop-opacity="0"/><stop offset=".3" stop-color="#c9a24c"/><stop offset="1" stop-color="#ffe7a0"/></linearGradient><linearGradient id="qxntag2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6d6"/><stop offset=".5" stop-color="#eac46a"/><stop offset="1" stop-color="#a87a26"/></linearGradient></defs>
+    <path d="M14 18 L4 14 L10 24 L4 34 L14 30 L24 24 Z" fill="url(#qxntag2)" opacity=".85" stroke="#6a4a14" stroke-width=".8"/>
+    <rect x="20" y="22.6" width="86" height="2.8" rx="1.4" fill="url(#qxntag1)"/>
+    <path d="M58 24 L65 18.5 L72 24 L65 29.5 Z" fill="url(#qxntag2)" stroke="#6a4a14" stroke-width=".8"/><circle cx="65" cy="24" r="1.8" fill="#fffbe8"/>
+    <path d="M102 10 L144 24 L102 38 L110 24 Z" fill="url(#qxntag2)" stroke="#6a4a14" stroke-width="1"/><path d="M108 16 L134 24 L111 24 Z" fill="#fff8de" opacity=".75"/></svg>`;
   P.nightsHTML = function (req) {
     const N = req.nights, zh = this.lang === 'zh', o = req.options; const A = AR();
     const who = this.who(N.t); const by = N.by != null ? this.who(N.by) : '';
-    const lamps = Array.from({ length: Math.max(0, N.lamps) }, () => `<i class="qx-ntlamp" style="background-image:url(&quot;${A.lamp || ''}&quot;)"></i>`).join('') || `<span class="qx-ntnone">${esc(zh ? '没有「夜灯」' : 'No Lamps')}</span>`;
+    const lamps = `<i class="qx-ntlamp" style="background-image:url(&quot;${A.lamp || ''}&quot;)"></i><b class="qx-ntlampn">× ${Math.max(0, N.lamps)}</b>`;
     const bt = (k, lab, cls, dis) => `<button class="qx-dbt ${cls}" data-ntopt="${k}"${dis ? ' disabled' : ''}>${esc(lab)}</button>`;
-    const foot = bt('nightsRe', (zh ? '重抽' : 'Roll Again') + (zh ? `（${N.lamps}）` : ` (${N.lamps})`), 'qx-ntre', !o.includes('nightsRe')) + bt('nightsOk', zh ? '确认' : 'Confirm', 'qx-primary') + bt('nightsCancel', zh ? '取消' : 'Cancel', 'qx-cancel');
+    const foot = bt('nightsOk', zh ? '确认' : 'Confirm', 'qx-primary') + bt('nightsRe', zh ? '重抽' : 'Reroll', 'qx-ntre', !o.includes('nightsRe')) + bt('nightsCancel', zh ? '取消' : 'Cancel', 'qx-cancel');
     return `<div class="qx-box qx-ntbox qx-th-god"${A.bg ? ` style="--ntbg:url(&quot;${A.bg}&quot;)"` : ''}><div class="qx-mtitle"><i></i><span>${esc(this.T.skillName('nights'))}</span><i></i></div>
       <div class="qx-msub">${esc(zh ? `${who}即将受到${by && N.by !== N.t ? by + '施加的' : ''}效果，改写为随机一项数值为 1 的效果` : `${who} ${N.t === this.me ? 'are' : 'is'} about to receive an effect${by && N.by !== N.t ? ' from ' + by : ''}; rewrite it into a random value-1 effect`)}</div>
-      <div class="qx-ntflow">${card(zh ? '原效果' : 'Original', N.orig, 'qx-ntorig', zh)}<div class="qx-ntarr"><svg viewBox="0 0 120 44"><path d="M6 22 Q40 8 84 20" fill="none" stroke="#e8c46a" stroke-width="2.4" stroke-dasharray="2 5" stroke-linecap="round"/><path d="M80 9 Q90 19 114 22 Q90 25 80 35 Q86 22 80 9 Z" fill="#f2d27c" stroke="#6a4a14"/></svg></div>${card(zh ? '改写为' : 'Rewritten', N.res, 'qx-ntres', zh)}</div>
-      <div class="qx-ntlamps"><span>${esc(zh ? '本轮「夜灯」' : 'Lamps this round')}</span>${lamps}<em>${esc(zh ? `本回合已改写 ${N.used} / 3 次` : `Rewritten ${N.used} / 3 this turn`)}</em></div>
+      <div class="qx-ntflow">${card(zh ? '原效果' : 'Original', N.orig, 'qx-ntorig', zh)}<div class="qx-ntarr">${ARR}</div>${card(zh ? '改写为' : 'Rewritten', N.res, 'qx-ntres', zh)}</div>
+      <div class="qx-ntlamps"><span>${esc(zh ? '「夜灯」' : 'Lamps')}</span>${lamps}<em>${esc(zh ? `本回合已改写 ${N.used} / 3 次` : `Rewritten ${N.used} / 3 this turn`)}</em></div>
       <div class="qx-mfoot qx-ntfoot">${foot}</div></div>`;
   };
   // ── 选阶段窗口：六个阶段从左到右一排 ──
@@ -18282,7 +18294,8 @@ window.QX_SCH_ART = {"bg": "qxi/75ab5a6fb541ad.webp", "lamp": "qxi/1dbd863d2da4e
       const m = this.$('.qx-modal'); const cur = m && m.querySelector('.qx-ntres');
       if (cur && this._ntSpin) { this._ntSpin = false;
         cur.animate([{ transform: 'perspective(700px) rotateY(90deg)', filter: 'brightness(2.2)' }, { transform: 'perspective(700px) rotateY(-10deg)', filter: 'brightness(1.3)', offset: .6 }, { transform: 'none', filter: 'none' }], { duration: 560, easing: 'cubic-bezier(.2,.7,.3,1)' });
-        const lp = m.querySelectorAll('.qx-ntlamp'); const ghost = document.createElement('i'); ghost.className = 'qx-ntlamp qx-ntlampgo'; ghost.style.backgroundImage = `url("${AR().lamp || ''}")`; const row = m.querySelector('.qx-ntlamps'); if (row) { row.insertBefore(ghost, lp[lp.length - 1] ? lp[lp.length - 1].nextSibling : row.children[1] || null); setTimeout(() => ghost.remove(), 650); } }
+        const lp = m.querySelector('.qx-ntlamp'); if (lp) { const r = lp.getBoundingClientRect(), pr = lp.offsetParent ? lp.offsetParent.getBoundingClientRect() : r; const k = lp.offsetWidth ? r.width / lp.offsetWidth : 1; const ghost = document.createElement('i'); ghost.className = 'qx-ntlamp qx-ntlampgo'; ghost.style.backgroundImage = `url("${AR().lamp || ''}")`; ghost.style.position = 'absolute'; ghost.style.left = ((r.left - pr.left) / k) + 'px'; ghost.style.top = ((r.top - pr.top) / k) + 'px'; lp.offsetParent && lp.offsetParent.appendChild(ghost); setTimeout(() => ghost.remove(), 650); }
+        const nb = m.querySelector('.qx-ntlampn'); if (nb) nb.animate([{ transform: 'scale(1.5)', color: '#fff' }, { transform: 'none' }], { duration: 420, easing: 'ease-out' }); }
       return;
     }
     if (req && req.kind === 'chooseOption' && req.reason === 'cliffPhase') {
@@ -18312,35 +18325,50 @@ window.QX_SCH_ART = {"bg": "qxi/75ab5a6fb541ad.webp", "lamp": "qxi/1dbd863d2da4e
     ln.animate([{ transform: 'scaleX(0)', opacity: 0 }, { transform: 'scaleX(0)', opacity: 1, offset: .45 }, { transform: 'scaleX(1)', opacity: 1, offset: .62 }, { transform: 'scaleX(1)', opacity: 0 }], { duration: D, fill: 'forwards' });
     return sleep(D).then(() => d.remove());
   };
+  // 武将牌上的小浮窗：只写改写后的结果；正面绿底、负面红底
+  P.ntTag = function (seat, text, pos, mult) {
+    const pe = this.porEl && this.porEl(seat), fx = this.$('.qx-fx'); if (!pe || !fx) return Promise.resolve();
+    const r = this.rel(pe); const d = document.createElement('div'); d.className = 'qx-nttag2 ' + (pos ? 'qx-ntpos2' : 'qx-ntneg2');
+    if (this.lang !== 'zh' && text) text = text.charAt(0).toUpperCase() + text.slice(1);
+    d.textContent = text; d.style.top = (r.y + r.h * .42) + 'px'; fx.appendChild(d);
+    { const w = d.offsetWidth, W = this.bw ? this.bw() : 1600; d.style.left = Math.max(w / 2 + 8, Math.min(W - w / 2 - 8, r.x + r.w / 2)) + 'px'; }
+    const D = Math.max(700, 1400 * mult);
+    d.animate([{ opacity: 0, transform: 'translate(-50%,8px) scale(.85)' }, { opacity: 1, transform: 'translate(-50%,0) scale(1)', offset: .15 }, { opacity: 1, transform: 'translate(-50%,0)', offset: .8 }, { opacity: 0, transform: 'translate(-50%,-10px)' }], { duration: D, easing: 'ease-out', fill: 'forwards' });
+    return sleep(D * .8).then(() => setTimeout(() => d.remove(), D * .25));
+  };
   const obeat = P.godBeat; P.godBeat = function (l, beats, mult) {
     const ty = l.type, zh = this.lang === 'zh', sk = id => this.T.skillName(id);
     if (ty === 'cliffLost') { beats.push(async () => { this.render(); await this.cliffAnim(l.target, l.phase, mult); }); return true; }
-    if (ty === 'nightsTurn') { beats.push(async () => { if (!mult || !this.abTag) return; await this.abTag(l.target, null, zh ? `${sk('nights')} · 改写` : `${sk('nights')} · Rewritten`, `${l.from[zh ? 0 : 1]} → ${l.to[zh ? 0 : 1]}`, l.pos ? 'qx-abtag-ok qx-nttag' : 'qx-abtag-turn qx-nttag', mult * .8); }); return true; }
+    if (ty === 'nightsTurn') { beats.push(async () => { if (!mult) return; await this.ntTag(l.target, l.to[zh ? 0 : 1], l.pos, mult); }); return true; }
     if (ty === 'nightsLamp' || ty === 'nightsRe') { beats.push(async () => { this.render(); }); return true; }
     return obeat ? obeat.call(this, l, beats, mult) : false;
   };
   const css = `
 #qx .qx-box.qx-ntbox,#qx .qx-box.qx-clbox{position:relative;width:760px;max-width:96vw;padding:28px 46px 24px;background:var(--ntbg,none) center/100% 100% no-repeat,radial-gradient(ellipse at 50% 0%,#283a78,#0e1430 72%);border:none;box-shadow:0 12px 40px rgba(0,0,0,.7);overflow:hidden;min-height:0}
 #qx .qx-ntbox .qx-msub,#qx .qx-clbox .qx-msub{color:#e6d6b0;text-align:center;margin:2px 0 14px}
-#qx .qx-ntflow{display:flex;align-items:center;justify-content:center;gap:14px;margin:6px 0 14px}
-#qx .qx-ntcard{position:relative;width:232px;min-height:132px;padding:12px 14px 14px;box-sizing:border-box;border-radius:12px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px;background:linear-gradient(180deg,rgba(30,36,80,.92),rgba(14,18,44,.95));border:1.5px solid rgba(232,196,106,.75);box-shadow:inset 0 0 18px rgba(120,140,255,.18),0 6px 16px rgba(0,0,0,.5)}
+#qx .qx-ntflow{display:flex;align-items:center;justify-content:center;gap:14px;margin:6px 0 16px}
+#qx .qx-ntcol{display:flex;flex-direction:column;align-items:center;gap:8px}
+#qx .qx-ntcard{position:relative;width:240px;height:124px;padding:14px;box-sizing:border-box;border-radius:12px;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;background:linear-gradient(180deg,rgba(30,36,80,.92),rgba(14,18,44,.95));border:1.5px solid rgba(232,196,106,.75);box-shadow:inset 0 0 18px rgba(120,140,255,.18),0 6px 16px rgba(0,0,0,.5)}
 #qx .qx-ntcard.qx-ntorig{opacity:.78;filter:saturate(.75)}
 #qx .qx-ntcard.qx-ntres{border-color:#f4d78a;box-shadow:inset 0 0 22px rgba(255,210,120,.22),0 0 18px rgba(255,200,100,.35),0 6px 16px rgba(0,0,0,.5)}
-#qx .qx-ntlab{font:700 12px/1.2 "Noto Serif SC",serif;color:#cdbb92;letter-spacing:1px}
+#qx .qx-ntlab{font:700 14px/1.2 "Noto Serif SC",serif;color:#f0dba8;letter-spacing:2px;text-shadow:0 1px 3px rgba(0,0,0,.8)}
 #qx .qx-nttype{font:700 12px/20px "Noto Serif SC",serif;padding:0 10px;border-radius:10px;color:#fff6dc}
-#qx .qx-ntpos .qx-nttype{background:linear-gradient(90deg,#b8862a,#8a5a12)}
+#qx .qx-ntpos .qx-nttype{background:linear-gradient(90deg,#2e9a52,#1a6634)}
 #qx .qx-ntneg .qx-nttype{background:linear-gradient(90deg,#8e2a3a,#5a1424)}
-#qx .qx-nttx{font:700 17px/1.4 "Noto Serif SC",serif;color:#fff0c8;margin-top:4px}
+#qx .qx-nttx{font:700 17px/1.4 "Noto Serif SC",serif;color:#fff0c8}
 #qx.qx-l-en .qx-nttx{font-size:15px}
-#qx .qx-ntarr svg{width:96px;height:36px;filter:drop-shadow(0 0 6px rgba(255,210,110,.55))}
-#qx .qx-ntlamps{display:flex;align-items:center;justify-content:center;gap:6px;margin:0 0 6px;color:#e6d6b0;font-size:13px}
+#qx .qx-ntarr{padding-top:26px}#qx .qx-ntarr svg{width:120px;height:40px;filter:drop-shadow(0 0 6px rgba(255,210,110,.55))}
+#qx .qx-ntlamps{position:relative;display:flex;align-items:center;justify-content:center;gap:6px;margin:0 0 6px;color:#e6d6b0;font-size:13px}
+#qx .qx-ntlampn{display:inline-block;min-width:34px;font:700 16px/1 Cinzel,Georgia,serif;color:#ffe08a}
 #qx .qx-ntlamps>span{margin-right:4px}
 #qx .qx-ntlamps em{font-style:normal;margin-left:14px;color:#cdbb92;font-size:12px}
 #qx .qx-ntlamp{display:inline-block;width:30px;height:30px;background:center/contain no-repeat;filter:drop-shadow(0 0 4px rgba(255,200,100,.55))}
 #qx .qx-ntlampgo{animation:qxntgo .6s ease-in forwards}
 @keyframes qxntgo{from{opacity:1;transform:none}to{opacity:0;transform:translateY(-18px) scale(1.4);filter:brightness(2)}}
 #qx .qx-ntnone{color:#a99a7a;font-size:12px}
-#qx .qx-ntfoot .qx-dbt{min-width:112px}
+#qx .qx-ntfoot .qx-dbt{min-width:112px;display:inline-flex;align-items:center;justify-content:center;text-align:center;padding-left:10px;padding-right:10px}
+#qx .qx-ntfoot .qx-dbt.qx-ntre{background:linear-gradient(180deg,#f0c860,#b8862a);color:#3a2400;border-color:#ffe39a;text-shadow:none}
+#qx .qx-ntfoot .qx-dbt.qx-ntre:disabled{filter:grayscale(.7) brightness(.7)}
 #qx .qx-clrow{display:flex;gap:10px;justify-content:center;margin:8px 0 18px}
 #qx .qx-clph{position:relative;width:98px;height:64px;padding:0;border:1.5px solid rgba(240,210,140,.55);border-radius:8px;cursor:pointer;color:#fff6dc;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;box-shadow:0 4px 10px rgba(0,0,0,.45);transition:transform .15s,box-shadow .15s,filter .15s}
 #qx .qx-clph b{font:400 18px/1.1 "Ma Shan Zheng","Noto Serif SC",serif;letter-spacing:1px}
@@ -18362,7 +18390,9 @@ window.QX_SCH_ART = {"bg": "qxi/75ab5a6fb541ad.webp", "lamp": "qxi/1dbd863d2da4e
 #qx .qx-clfx .qx-clline{position:absolute;left:8%;right:8%;top:43%;height:3px;border-radius:2px;background:linear-gradient(90deg,rgba(255,215,120,0),#ffe08a 15%,#fff6d0 50%,#ffe08a 85%,rgba(255,215,120,0));box-shadow:0 0 10px #ffd770;transform-origin:center}
 #qx .qx-clfx b{position:absolute;top:24%;left:0;right:0;text-align:center;font:400 26px/1.2 "Ma Shan Zheng","Noto Serif SC",serif;color:#5a2a10;text-shadow:0 0 6px rgba(255,240,200,.9)}
 #qx.qx-l-en .qx-clfx b{font:700 16px/1.2 Cinzel,Georgia,serif}
-#qx .qx-nttag .qx-abtagic{display:none}`;
+#qx .qx-nttag2{position:absolute;transform:translateX(-50%);padding:6px 16px;border-radius:8px;white-space:nowrap;font:700 16px/1.3 "Noto Serif SC",serif;color:#fff;box-shadow:0 4px 14px rgba(0,0,0,.6);border:1.5px solid rgba(255,255,255,.35);z-index:41;pointer-events:none}
+#qx .qx-ntpos2{background:linear-gradient(180deg,#34a85a,#1b6a36)}
+#qx .qx-ntneg2{background:linear-gradient(180deg,#c43a3a,#7a1a1a)}`;
   if (!document.getElementById('qx-sch-css')) { const st = document.createElement('style'); st.id = 'qx-sch-css'; st.textContent = css; document.head.appendChild(st); }
 })();
 </script>
@@ -18757,8 +18787,9 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
       B('宿命效果：不是技能，不会被失去或无效，奥丁阵亡后照样有效；同一效果可以叠加，每一个单独计算。在第 R 轮开始时获得、持续 X 轮的效果，到第 R+X 轮开始时（【诸神黄昏】之前）移除。', 'Wyrd effects are not skills: they cannot be lost or nullified, and they stay after Odin dies. The same effect can stack, and each copy works on its own. An effect gained at the start of round R that lasts X rounds is removed at the start of round R+X, before Ragnarok.'),
     ],
     scheherazade: [
-      B('可改写的正面效果：回复体力、加体力上限、使用【杀】的次数上限增加、翻至正面、摸牌、手牌上限增加、获得技能、重置；负面效果：受到伤害、失去体力、减体力上限、翻至背面、弃置牌、失去技能、技能无效、横置。', 'Positive effects: recover health, gain max health, Strike limit up, flip face up, draw, hand limit up, gain a skill, unchain. Negative effects: damage, health loss, max health loss, flip face down, discard, skill loss, skill nullified, chained.'),
-      B('改写后的结果从 15 种数值为 1 的效果中随机（正负混合，不含横置）；伤害的来源为原效果的来源。「夜灯」只在本轮有效。', 'The result is random among 15 value-1 effects (positive and negative, never chained); its damage comes from the original source. Lamps last only for this round.'),
+      B('可被改写的原效果：正面效果（见「正面效果」）与负面效果（见「负面效果」）。', 'Effects that can be rewritten: positive effects and negative effects (see the Terms).'),
+      B('改写后的结果从 14 种数值为 1 的效果中随机，正负混合：回复 1 点体力、加 1 点体力上限、使用【杀】的次数上限 +1、摸一张牌、手牌上限 +1、获得一个技能、重置；受到 1 点伤害、失去 1 点体力、减少 1 点体力上限、翻至背面、随机弃置一张牌、失去一个技能、一个技能本回合无效。结果对该角色没有作用时（如已经是正面朝上时重置）照样算作改写。', 'The result is random among 14 value-1 effects, positive and negative mixed: recover 1, gain 1 max health, Strike limit +1, draw 1, hand limit +1, gain a skill, reset; take 1 damage, lose 1 health, lose 1 max health, flip face down, discard 1 random card, lose a skill, a skill nullified this turn. A result that does nothing to that character still counts.'),
+      B('改写后的伤害，来源为原效果的来源。', 'Rewritten damage comes from the original source.'),
       B('永久失去的阶段不再进行，也不会触发该阶段的时机。', 'A lost phase never happens again, and nothing triggers at it.'),
     ],
     apollo: [
@@ -18909,6 +18940,13 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
       [GT.noequip, x('禁用军备', 'Arsenal Banned'), x('来自宙斯【神王攫权】：本局游戏剩余时间内不能使用军备牌，已经装备的保留。', 'From Zeus\'s Usurp: its holder cannot use Arsenal cards for the rest of the game; Arsenal cards already equipped stay.')],
       [GT.tm, x('「化形」', 'Transmuted'), x('来自梅林【化形易质】：牌面上有此标记的牌留在手里时不计入手牌上限，使用时不计入次数限制；离开手牌后标记消失。', 'From Merlin\'s Transmute: while in hand, a card with this mark does not count toward the hand limit, and using it does not count toward usage limits. The mark is gone once the card leaves the hand.')],
       [GT.rw, x('「溯时」标记', 'Rewind token'), x('来自梅林【溯时归元】：此角色的状态在本回合开始时被记录，回合结束时可能被回溯。', 'From Merlin\'s Rewind: this character\'s state was recorded at the start of this turn, and they may be rewound when it ends.')],
+      [window.QXEngine && window.QXEngine.RUNE_IMG && Object.values(window.QXEngine.RUNE_IMG)[0], x('宿命标记', 'Wyrd tokens'), x('来自奥丁：每种宿命效果一枚，图案是对应的符文；数字是剩余轮数（叠加时取最长的），悬停可看效果。', 'From Odin: one per Wyrd effect, showing its rune; the number is the rounds left (the longest when stacked). Hover to see the effect.')],
+      [(window.QX_APOLLO_TOK || {}).lyUp, x('「锐音」标记', 'Sharp token'), x('来自阿波罗【七弦神律】：下次造成的伤害 +N。', 'From Apollo\'s Heptachord: next damage dealt +N.')],
+      [(window.QX_APOLLO_TOK || {}).lyDn, x('「护音」标记', 'Ward token'), x('来自阿波罗【七弦神律】：下次受到的伤害 −N。', 'From Apollo\'s Heptachord: next damage taken −N.')],
+      [(window.QX_APOLLO_TOK || {}).lyDraw, x('「华章」标记', 'Verse token'), x('来自阿波罗【七弦神律】：摸牌阶段的摸牌数永久 +N。', 'From Apollo\'s Heptachord: Draw phase draws permanently +N.')],
+      [(window.QX_APOLLO_TOK || {}).lyStrike, x('「疾弦」标记', 'Allegro token'), x('来自阿波罗【七弦神律】：使用【杀】的次数上限永久 +N；显示 ∞ 时本回合不限次数。', 'From Apollo\'s Heptachord: Strike limit permanently +N; ∞ means no limit this turn.')],
+      [(window.QX_SCH_ART || {}).lamp, x('「夜灯」标记', 'Lamp token'), x('来自山鲁佐德【天方夜谭】：每枚可以重新随机一次改写的结果；本轮结束时弃置。', 'From Scheherazade\'s Nights: each one rerolls a rewrite once; discarded at the end of the round.')],
+      [(window.QX_SCH_ART || {}).book, x('「失章」标记', 'Lost Chapter token'), x('来自山鲁佐德【悬而未决】：此角色永久失去的阶段数，右键可看是哪些阶段。', 'From Scheherazade\'s Cliffhanger: how many phases this character has lost forever; right-click to see which.')],
     ].map(r => gtok(r[0], r[1], r[2])).join('')}</div>`;
     const NT = (window.QX_NEW_ART && window.QX_NEW_ART.tok) || {};
     const newToks = () => `<div class="qx-rb3toks">${[
@@ -18923,6 +18961,13 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
       B(['衍生技', '由另一个技能带来的技能，只有满足条件时才拥有（例如老子的【乾阳之极】【坤阴之极】【乾坤交泰】）。牌匾用另一种颜色，并标注来源技能。'], ['Derived skill', 'A skill granted by another skill, held only while its condition is met (such as Laozi\'s Yang, Yin and Harmony). Its plaque has a different color and names the skill it comes from.']),
       B(['机关技能', '由加扎里【巧夺天工】创造的锁定技，按甲子、乙丑……依次命名。场上至多同时存在七个，每名角色至多五个；拥有者阵亡时随之消失。'], ['Mechanism skill', 'A Compulsory skill created by Al-Jazari\'s Automata, named Alpha, Beta and so on. At most seven exist at once and five per character; they vanish when their holder falls.']),
       B(['负面效果', '以下八种统称负面效果：受到伤害、失去体力、减少体力上限、弃置牌（包括弃牌阶段和发动技能的代价）、横置、翻至背面、失去技能、技能无效。'], ['Negative effects', 'These eight are called negative effects: taking damage, losing health, losing max health, discarding cards (including in the Discard phase and as a skill\'s cost), being chained, being turned face down, losing skills, and having skills nullified.']),
+      B(['正面效果', '以下几种统称正面效果：回复体力、增加体力上限、使用【杀】的次数上限增加、摸牌、手牌上限增加、获得技能、翻至正面、解除横置。'], ['Positive effects', 'These are called positive effects: recovering health, gaining max health, raising the Strike limit, drawing cards, raising the hand limit, gaining skills, turning face up and becoming unchained.']),
+      B(['重置', '横置的角色解除横置，背面朝上的武将牌翻至正面；两者都有时两者都执行。'], ['Reset', 'A chained character becomes unchained and a face-down hero card turns face up; if both apply, do both.']),
+      B(['永久失去阶段', '该角色此后的每个回合都没有这个阶段，也不会触发这个阶段的任何时机（山鲁佐德【悬而未决】）。'], ['Losing a phase', 'That character\'s turns no longer have this phase, and nothing triggers at it (Scheherazade\'s Cliffhanger).']),
+      B(['宿命效果', '奥丁赋予的效果：不是技能，不会被失去或无效，奥丁阵亡后照样有效；同一效果可以叠加，持续若干轮后移除。'], ['Wyrd effects', 'Effects given by Odin: not skills, so they cannot be lost or nullified, and they stay after Odin dies. They stack, and each is removed after its rounds run out.']),
+      B(['临时牌', '牌名随机生成的牌（奥丁、阿波罗）；进入弃牌堆时改为移出游戏。'], ['Temporary card', 'A card with a randomly generated name (Odin, Apollo); when it would go to the discard pile, it is removed from the game instead.']),
+      B(['弦音', '阿波罗【七弦神律】的七个音符 Do Re Mi Fa Sol La Si，分别对应体力 1～7。体力值增加后触发当前体力的「正弦」，减少后触发「逆弦」；每两次「弱音」后第三次为「强音」。'], ['Notes', 'The seven notes of Apollo\'s Heptachord, Do to Si, one for each health 1-7. After health rises, the current note\'s Rising effect triggers; after it falls, its Falling effect. Every third trigger after two Pianos is a Forte.']),
+      B(['伤害牌', '【杀】【火杀】【雷杀】【决斗】【铁蹄压境】【万箭齐发】【达摩克利斯之剑】【火攻】；其余都是非伤害牌。'], ['Damage cards', 'Strike, Fire Strike, Thunder Strike, Duel, Invasion, Arrowstorm, Damocles and Greek Fire; all others are non-damage cards.']),
       B(['三项数值', '出牌阶段使用【杀】的次数上限、摸牌阶段的摸牌数、体力上限。有些技能会永久改变它们。'], ['The three values', 'Your Strike limit in the Play phase, the number of cards you draw in the Draw phase, and your max health. Some skills change them for good.']),
       B(['回溯', '一种特殊结算（梅林【溯时归元】）：记录时在其区域里的牌，从现在的位置回到原来的位置；记录后才进入其区域的牌置入弃牌堆，原栏位被新的军备牌占住时，新的军备牌也置入弃牌堆；体力、体力上限和技能直接改回记录时的数值。回溯过程中不触发任何技能。'], ['Rewind', 'A special resolution (Merlin\'s Rewind): the cards that were in their areas when recorded return to where they were, wherever they are now; cards that entered their areas afterwards are discarded, including a new Arsenal card occupying a recorded slot; health, max health and skills are simply set back to the recorded values. No skill triggers during a rewind.']),
       B(['真实伤害', '伤害类型的一种。真实伤害不会触发受伤角色因此伤害进入的以下时机的技能：受到伤害时、受到伤害后、进入濒死状态时、处于濒死状态时、死亡时。它不是属性伤害，不会传导。'], ['True damage', 'A damage type. It does not trigger any skill of the damaged character at these timings caused by it: when taking damage, after taking damage, on entering the dying state, while dying, and on death. It is not elemental, so it does not conduct.']),
@@ -20581,7 +20626,7 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
 (function () {
   const QX = window.QXUI; if (!QX || !QX.Table) return; const P = QX.Table.prototype; const E = window.QXEngine;
   const ZH_PENDING = new Set([]);   // 中文配音还在制作中的武将
-  const VO = {"sk": {"campaign": ["alexander", 2], "gordian": ["alexander", 2], "rubicon": ["caesar", 2], "vici": ["caesar", 2], "alps": ["hannibal", 2], "cannae": ["hannibal", 2], "divert": ["scipio", 2], "zama": ["scipio", 2], "narrows": ["leonidas", 2], "defiance": ["leonidas", 2], "unchain": ["spartacus", 2], "comrades": ["spartacus", 2], "chariot": ["boudica", 2], "vengeance": ["boudica", 2], "allure": ["cleopatra", 2], "pearl": ["cleopatra", 2], "lever": ["archimedes", 2], "mirror": ["archimedes", 2], "lecture": ["hypatia", 2], "proof": ["hypatia", 2], "anoint": ["charlemagne", 2], "paladins": ["charlemagne", 2], "calling": ["joan", 2], "martyr": ["joan", 2], "valiant": ["richard", 2], "ransom": ["richard", 2], "triumph": ["elcid", 2], "undying": ["elcid", 2], "retreat": ["william", 2], "domesday": ["william", 2], "alliance": ["eleanor", 2], "kingmaker": ["eleanor", 2], "schiltron": ["wallace", 2], "freedom": ["wallace", 2], "journal": ["marcopolo", 2], "trade": ["marcopolo", 2], "redemption": ["dante", 2], "exile": ["dante", 2], "knights": ["barbarossa", 2], "slumber": ["barbarossa", 2], "resurgence": ["barbarossa", 2], "seapower": ["elizabeth", 2], "mantle": ["elizabeth", 2], "codex": ["davinci", 2], "invert": ["davinci", 2], "scheme": ["machiavelli", 2], "sophist": ["machiavelli", 2], "soliloquy": ["shakespeare", 2], "tragedy": ["shakespeare", 2], "telescope": ["galileo", 2], "eppur": ["galileo", 2], "chisel": ["michelangelo", 2], "david": ["michelangelo", 2], "plunder": ["drake", 2], "fireship": ["drake", 2], "volley": ["gustavus", 2], "reform": ["gustavus", 2], "gravity": ["newton", 2], "laws": ["newton", 2], "enlighten": ["catherine", 2], "favor": ["catherine", 2], "austerlitz": ["napoleon", 2], "returnx": ["napoleon", 2], "square": ["wellington", 2], "nemesis": ["wellington", 2], "emancipate": ["lincoln", 2], "address": ["lincoln", 2], "founder": ["bolivar", 2], "uprising": ["bolivar", 2], "lamp": ["nightingale", 2], "tend": ["nightingale", 2], "radiate": ["curie", 2], "laurel": ["curie", 2], "current": ["tesla", 2], "coil": ["tesla", 2], "destiny": ["beethoven", 2], "joy": ["beethoven", 2], "evolve": ["darwin", 2], "fittest": ["darwin", 2], "railroad": ["tubman", 2], "neverlost": ["tubman", 2], "intrigue": ["nero", 2], "inferno": ["nero", 2], "ashes": ["nero", 2], "revel": ["attila", 2], "cruelty": ["attila", 2], "tyranny": ["attila", 2], "ravage": ["attila", 2], "bloodmoon": ["vlad", 2], "marrow": ["vlad", 2], "doomsign": ["vlad", 2], "havoc": ["matahari", 2], "indulge": ["matahari", 2], "veils": ["matahari", 2], "preach": ["rasputin", 2], "beguile": ["rasputin", 2], "thrice": ["rasputin", 2], "coronation": ["ivan", 2], "pursuit": ["ivan", 2], "wrath": ["ivan", 2], "charge": ["timur", 2], "inevitable": ["timur", 2], "centralize": ["qinshihuang", 2], "supremacy": ["qinshihuang", 2], "eternity": ["qinshihuang", 2], "dominion": ["cesare", 2], "nightshade": ["cesare", 2], "vendetta": ["cesare", 2], "heresy": ["mary", 2], "pyre": ["mary", 2], "barren": ["mary", 2], "assimilate": ["tokugawa", 2], "forbear": ["tokugawa", 2], "cuckoo": ["tokugawa", 2], "overhang": ["tokugawa", 2], "slander": ["anlushan", 2], "chaos": ["anlushan", 2], "treason": ["anlushan", 2], "rapine": ["anlushan", 2], "venom": ["olympias", 2], "purge": ["olympias", 2], "eradicate": ["olympias", 2], "charm": ["messalina", 2], "glamour": ["messalina", 2], "frenzy": ["messalina", 2], "pillage": ["pizarro", 2], "ambition": ["pizarro", 2], "seeker": ["gilgamesh", 2], "immortal": ["gilgamesh", 2], "taiji": ["laozi", 2], "mandate": ["laozi", 2], "thunderbolt": ["zeus", 2], "allseeing": ["odin", 2], "heptachord": ["apollo", 8], "doomsight": ["odin", 2], "usurp": ["zeus", 2], "tribute": ["genghis", 2], "armory": ["genghis", 2], "truename": ["isis", 2], "ankh": ["isis", 2], "abyss": ["zhaoyun", 2], "roar": ["zhaoyun", 2], "automata": ["jazari", 2], "graft": ["jazari", 2], "aquila": ["augustus", 2], "lupa": ["augustus", 2], "apotheosis": ["augustus", 2], "crescent": ["guanyu", 2], "majesty": ["guanyu", 2], "transmute": ["merlin", 2], "rewind": ["merlin", 2], "yang": ["laozi", 2], "yin": ["laozi", 2], "harmony": ["laozi", 2], "elenchus": ["socrates", 2], "hemlock": ["socrates", 2], "fragments": ["sappho", 2], "longing": ["sappho", 2], "clemency": ["cyrus", 2], "suzerain": ["cyrus", 2], "ambush": ["arminius", 2], "feud": ["arminius", 2], "gambit": ["zenobia", 2], "undaunted": ["zenobia", 2], "bulwark": ["theodora", 2], "edict": ["theodora", 2], "lure": ["saladin", 2], "magnanimity": ["saladin", 2], "blindside": ["zizka", 2], "unbeaten": ["zizka", 2], "canticle": ["hildegard", 2], "mystic": ["hildegard", 2], "lucky": ["leif", 2], "voyage": ["leif", 2], "broadside": ["gutenberg", 2], "press": ["gutenberg", 2], "dissect": ["vesalius", 2], "minutiae": ["vesalius", 2], "lepanto": ["cervantes", 2], "quixote": ["cervantes", 2], "kanun": ["suleiman", 2], "siege": ["suleiman", 2], "chiaroscuro": ["artemisia", 2], "judith": ["artemisia", 2], "delaware": ["washington", 2], "fabian": ["washington", 2], "engine": ["lovelace", 2], "legacy": ["lovelace", 2], "redshirts": ["garibaldi", 2], "teano": ["garibaldi", 2], "candlesticks": ["hugo", 2], "guernsey": ["hugo", 2], "homeward": ["chopin", 2], "revolutionary": ["chopin", 2]}, "death": ["apollo", "odin", "alexander", "caesar", "hannibal", "scipio", "leonidas", "spartacus", "boudica", "cleopatra", "archimedes", "hypatia", "charlemagne", "joan", "richard", "elcid", "william", "eleanor", "wallace", "marcopolo", "dante", "barbarossa", "elizabeth", "davinci", "machiavelli", "shakespeare", "galileo", "michelangelo", "drake", "gustavus", "newton", "catherine", "napoleon", "wellington", "lincoln", "bolivar", "nightingale", "curie", "tesla", "beethoven", "darwin", "tubman", "nero", "attila", "vlad", "matahari", "rasputin", "ivan", "timur", "qinshihuang", "cesare", "mary", "tokugawa", "anlushan", "olympias", "messalina", "pizarro", "augustus", "genghis", "gilgamesh", "guanyu", "isis", "jazari", "laozi", "merlin", "zeus", "zhaoyun", "socrates", "sappho", "cyrus", "arminius", "zenobia", "theodora", "saladin", "zizka", "hildegard", "leif", "gutenberg", "vesalius", "cervantes", "suleiman", "artemisia", "washington", "lovelace", "garibaldi", "hugo", "chopin"], "tr": ["nero", "attila", "vlad", "matahari", "rasputin", "ivan", "timur", "qinshihuang", "cesare", "mary", "tokugawa", "anlushan", "olympias", "messalina", "pizarro"]};
+  const VO = {"sk": {"campaign": ["alexander", 2], "gordian": ["alexander", 2], "rubicon": ["caesar", 2], "vici": ["caesar", 2], "alps": ["hannibal", 2], "cannae": ["hannibal", 2], "divert": ["scipio", 2], "zama": ["scipio", 2], "narrows": ["leonidas", 2], "defiance": ["leonidas", 2], "unchain": ["spartacus", 2], "comrades": ["spartacus", 2], "chariot": ["boudica", 2], "vengeance": ["boudica", 2], "allure": ["cleopatra", 2], "pearl": ["cleopatra", 2], "lever": ["archimedes", 2], "mirror": ["archimedes", 2], "lecture": ["hypatia", 2], "proof": ["hypatia", 2], "anoint": ["charlemagne", 2], "paladins": ["charlemagne", 2], "calling": ["joan", 2], "martyr": ["joan", 2], "valiant": ["richard", 2], "ransom": ["richard", 2], "triumph": ["elcid", 2], "undying": ["elcid", 2], "retreat": ["william", 2], "domesday": ["william", 2], "alliance": ["eleanor", 2], "kingmaker": ["eleanor", 2], "schiltron": ["wallace", 2], "freedom": ["wallace", 2], "journal": ["marcopolo", 2], "trade": ["marcopolo", 2], "redemption": ["dante", 2], "exile": ["dante", 2], "knights": ["barbarossa", 2], "slumber": ["barbarossa", 2], "resurgence": ["barbarossa", 2], "seapower": ["elizabeth", 2], "mantle": ["elizabeth", 2], "codex": ["davinci", 2], "invert": ["davinci", 2], "scheme": ["machiavelli", 2], "sophist": ["machiavelli", 2], "soliloquy": ["shakespeare", 2], "tragedy": ["shakespeare", 2], "telescope": ["galileo", 2], "eppur": ["galileo", 2], "chisel": ["michelangelo", 2], "david": ["michelangelo", 2], "plunder": ["drake", 2], "fireship": ["drake", 2], "volley": ["gustavus", 2], "reform": ["gustavus", 2], "gravity": ["newton", 2], "laws": ["newton", 2], "enlighten": ["catherine", 2], "favor": ["catherine", 2], "austerlitz": ["napoleon", 2], "returnx": ["napoleon", 2], "square": ["wellington", 2], "nemesis": ["wellington", 2], "emancipate": ["lincoln", 2], "address": ["lincoln", 2], "founder": ["bolivar", 2], "uprising": ["bolivar", 2], "lamp": ["nightingale", 2], "tend": ["nightingale", 2], "radiate": ["curie", 2], "laurel": ["curie", 2], "current": ["tesla", 2], "coil": ["tesla", 2], "destiny": ["beethoven", 2], "joy": ["beethoven", 2], "evolve": ["darwin", 2], "fittest": ["darwin", 2], "railroad": ["tubman", 2], "neverlost": ["tubman", 2], "intrigue": ["nero", 2], "inferno": ["nero", 2], "ashes": ["nero", 2], "revel": ["attila", 2], "cruelty": ["attila", 2], "tyranny": ["attila", 2], "ravage": ["attila", 2], "bloodmoon": ["vlad", 2], "marrow": ["vlad", 2], "doomsign": ["vlad", 2], "havoc": ["matahari", 2], "indulge": ["matahari", 2], "veils": ["matahari", 2], "preach": ["rasputin", 2], "beguile": ["rasputin", 2], "thrice": ["rasputin", 2], "coronation": ["ivan", 2], "pursuit": ["ivan", 2], "wrath": ["ivan", 2], "charge": ["timur", 2], "inevitable": ["timur", 2], "centralize": ["qinshihuang", 2], "supremacy": ["qinshihuang", 2], "eternity": ["qinshihuang", 2], "dominion": ["cesare", 2], "nightshade": ["cesare", 2], "vendetta": ["cesare", 2], "heresy": ["mary", 2], "pyre": ["mary", 2], "barren": ["mary", 2], "assimilate": ["tokugawa", 2], "forbear": ["tokugawa", 2], "cuckoo": ["tokugawa", 2], "overhang": ["tokugawa", 2], "slander": ["anlushan", 2], "chaos": ["anlushan", 2], "treason": ["anlushan", 2], "rapine": ["anlushan", 2], "venom": ["olympias", 2], "purge": ["olympias", 2], "eradicate": ["olympias", 2], "charm": ["messalina", 2], "glamour": ["messalina", 2], "frenzy": ["messalina", 2], "pillage": ["pizarro", 2], "ambition": ["pizarro", 2], "seeker": ["gilgamesh", 2], "immortal": ["gilgamesh", 2], "taiji": ["laozi", 2], "mandate": ["laozi", 2], "thunderbolt": ["zeus", 2], "allseeing": ["odin", 2], "heptachord": ["apollo", 8], "nights": ["scheherazade", 2], "cliffhanger": ["scheherazade", 2], "doomsight": ["odin", 2], "usurp": ["zeus", 2], "tribute": ["genghis", 2], "armory": ["genghis", 2], "truename": ["isis", 2], "ankh": ["isis", 2], "abyss": ["zhaoyun", 2], "roar": ["zhaoyun", 2], "automata": ["jazari", 2], "graft": ["jazari", 2], "aquila": ["augustus", 2], "lupa": ["augustus", 2], "apotheosis": ["augustus", 2], "crescent": ["guanyu", 2], "majesty": ["guanyu", 2], "transmute": ["merlin", 2], "rewind": ["merlin", 2], "yang": ["laozi", 2], "yin": ["laozi", 2], "harmony": ["laozi", 2], "elenchus": ["socrates", 2], "hemlock": ["socrates", 2], "fragments": ["sappho", 2], "longing": ["sappho", 2], "clemency": ["cyrus", 2], "suzerain": ["cyrus", 2], "ambush": ["arminius", 2], "feud": ["arminius", 2], "gambit": ["zenobia", 2], "undaunted": ["zenobia", 2], "bulwark": ["theodora", 2], "edict": ["theodora", 2], "lure": ["saladin", 2], "magnanimity": ["saladin", 2], "blindside": ["zizka", 2], "unbeaten": ["zizka", 2], "canticle": ["hildegard", 2], "mystic": ["hildegard", 2], "lucky": ["leif", 2], "voyage": ["leif", 2], "broadside": ["gutenberg", 2], "press": ["gutenberg", 2], "dissect": ["vesalius", 2], "minutiae": ["vesalius", 2], "lepanto": ["cervantes", 2], "quixote": ["cervantes", 2], "kanun": ["suleiman", 2], "siege": ["suleiman", 2], "chiaroscuro": ["artemisia", 2], "judith": ["artemisia", 2], "delaware": ["washington", 2], "fabian": ["washington", 2], "engine": ["lovelace", 2], "legacy": ["lovelace", 2], "redshirts": ["garibaldi", 2], "teano": ["garibaldi", 2], "candlesticks": ["hugo", 2], "guernsey": ["hugo", 2], "homeward": ["chopin", 2], "revolutionary": ["chopin", 2]}, "death": ["scheherazade", "apollo", "odin", "alexander", "caesar", "hannibal", "scipio", "leonidas", "spartacus", "boudica", "cleopatra", "archimedes", "hypatia", "charlemagne", "joan", "richard", "elcid", "william", "eleanor", "wallace", "marcopolo", "dante", "barbarossa", "elizabeth", "davinci", "machiavelli", "shakespeare", "galileo", "michelangelo", "drake", "gustavus", "newton", "catherine", "napoleon", "wellington", "lincoln", "bolivar", "nightingale", "curie", "tesla", "beethoven", "darwin", "tubman", "nero", "attila", "vlad", "matahari", "rasputin", "ivan", "timur", "qinshihuang", "cesare", "mary", "tokugawa", "anlushan", "olympias", "messalina", "pizarro", "augustus", "genghis", "gilgamesh", "guanyu", "isis", "jazari", "laozi", "merlin", "zeus", "zhaoyun", "socrates", "sappho", "cyrus", "arminius", "zenobia", "theodora", "saladin", "zizka", "hildegard", "leif", "gutenberg", "vesalius", "cervantes", "suleiman", "artemisia", "washington", "lovelace", "garibaldi", "hugo", "chopin"], "tr": ["nero", "attila", "vlad", "matahari", "rasputin", "ivan", "timur", "qinshihuang", "cesare", "mary", "tokugawa", "anlushan", "olympias", "messalina", "pizarro"]};
   const CARDS = new Set(['strike', 'fire_strike', 'thunder_strike', 'parry', 'grog', 'veto', 'windfall', 'duel', 'sabotage', 'pilfer', 'catspaw', 'invasion', 'arrowstorm', 'respite', 'feast', 'greekfire', 'chainshot', 'lotus', 'blockade', 'damocles']);
   const VOL = { voice: 1, card: .9, sfx: .5, csfx: 1 };
   const CSFX = new Set(['strike', 'fire_strike', 'thunder_strike', 'parry', 'grog', 'invasion', 'arrowstorm']);   // 酒为玩家提供的饮酒音效；用牌 / 打出牌的音效（比报牌名小约 6 dB，和牌名同时播放）
@@ -20753,7 +20798,7 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
     { const c = this.sfx && this.sfx.ctx; try { if (c) { if (on && c.state === 'running') c.suspend(); else if (!on && c.state === 'suspended') c.resume(); } } catch (e) {} }   // 暂停：音效、报牌名、预先解码的台词（都走 AudioContext）一起停住
     if (!V) return; for (const a of V.live) { try { if (on) { if (!a.paused) { a.pause(); a._voHold = true; } } else if (a._voHold) { a._voHold = false; a.play().catch(() => {}); } } catch (e) {} } };
   // 技能：随机播这个技能两句台词中的一句（借来的技能用原主人的声音）；阵法技 / 威慑技播通用音效
-  const EACH = new Set(['ankh', 'cruelty', 'heptachord']);   // 【凌虐无度】：指定多个目标时播报一次，之后每次造成伤害后摸牌也各播报一次   // 每条「发动」记录都是独立的一次发动（不按结算段合并台词）
+  const EACH = new Set(['ankh', 'cruelty', 'heptachord', 'nights']);   // 【凌虐无度】：指定多个目标时播报一次，之后每次造成伤害后摸牌也各播报一次   // 每条「发动」记录都是独立的一次发动（不按结算段合并台词）
   P.voSkill = function (l, srcLog) {
     const d = E.SKILLS[l.skill] || {};
     if ((E.FORMATIONS || []).includes(l.skill) || d.formation || (E.MENACES || []).includes(l.skill) || d.menace) return;   // 阵法技 / 威慑技：不播音效
@@ -20774,7 +20819,7 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
     // 技能名横幅（黑框）和台词一起出：台词不是由「发动」记录触发的（用牌时念的技能、锁定技生效、补播等），就在这里同时弹出横幅；之后同一次发动的「发动」记录不再弹第二次
     if (src.type !== 'skill' && this.skillFx && this.animMult && this.animMult() && g) { try { const ek = l.seat + ':' + l.skill + ':' + win; this._fxEarly = this._fxEarly || new Set(); if (this._fxEarly.size > 200) this._fxEarly.clear(); this._fxEarly.add(ek); this.skillFx(l.seat, l.skill, this.animMult(), true); } catch (e) {} }
     if (lord) { const p = this.g && this.g.p(l.seat); const h = p && E.HEROES[p.hero]; return this.voPlay(`voice/lord_${h && h.gender === 'female' ? 'f' : 'm'}_${lordVo(l.skill)}${n}.mp3`, 'voice', l.seat, l.skill); }
-    const vf = `voice/${v[0]}_${l.skill}${l.skill === 'allseeing' ? (src.retouch || l.retouch ? 2 : 1) : l.skill === 'heptachord' ? (l.note != null ? l.note + 1 : src.note != null ? src.note + 1 : 8) : pick(v[0] + ':' + l.skill, v[1])}.mp3`;   /* 【卢恩启示】：判定无效说第 1 句，改判说第 2 句 */
+    const vf = `voice/${v[0]}_${l.skill}${l.skill === 'allseeing' ? (src.retouch || l.retouch ? 2 : 1) : l.skill === 'heptachord' ? (l.note != null ? l.note + 1 : src.note != null ? src.note + 1 : 8) : l.skill === 'nights' && (l.line || src.line) ? (l.line || src.line) : pick(v[0] + ':' + l.skill, v[1])}.mp3`;   /* 【卢恩启示】：判定无效说第 1 句，改判说第 2 句 */
     if (l.skill === 'hemlock' && this._vo) { const d = (this._vo.seat[l.seat] || []).find(x => !x.ended && !x.paused && !x._sk && x._vk === 'voice'); if (d) { d.addEventListener('ended', () => this.voPlay(vf, 'voice', l.seat, l.skill)); return null; } }   // 【恪守原则】与阵亡同时：等阵亡台词说完再说
     return this.voPlay(vf, 'voice', l.seat, l.skill);
   };
@@ -20799,7 +20844,7 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
       if (i0 >= 0) for (let j = i0; j < L.length && j < i0 + 80; j++) { const c = L[j]; if (c.type !== 'voCue' || c.at > i0 || this._voCued.has(c)) continue; this._voCued.add(c); if (hasLines(c.skill) && owns(g.p(c.seat), c.skill)) this.voSkill({ seat: c.seat, skill: c.skill }, c); } }
     if (l.type === 'voCue') return;   // 不显示「发动」的技能真正生效了（如【狮心无畏】使摸牌数变化、手牌上限让你少弃牌）
     if (l.type === 'skill' || l.type === 'use' || l.type === 'play' || l.type === 'skillGained' || l.type === 'skillLost') return;   // 这些另有处理（或不是发动）
-    const sk = typeof l.reason === 'string' ? l.reason : null; if (!sk || !hasLines(sk) || sk === 'heptachord') return;   /* 【七弦神律】只在触发弦音 / 交换弦音时说话 */
+    const sk = typeof l.reason === 'string' ? l.reason : null; if (!sk || !hasLines(sk) || sk === 'heptachord' || sk === 'nights') return;   /* 【七弦神律】只在触发弦音 / 交换弦音时说话 */
     { const L = g.logs; let i = L.lastIndexOf(l); if (i < 0) i = L.length - 1; for (let j = i - 1; j >= 0 && !['tableClear', 'phase', 'turn'].includes(L[j].type); j--) if (L[j].type === 'skill' && L[j].skill === sk) return; }   // 这次结算里已经有人「发动」了这个技能：台词和横幅归发动者，不按受影响的人（也有同名技能）再播一遍
     for (const s of [l.seat, l.by, l.from]) { if (s == null) continue; const p = g.p(s); if (owns(p, sk)) return this.voSkill({ seat: s, skill: sk }, l); }
   };
