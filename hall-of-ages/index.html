@@ -9083,9 +9083,34 @@
       }
     }
   };
+  // 每个弦音的效果文字（提示栏和「弦音一览」窗口共用）。逆弦里的「其」= 指定的角色
+  const LY_EFF = {
+    up: [
+      [['摸牌数与【杀】次数上限各 +3', 'Draw +3 and Strike limit +3'], ['摸牌数 +1', 'Draw +1']],
+      [['获得 6 张临时牌', 'gain 6 temporary cards'], ['获得 3 张临时牌', 'gain 3 temporary cards']],
+      [['回复 3 点体力并摸三张牌', 'recover 3 health and draw 3'], ['回复 1 点体力', 'recover 1 health']],
+      [['获得两张【杀】，本回合【杀】不限次', 'gain 2 Strikes; no Strike limit this turn'], ['获得两张【杀】', 'gain 2 Strikes']],
+      [['随机触发两次其他正弦的强音', 'trigger 2 random other Rising Fortes'], ['随机触发两次其他正弦的弱音', 'trigger 2 random other Rising Pianos']],
+      [['获得两张非伤害牌，下次受到的伤害 -1', 'gain 2 non-damage cards; next damage taken -1'], ['获得两张非伤害牌', 'gain 2 non-damage cards']],
+      [['获得两张伤害牌，下次造成的伤害 +1', 'gain 2 damage cards; next damage dealt +1'], ['获得两张伤害牌', 'gain 2 damage cards']],
+    ],
+    down: [
+      [['令其随机失去一个技能', '{t} loses a random skill'], ['令其翻面', '{t} flips over']],
+      [['随机获得一名其他角色的 3 张牌', 'take 3 random cards from another character'], ['随机获得一名其他角色的 1 张牌', 'take 1 random card from another character']],
+      [['令其失去 3 点体力', '{t} loses 3 health'], ['令其失去 1 点体力', '{t} loses 1 health']],
+      [['对其造成 3 点火焰或雷电伤害', 'deal 3 fire or thunder damage to {t}'], ['对其造成 1 点火焰或雷电伤害', 'deal 1 fire or thunder damage to {t}']],
+      [['随机触发两次其他逆弦的强音', 'trigger 2 random other Falling Fortes'], ['随机触发两次其他逆弦的弱音', 'trigger 2 random other Falling Pianos']],
+      [['令其弃置所有非伤害手牌', '{t} discards all non-damage cards in hand'], ['令其随机弃置两张非伤害手牌', '{t} discards 2 random non-damage cards in hand']],
+      [['令其弃置所有伤害手牌', '{t} discards all damage cards in hand'], ['令其随机弃置两张伤害手牌', '{t} discards 2 random damage cards in hand']],
+    ],
+  };
+  // who：'one' = 「一名角色」、'it' = 「其」、'raw' = 保留占位
+  const lyEff = (note, dir, strong, who) => { const e = LY_EFF[dir][note][strong ? 0 : 1]; if (who === 'raw') return e.slice(); const zh = who === 'one' ? e[0].replace(/其(?!他)/g, '一名角色') : e[0]; const en = e[1].replace(/\{t\}/g, who === 'one' ? 'a character' : 'them'); return [zh, en.charAt(0).toUpperCase() === en.charAt(0) || who !== 'one' ? en : en]; };
+  E.lyEff = lyEff; E.LY_EFF = LY_EFF;
+  const lyTag = (note, dir, strong) => [`${LY_NOTES[note]} ${dir === 'up' ? '正弦' : '逆弦'}·${strong ? '强音' : '弱音'}`, `${LY_NOTES[note]} ${dir === 'up' ? 'Rising' : 'Falling'} · ${strong ? 'Forte' : 'Piano'}`];
   const lyNeedsT = (note, dir) => dir === 'down' && [0, 2, 3, 5, 6].includes(note);
   const lyChooseT = function* (g, o, note, strong, must) {
-    const r = yield* g.chooseTargets(o, lyTargets(g), must ? 1 : 0, 1, 'lyreDown', { skill: 'heptachord', note, strong, a: LY_NOTES[note], k: strong ? ['强音', 'Forte'] : ['弱音', 'Piano'], optional: !must });
+    const r = yield* g.chooseTargets(o, lyTargets(g), must ? 1 : 0, 1, 'lyreDown', { skill: 'heptachord', note, strong, a: lyTag(note, 'down', strong), k: lyEff(note, 'down', strong, 'it'), optional: !must });
     return r === E.Game.BACK ? null : (r && r[0]) || null;
   };
   // 触发当前弦音（体力值改变后）
@@ -9094,7 +9119,7 @@
     const c = L.cnt[dir]; const strong = c >= 2;
     let t = null;
     if (lyNeedsT(note, dir)) { t = yield* lyChooseT(g, o, note, strong, false); if (!t) return; }
-    else { const ok = yield* g.confirm(o, 'heptachord', { reason: dir === 'up' ? 'lyreUp' : 'lyreDown2', note, strong, dir, a: LY_NOTES[note], k: strong ? ['强音', 'Forte'] : ['弱音', 'Piano'] }); if (!ok) return; }
+    else { const ok = yield* g.confirm(o, 'heptachord', { reason: dir === 'up' ? 'lyreUp' : 'lyreDown2', note, strong, dir, a: lyTag(note, dir, strong), k: lyEff(note, dir, strong, 'one') }); if (!ok) return; }
     L.cnt[dir] = strong ? 0 : c + 1;
     g.log('skill', { seat: o.seat, skill: 'heptachord', note, dir, strong, targets: t && t !== o ? [t.seat] : [] });
     g.log('lyreNote', { seat: o.seat, note, dir, strong, to: t ? t.seat : null });
@@ -9128,7 +9153,7 @@
             if (o.dead || o.dying || o.hp <= 0 || g.over) return; lySt(g, o);
             const v = lyCycle(o.hp, rank, up); if (v === o.hp) return;
             const dir = v > o.hp ? 'up' : 'down'; const note = lyNoteAt(o, v);
-            const L0 = lySt(g, o); const ok = yield* g.confirm(o, 'heptachord', { reason: 'lyreShift', n: v, hp: o.hp, a: LY_NOTES[note], b: dir === 'up' ? ['正弦', 'Rising'] : ['逆弦', 'Falling'], k: L0.cnt[dir] >= 2 ? ['强音', 'Forte'] : ['弱音', 'Piano'], dir, note });
+            const L0 = lySt(g, o); const st0 = L0.cnt[dir] >= 2; const ok = yield* g.confirm(o, 'heptachord', { reason: 'lyreShift', n: v, nb: o.hp, hp: o.hp, a: lyTag(note, dir, st0), k: lyEff(note, dir, st0, 'one'), dir, note });
             if (!ok || o.dead) return;
             g.log('lyreShift', { seat: o.seat, from: o.hp, to: v });
             yield* g.setHp(o, v, 'heptachord');
@@ -9191,10 +9216,10 @@
       },
     },
   };
-  PROMPT_TEXT.lyreShift = ['七弦神律：将体力值改为 {n}，触发「{a}」的{b}（{k}）？', 'Heptachord: set health to {n} and trigger {a} {b} ({k})?'];
-  PROMPT_TEXT.lyreUp = ['七弦神律：触发「{a}」的正弦（{k}）？', 'Heptachord: trigger {a} Rising ({k})?'];
-  PROMPT_TEXT.lyreDown2 = ['七弦神律：触发「{a}」的逆弦（{k}）？', 'Heptachord: trigger {a} Falling ({k})?'];
-  PROMPT_TEXT.lyreDown = ['七弦神律：选择一名角色执行「{a}」的逆弦（{k}）。', 'Heptachord: choose a character for {a} Falling ({k}).'];
+  PROMPT_TEXT.lyreShift = ['七弦神律：将体力 {nb} 改为 {n}（{a}），{k}？', 'Heptachord: health {nb} → {n} ({a}): {k}?'];
+  PROMPT_TEXT.lyreUp = ['七弦神律（{a}）：{k}？', 'Heptachord ({a}): {k}?'];
+  PROMPT_TEXT.lyreDown2 = ['七弦神律（{a}）：{k}？', 'Heptachord ({a}): {k}?'];
+  PROMPT_TEXT.lyreDown = ['七弦神律（{a}）：选择一名角色，{k}。', 'Heptachord ({a}): choose a character; {k}.'];
   PROMPT_TEXT.lyreSwap = ['七弦神律：选择两个弦音交换位置。', 'Heptachord: choose two Notes to swap.'];
   return { FACTIONS, OPTION_TEXT, PROMPT_TEXT, adjacent };
 });
@@ -13703,7 +13728,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       // 数字变化时整个标记做一个小动画（重绘时用负的延迟接着播，不会从头再来）
       const tokNoNum = k => { const v = QX_TOKENS[k].noNum; return typeof v === 'function' ? v(p) : !!v; };
       const bump = k => { const n = QX_TOKENS[k].count(p), key = p.seat + '|' + k; this._tokChg = this._tokChg || {}; const o = this._tokChg[key]; const now = Date.now(); if (!o) { this._tokChg[key] = { n, t: 0 }; return ''; } if (o.n !== n) { o.n = n; o.t = now; } const el = now - o.t; return el < 800 ? ` qx-tokbumpOn" style="animation-delay:-${el}ms` : ''; };
-      const tokItems = toks.map(k => QX_TOKENS[k].plain && (!tokArt(k) || k === 'switchSk') ? `<div class="qx-skmk qx-tokplain qx-tok-${k}${bump(k)}" data-skmk="${p.seat}|tok:${k}|0"><i style="--skico:url(&quot;${QX_PLAIN_ICO[QX_TOKENS[k].plain.ico]}&quot;);background:${QX_TOKENS[k].plain.grad}"></i>${tokNoNum(k) ? '' : `<b class="qx-tokn qx-tokd${QX_TOKENS[k].count(p)}">${QX_TOKENS[k].count(p)}</b>`}</div>` : `<div class="qx-skmk qx-tokmk qx-tok-${k}${bump(k)}" data-skmk="${p.seat}|tok:${k}|0"><i style="background-image:url(&quot;${tokArt(k) || QX_TOKENS[k].icon(p)}&quot;);scale:${ringScale(tokArt(k) || QX_TOKENS[k].icon(p))}"></i>${QX_TOKENS[k].label && QX_TOKENS[k].label(p) ? `<b class="qx-tokn qx-tokd1">${QX_TOKENS[k].label(p)}</b>` : tokNoNum(k) ? '' : `<b class="qx-tokn qx-tokd${QX_TOKENS[k].count(p)}">${QX_TOKENS[k].count(p)}</b>`}</div>`);
+      const tokItems = toks.map(k => QX_TOKENS[k].plain && (!tokArt(k) || k === 'switchSk') ? `<div class="qx-skmk qx-tokplain qx-tok-${k}${bump(k)}" data-skmk="${p.seat}|tok:${k}|0"><i style="--skico:url(&quot;${QX_PLAIN_ICO[QX_TOKENS[k].plain.ico]}&quot;);background:${QX_TOKENS[k].plain.grad}"></i>${tokNoNum(k) ? '' : `<b class="qx-tokn qx-tokd${QX_TOKENS[k].count(p)}">${QX_TOKENS[k].count(p)}</b>`}</div>` : `<div class="qx-skmk qx-tokmk qx-tok-${k}${bump(k)}" data-skmk="${p.seat}|tok:${k}|0"><i style="background-image:url(&quot;${tokArt(k) || QX_TOKENS[k].icon(p)}&quot;);scale:${ringScale(tokArt(k) || QX_TOKENS[k].icon(p))}"></i>${QX_TOKENS[k].badge && QX_TOKENS[k].badge(p) ? `<b class="qx-tokn qx-tokd1">${QX_TOKENS[k].badge(p)}</b>` : tokNoNum(k) ? '' : `<b class="qx-tokn qx-tokd${QX_TOKENS[k].count(p)}">${QX_TOKENS[k].count(p)}</b>`}</div>`);
       { const sw = toks.indexOf('switchSk'); if (sw >= 0) { const pre = tokItems.splice(sw, 1)[0]; items = pre + items; } } items += tokItems.join('');
       if (side === 'dash') { const n = ids.length + toks.length, k = n > 6 ? +(202 / (240 * n - 40)).toFixed(4) : .138; return `<div class="qx-mymks" data-mk="mymks"><div class="qx-skmks qx-skmdash" style="transform:scale(${k})">${items}</div></div>`; }   // 标记多时整体缩小，不超出左边
       return `<div class="qx-skmks ${p.seat === this.me ? 'qx-skmme' : side === 'r' ? 'qx-skml' : 'qx-skmo'}" data-mk="skm${p.seat}">${items}</div>`;
@@ -13962,14 +13987,14 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
         const hot = !used && (this.skHot === s.id || (asked && u.req.kind !== 'confirm'));
         if (s.nulled) return skBtn(s, d, T.skillName(s.id), false, false, null, tip, false, false).replace('class="', 'class="qx-sknull ');
         if (!btns.length) btns.push(skBtn(s, d, T.skillName(s.id), d.type !== 'locked' ? (asked || flash || hot) : asked, hot && (d.type !== 'locked' || asked), null, tip, used, flash));
-        return btns.join('') + (this.skExtra ? this.skExtra(s.id, me) : '');   /* 技能按钮旁的附加控件（如【七弦神律】的自动 / 询问开关） */
+        return btns.join('');
       };
       const col2 = s => !!(s.ofac || (s.def && s.def.mech)); const skHTML = skills.filter(s => !col2(s)).map(skOne).join(''); const asmHTML = skills.filter(col2).map(skOne).join('');
       const phase = this.phaseHTML(me);
       const meSel = u && this.seatSelectable(me) ? ' qx-sel' : ''; const mePicked = u && u.targets.includes(me) ? ' qx-picked' : '';
       const dimMe = this.targeting() && !meSel ? ' qx-dim' : '';
       morph(dash, `${this.ctrlFx ? this.ctrlFx('dashPre', me) : ''}${phase}
-        <div class="qx-deq">${slots}</div>
+        <div class="qx-deq">${slots}</div>${this.dashExtra ? this.dashExtra(me) : ''}
         <div class="qx-dhand" style="width:${n ? Math.round(cw + step * (n - 1)) : 0}px">${handHTML}</div>
         <div class="qx-dsep qx-dsep1"></div><div class="qx-dsep qx-dsep2"></div>${asmHTML ? `<div class="qx-dsep qx-dsep3"></div><div class="qx-dsk qx-dsk2"${skills.filter(col2).length > 5 ? ' data-scroll="1"' : ''}>${asmHTML}</div>` : ''}
         ${(() => { const nm = skills.filter(s => !col2(s)).length; return `<div class="qx-dsk"${nm > 5 ? ' data-scroll="1"' : ''}>${skHTML}</div>`; })()}
@@ -15646,7 +15671,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     }
     deadPlaque(p, anim) {
       if (this.g && this.g.colossus && (p.retreat || p.rallyPending)) return `<div class="qx-dead qx-dretreat${anim ? ' qx-dnew' : ''}"><div class="qx-dplq"><b>${esc(this.T.t('retreatA'))}</b></div><div class="qx-dretn">${esc(this.T.t(!p.retreat ? 'retreatB0' : p.retreat === 1 ? 'retreatB1' : 'retreatB', { n: p.retreat }))}</div></div>`;
-      return `<div class="qx-dead${anim ? ' qx-dnew' : ''}"><img src="${this.idSrc(p.role, true)}" alt="${esc(this.T.role(p.role))}" data-zoomid="${p.role}"><div class="qx-dplq"><b>${esc(this.T.t('dead'))}</b></div></div>`; }
+      return `<div class="qx-dead${anim ? ' qx-dnew' : ''}"><img src="${this.idSrc(p.role, true)}" alt="" onerror="if(!this.dataset.rt||this.dataset.rt<3){this.dataset.rt=(+this.dataset.rt||0)+1;const s=this.src.split('?')[0];setTimeout(()=>{this.src=s+'?r='+Date.now()},1200)}" data-zoomid="${p.role}"><div class="qx-dplq"><b>${esc(this.T.t('dead'))}</b></div></div>`; }
     // AI 思考时间（毫秒）
     thinkMs(req, ans) {
       const mult = this.animMult(); if (!mult) return 0;
@@ -17851,71 +17876,88 @@ window.QX_APOLLO_TOK = {"lyUp": "qxi/4d9cf3311564f7.webp", "lyDn": "qxi/38b78037
 #qx .qx-hvwyi{display:flex;gap:7px;align-items:flex-start;margin:4px 0}#qx .qx-hvwyi img{width:26px;height:26px;flex:none}#qx .qx-hvwyi b{color:#fff0c8;font-size:inherit}#qx .qx-hvwyi b.qx-wyc-diamond{color:#ffcf4a}#qx .qx-hvwyi b.qx-wyc-heart{color:#ff6a58}#qx .qx-hvwyi b.qx-wyc-club{color:#6cb6ff}#qx .qx-hvwyi b.qx-wyc-spade{color:#c9a8ff}#qx .qx-hvwyi small{color:#cbb588;margin-left:6px;font-size:inherit}#qx .qx-hvwyi p{margin:1px 0 0;font-size:inherit;line-height:inherit;text-align:justify}#qx .qx-hvwyt{font-size:inherit}`;
     document.head.appendChild(st); }
 })();
-// ── 阿波罗【七弦神律】界面：体力栏上的七个弦音、自动 / 询问开关、交换弦音窗口、标记 ──
+// ── 阿波罗【七弦神律】界面：弦音一览按钮与窗口、交换弦音窗口（五线谱）、标记 ──
 (function () {
   const QX = window.QXUI, E = window.QXEngine; if (!QX || !QX.Table || !E || !E.LY_NOTES) return;
   const P = QX.Table.prototype; const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const NOTES = E.LY_NOTES; const TK = QX.TOKENS; const ART = window.QX_APOLLO_TOK || {};
+  const NOTES = E.LY_NOTES; const TK = QX.TOKENS; const ART = window.QX_APOLLO_TOK || {}; const AA = () => window.QX_APOLLO_ART || {};
   const lyOf = p => p && p.skills && p.skills.includes('heptachord') && p.skillState && p.skillState.lyre;
-  // 自动 / 询问（每个浏览器记住自己的选择；默认询问）
-  P.lyAuto = function () { if (this._lyAuto == null) { let v = null; try { v = localStorage.getItem('qx-lyAuto'); } catch (e) {} this._lyAuto = v === '1'; } return this._lyAuto; };
-  P.lyAutoSet = function (v) { this._lyAuto = !!v; try { localStorage.setItem('qx-lyAuto', v ? '1' : '0'); } catch (e) {} };
-  P.skExtra = function (id, me) {
-    if (id !== 'heptachord' || !lyOf(me)) return '';
-    const zh = this.lang === 'zh', on = this.lyAuto();
-    const tip = zh ? (on ? '自动：正弦直接触发，用牌后不改体力；逆弦仍需选择目标。点击切换为询问' : '询问：每次都询问是否改体力、是否触发弦音。点击切换为自动') : (on ? 'Auto: Rising effects trigger automatically and health is not changed after using cards; Falling effects still ask for a target. Click to switch to Ask' : 'Ask: you are asked every time. Click to switch to Auto');
-    return `<button class="qx-lytog${on ? ' qx-on' : ''}" data-lytog="1" data-tip="${esc(tip)}"><i></i>${esc(zh ? (on ? '自动' : '询问') : (on ? 'Auto' : 'Ask'))}</button>`;
-  };
-  const ohd = P.humanDecide; P.humanDecide = function (req) {
-    if (req && req.kind === 'confirm' && req.skill === 'heptachord' && this.lyAuto() && !this.replay) return Promise.resolve(req.reason === 'lyreShift' ? false : true);
-    return ohd.apply(this, arguments);
-  };
-  // 体力栏：七个弦音从下往上对应第 1～7 点体力；亮着的是现有体力，当前体力那一格发光
-  const ost = P.starsHTML; P.starsHTML = function (p, hpv, prevv) {
-    const L = lyOf(p); if (!L || p.maxHp !== 7 || !L.notes) return ost.apply(this, arguments);
-    const hp = Math.max(0, hpv != null ? hpv : this.hpOf(p)), prev = Math.max(0, prevv != null ? prevv : hp);
-    const RH = 627, slot = RH / 7, S = 82; let s = '';
-    for (let i = 0; i < 7; i++) {
-      const full = i < hp; let c = 'qx-lyn';
-      if (full) c += ' qx-lyon'; if (i === hp - 1) c += ' qx-lycur';
-      if (!full && i < prev) c += ' qx-glose'; else if (full && i >= prev) c += ' qx-ggain';
-      const nm = NOTES[L.notes[i]];
-      s += `<div class="${c}" style="top:${Math.round(RH - slot * (i + 1) + (slot - S) / 2)}px"><b${nm.length > 2 ? ' class="qx-lyn3"' : ''}>${nm}</b></div>`;
-    }
-    return s;
-  };
+  const gNow = () => window.qxTable && window.qxTable.g;
+  const freeNow = L => { const g = gNow(); return !!(L && g && L.free === (g.turnSeq || 0)); };
   // 标记：下一次造成伤害 +N、下一次受到伤害 -N、摸牌数 +N、【杀】次数上限 +N（本回合无限时显示 ∞）
-  if (TK) {
-    const mk = (k, nm, cnt, extra) => { TK[k] = Object.assign({ name: nm, count: p => { const L = lyOf(p); return L ? cnt(p, L) : 0; }, show: p => !p.dead && !!lyOf(p) && cnt(p, lyOf(p)) > 0, from: p => p.seat, srcSkill: 'heptachord', icon: () => ART[k] || '' }, extra || {}); };
-    mk('lyUp', ['「锐音」', 'Sharp'], (p, L) => L.up || 0);
-    mk('lyDn', ['「护音」', 'Ward'], (p, L) => L.dn || 0);
-    mk('lyDraw', ['「华章」', 'Verse'], (p, L) => L.draw || 0);
-    mk('lyStrike', ['「疾弦」', 'Allegro'], (p, L) => { const g = window.qxTable && window.qxTable.g; return (L.strike || 0) + (g && L.free === (g.turnSeq || 0) ? 1 : 0); },
-      { noNum: p => { const L = lyOf(p); const g = window.qxTable && window.qxTable.g; return !!(L && g && L.free === (g.turnSeq || 0)); },
-        label: p => { const L = lyOf(p); const g = window.qxTable && window.qxTable.g; return L && g && L.free === (g.turnSeq || 0) ? '∞' : null; } });
-  }
-  // 交换两个弦音：七格从下往上（第 1～7 点体力），点两格，确定
+  const TOKS = [
+    ['lyUp', ['「锐音」', 'Sharp'], L => L.up || 0, ['下次造成的伤害 +N', 'Next damage dealt +N']],
+    ['lyDn', ['「护音」', 'Ward'], L => L.dn || 0, ['下次受到的伤害 -N', 'Next damage taken -N']],
+    ['lyDraw', ['「华章」', 'Verse'], L => L.draw || 0, ['摸牌数永久 +N', 'Draw permanently +N']],
+    ['lyStrike', ['「疾弦」', 'Allegro'], L => (L.strike || 0) + (freeNow(L) ? 1 : 0), ['【杀】次数上限永久 +N；∞：本回合不限次', 'Strike limit +N; ∞: no limit this turn']],
+  ];
+  if (TK) for (const [k, nm, cnt] of TOKS) TK[k] = { name: nm, count: p => { const L = lyOf(p); return L ? cnt(L) : 0; }, show: p => !p.dead && !!lyOf(p) && cnt(lyOf(p)) > 0, from: p => p.seat, srcSkill: 'heptachord', icon: () => ART[k] || '',
+    noNum: k === 'lyStrike' ? (p => freeNow(lyOf(p))) : false, badge: k === 'lyStrike' ? (p => freeNow(lyOf(p)) ? '∞' : null) : undefined };
+  // 夹在装备栏和手牌之间的小按钮：打开「弦音一览」
+  P.dashExtra = function (me) {
+    if (!lyOf(me)) return ''; const zh = this.lang === 'zh';
+    return `<button class="qx-lyib" data-lyinfo="${me.seat}" data-tip="${esc(zh ? '弦音一览：每点体力对应的正弦 / 逆弦效果' : 'Notes: the Rising / Falling effect at each health')}"><svg viewBox="0 0 24 30" aria-hidden="true"><path d="M5 3c-3 4-3 10 1 14M19 3c3 4 3 10-1 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M6 17h12M5.5 26h13M8 17v9M10.7 17v9M13.3 17v9M16 17v9" stroke="currentColor" stroke-width="1.4"/><path d="M4 26q8 4 16 0" fill="none" stroke="currentColor" stroke-width="2"/></svg>${zh ? '<b>弦<br>音</b>' : ''}</button>`;
+  };
+  // 防止窗口里的点击传到牌桌（否则会触发牌桌的点击逻辑、窗口位置跳动）
+  const guard = el => { for (const ev of ['click', 'mousedown', 'pointerdown', 'contextmenu', 'dblclick']) el.addEventListener(ev, e => { e.stopPropagation(); if (ev === 'contextmenu') e.preventDefault(); }); };
+  // ── 弦音一览 ──
+  P.lyInfoOpen = function (seat) {
+    this.lyInfoClose(); const g = this.g, p = g && g.p(seat), L = lyOf(p); if (!L) return;
+    const zh = this.lang === 'zh', li = zh ? 0 : 1; const A = AA();
+    const ef = (n, dir, st) => { const e = E.LY_EFF[dir][n][st ? 0 : 1]; return zh ? e[0].replace(/其(?!他)/g, '目标') : (e[1].replace(/\{t\}/g, 'the target').replace(/^./, c => c.toUpperCase())); };
+    const hp = Math.max(0, p.hp);
+    const rows = [6, 5, 4, 3, 2, 1, 0].map(i => { const n = L.notes[i];
+      return `<div class="qx-lyir${i === hp - 1 ? ' qx-lyicur' : ''}"><div class="qx-lyihp">${zh ? '体力' : 'HP'}<b>${i + 1}</b></div>
+        <div class="qx-lyimd"${A.medal ? ` style="background-image:url(&quot;${A.medal}&quot;)"` : ''}><b class="${NOTES[n].length > 2 ? 'qx-lyi3' : ''}">${NOTES[n]}</b></div>
+        <div class="qx-lyic qx-lyiu"><p><i>${zh ? '强' : 'f'}</i>${esc(ef(n, 'up', 1))}</p><p><i>${zh ? '弱' : 'p'}</i>${esc(ef(n, 'up', 0))}</p></div>
+        <div class="qx-lyic qx-lyid"><p><i>${zh ? '强' : 'f'}</i>${esc(ef(n, 'down', 1))}</p><p><i>${zh ? '弱' : 'p'}</i>${esc(ef(n, 'down', 0))}</p></div></div>`; }).join('');
+    const nx = dir => { const c = L.cnt[dir]; return c >= 2 ? (zh ? '下一次：<em>强音</em>' : 'Next: <em>Forte</em>') : (zh ? `下一次：弱音（再 ${2 - c} 次弱音后为强音）` : `Next: Piano (Forte after ${2 - c} more)`); };
+    const toks = TOKS.map(([k, nm, cnt, d]) => `<div class="qx-lyit"><img src="${ART[k] || ''}" alt=""><div><b>${esc(nm[li])}${cnt(L) ? `<span>${freeNow(L) && k === 'lyStrike' ? '∞' : '×' + cnt(L)}</span>` : ''}</b><small>${esc(d[li])}</small></div></div>`).join('');
+    const el = document.createElement('div'); el.className = 'qx-modal qx-lyimodal';
+    el.innerHTML = `<div class="qx-box qx-lyibox qx-th-god"${A.bg ? ` style="--lyibg:url(&quot;${A.bg}&quot;)"` : ''}>${A.lyre ? `<img class="qx-lyilyre" src="${A.lyre}" alt="">` : ''}
+      <div class="qx-mtitle"><i></i><span>${esc(zh ? '七弦神律 · 弦音一览' : 'Heptachord · Notes')}</span><i></i></div>
+      <div class="qx-lyihd"><span></span><span></span><span class="qx-lyiu">${zh ? '正弦 · 体力值增加时' : 'Rising · when health increases'}<small>${nx('up')}</small></span><span class="qx-lyid">${zh ? '逆弦 · 体力值减少时' : 'Falling · when health decreases'}<small>${nx('down')}</small></span></div>
+      <div class="qx-lyirs">${rows}</div>
+      <div class="qx-lyits">${toks}</div>
+      <div class="qx-lyinote">${esc(zh ? '伤害牌：【杀】【火杀】【雷杀】【决斗】【铁蹄压境】【万箭齐发】【达摩克利斯之剑】【火攻】；其余为非伤害牌。' : 'Damage cards: Strike, Fire Strike, Thunder Strike, Duel, Invasion, Arrowstorm, Damocles, Greek Fire; all others are non-damage cards.')}</div>
+      <div class="qx-mfoot"><button class="qx-dbt qx-primary" data-lyiclose="1">${esc(zh ? '关闭' : 'Close')}</button></div></div>`;
+    guard(el);
+    el.addEventListener('click', e => { if (e.target.closest('[data-lyiclose]') || e.target === el) this.lyInfoClose(); });
+    this.root.appendChild(el); this._lyInfo = el;
+    if (this.modalToTable) this.modalToTable(el);
+  };
+  P.lyInfoClose = function () { if (this._lyInfo) { this._lyInfo.remove(); this._lyInfo = null; } };
+  // ── 交换弦音：五线谱上的七个音符，点两个，确定后两个音符换位 ──
+  const X0 = 96, DX = 74, YS = { 0: 128, 1: 120, 2: 112, 3: 104, 4: 96, 5: 88, 6: 80 };   // Do=C4（下加一线）… Si=B4（第三线）
   P.lySwapSync = function () {
     const u = this.ui, req = u && u.req; const want = !!(req && req.kind === 'lyreSwap' && req.player && req.player.seat === this.me);
-    if (!want) { if (this._lyWin) { this._lyWin.remove(); this._lyWin = null; this._lyReq = null; } return; }
+    if (!want) { if (this._lyWin && !this._lyAnim) { this._lyWin.remove(); this._lyWin = null; this._lyReq = null; } return; }
     if (this._lyWin && this._lyWin.isConnected && this._lyReq === req) return;
     if (this._lyWin) this._lyWin.remove();
     const zh = this.lang === 'zh', T = this.T; let sel = [];
-    const notes = req.notes.slice();
+    const notes = req.notes.slice(); const hp = req.hp;
     const el = document.createElement('div'); el.className = 'qx-modal qx-lymodal';
-    const draw = () => {
-      const view = notes.slice(); if (sel.length === 2) { const t = view[sel[0]]; view[sel[0]] = view[sel[1]]; view[sel[1]] = t; }
-      const cells = view.map((n, i) => `<button class="qx-lyc${sel.includes(i) ? ' qx-on' : ''}${i === req.hp - 1 ? ' qx-lyc-cur' : ''}" data-lyc="${i}"><b>${NOTES[n]}</b><small>${zh ? `体力 ${i + 1}` : `Health ${i + 1}`}</small></button>`).join('');
-      el.innerHTML = `<div class="qx-box qx-lybox qx-th-god"><div class="qx-mtitle"><i></i><span>${esc(T.skillName('heptachord'))}</span><i></i></div>
-        <div class="qx-msub">${esc(zh ? '选择两个弦音交换位置' : 'Choose two Notes to swap')}</div>
-        <div class="qx-lycs">${cells}</div>
-        <div class="qx-mfoot"><button class="qx-dbt qx-primary" data-lyok="1"${sel.length === 2 ? '' : ' disabled'}>${esc(zh ? '确定' : 'Confirm')}</button><button class="qx-dbt qx-cancel" data-lyno="1">${esc(zh ? '取消' : 'Cancel')}</button></div></div>`;
-    };
-    draw();
+    const lines = [48, 64, 80, 96, 112].map(y => `<i class="qx-lysl" style="top:${y}px"></i>`).join('');
+    const cols = notes.map((n, i) => `<div class="qx-lycol${i === hp - 1 ? ' qx-lycolc' : ''}" data-lyc="${i}" style="left:${X0 + i * DX - 30}px">${i === hp - 1 ? `<em>${zh ? '当前' : 'Now'}</em>` : ''}<small>${zh ? `体力 ${i + 1}` : `HP ${i + 1}`}</small></div>`).join('');
+    const nts = notes.map((n, i) => `<div class="qx-lynote" data-lyn="${i}" style="left:${X0 + i * DX}px">${n === 0 ? '<i class="qx-lyledg"></i>' : ''}<i class="qx-lyhead" style="top:${YS[n]}px"></i><i class="qx-lystem" style="top:${YS[n] - 44}px"></i><b>${NOTES[n]}</b></div>`).join('');
+    el.innerHTML = `<div class="qx-box qx-lybox qx-th-god"><div class="qx-mtitle"><i></i><span>${esc(T.skillName('heptachord'))}</span><i></i></div>
+      <div class="qx-msub">${esc(zh ? '选择两个弦音交换位置' : 'Choose two Notes to swap')}</div>
+      <div class="qx-lystaff"><span class="qx-lyclef">𝄞</span>${lines}<i class="qx-lybar" style="left:${X0 + 7 * DX - 34}px"></i>${cols}${nts}</div>
+      <div class="qx-mfoot"><button class="qx-dbt qx-primary" data-lyok="1" disabled>${esc(zh ? '确定' : 'Confirm')}</button><button class="qx-dbt qx-cancel" data-lyno="1">${esc(zh ? '取消' : 'Cancel')}</button></div></div>`;
+    const sync = () => { el.querySelectorAll('[data-lyc]').forEach(c => c.classList.toggle('qx-on', sel.includes(+c.dataset.lyc))); el.querySelectorAll('[data-lyn]').forEach(c => c.classList.toggle('qx-on', sel.includes(+c.dataset.lyn))); el.querySelector('[data-lyok]').disabled = sel.length !== 2; };
+    guard(el);
     el.addEventListener('click', e => {
-      const c = e.target.closest('[data-lyc]'); if (c) { const i = +c.dataset.lyc; if (sel.includes(i)) sel = sel.filter(x => x !== i); else { if (sel.length >= 2) sel = [sel[1]]; sel.push(i); } draw(); return; }
-      const y = e.target.closest('[data-lyok]'), n = e.target.closest('[data-lyno]'); if (!y && !n) return; if (y && y.disabled) return; e.stopPropagation();
-      if (this.ui && this.ui.req === req) { el.remove(); this._lyWin = null; this.answer(y ? { i: sel[0], j: sel[1] } : null); }
+      if (this._lyAnim) return;
+      const c = e.target.closest('[data-lyc],[data-lyn]'); if (c) { const i = +(c.dataset.lyc != null ? c.dataset.lyc : c.dataset.lyn); if (sel.includes(i)) sel = sel.filter(x => x !== i); else { if (sel.length >= 2) sel = [sel[1]]; sel.push(i); } sync(); return; }
+      const y = e.target.closest('[data-lyok]'), n = e.target.closest('[data-lyno]'); if (!y && !n) return; if (y && y.disabled) return;
+      if (!(this.ui && this.ui.req === req)) return;
+      if (n) { el.remove(); this._lyWin = null; this.answer(null); return; }
+      // 确认：两个音符沿弧线换位，然后提交
+      const [a, b] = sel; const na = el.querySelector(`[data-lyn="${a}"]`), nb = el.querySelector(`[data-lyn="${b}"]`);
+      this._lyAnim = true; el.querySelectorAll('button').forEach(x => x.disabled = true);
+      const ms = 900;   /* 换位动画不随游戏速度缩短 */
+      for (const [nd, to, up] of [[na, b, true], [nb, a, false]]) { nd.style.setProperty('--lyms', ms + 'ms'); nd.classList.add(up ? 'qx-lyhopu' : 'qx-lyhopd'); nd.style.left = (X0 + to * DX) + 'px'; }
+      setTimeout(() => { this._lyAnim = false; el.remove(); if (this._lyWin === el) this._lyWin = null; if (this.ui && this.ui.req === req) this.answer({ i: a, j: b }); }, ms + 120);
     });
     this.root.appendChild(el); this._lyWin = el; this._lyReq = req;
     if (this.modalToTable) { this.modalToTable(el); setTimeout(() => { if (el.isConnected) this.modalToTable(el); }, 450); }
@@ -17924,29 +17966,52 @@ window.QX_APOLLO_TOK = {"lyUp": "qxi/4d9cf3311564f7.webp", "lyDn": "qxi/38b78037
     const r = orend.apply(this, arguments);
     try {
       this.lySwapSync();
-      if (!this._lyBound && this.root) { this._lyBound = true; this.root.addEventListener('click', e => { const b = e.target.closest('[data-lytog]'); if (!b) return; e.stopPropagation(); e.preventDefault(); this.lyAutoSet(!this.lyAuto()); this.render(); }, true); }
+      if (this._lyInfo && !(this.g && lyOf(this.g.p(this.me)))) this.lyInfoClose();
+      if (!this._lyBound && this.root) { this._lyBound = true; this.root.addEventListener('click', e => { const b = e.target.closest('[data-lyinfo]'); if (!b) return; e.stopPropagation(); e.preventDefault(); this.lyInfoOpen(+b.dataset.lyinfo); }, true); }
     } catch (e) { console.error(e); }
     return r;
   };
   if (!document.getElementById('qx-apollo-css')) { const st = document.createElement('style'); st.id = 'qx-apollo-css'; st.textContent = `
-#qx .qx-lyn{position:absolute;left:19px;width:82px;height:82px;border-radius:50%;display:flex;align-items:center;justify-content:center;box-sizing:border-box;border:5px solid rgba(214,178,96,.55);background:radial-gradient(circle at 40% 35%,rgba(70,60,44,.9),rgba(24,20,14,.92));box-shadow:0 2px 6px rgba(0,0,0,.6)}
-#qx .qx-lyn b{font:700 34px/1 Cinzel,Georgia,serif;color:rgba(230,205,150,.55);letter-spacing:-1px}#qx .qx-lyn b.qx-lyn3{font-size:27px}
-#qx .qx-lyn.qx-lyon{border-color:#ffe39a;background:radial-gradient(circle at 40% 32%,#fff6d0,#f2c64e 45%,#a8761c 100%);box-shadow:0 0 10px rgba(255,210,110,.7),inset 0 -4px 8px rgba(120,70,0,.45)}
-#qx .qx-lyn.qx-lyon b{color:#3a2200;text-shadow:0 1px 0 rgba(255,240,200,.7)}
-#qx .qx-lyn.qx-lycur{box-shadow:0 0 0 6px rgba(255,236,170,.85),0 0 26px 8px rgba(255,214,110,.95);animation:qxlycur 1.8s ease-in-out infinite}
-@keyframes qxlycur{0%,100%{box-shadow:0 0 0 6px rgba(255,236,170,.85),0 0 20px 6px rgba(255,214,110,.8)}50%{box-shadow:0 0 0 7px rgba(255,246,200,.95),0 0 34px 12px rgba(255,220,120,1)}}
-#qx .qx-lyn.qx-glose{animation:qxsl .9s ease-out both}#qx .qx-lyn.qx-ggain{animation:qxsg .9s ease-out both}
-#qx .qx-lytog{display:inline-flex;align-items:center;gap:5px;margin:4px auto 0;padding:2px 10px 2px 6px;border-radius:12px;cursor:pointer;font:600 12px/1.4 inherit;color:#e8dcc0;background:linear-gradient(180deg,#2e2a3c,#1b1826);border:1px solid rgba(220,190,120,.6)}
-#qx .qx-lytog i{width:22px;height:12px;border-radius:6px;background:#4a4458;position:relative;flex:none;transition:background .2s}#qx .qx-lytog i::after{content:'';position:absolute;left:1px;top:1px;width:10px;height:10px;border-radius:50%;background:#d8d0c0;transition:left .2s}
-#qx .qx-lytog.qx-on{color:#ffe7a8;border-color:#ffd77a}#qx .qx-lytog.qx-on i{background:#c9952e}#qx .qx-lytog.qx-on i::after{left:11px;background:#fff6d8}
-#qx .qx-lytog:hover{filter:brightness(1.15)}
-#qx .qx-box.qx-lybox{width:640px;max-width:94vw;min-height:0;padding:16px 26px 18px}
-#qx .qx-lycs{display:flex;gap:10px;justify-content:center;margin:16px 0 8px}
-#qx .qx-lyc{width:70px;height:92px;border-radius:12px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:linear-gradient(180deg,#3a2f1c,#1d170c);border:1.5px solid rgba(220,190,120,.5);color:#f4e4bc;transition:transform .15s,border-color .15s,box-shadow .15s}
-#qx .qx-lyc b{font:700 24px/1 Cinzel,Georgia,serif}#qx .qx-lyc small{font-size:11px;color:#cbb588}
-#qx .qx-lyc:hover{transform:translateY(-3px);border-color:rgba(255,220,140,.9)}
-#qx .qx-lyc.qx-lyc-cur{border-color:rgba(255,226,150,.9);box-shadow:inset 0 0 12px rgba(255,210,110,.35)}
-#qx .qx-lyc.qx-on{border-color:#ffd77a;background:linear-gradient(180deg,#7a5a20,#3c2a0c);box-shadow:0 0 0 2px rgba(255,215,122,.5),0 0 14px rgba(255,200,100,.5)}
+#qx .qx-lyib{position:absolute;left:213px;top:34px;width:26px;height:96px;padding:6px 0 4px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;border-radius:13px;color:#ffe39a;background:linear-gradient(180deg,#2c3f72,#141d3a);border:1.5px solid rgba(240,205,120,.85);box-shadow:0 0 8px rgba(255,210,110,.35),inset 0 0 6px rgba(120,160,255,.35);transition:filter .15s,box-shadow .15s;z-index:3}
+#qx .qx-lyib:hover{filter:brightness(1.2);box-shadow:0 0 12px rgba(255,215,120,.7),inset 0 0 6px rgba(120,160,255,.45)}
+#qx .qx-lyib svg{width:17px;height:21px;flex:none;filter:drop-shadow(0 0 3px rgba(255,210,110,.7))}#qx .qx-lyib b{font:700 13px/1.15 "Noto Serif SC",serif;color:#fff0c8}
+#qx .qx-box.qx-lyibox{position:relative;width:1040px;max-width:96vw;min-height:0;padding:12px 22px 12px 180px;background:var(--lyibg,none) center/cover no-repeat,radial-gradient(ellipse at 30% 0%,#2d3f74,#121a36 70%);overflow:hidden}
+#qx .qx-lyibox::before{content:'';position:absolute;left:0;top:0;bottom:0;width:170px;background:radial-gradient(ellipse at 50% 45%,rgba(255,215,120,.16),transparent 70%);pointer-events:none}
+#qx .qx-lyilyre{position:absolute;left:10px;top:50%;width:156px;transform:translateY(-50%);filter:drop-shadow(0 6px 14px rgba(0,0,0,.6));pointer-events:none}
+#qx .qx-lyibox .qx-mtitle{margin:0 0 2px -90px}
+#qx .qx-lyihd,#qx .qx-lyir{display:grid;grid-template-columns:44px 44px 1fr 1fr;gap:10px;align-items:center}
+#qx .qx-lyihd{margin:2px 0 3px;color:#f3d688;font:700 13px/1.3 "Noto Serif SC",serif}#qx .qx-lyihd small{display:block;font:400 11.5px/1.35 inherit;color:#cfc0a0}#qx .qx-lyihd em,#qx .qx-lyit em{font-style:normal;color:#ffd77a;font-weight:700}
+#qx .qx-lyihd .qx-lyiu{color:#ffe08a}#qx .qx-lyihd .qx-lyid{color:#c9b6ff}
+#qx .qx-lyirs{display:flex;flex-direction:column;gap:3px}
+#qx .qx-lyir{padding:2px 8px;border-radius:9px;background:linear-gradient(90deg,rgba(255,240,200,.07),rgba(255,240,200,.02));border:1px solid rgba(220,190,120,.22)}
+#qx .qx-lyir.qx-lyicur{background:linear-gradient(90deg,rgba(255,215,120,.22),rgba(255,215,120,.05));border-color:rgba(255,220,140,.85);box-shadow:0 0 12px rgba(255,200,100,.35)}
+#qx .qx-lyihp{color:#cbb588;font-size:11px;text-align:center}#qx .qx-lyihp b{display:block;font:700 18px/1 Cinzel,Georgia,serif;color:#fff0c8}
+#qx .qx-lyimd{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 40% 32%,#fff3c4,#e8b84a 45%,#8a5a12) center/cover no-repeat;box-shadow:0 0 0 2px #f2d488,0 2px 5px rgba(0,0,0,.6)}
+#qx .qx-lyimd b{font:700 15px/1 Cinzel,Georgia,serif;color:#3a2200;text-shadow:0 1px 0 rgba(255,240,200,.6)}#qx .qx-lyimd b.qx-lyi3{font-size:12.5px}
+#qx .qx-lyic p{margin:0;font-size:12px;line-height:1.38;color:#efe4c8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#qx .qx-lyic p i{display:inline-block;width:15px;height:15px;margin-right:5px;border-radius:4px;font:700 10.5px/15px inherit;font-style:normal;text-align:center;vertical-align:1px}
+#qx .qx-lyiu p i{background:#b8862a;color:#fff6dc}#qx .qx-lyiu p+p i{background:rgba(184,134,42,.35);color:#f5deb0}
+#qx .qx-lyid p i{background:#6a48b0;color:#f2eaff}#qx .qx-lyid p+p i{background:rgba(106,72,176,.4);color:#ddd0ff}
+#qx .qx-lyits{display:grid;grid-template-columns:repeat(4,1fr);gap:6px 12px;margin-top:8px;padding-top:7px;border-top:1px solid rgba(220,190,120,.3)}
+#qx .qx-lyit{display:flex;gap:6px;align-items:center}#qx .qx-lyit img{width:32px;height:32px;flex:none}#qx .qx-lyit b{display:block;color:#fff0c8;font-size:12.5px}#qx .qx-lyit b span{margin-left:4px;color:#ffd77a}#qx .qx-lyit small{display:block;color:#d8cbb0;font-size:11.5px;line-height:1.3}
+#qx .qx-lyinote{margin-top:6px;color:#bfb08e;font-size:11.5px}
+#qx .qx-lyibox .qx-mfoot{margin-top:8px;margin-left:-90px}#qx .qx-lyibox .qx-mfoot .qx-dbt{width:120px;min-width:0;height:36px;padding:0}
+#qx .qx-box.qx-lybox{width:700px;max-width:94vw;min-height:0;padding:16px 26px 18px}
+#qx .qx-lystaff{position:relative;width:640px;height:190px;margin:10px auto 0;border-radius:12px;background:linear-gradient(180deg,rgba(255,246,220,.07),rgba(255,246,220,.02));border:1px solid rgba(220,190,120,.25)}
+#qx .qx-lysl{position:absolute;left:18px;right:18px;height:1.5px;background:linear-gradient(90deg,rgba(240,210,140,.35),rgba(240,210,140,.9) 8%,rgba(240,210,140,.9) 92%,rgba(240,210,140,.35))}
+#qx .qx-lyclef{position:absolute;left:20px;top:18px;font:84px/1 "Segoe UI Symbol","Noto Music","Apple Symbols",FreeSerif,serif;color:#f6d986;text-shadow:0 0 10px rgba(255,210,110,.6);pointer-events:none}
+#qx .qx-lybar{position:absolute;top:48px;width:2px;height:65.5px;background:rgba(240,210,140,.9)}
+#qx .qx-lycol{position:absolute;top:6px;width:60px;height:176px;border-radius:10px;cursor:pointer;transition:background .15s,box-shadow .15s}
+#qx .qx-lycol:hover{background:rgba(255,230,160,.08)}#qx .qx-lycol.qx-on{background:rgba(255,215,120,.16);box-shadow:inset 0 0 0 1.5px rgba(255,220,140,.85),0 0 14px rgba(255,200,100,.35)}
+#qx .qx-lycol small{position:absolute;left:0;right:0;bottom:4px;text-align:center;color:#cbb588;font-size:11px}#qx .qx-lycol em{position:absolute;left:0;right:0;top:-2px;text-align:center;font-style:normal;color:#ffd77a;font-size:11px;font-weight:700}
+#qx .qx-lycolc small{color:#ffe39a}
+#qx .qx-lynote{position:absolute;top:0;width:0;height:190px;pointer-events:none;transition:left var(--lyms,.8s) cubic-bezier(.45,0,.25,1)}
+#qx .qx-lyhead{position:absolute;left:-10px;width:20px;height:14px;margin-top:-7px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff6cf,#f0c24e 55%,#a8761c);transform:rotate(-22deg);box-shadow:0 0 6px rgba(255,210,110,.6)}
+#qx .qx-lystem{position:absolute;left:8px;width:2px;height:44px;background:#f0c24e}
+#qx .qx-lyledg{position:absolute;left:-15px;top:128px;width:30px;height:1.5px;background:rgba(240,210,140,.9)}
+#qx .qx-lynote b{position:absolute;left:-24px;width:48px;top:140px;text-align:center;font:700 18px/1 Cinzel,Georgia,serif;color:#fff0c8}
+#qx .qx-lynote.qx-on .qx-lyhead{background:radial-gradient(circle at 35% 35%,#fff,#ffe08a 55%,#d49a2a);box-shadow:0 0 12px 3px rgba(255,220,130,.95)}#qx .qx-lynote.qx-on b{color:#ffd77a;text-shadow:0 0 8px rgba(255,210,110,.8)}
+#qx .qx-lynote.qx-lyhopu{animation:qxlyhopu var(--lyms,.8s) ease-in-out}#qx .qx-lynote.qx-lyhopd{animation:qxlyhopd var(--lyms,.8s) ease-in-out}
+@keyframes qxlyhopu{50%{transform:translateY(-22px)}}@keyframes qxlyhopd{50%{transform:translateY(16px)}}
 #qx .qx-lybox .qx-mfoot{margin-top:14px}#qx .qx-lybox .qx-mfoot .qx-dbt{width:128px;min-width:0;height:42px;padding:0}
 `; document.head.appendChild(st); }
 })();
