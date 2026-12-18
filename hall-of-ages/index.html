@@ -8751,7 +8751,8 @@
   // 临时牌：牌名随机（从所有牌名里等概率），花色点数随机或由技能指定；进入弃牌堆时改为移出游戏（见引擎 moveCards）
   const tempNames = () => { const D = (E.Game.defaultDeck ? E.Game.defaultDeck() : []); return [...new Set(D.map(x => x[0]))].filter(n => E.CARD_DEFS[n]); };
   E.makeTemp = (g, suit, rank) => {
-    const ns = tempNames(); const name = ns[Math.floor(g.rand() * ns.length)];
+    const ns = tempNames(); const cats = ['basic', 'stratagem', 'omen', 'equip'].map(t => ns.filter(n => E.CARD_DEFS[n].type === t)).filter(x => x.length);   // 先按类别各 25%（基本牌、谋略牌、天兆牌、军备牌），再在该类别里按牌名平分
+    const cat = cats[Math.floor(g.rand() * cats.length)]; const name = cat[Math.floor(g.rand() * cat.length)];
     const id = Math.max(...Object.keys(g.cards).map(Number)) + 1;
     const c = new E.Card(id, name, suit || SUITS4[Math.floor(g.rand() * 4)], rank || (1 + Math.floor(g.rand() * 13))); c.g = g; g.cards[id] = c; c.temp = true; c.loc = { zone: 'void' };
     (g.voidPile = g.voidPile || []).push(c);
@@ -8783,11 +8784,11 @@
   const tOn = (can, on, more) => Object.assign({ optional: false, silent: true, noCue: true, can, on }, more || {});
   const isNatural = p => !(p.turnState && p.turnState.isExtra);
   // ♦ 烈阳
-  W('dagaz', '破晓', 'Dawn', '你的自然回合结束后，你进行一个额外回合，该额外回合内你每使用一张牌便摸一张牌。', 'After each of your regular turns, take an extra turn; during it, draw 1 each time you use a card.', { triggers: {
+  W('dagaz', '破晓', 'Dawn', '你的回合结束后，若此回合不是额外回合，你进行一个额外回合；此额外回合内，当你使用一张牌后，你摸一张牌。', 'After each of your turns that is not an extra turn, take an extra turn. During that extra turn, after you use a card, draw 1.', { triggers: {
     afterTurn: tOn((g, o, d) => d.player === o && !o.dead && isNatural(o), function* (g, o, d, inst) { wfx(g, o, inst); g.giveExtraTurn(o, 'dawn'); }),
     cardUsed: tOn((g, o, d) => d.use.from === o && g.current === o && !o.dead && o.turnState.extraTag === 'dawn', function* (g, o, d, inst) { wfx(g, o, inst); yield* g.draw(o, 1, 'dagaz'); }),
   } });
-  W('algiz', '庇护', 'Elk', '防止你每回合受到的前两次负面效果。', 'Prevent the first two negative effects you suffer each turn.', {
+  W('algiz', '庇护', 'Elk', '防止你每回合受到的前两次负面效果。', 'Prevent the first two negative effects you would suffer each turn.', {
     // 引擎在每个负面效果生效前问一次：本回合已防止的次数没到「2 × 叠加数」就防止
     guard(g, p, kind) {
       const n = wyrdN(p, 'algiz'); if (!n || p.dead) return false;
@@ -8797,7 +8798,7 @@
       g.log('wyrdGuard', { seat: p.seat, kind, left: 2 * n - m.n });
       return true;
     } });
-  W('jera', '轮年', 'Harvest', '你每使用一张能造成伤害的牌后，随机摸一张不能造成伤害的牌；你每使用一张不能造成伤害的牌后，随机摸一张能造成伤害的牌。', 'After you use a card that can deal damage, draw a random card that cannot; after you use one that cannot, draw a random card that can.', { triggers: {
+  W('jera', '轮年', 'Harvest', '当你使用一张能造成伤害的牌后，你从牌堆中随机获得一张不能造成伤害的牌；当你使用一张不能造成伤害的牌后，你从牌堆中随机获得一张能造成伤害的牌。', 'After you use a card that can deal damage, gain a random card from the deck that cannot. After you use a card that cannot deal damage, gain a random card from the deck that can.', { triggers: {
     cardUsed: tOn((g, o, d) => d.use.from === o && !o.dead && !!d.use.card, function* (g, o, d, inst) {
       const want = !canHurt(d.use.card);
       const pool = g.deck.filter(c => canHurt(c) === want); if (!pool.length) return;
@@ -8808,19 +8809,19 @@
   W('fehu', '丰饶', 'Wealth', '你的判定阶段改为摸牌阶段，你的弃牌阶段改为出牌阶段。', 'Your Judge phase becomes a Draw phase, and your Discard phase becomes a Play phase.', {
     mods: { phaseAs: (g, o, v, p, orig) => p === o && v === orig ? (orig === 'judge' ? 'draw' : orig === 'discard' ? 'play' : v) : v } });
   const LIMITED_DIST = new Set(['pilfer']);   // 有距离限制的谋略牌
-  W('laguz', '流水', 'Water', '其他角色与你的距离 +4，其他角色对你使用的无距离限制的谋略牌无效。', 'Other characters are 4 farther from you, and Stratagems with no distance limit that others use on you have no effect on you.', {
+  W('laguz', '流水', 'Water', '其他角色与你的距离 +4；其他角色对你使用的无距离限制的谋略牌对你无效。', 'The distance from other characters to you is increased by 4. Stratagems with no distance limit that other characters use on you have no effect on you.', {
     mods: { distance: (g, o, v, a, b) => b === o && a !== o ? v + 4 : v },
     triggers: { effectBefore: tOn((g, o, d) => d.target === o && !d.cancel && d.use.from && d.use.from !== o && cTypeO(d.use.card) === 'stratagem' && (!LIMITED_DIST.has(d.use.card.name) || !!(d.use.opts && d.use.opts.ignoreDistance)), function* (g, o, d, inst) { wfx(g, o, inst); d.cancel = true; }) } });
-  W('sowilo', '太阳', 'Sun', '你使用【杀】无次数和距离限制，不能被响应且无视防具。', 'Your {Strike} has no use limit or distance limit, cannot be answered, and ignores armor.', {
+  W('sowilo', '太阳', 'Sun', '你使用【杀】无次数和距离限制，且此【杀】不能被响应、无视防具。', 'Your {Strike} has no use limit or distance limit, cannot be responded to, and ignores armor.', {
     mods: { strikeLimit: (g, o, v, p) => p === o ? Infinity : v, ignoreDistance: (g, o, v, p, t, card) => p === o && card && E.family(card) === 'strike' ? true : v },
     triggers: { targetConfirmed: tOn((g, o, d) => d.use.from === o && isStrike(d.use.card) && !o.dead, function* (g, o, d, inst) {
       const u = d.use; wfx(g, o, inst); for (const t of u.targets) u.noResponse.add(t); u.data.ignoreArmor = u.data.ignoreArmor || new Set(); for (const t of u.targets) u.data.ignoreArmor.add(t); }) } });
   // ♥ 恩赐
-  W('ingwaz', '种子', 'Seed', '你的摸牌阶段开始时，令此阶段的摸牌数 +3。', 'At the start of your Draw phase, draw 3 more this phase.', { triggers: {
+  W('ingwaz', '种子', 'Seed', '你的摸牌阶段开始时，令此阶段的摸牌数 +3。', 'At the start of your Draw phase, you draw 3 more cards this phase.', { triggers: {
     drawCount: tOn((g, o, d) => d.player === o && !o.dead, function* (g, o, d, inst) { wfx(g, o, inst); d.n += 3; }) } });
   W('berkano', '白桦', 'Birch', '当你使用【药】后，你增加 1 点体力上限并回复 1 点体力。', 'After you use a {Remedy}, gain 1 max health and recover 1 health.', { triggers: {
     cardUsed: tOn((g, o, d) => d.use.from === o && d.use.card && d.use.card.name === 'remedy' && !o.dead, function* (g, o, d, inst) { wfx(g, o, inst); yield* g.changeMaxHp(o, 1, 'berkano', o); if (!o.dead) yield* g.recover(o, 1, o); }) } });
-  W('othala', '传承', 'Heritage', '当你使用谋略牌指定其他角色为目标后，你获得每名目标角色各一张手牌。', 'After you use a Stratagem targeting other characters, take 1 card from the hand of each target.', { triggers: {
+  W('othala', '传承', 'Heritage', '当你使用谋略牌指定其他角色为目标后，你获得这些角色各一张手牌。', 'After you use a Stratagem targeting other characters, take 1 card from the hand of each of them.', { triggers: {
     targetConfirmed: tOn((g, o, d) => d.use.from === o && !o.dead && cTypeO(d.use.card) === 'stratagem' && d.use.targets.some(t => t !== o && !t.dead && t.hand.length), function* (g, o, d, inst) {
       wfx(g, o, inst);
       for (const t of d.use.targets.slice()) { if (o.dead || g.over) break; if (t === o || t.dead || !t.hand.length) continue; const c = yield* g.chooseCardOf(o, t, 'h', 'othala', { skill: 'wy_othala' }); if (c) yield* g.gainCards(o, [c], 'othala', t); }
@@ -8833,10 +8834,10 @@
       for (const id of (h.skills || [])) { const d = S[id]; if (!d || d.hidden || d.mech || d.derivedFrom || d.formation || d.menace || d.type === 'lord' || owned.has(id)) continue; out.add(id); } }
     return [...out];
   };
-  W('ansuz', '神谕', 'Oracle', '你的判定阶段、出牌阶段、弃牌阶段开始时，你随机获得一个与你同时代且不在场的技能。', 'At the start of your Judge, Play and Discard phases, gain a random skill from your era that is not in play.', { triggers: {
+  W('ansuz', '神谕', 'Oracle', '你的判定阶段、出牌阶段和弃牌阶段开始时，你随机获得一个与你同时代且武将不在场的技能。', 'At the start of your Judge, Play and Discard phases, gain a random skill of your era whose hero is not in play.', { triggers: {
     phaseStart: tOn((g, o, d) => d.player === o && !o.dead && ['judge', 'play', 'discard'].includes(d.phase), function* (g, o, d, inst) {
       const pool = oraclePool(g, o); if (!pool.length) return; const id = g.pick(pool); wfx(g, o, inst); g.gainSkill(o, id); g.log('oracleGain', { seat: o.seat, skill: id }); }) } });
-  W('wunjo', '安乐', 'Joy', '准备阶段，你可以进行一次天意判定，若结果为红色，你随机获得五张临时牌。', 'In your Prepare phase, you may invoke Fate; if red, gain 5 random temporary cards.', { triggers: {
+  W('wunjo', '安乐', 'Joy', '你的准备阶段开始时，你可以进行一次天意判定：若结果为红色，你获得五张随机的临时牌。', 'At the start of your Prepare phase, you may invoke Fate: if it is red, gain 5 random temporary cards.', { triggers: {
     phaseStart: { optional: true, silent: true, noCue: true, can: (g, o, d) => d.player === o && d.phase === 'prepare' && !o.dead,
       *on(g, o, d, inst) { wfx(g, o, inst); let red = false; yield* g.judge(o, 'wy_wunjo', function* (c) { red = c.color === 'red'; }); if (red && !o.dead) yield* gainTemps(g, o, 5, 'wunjo'); } } },
     ai: { confirm: () => true } });
@@ -8847,7 +8848,7 @@
     if (o.dead) return; const k = g.pick(GEBO); wfx(g, o, inst, { k });
     if (k === 'maxHp') yield* g.changeMaxHp(o, 2, 'gebo', o); else yield* g.setStat(o, k, g.statVal(o, k) + 2, 'gebo', o);
   };
-  W('gebo', '馈赠', 'Gift', '当你的体力值变化后，你随机令你的体力上限、摸牌阶段的摸牌数或使用【杀】的次数上限 +2。', 'After your health changes, raise your max health, Draw-phase draws or {Strike} limit by 2 at random.', { triggers: {
+  W('gebo', '馈赠', 'Gift', '当你的体力值变化后，你随机令以下一项 +2：体力上限、摸牌阶段的摸牌数、使用【杀】的次数上限。', 'After your health changes, raise one of these by 2 at random: max health, Draw-phase draws, {Strike} limit.', { triggers: {
     damaged: tOn((g, o, d) => d.to === o && !o.dead && d.amount > 0, function* (g, o, d, inst) { yield* geboGo(g, o, inst); }),
     hpLost: tOn((g, o, d) => d.player === o && !o.dead, function* (g, o, d, inst) { yield* geboGo(g, o, inst); }),
     recovered: tOn((g, o, d) => d.player === o && !o.dead && d.amount > 0, function* (g, o, d, inst) { yield* geboGo(g, o, inst); }),
@@ -8859,13 +8860,13 @@
     const c = g.pick(cs); wfx(g, o, inst); g.log('uruzUse', { seat: o.seat, card: c.id });
     yield* g.useCard(o, c, [o], { noCount: true, ignoreDistance: true, viaReason: 'uruz', uruz: true, forced: true });
   };
-  W('uruz', '野牛', 'Aurochs', '当你不以此法使用或打出一张牌后，你随机将手牌中的一张能造成伤害的牌对自己使用。', 'After you use or play a card (not through this effect), use a random damage-dealing card from your hand on yourself.', { triggers: {
+  W('uruz', '野牛', 'Aurochs', '当你使用或打出一张牌后，若此牌不是因此效果而使用的，你随机对自己使用手牌中一张能造成伤害的牌。', 'After you use or play a card that was not used through this effect, use a random card from your hand that can deal damage on yourself.', { triggers: {
     cardUsed: tOn((g, o, d) => d.use.from === o && !o.dead && !(d.use.opts && d.use.opts.uruz) && o.hand.some(canHurt), function* (g, o, d, inst) { yield* laterQ(g, () => uruzGo(g, o, inst)); }),
     cardPlayed: tOn((g, o, d) => (d.player === o || d.from === o) && !o.dead && o.hand.some(canHurt), function* (g, o, d, inst) { yield* laterQ(g, () => uruzGo(g, o, inst)); }),
   } });
-  W('nauthiz', '困厄', 'Need', '你受到的所有伤害 +1。', 'All damage you take +1.', { triggers: {
+  W('nauthiz', '困厄', 'Need', '你受到的伤害 +1。', 'Damage you take is increased by 1.', { triggers: {
     damageTaking: tOn((g, o, d) => d.to === o && !o.dead && d.amount > 0, function* (g, o, d, inst) { wfx(g, o, inst); d.amount += 1; }) } });
-  W('perthro', '命签', 'Lot', '当你受到伤害后，你随机失去等同于此次伤害值的牌或技能。', 'After you take damage, lose that many random cards or skills.', { triggers: {
+  W('perthro', '命签', 'Lot', '当你受到伤害后，你从你的牌和技能中随机失去 X 项（X 为伤害值）。', 'After you take damage, lose X random items from among your cards and skills (X = the damage).', { triggers: {
     damaged: tOn((g, o, d) => d.to === o && !o.dead && d.amount > 0, function* (g, o, d, inst) {
       wfx(g, o, inst);
       for (let i = 0; i < d.amount; i++) {
@@ -8876,29 +8877,29 @@
         else yield* g.loseSkills(o, [x.id], null, o);
       }
     }) } });
-  W('raidho', '逆旅', 'Journey', '你的摸牌阶段改为弃牌阶段，你的出牌阶段开始时，对自己造成 1 点伤害。', 'Your Draw phase becomes a Discard phase. At the start of your Play phase, deal 1 damage to yourself.', {
+  W('raidho', '逆旅', 'Journey', '你的摸牌阶段改为弃牌阶段；你的出牌阶段开始时，你对自己造成 1 点伤害。', 'Your Draw phase becomes a Discard phase. At the start of your Play phase, deal 1 damage to yourself.', {
     mods: { phaseAs: (g, o, v, p, orig) => p === o && v === orig && orig === 'draw' ? 'discard' : v },
     triggers: { phaseStart: tOn((g, o, d) => d.player === o && d.phase === 'play' && !o.dead, function* (g, o, d, inst) { wfx(g, o, inst); yield* g.damage({ from: o, to: o, amount: 1 }); }) } });
-  W('ehwaz', '坠马', 'Horse', '你的准备阶段开始时以及弃牌阶段结束时，你翻至背面朝上。', 'At the start of your Prepare phase and the end of your Discard phase, flip face down.', { triggers: {
+  W('ehwaz', '坠马', 'Horse', '你的准备阶段开始时和弃牌阶段结束时，你翻至背面朝上。', 'At the start of your Prepare phase and the end of your Discard phase, flip face down.', { triggers: {
     phaseStart: tOn((g, o, d) => d.player === o && d.phase === 'prepare' && !o.dead && !o.faceDown, function* (g, o, d, inst) { wfx(g, o, inst); yield* g.setFaceDown(o, true, o); }),
     phaseEnd: tOn((g, o, d) => d.player === o && d.phase === 'discard' && !o.dead && !o.faceDown, function* (g, o, d, inst) { wfx(g, o, inst); yield* g.setFaceDown(o, true, o); }),
   } });
   // ♠ 荆棘
   const NAT = ['strike', 'fire_strike', 'thunder_strike'];
-  W('thurisaz', '荆棘', 'Thorn', '每回合限一次，当你成为其他角色使用的实体【杀】的目标并结算后，其视为对你使用七张随机属性的【杀】。', 'Once per turn, after a physical {Strike} that another character used on you resolves, they are treated as using 7 {Strike}s of random nature on you.', { triggers: {
+  W('thurisaz', '荆棘', 'Thorn', '每回合限一次，当你成为其他角色使用的实体【杀】的目标且此【杀】结算后，其视为对你使用七张随机属性的【杀】。', 'Once per turn, after a physical {Strike} that another character used on you resolves, they are treated as using 7 {Strike}s of random natures on you.', { triggers: {
     cardUsed: tOn((g, o, d, inst) => { const u = d.use; return !o.dead && u.from && u.from !== o && !u.from.dead && isStrike(u.card) && !u.card.virtual && u.targets.includes(o) && (o.marks.thorn || {})[inst.w.uid] !== g.turnSeq; },
       function* (g, o, d, inst) {
         (o.marks.thorn = o.marks.thorn || {})[inst.w.uid] = g.turnSeq; const from = d.use.from; wfx(g, o, inst);
         for (let i = 0; i < 7; i++) { if (o.dead || from.dead || g.over) break; const vc = V(g.pick(NAT), [], { viaSkill: null }); if (!g.targetAllowed(from, o, vc)) break; yield* g.useCard(from, vc, [o], { noCount: true, ignoreDistance: true, viaReason: 'thurisaz' }); }
       }) } });
-  W('hagalaz', '冰雹', 'Hail', '你的判定阶段，你额外进行三次【达摩克利斯之剑】的天意判定。', 'In your Judge phase, invoke Fate for {Damocles} three extra times.', { triggers: {
+  W('hagalaz', '冰雹', 'Hail', '你的判定阶段内，你额外进行三次【达摩克利斯之剑】的天意判定。', 'During your Judge phase, invoke Fate for {Damocles} three extra times.', { triggers: {
     phaseEnd: tOn((g, o, d) => d.player === o && d.phase === 'judge' && !o.dead, function* (g, o, d, inst) {
       wfx(g, o, inst);
       for (let i = 0; i < 3; i++) { if (o.dead || g.over) break;
         yield* g.judge(o, 'damocles', function* (c) { if (c.suit === 'spade' && c.rank >= 2 && c.rank <= 9) { g.log('omenHit', { seat: o.seat, card: 'damocles' }); yield* g.damage({ from: null, to: o, amount: 3, nature: 'thunder' }); } });
         if (!g.useDepth) g.log('tableClear', { reason: 'omen' }); }
     }) } });
-  W('tiwaz', '断手', 'Tyr', '你每回合第一次受到的伤害翻倍，第二次受到的伤害改为减少等量的体力上限。', 'The first damage you take each turn is doubled; the second instead reduces your max health by that amount.', { triggers: {
+  W('tiwaz', '断手', 'Tyr', '当你每回合第一次受到伤害时，此伤害翻倍；当你每回合第二次受到伤害时，防止此伤害，改为减少等量的体力上限。', 'The first time you take damage each turn, it is doubled. The second time, prevent it and lose that much max health instead.', { triggers: {
     damageTaking: tOn((g, o, d) => d.to === o && !o.dead && d.amount > 0 && !d.prevented, function* (g, o, d, inst) {
       const k = 'tiwaz' + inst.w.uid; const m = o.marks[k] && o.marks[k].turn === g.turnSeq ? o.marks[k] : (o.marks[k] = { turn: g.turnSeq, n: 0 });
       m.n++;
@@ -8907,11 +8908,11 @@
     }) } });
   W('eihwaz', '紫杉', 'Yew', '当你回复 1 点体力后，你失去 2 点体力。', 'After you recover 1 health, lose 2 health.', { triggers: {
     recovered: tOn((g, o, d) => d.player === o && !o.dead && d.amount > 0, function* (g, o, d, inst) { wfx(g, o, inst); yield* g.loseHp(o, 2 * d.amount, 'eihwaz', o); }) } });
-  W('kenaz', '火炬', 'Torch', '你的每个阶段开始时，对自己造成 1 点火焰伤害。', 'At the start of each of your phases, deal 1 fire damage to yourself.', { triggers: {
+  W('kenaz', '火炬', 'Torch', '你的每个阶段开始时，你对自己造成 1 点火焰伤害。', 'At the start of each of your phases, deal 1 fire damage to yourself.', { triggers: {
     phaseStart: tOn((g, o, d) => d.player === o && !o.dead, function* (g, o, d, inst) { wfx(g, o, inst); yield* g.damage({ from: o, to: o, amount: 1, nature: 'fire' }); }) } });
   const MANNAZ = ['maxHp', 'hp', 'draw', 'strike', 'hand'];
   const statNow = (g, o, k) => k === 'maxHp' ? o.maxHp : k === 'hp' ? o.hp : k === 'hand' ? g.handLimit(o) : k === 'strike' ? g.strikeLimit(o) : g.statVal(o, k);
-  W('mannaz', '凡躯', 'Mortal', '当任意角色的天意判定生效后，你随机令以下一项不为 0 的数值 -1：体力上限、体力值、摸牌阶段的摸牌数、使用【杀】的次数上限、手牌上限。', 'After any Fate check takes effect, reduce one random nonzero stat of yours by 1: max health, health, Draw-phase draws, {Strike} limit or hand limit.', { triggers: {
+  W('mannaz', '凡躯', 'Mortal', '当任意角色的天意牌生效后，你随机令以下一项不为 0 的数值 -1：体力上限、体力值、摸牌阶段的摸牌数、使用【杀】的次数上限、手牌上限。', 'After any Fate card takes effect, reduce one of these that is not 0 by 1 at random: max health, health, Draw-phase draws, {Strike} limit, hand limit.', { triggers: {
     judgeDone: tOn((g, o) => !o.dead, function* (g, o, d, inst) {
       const ks = MANNAZ.filter(k => { const v = statNow(g, o, k); return v > 0 && v !== Infinity; }); if (!ks.length) return;
       const k = g.pick(ks); wfx(g, o, inst, { k });
@@ -8927,8 +8928,8 @@
   const AS_GOOD = new Set(['remedy', 'windfall', 'feast', 'respite', 'grog']);
   S.allseeing = {
     name: ['卢恩启示', 'RUNECASTING'], type: 'locked', locked: true,
-    desc: ['锁定技，当你成为其他角色使用的【杀】或谋略牌的目标时，你可以进行一次天意判定，若结果为红色，此牌对你无效。当任意角色的天意牌生效前，你可以失去 1 点体力，然后以一张你指定花色和点数的随机临时牌代替之；此牌生效后，你获得之。',
-      'Compulsory skill. When you become the target of a {Strike} or Stratagem used by another character, you may invoke Fate; if red, it has no effect on you. Before any Fate card takes effect, you may lose 1 health to replace it with a random temporary card of the suit and rank you choose; after it takes effect, you gain it.'],
+    desc: ['锁定技，当你成为其他角色使用的【杀】或谋略牌的目标时，你可以进行一次天意判定：若结果为红色，此牌对你无效。一名角色的天意牌生效前，你可以失去 1 点体力，以一张你指定花色和点数的随机临时牌代替之；以此法代替的天意牌生效后，你获得之。',
+      'Compulsory skill. When you become the target of a {Strike} or Stratagem used by another character, you may invoke Fate: if it is red, the card has no effect on you. Before any Fate card takes effect, you may lose 1 health to put in its place a random temporary card of the suit and rank you choose; after that card takes effect, you gain it.'],
     triggers: {
       targeted: { optional: true, can: (g, o, d) => d.target === o && !o.dead && d.use.from && d.use.from !== o && (isStrike(d.use.card) || cTypeO(d.use.card) === 'stratagem') && !d.use.nullified.has(o),
         *on(g, o, d) {
@@ -8970,21 +8971,21 @@
   // 宿命效果的价值（给自己 / 队友为正、给敌人为负），AI 用
   const WY_VAL = { dagaz: 7, algiz: 4, jera: 4, fehu: 6, laguz: 3, sowilo: 5, ingwaz: 4, berkano: 2, othala: 3, ansuz: 4, wunjo: 3, gebo: 4,
     isa: -4, uruz: -4, nauthiz: -3, perthro: -5, raidho: -6, ehwaz: -6, thurisaz: -3, hagalaz: -3, tiwaz: -4, eihwaz: -3, kenaz: -6, mannaz: -4 };
-  const rollWyrd = (g, suit) => { const pool = WYRD[suit].runes.slice(); const out = []; while (out.length < 3 && pool.length) { const r = pool.splice(Math.floor(g.rand() * pool.length), 1)[0]; out.push({ rune: r, x: 1 + Math.floor(g.rand() * 3) }); } return out; };
+  const rollWyrd = (g, suit) => { const live = new Set([].concat(...g.alive.map(q => (q.wyrd || []).map(w => w.rune)))); const pool = WYRD[suit].runes.filter(r => !live.has(r)); /* 场上已有的效果不会被揭示 */ const out = []; while (out.length < 3 && pool.length) { const r = pool.splice(Math.floor(g.rand() * pool.length), 1)[0]; out.push({ rune: r, x: 1 + Math.floor(g.rand() * 3) }); } return out; };
   E.giveWyrd = (g, t, rune, x, by) => {
     g.wyrdSeq = (g.wyrdSeq || 0) + 1; const w = { uid: g.wyrdSeq, rune, x, start: g.round, end: g.round + x - 1, by: by ? by.seat : null };
     (t.wyrd = t.wyrd || []).push(w); g.log('wyrdGain', { seat: t.seat, rune, x, uid: w.uid, by: w.by }); return w;
   };
   S.doomsight = {
     name: ['诸神黄昏', 'RAGNAROK'], type: 'locked', locked: true,
-    desc: ['锁定技，每轮开始时，你减少 1 点体力上限并进行一次天意判定，然后从与结果花色对应的「宿命」中随机揭示三个效果，选择其中一个令至少一名角色获得之。',
-      'Compulsory skill. At the start of each round, lose 1 max health and invoke Fate. Reveal 3 random effects from the Wyrd matching its suit; choose one and give it to one or more characters.'],
+    desc: ['锁定技，每轮开始时，你减少 1 点体力上限并进行一次天意判定，然后从与结果花色对应的「宿命」中随机揭示三个场上没有的效果，令至少一名角色获得其中一个。',
+      'Compulsory skill. At the start of each round, lose 1 max health and invoke Fate. Then reveal 3 random effects not in play from the Wyrd matching its suit, and give one of them to one or more characters.'],
     triggers: { roundStart: { optional: false, can: (g, o) => !o.dead,
       *on(g, o) {
         yield* g.changeMaxHp(o, -1, 'doomsight', o); if (o.dead || g.over) return;
         let suit = null; yield* g.judge(o, 'doomsight', function* (c) { suit = c.suit; });
         if (o.dead || g.over || !WYRD[suit]) return;
-        const offer = rollWyrd(g, suit);
+        const offer = rollWyrd(g, suit); if (!offer.length) { g.log('wyrdNone', { seat: o.seat, suit }); return; }
         g.log('wyrdReveal', { seat: o.seat, suit, offer: offer.map(e => e.rune + ':' + e.x) });
         const a = yield* g.ask(o, { kind: 'chooseOption', options: offer.map(e => 'wy:' + e.rune + ':' + e.x), reason: 'doomPick', skill: 'doomsight', suit, wyrd: true });
         const pick = offer[Number.isInteger(a) && a >= 0 && a < offer.length ? a : 0];
@@ -9366,6 +9367,7 @@ formlockedTag: ['阵法技', 'Formation skill'], formactiveTag: ['阵法技', 'F
         case 'wyrdReveal': { const W = E.WYRD[e.suit]; return ['skill', zh ? `${S(e.seat)}揭示了「${W.name[0]}」：${e.offer.map(x => { const [r, n] = x.split(':'); return `${skillName('wy_' + r)}（${n} 轮）`; }).join('、')}` : `${S(e.seat)} reveals ${W.name[1]}: ${e.offer.map(x => { const [r, n] = x.split(':'); return `${skillName('wy_' + r)} (${n} round${n === '1' ? '' : 's'})`; }).join(', ')}`]; }
         case 'wyrdGain': { const W = E.WYRD[E.RUNE_SUIT[e.rune]]; const nm = E.SKILLS['wy_' + e.rune].name; return ['skill', zh ? `${S(e.seat)}获得「${W.name[0]}·${nm[0]}」（${e.x} 轮）` : `${S(e.seat)} receives ${W.name[1]}: ${nm[1].charAt(0) + nm[1].slice(1).toLowerCase()} (${e.x} round${e.x === 1 ? '' : 's'})`]; }
         case 'wyrdEnd': { const W = E.WYRD[E.RUNE_SUIT[e.rune]]; const nm = E.SKILLS['wy_' + e.rune].name; return ['', zh ? `${S(e.seat)}的「${W.name[0]}·${nm[0]}」结束` : `${S(e.seat)}'s ${W.name[1]}: ${nm[1].charAt(0) + nm[1].slice(1).toLowerCase()} ends`]; }
+        case 'wyrdNone': return ['', zh ? `「${E.WYRD[e.suit].name[0]}」的效果都已在场上，没有可揭示的效果` : `Every effect of ${E.WYRD[e.suit].name[1]} is already in play; nothing is revealed`];
         case 'wyrdGuard': return ['', zh ? `「庇护」防止了${S(e.seat)}受到的负面效果` : `Elk prevents a negative effect on ${S(e.seat)}`];
         case 'phaseSwap': return ['', zh ? `${S(e.seat)}的${PHASEL[e.from][0]}改为${PHASEL[e.to][0]}` : `${S(e.seat)}'s ${PHASEL[e.from][1]} becomes a ${PHASEL[e.to][1]}`];
         case 'oracleGain': return ['skill', zh ? `「神谕」：${S(e.seat)}获得了技能【${skillName(e.skill)}】` : `Oracle: ${S(e.seat)} gains ${skillName(e.skill)}`];
@@ -11362,7 +11364,7 @@ return { RandomAgent, SmartAgent, defaultAnswer, rel, tracker };
 @keyframes qxphin{from{opacity:0;transform:translateX(-26px)}to{opacity:1;transform:none}}
 @keyframes qxphout{from{opacity:1}to{opacity:0;transform:translateX(14px)}}
 #qx .qx-omks{display:flex;flex-direction:row-reverse;gap:3px;margin-left:auto}
-#qx .qx-omk{position:relative;width:34px;height:34px;cursor:default;flex:none;animation:qxappear2 .3s ease-out}
+#qx .qx-omk{position:relative;width:34px;height:34px;cursor:default;flex:none}#qx .qx-omk.qx-omnew{animation:qxappear2 .3s ease-out}
 #qx .qx-omk img{width:100%;height:100%;border-radius:50%;display:block;filter:drop-shadow(0 2px 4px rgba(0,0,0,.8))}
 #qx .qx-omk b{position:absolute;right:-3px;bottom:-3px;min-width:15px;height:15px;border-radius:8px;background:#f0d080;color:#2a1a00;font:bold 11px/15px Georgia,serif;text-align:center;box-shadow:0 1px 3px #000}
 @keyframes qxappear2{from{opacity:0;transform:scale(.4)}}
@@ -13415,8 +13417,9 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     // 天兆标记：按放入顺序排；右下角数字为判定顺序（后放入的先判定）
     omensHTML(p, mine) {
       const jz = this.dOmens(p); const n = jz.length;
-      return jz.map((c, i) => { const nm = c.omenAs || c.name; const known = ['damocles', 'lotus', 'blockade'].includes(nm);
-        return `<div class="qx-omk" data-cid="${c.id}" data-zoom="${nm}|${c.suit || ''}|${c.rank || 0}"><img src="${this.asset('seat/omen-' + (known ? nm : 'lotus') + '.png')}" alt="${esc(this.T.cardName(nm))}" draggable="false">${n > 1 ? `<b>${n - i}</b>` : ''}</div>`; }).join('');
+      const seen = this._omSeen || (this._omSeen = new Set());   // 只有新放进天兆区的标记才播出现动画；重绘（选目标、点确定等）不重播，标记不会闪
+      return jz.map((c, i) => { const nm = c.omenAs || c.name; const known = ['damocles', 'lotus', 'blockade'].includes(nm); const k0 = p.seat + ':' + c.id; const fresh = !seen.has(k0); if (fresh) seen.add(k0);
+        return `<div class="qx-omk${fresh ? ' qx-omnew' : ''}" data-cid="${c.id}" data-zoom="${nm}|${c.suit || ''}|${c.rank || 0}"><img src="${this.asset('seat/omen-' + (known ? nm : 'lotus') + '.png')}" alt="${esc(this.T.cardName(nm))}" draggable="false">${n > 1 ? `<b>${n - i}</b>` : ''}</div>`; }).join('');
     }
     // 阶段标签：切换时新标签从左侧滑入，旧标签淡出
     // 阶段标签：由动画节拍驱动（每个阶段都会出现一次），切换时新标签从左侧滑入、旧标签淡出
@@ -17281,16 +17284,19 @@ window.QX_OPT_ART={"suzDraw":"qxi/743d3114f70c06.webp","suzDiscard":"qxi/b0ded33
   const gNow = () => (window.qxTable && window.qxTable.g) || null;
   const wyNm = (r, L) => { const W = E.WYRD[E.RUNE_SUIT[r]], nm = E.SKILLS['wy_' + r].name; return L ? `${W.name[1]}: ${cap(nm[1])}` : `${W.name[0]}·${nm[0]}`; };
   const left = (w, g) => Math.max(1, w.end - ((g && g.round) || 0) + 1);
+  // 获得宿命的动画还没播完：标记先不出现（画完符文才出现）
+  const wyPend = w => { const T = window.qxTable, P0 = T && T._wyPend; if (!P0 || !P0.has(w.uid)) return false; if (Date.now() - P0.get(w.uid) > 15000) { P0.delete(w.uid); return false; } return true; };
+  const wyOf = (p, r) => (p.wyrd || []).filter(w => w.rune === r && !wyPend(w));
   E.RUNE_IMG = RUNE_IMG;
   // ── 宿命标记：每种符文一枚；数字 = 剩余轮数（叠加时取最长的）；悬停看效果、剩余轮数和来源 ──
   const TK = QX.TOKENS;
   if (TK) for (const r of Object.keys(E.RUNE_SUIT)) TK['wy_' + r] = {
     name: [wyNm(r, 0), wyNm(r, 1)],
-    count: p => { const L = (p.wyrd || []).filter(w => w.rune === r); if (!L.length) return 0; const g = gNow(); return Math.max(...L.map(w => left(w, g))); },
-    show: p => !p.dead && (p.wyrd || []).some(w => w.rune === r),
-    from: p => [...new Set((p.wyrd || []).filter(w => w.rune === r).map(w => w.by).filter(x => x != null))], srcSkill: 'doomsight',
-    desc: p => { const T0 = window.qxTable && window.qxTable.T; const U = x => T0 && T0.ub ? T0.ub(x) : x; const g = gNow(); const L = (p.wyrd || []).filter(w => w.rune === r).map(w => left(w, g)).sort((a, b) => b - a); const d = E.SKILLS['wy_' + r].desc;
-      return [`${d[0]}\n${L.length > 1 ? `叠加 ${L.length} 个，剩余 ${L.join('、')} 轮` : `剩余 ${L[0]} 轮`}`, `${U(d[1])}\n${L.length > 1 ? `${L.length} stacked, ${L.join(', ')} rounds left` : `${L[0]} round${L[0] === 1 ? '' : 's'} left`}`]; },
+    count: p => { const L = wyOf(p, r); if (!L.length) return 0; const g = gNow(); return Math.max(...L.map(w => left(w, g))); },
+    show: p => !p.dead && wyOf(p, r).length > 0,
+    from: p => [...new Set(wyOf(p, r).map(w => w.by).filter(x => x != null))], srcSkill: 'doomsight',
+    desc: p => { const g = gNow(); const L = wyOf(p, r).map(w => left(w, g)).sort((a, b) => b - a); if (!L.length) return ['', ''];   // 只写剩余轮数（效果去武将详情里看）
+      return [L.length > 1 ? `叠加 ${L.length} 个，剩余 ${L.join('、')} 轮` : `剩余 ${L[0]} 轮`, L.length > 1 ? `${L.length} stacked, ${L.join(', ')} rounds left` : `${L[0]} round${L[0] === 1 ? '' : 's'} left`]; },
     icon: () => RUNE_IMG[r],
   };
   // ── 临时牌：银蓝流光 + 发光虚线描边 + 右下角沙漏 ──
@@ -17303,15 +17309,15 @@ window.QX_OPT_ART={"suzDraw":"qxi/743d3114f70c06.webp","suzDiscard":"qxi/b0ded33
   const tmpBar = (h, c) => { if (!c || !c.temp) return h; h = h.replace(/class="(qx-ebar|qx-sbar|qx-omk)/, 'class="$1 qx-tmpeq').replace(/data-zoom="([^"]*)"/, 'data-zoom="$1|tmp"'); const i = h.lastIndexOf('</div>'); return h.slice(0, i) + `<i class="qx-tmpsheen"></i>` + h.slice(i); };
   const oeb = P.ebarHTML; P.ebarHTML = function (c) { return tmpBar(oeb.apply(this, arguments), c); };
   const osb = P.sbarHTML; P.sbarHTML = function (c) { return tmpBar(osb.apply(this, arguments), c); };
-  const oom = P.omensHTML; P.omensHTML = function (p, mine) { let h = oom.apply(this, arguments); for (const c of this.dOmens(p)) if (c.temp) h = h.replace(`<div class="qx-omk" data-cid="${c.id}"`, `<div class="qx-omk qx-tmpeq" data-cid="${c.id}"`).replace(new RegExp(`(data-cid="${c.id}" data-zoom="[^"]*)"`), '$1|tmp"'); return h; };
+  const oom = P.omensHTML; P.omensHTML = function (p, mine) { let h = oom.apply(this, arguments); for (const c of this.dOmens(p)) if (c.temp) h = h.replace(new RegExp(`<div class="qx-omk([^"]*)" data-cid="${c.id}"`), `<div class="qx-omk$1 qx-tmpeq" data-cid="${c.id}"`).replace(new RegExp(`(data-cid="${c.id}" data-zoom="[^"]*)"`), '$1|tmp"'); return h; };
   // 武将详情：列出身上的宿命（带符文）
   const ohvb = P.hvBuild; P.hvBuild = function (key) {
     const h = ohvb.apply(this, arguments); const p = this.g && this.g.players.find(q => q.hero === key); if (!p || p.dead || !p.wyrd || !p.wyrd.length) return h; const zh = this.lang === 'zh'; const g = this.g;
-    const by = {}; for (const w of p.wyrd) (by[w.rune] = by[w.rune] || []).push(left(w, g));
-    const items = Object.keys(by).map(r => { const L = by[r].sort((a, b) => b - a); return `<div class="qx-hvwyi"><img src="${RUNE_IMG[r]}" alt=""><div><b>${esc(wyNm(r, zh ? 0 : 1))}</b><small>${esc(zh ? `剩余 ${L.join('、')} 轮${L.length > 1 ? `（×${L.length}）` : ''}` : `${L.join(', ')} round${L.length === 1 && L[0] === 1 ? '' : 's'} left${L.length > 1 ? ` (×${L.length})` : ''}`)}</small><p>${esc(this.T.ub(E.SKILLS['wy_' + r].desc[zh ? 0 : 1]))}</p></div></div>`; }).join('');
+    const by = {}; for (const w of p.wyrd) if (!wyPend(w)) (by[w.rune] = by[w.rune] || []).push(left(w, g)); if (!Object.keys(by).length) return h;
+    const items = Object.keys(by).map(r => { const L = by[r].sort((a, b) => b - a); return `<div class="qx-hvwyi"><img src="${RUNE_IMG[r]}" alt=""><div><b class="qx-wyc-${E.RUNE_SUIT[r]}">${esc(wyNm(r, zh ? 0 : 1))}</b><small>${esc(zh ? `剩余 ${L.join('、')} 轮${L.length > 1 ? `（×${L.length}）` : ''}` : `${L.join(', ')} round${L.length === 1 && L[0] === 1 ? '' : 's'} left${L.length > 1 ? ` (×${L.length})` : ''}`)}</small><p>${esc(this.T.ub(E.SKILLS['wy_' + r].desc[zh ? 0 : 1]))}</p></div></div>`; }).join('');
     return h + `<div class="qx-hvwy"><div class="qx-hvwyt">${esc(zh ? '宿命' : 'Wyrd')}</div>${items}</div>`;
   };
-  const TMP_TIP = ['临时牌：进入弃牌堆时移出游戏', 'Temporary card: removed from the game instead of going to the discard pile'];
+  const TMP_TIP = ['临时牌', 'Temporary card'];
   const opeek = P.openPeek; P.openPeek = function (el, x, y, touch, ctx) {
     const r = opeek.apply(this, arguments);
     if (el && el.dataset && el.dataset.skmk && /\|tok:wy_/.test(el.dataset.skmk) && this.peek && this.peek.el) { const pk = this.peek.el; pk.classList.add('qx-wypk'); const rn = el.dataset.skmk.split('|')[1].slice(7); const b = pk.querySelector('b'); if (b && RUNE_IMG[rn]) b.insertAdjacentHTML('afterbegin', `<img src="${RUNE_IMG[rn]}" alt="">`); }
@@ -17481,9 +17487,10 @@ window.QX_OPT_ART={"suzDraw":"qxi/743d3114f70c06.webp","suzDiscard":"qxi/b0ded33
     if (ty === 'wyrdReveal') { beats.push(async () => { if (l.seat === this.me && !this.replay) return; await this.wyReveal(l, mult); }); return true; }
     if (ty === 'wyrdGain') { beats.push(async () => {   // 同一次【诸神黄昏】给的所有人：同时在各自武将牌中间画出符文（2 秒），画完标记出现
       if (this._wyRev) await this.wyRevealDone(l.rune, mult);
-      const L = this.g.logs; const k = L.indexOf(l); if (k > 0 && L[k - 1].type === 'wyrdGain' && L[k - 1].rune === l.rune && L[k - 1].by === l.by) { this.render(); return; }
+      const L = this.g.logs; const k = L.indexOf(l); if (k > 0 && L[k - 1].type === 'wyrdGain' && L[k - 1].rune === l.rune && L[k - 1].by === l.by) { if (this._wyPend) this._wyPend.delete(l.uid); this.render(); return; }
       const grp = [l]; for (let q = k + 1; q < L.length && L[q].type === 'wyrdGain' && L[q].rune === l.rune && L[q].by === l.by; q++) grp.push(L[q]);
-      if (mult) { this._wyHold = new Set(grp.map(x => x.seat + '|' + x.rune)); this.render(); if (this.evSfx) this.evSfx('ev_rune'); await Promise.all(grp.map(x => this.wyDraw(x.seat, x.rune, 2000))); this._wyHold = null; }
+      if (mult) { if (this.evSfx) this.evSfx('ev_rune'); await Promise.all(grp.map(x => this.wyDraw(x.seat, x.rune, 2000))); }
+      if (this._wyPend) for (const x of grp) this._wyPend.delete(x.uid);
       this.render(); }); return true; }
     if (ty === 'wyrdEnd') { beats.push(async () => { const t = this.wyTokEl(l.seat, l.rune); if (t && mult) await t.animate([{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.4)', filter: 'brightness(2.5) blur(2px)' }], { duration: Math.max(250, 500 * mult), fill: 'forwards' }).finished.catch(() => {}); this.render(); }); return true; }
     if (ty === 'wyrdFx') { beats.push(() => { this.wyTrigger(l.seat, l.rune, mult); return new Promise(r => setTimeout(r, mult ? Math.max(250, 500 * mult) : 0)); }); return true; }
@@ -17503,7 +17510,7 @@ window.QX_OPT_ART={"suzDraw":"qxi/743d3114f70c06.webp","suzDiscard":"qxi/b0ded33
     const zh = this.lang === 'zh', L = zh ? 0 : 1, W = E.WYRD[req.suit]; let pick = null;
     const el = document.createElement('div'); el.className = 'qx-modal qx-doommodal';
     const draw = () => {
-      const items = req.options.map((o, i) => { const [, r, x] = String(o).split(':'); const nm = E.SKILLS['wy_' + r].name; return `<div class="qx-dmi${pick === i ? ' qx-on' : ''}" data-dmi="${i}"><div class="qx-dmimg"><img src="${RUNE_IMG[r]}" alt=""></div><div class="qx-dmnm">${esc(zh ? nm[0] : cap(nm[1]))}</div><div class="qx-dmx">${esc(zh ? `${x} 轮` : `${x} round${x === '1' ? '' : 's'}`)}</div><div class="qx-dmtx">${esc(this.T.ub(E.wyrdText(r, +x, zh ? 'zh' : 'en')))}</div></div>`; }).join('');
+      const items = req.options.map((o, i) => { const [, r, x] = String(o).split(':'); const nm = E.SKILLS['wy_' + r].name; return `<div class="qx-dmi${pick === i ? ' qx-on' : ''}" data-dmi="${i}"><div class="qx-dmimg"><img src="${RUNE_IMG[r]}" alt=""></div><div class="qx-dmnm">${esc(zh ? nm[0] : cap(nm[1]))}</div><div class="qx-dmx">${esc(zh ? `${x} 轮` : `${x} round${x === '1' ? '' : 's'}`)}</div><div class="qx-dmtx">${esc(this.T.ub(E.SKILLS['wy_' + r].desc[zh ? 0 : 1]))}</div></div>`; }).join('');
       let bx = el.querySelector('.qx-doombox'); if (!bx) { el.innerHTML = `<div class="qx-box qx-doombox qx-th-god qx-wys-${req.suit}"></div>`; bx = el.firstElementChild; }
       bx.innerHTML = `<div class="qx-mtitle"><i></i><span>${esc(this.T.skillName('doomsight'))}</span><i></i></div>
         <div class="qx-dmhead"><b>${esc(W.name[L])}</b><span>${esc(W.motto[L])}</span></div>
@@ -17551,7 +17558,8 @@ window.QX_OPT_ART={"suzDraw":"qxi/743d3114f70c06.webp","suzDiscard":"qxi/b0ded33
     this.root.appendChild(el); this._srWin = el; this._srReq = req;
     if (this.modalToTable) { this.modalToTable(el); setTimeout(() => { if (el.isConnected) this.modalToTable(el); }, 450); }
   };
-  const orend = P.render; P.render = function () { const r = orend.apply(this, arguments); try { this.doomWinSync(); this.srWinSync(); if (this._wyHold) for (const k of this._wyHold) { const [sv, rn] = k.split('|'); const t = this.wyTokEl(+sv, rn); if (t) t.style.visibility = 'hidden'; } } catch (e) { console.error(e); } return r; };
+  const ostep = P.step; P.step = function (tok) { try { const g = this.g; if (g && this.animMult && this.animMult()) { const now = Date.now(); for (const l of g.logs.slice(this.animIdx || 0)) if (l.type === 'wyrdGain') (this._wyPend = this._wyPend || new Map()).set(l.uid, now); } } catch (e) {} return ostep.apply(this, arguments); };
+  const orend = P.render; P.render = function () { const r = orend.apply(this, arguments); try { this.doomWinSync(); this.srWinSync(); } catch (e) { console.error(e); } return r; };
   if (!document.getElementById('qx-odin-css')) { const st = document.createElement('style'); st.id = 'qx-odin-css'; st.textContent = `
 #qx .qx-card.qx-tmpc,#qx .qx-pkcard.qx-tmpc,#qx .qx-zoomcard.qx-tmpc{position:relative;overflow:hidden;box-shadow:0 0 0 1.5px rgba(150,205,255,.85),0 0 10px 2px rgba(120,190,255,.55)}
 #qx .qx-tmpc .qx-tmpsheen{position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 30%,rgba(200,230,255,.0) 38%,rgba(225,242,255,.55) 47%,rgba(170,210,255,.25) 53%,transparent 62%);background-size:260% 100%;mix-blend-mode:screen;animation:qxtmpsh 3.2s linear infinite}
@@ -17615,7 +17623,7 @@ window.QX_OPT_ART={"suzDraw":"qxi/743d3114f70c06.webp","suzDiscard":"qxi/b0ded33
 #qx .qx-ebar.qx-tmpeq,#qx .qx-sbar.qx-tmpeq{position:relative;overflow:hidden}#qx .qx-omk.qx-tmpeq::after{content:'';position:absolute;inset:-2px;border-radius:50%;border:1.5px dashed rgba(210,236,255,.98);box-shadow:0 0 7px rgba(120,190,255,.95),inset 0 0 5px rgba(120,190,255,.6);pointer-events:none;z-index:1}#qx .qx-omk.qx-tmpeq b{z-index:2}#qx .qx-sbar.qx-tmpeq{outline-width:5px;outline-offset:-4px;box-shadow:0 0 22px 4px rgba(120,190,255,.8)}#qx .qx-sbar.qx-tmpeq .qx-tmpglass{max-height:none;height:70%;bottom:14%;left:14%}#qx .qx-tmpeq .qx-tmpsheen{position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 30%,rgba(225,242,255,.5) 47%,rgba(170,210,255,.2) 53%,transparent 62%);background-size:260% 100%;mix-blend-mode:screen;animation:qxtmpsh 3.2s linear infinite}
 #qx .qx-tmpeq .qx-tmpglass{position:absolute;left:2px;bottom:1px;height:78%;aspect-ratio:3/4;max-height:18px;background-size:contain;background-repeat:no-repeat;filter:drop-shadow(0 0 2px rgba(140,200,255,.95));pointer-events:none}
 #qx .qx-hvwy{margin-top:10px;padding-top:8px;border-top:1px solid rgba(220,190,120,.35)}#qx .qx-hvwyt{color:#e8cf90;font-weight:700;margin-bottom:6px}
-#qx .qx-hvwyi{display:flex;gap:7px;align-items:flex-start;margin:4px 0}#qx .qx-hvwyi img{width:26px;height:26px;flex:none}#qx .qx-hvwyi b{color:#fff0c8;font-size:inherit}#qx .qx-hvwyi small{color:#cbb588;margin-left:6px;font-size:inherit}#qx .qx-hvwyi p{margin:1px 0 0;font-size:inherit;line-height:inherit;text-align:justify}#qx .qx-hvwyt{font-size:inherit}`;
+#qx .qx-hvwyi{display:flex;gap:7px;align-items:flex-start;margin:4px 0}#qx .qx-hvwyi img{width:26px;height:26px;flex:none}#qx .qx-hvwyi b{color:#fff0c8;font-size:inherit}#qx .qx-hvwyi b.qx-wyc-diamond{color:#ffcf4a}#qx .qx-hvwyi b.qx-wyc-heart{color:#ff6a58}#qx .qx-hvwyi b.qx-wyc-club{color:#6cb6ff}#qx .qx-hvwyi b.qx-wyc-spade{color:#1a0a0c;text-shadow:0 0 2px #ff5a6a,0 0 5px rgba(255,70,90,.85),0 0 1px #ff9aa6}#qx .qx-hvwyi small{color:#cbb588;margin-left:6px;font-size:inherit}#qx .qx-hvwyi p{margin:1px 0 0;font-size:inherit;line-height:inherit;text-align:justify}#qx .qx-hvwyt{font-size:inherit}`;
     document.head.appendChild(st); }
 })();
 </script>
@@ -18006,7 +18014,7 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
       B('交换体力值不算受到伤害，也不算回复体力。', 'Swapping health is neither damage nor recovery.'),
     ],
     odin: [
-      B('临时牌：牌名随机（每种牌名机会相同），花色和点数随机或由技能指定；进入弃牌堆时改为移出游戏。', 'Temporary card: its name is random (every card name equally likely), and its suit and rank are random or set by the skill. When it would go to the discard pile, it is removed from the game instead.'),
+      B('临时牌：牌名随机，基本牌、谋略牌、天兆牌、军备牌各占 25%，同一类别里每种牌名机会相同；花色和点数随机或由技能指定；进入弃牌堆时改为移出游戏。', 'Temporary card: its name is random: basic card, Stratagem, Omen or Arsenal card with 25% each, then every name in that category equally likely; and its suit and rank are random or set by the skill. When it would go to the discard pile, it is removed from the game instead.'),
       B('宿命效果：不是技能，不会被失去或无效，奥丁阵亡后照样有效；同一效果可以叠加，每一个单独计算。在第 R 轮开始时获得、持续 X 轮的效果，到第 R+X 轮开始时（【诸神黄昏】之前）移除。', 'Wyrd effects are not skills: they cannot be lost or nullified, and they stay after Odin dies. The same effect can stack, and each copy works on its own. An effect gained at the start of round R that lasts X rounds is removed at the start of round R+X, before Ragnarok.'),
     ],
     zeus: [
