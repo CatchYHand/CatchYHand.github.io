@@ -17901,7 +17901,8 @@ window.QX_APOLLO_ART = {"bg": "qxi/04043e995d039f.webp", "lyre": "qxi/d8c58fba8c
   // 夹在装备栏和手牌之间的小按钮：打开「弦音一览」
   P.dashExtra = function (me) {
     if (!lyOf(me)) return ''; const zh = this.lang === 'zh';
-    return `<button class="qx-lyib" data-lyinfo="${me.seat}" data-tip="${esc(zh ? '弦音一览：每点体力对应的正弦 / 逆弦效果' : 'Notes: the Rising / Falling effect at each health')}"><svg viewBox="0 0 24 30" aria-hidden="true"><path d="M5 3c-3 4-3 10 1 14M19 3c3 4 3 10-1 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M6 17h12M5.5 26h13M8 17v9M10.7 17v9M13.3 17v9M16 17v9" stroke="currentColor" stroke-width="1.4"/><path d="M4 26q8 4 16 0" fill="none" stroke="currentColor" stroke-width="2"/></svg>${zh ? '<b>弦<br>音</b>' : ''}</button>`;
+    const ly = AA().lyre;
+    return `<button class="qx-lyib" data-lyinfo="${me.seat}" data-tip="${esc(zh ? '弦音一览：每点体力对应的正弦 / 逆弦效果' : 'Notes: the Rising / Falling effect at each health')}">${ly ? `<img src="${ly}" alt="" draggable="false">` : ''}<b>${zh ? '弦音' : 'Notes'}</b></button>`;
   };
   // 防止窗口里的点击传到牌桌（否则会触发牌桌的点击逻辑、窗口位置跳动）
   const guard = el => { for (const ev of ['click', 'mousedown', 'pointerdown', 'contextmenu', 'dblclick']) el.addEventListener(ev, e => { e.stopPropagation(); if (ev === 'contextmenu') e.preventDefault(); }); };
@@ -17917,7 +17918,7 @@ window.QX_APOLLO_ART = {"bg": "qxi/04043e995d039f.webp", "lyre": "qxi/d8c58fba8c
         <div class="qx-lyic qx-lyiu"><p><i>${zh ? '强' : 'f'}</i>${esc(ef(n, 'up', 1))}</p><p><i>${zh ? '弱' : 'p'}</i>${esc(ef(n, 'up', 0))}</p></div>
         <div class="qx-lyic qx-lyid"><p><i>${zh ? '强' : 'f'}</i>${esc(ef(n, 'down', 1))}</p><p><i>${zh ? '弱' : 'p'}</i>${esc(ef(n, 'down', 0))}</p></div></div>`; }).join('');
     const nx = dir => { const c = L.cnt[dir]; return c >= 2 ? (zh ? '下一次：<em>强音</em>' : 'Next: <em>Forte</em>') : (zh ? `下一次：弱音（再 ${2 - c} 次弱音后为强音）` : `Next: Piano (Forte after ${2 - c} more)`); };
-    const toks = TOKS.map(([k, nm, cnt, d]) => `<div class="qx-lyit"><img src="${ART[k] || ''}" alt=""><div><b>${esc(nm[li])}${cnt(L) ? `<span>${freeNow(L) && k === 'lyStrike' ? '∞' : '×' + cnt(L)}</span>` : ''}</b><small>${esc(d[li])}</small></div></div>`).join('');
+    const toks = TOKS.map(([k, nm, cnt, d]) => `<div class="qx-lyit"><img src="${ART[k] || ''}" alt=""><div><b>${esc(nm[li])}${cnt(L) ? `<span>${freeNow(L) && k === 'lyStrike' ? '∞' : '×' + cnt(L)}</span>` : ''}</b><small>${esc(d[li]).replace(/[；;]\s*∞/, '<br>∞')}</small></div></div>`).join('');
     const el = document.createElement('div'); el.className = 'qx-modal qx-lyimodal';
     el.innerHTML = `<div class="qx-box qx-lyibox qx-th-god"${A.bg ? ` style="--lyibg:url(&quot;${A.bg}&quot;)"` : ''}>${A.lyre ? `<img class="qx-lyilyre" src="${A.lyre}" alt="">` : ''}
       <div class="qx-mtitle"><i></i><span>${esc(zh ? '七弦神律 · 弦音一览' : 'Heptachord · Notes')}</span><i></i></div>
@@ -17927,7 +17928,14 @@ window.QX_APOLLO_ART = {"bg": "qxi/04043e995d039f.webp", "lyre": "qxi/d8c58fba8c
       <div class="qx-lyinote">${esc(zh ? '伤害牌：【杀】【火杀】【雷杀】【决斗】【铁蹄压境】【万箭齐发】【达摩克利斯之剑】【火攻】；其余为非伤害牌。' : 'Damage cards: Strike, Fire Strike, Thunder Strike, Duel, Invasion, Arrowstorm, Damocles, Greek Fire; all others are non-damage cards.')}</div>
       <div class="qx-mfoot"><button class="qx-dbt qx-primary" data-lyiclose="1">${esc(zh ? '关闭' : 'Close')}</button></div></div>`;
     guard(el);
-    el.addEventListener('click', e => { if (e.target.closest('[data-lyiclose]') || e.target === el) this.lyInfoClose(); });
+    // 拖动：按住窗口任意空白处拖（按钮除外）；拖过之后松手不算点击
+    const box = el.querySelector('.qx-lyibox'); let dr = null, moved = 0; const off = { x: 0, y: 0 };
+    const place = () => { box.style.transform = `translate(${off.x}px,${off.y}px)`; }; place();
+    box.addEventListener('pointerdown', e => { if (e.button !== 0 || e.target.closest('button')) return; const r = box.getBoundingClientRect(); const zs = (r.width / (box.offsetWidth || r.width)) || 1; dr = { x0: e.clientX, y0: e.clientY, ox: off.x, oy: off.y, zs }; moved = 0; try { box.setPointerCapture(e.pointerId); } catch (er) {} box.classList.add('qx-lyidrag'); });
+    box.addEventListener('pointermove', e => { if (!dr) return; const dx = (e.clientX - dr.x0) / dr.zs, dy = (e.clientY - dr.y0) / dr.zs; if (Math.abs(dx) + Math.abs(dy) > 3) moved = 1; off.x = dr.ox + dx; off.y = dr.oy + dy; place(); });
+    const end = () => { if (!dr) return; dr = null; box.classList.remove('qx-lyidrag'); setTimeout(() => { moved = 0; }, 0); };
+    box.addEventListener('pointerup', end); box.addEventListener('pointercancel', end);
+    el.addEventListener('click', e => { if (moved) return; if (e.target.closest('[data-lyiclose]') || e.target === el) this.lyInfoClose(); });
     this.root.appendChild(el); this._lyInfo = el;
     if (this.modalToTable) this.modalToTable(el);
   };
@@ -17977,31 +17985,34 @@ window.QX_APOLLO_ART = {"bg": "qxi/04043e995d039f.webp", "lyre": "qxi/d8c58fba8c
     return r;
   };
   if (!document.getElementById('qx-apollo-css')) { const st = document.createElement('style'); st.id = 'qx-apollo-css'; st.textContent = `
-#qx .qx-lyib{position:absolute;left:213px;top:34px;width:26px;height:96px;padding:6px 0 4px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;border-radius:13px;color:#ffe39a;background:linear-gradient(180deg,#2c3f72,#141d3a);border:1.5px solid rgba(240,205,120,.85);box-shadow:0 0 8px rgba(255,210,110,.35),inset 0 0 6px rgba(120,160,255,.35);transition:filter .15s,box-shadow .15s;z-index:3}
+#qx .qx-lyib{position:absolute;left:146px;top:4px;width:64px;height:22px;padding:0 6px 0 4px;box-sizing:border-box;display:flex;flex-direction:row;align-items:center;justify-content:center;gap:3px;cursor:pointer;border-radius:11px 3px 3px 11px;color:#ffe39a;background:linear-gradient(90deg,#2c3f72,#18234a);border:1px solid rgba(240,205,120,.85);box-shadow:0 0 6px rgba(255,210,110,.3),inset 0 0 5px rgba(120,160,255,.3);transition:filter .15s,box-shadow .15s;z-index:3}
+#qx.qx-l-en .qx-lyib{top:6px}
 #qx .qx-lyib:hover{filter:brightness(1.2);box-shadow:0 0 12px rgba(255,215,120,.7),inset 0 0 6px rgba(120,160,255,.45)}
-#qx .qx-lyib svg{width:17px;height:21px;flex:none;filter:drop-shadow(0 0 3px rgba(255,210,110,.7))}#qx .qx-lyib b{font:700 13px/1.15 "Noto Serif SC",serif;color:#fff0c8}
-#qx .qx-box.qx-lyibox{position:relative;width:1040px;max-width:96vw;min-height:0;padding:24px 34px 22px 186px;background:var(--lyibg,none) center/100% 100% no-repeat,radial-gradient(ellipse at 30% 0%,#2d3f74,#121a36 70%);overflow:hidden;border:none;box-shadow:0 12px 40px rgba(0,0,0,.7)}
+#qx .qx-lyib img{height:18px;width:auto;flex:none;filter:drop-shadow(0 0 2px rgba(255,210,110,.6));pointer-events:none}#qx .qx-lyib b{font:400 16px/22px "Ma Shan Zheng","Noto Serif SC",serif;color:#fff0c8;white-space:nowrap}#qx.qx-l-en .qx-lyib b{font:700 11px/22px Cinzel,Georgia,serif;letter-spacing:.2px}
+#qx .qx-box.qx-lyibox{position:relative;width:1200px;max-width:97vw;min-height:0;padding:30px 44px 26px 206px;background:var(--lyibg,none) center/100% 100% no-repeat,radial-gradient(ellipse at 30% 0%,#2d3f74,#121a36 70%);overflow:hidden;border:none;box-shadow:0 12px 40px rgba(0,0,0,.7)}
 #qx .qx-lyibox::before{display:none;content:'';position:absolute;left:0;top:0;bottom:0;width:170px;background:radial-gradient(ellipse at 50% 45%,rgba(255,215,120,.16),transparent 70%);pointer-events:none}
-#qx .qx-lyilyre{position:absolute;left:18px;top:50%;width:140px;transform:translateY(-50%);filter:drop-shadow(0 6px 14px rgba(0,0,0,.6));pointer-events:none}
-#qx .qx-lyibox .qx-mtitle{margin:0 0 2px -90px}
-#qx .qx-lyihd,#qx .qx-lyir{display:grid;grid-template-columns:44px 44px minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:center}
+#qx .qx-lyilyre{position:absolute;left:24px;top:50%;width:156px;transform:translateY(-50%);filter:drop-shadow(0 6px 14px rgba(0,0,0,.6));pointer-events:none}
+#qx .qx-lyibox .qx-mtitle{margin:0 0 6px -100px}
+#qx .qx-box.qx-lyibox{cursor:grab;touch-action:none}#qx .qx-box.qx-lyibox.qx-lyidrag{cursor:grabbing;transition:none}
+#qx .qx-lyihd,#qx .qx-lyir{display:grid;grid-template-columns:44px 48px minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:center}
 #qx .qx-lyihd{margin:2px 0 3px;color:#f3d688;font:700 13px/1.3 "Noto Serif SC",serif}#qx .qx-lyihd small{display:block;font:400 11.5px/1.35 inherit;color:#cfc0a0}#qx .qx-lyihd em,#qx .qx-lyit em{font-style:normal;color:#ffd77a;font-weight:700}
 #qx .qx-lyihd .qx-lyiu{color:#ffe08a}#qx .qx-lyihd .qx-lyid{color:#c9b6ff}
-#qx .qx-lyirs{display:flex;flex-direction:column;gap:3px}
-#qx .qx-lyir{padding:2px 8px;border-radius:9px;background:linear-gradient(90deg,rgba(255,240,200,.07),rgba(255,240,200,.02));border:1px solid rgba(220,190,120,.22)}
+#qx .qx-lyirs{display:flex;flex-direction:column;gap:5px}
+#qx .qx-lyir{padding:5px 10px;border-radius:9px;background:linear-gradient(90deg,rgba(255,240,200,.07),rgba(255,240,200,.02));border:1px solid rgba(220,190,120,.22)}
 #qx .qx-lyir.qx-lyicur{background:linear-gradient(90deg,rgba(255,215,120,.22),rgba(255,215,120,.05));border-color:rgba(255,220,140,.85);box-shadow:0 0 12px rgba(255,200,100,.35)}
 #qx .qx-lyihp{color:#cbb588;font-size:11px;text-align:center}#qx .qx-lyihp b{display:block;font:700 18px/1 Cinzel,Georgia,serif;color:#fff0c8}
 #qx .qx-lyimd{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 40% 32%,#fff3c4,#e8b84a 45%,#8a5a12) center/cover no-repeat;box-shadow:0 0 0 2px #f2d488,0 2px 5px rgba(0,0,0,.6)}
 #qx .qx-lyimd.qx-lyimdA{width:46px;height:46px;margin:-4px;background-size:contain;box-shadow:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.55))}
 #qx .qx-lyimd b{font:700 15px/1 Cinzel,Georgia,serif;color:#3a2200;text-shadow:0 1px 0 rgba(255,240,200,.6)}#qx .qx-lyimd b.qx-lyi3{font-size:12.5px}
-#qx .qx-lyic p{margin:0;font-size:12px;line-height:1.38;color:#efe4c8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#qx .qx-lyic p i{display:inline-block;width:15px;height:15px;margin-right:5px;border-radius:4px;font:700 10.5px/15px inherit;font-style:normal;text-align:center;vertical-align:1px}
+#qx .qx-lyic p{margin:0;font-size:12.5px;line-height:1.6;color:#efe4c8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#qx .qx-lyic p i{display:inline-flex;align-items:center;justify-content:center;width:17px;height:17px;margin-right:7px;border-radius:4px;box-sizing:border-box;font:700 11px/1 "Noto Serif SC",serif;font-style:normal;vertical-align:-1px;overflow:hidden}
+#qx.qx-l-en .qx-lyic p i{font:italic 700 14px/1 "Times New Roman",Times,Georgia,serif;padding:0 1px 3px 0}
 #qx .qx-lyiu p i{background:#b8862a;color:#fff6dc}#qx .qx-lyiu p+p i{background:rgba(184,134,42,.35);color:#f5deb0}
 #qx .qx-lyid p i{background:#6a48b0;color:#f2eaff}#qx .qx-lyid p+p i{background:rgba(106,72,176,.4);color:#ddd0ff}
-#qx.qx-l-en .qx-lyic p{font-size:11.4px;letter-spacing:-.1px}
-#qx .qx-lyits{display:grid;grid-template-columns:repeat(4,1fr);gap:6px 12px;margin-top:8px;padding-top:7px;border-top:1px solid rgba(220,190,120,.3)}
+#qx.qx-l-en .qx-lyic p{font-size:12px}
+#qx .qx-lyits{display:grid;grid-template-columns:repeat(4,1fr);gap:6px 16px;margin-top:12px;padding-top:10px;border-top:1px solid rgba(220,190,120,.3)}
 #qx .qx-lyit{display:flex;gap:6px;align-items:center}#qx .qx-lyit img{width:32px;height:32px;flex:none}#qx .qx-lyit b{display:block;color:#fff0c8;font-size:12.5px}#qx .qx-lyit b span{margin-left:4px;color:#ffd77a}#qx .qx-lyit small{display:block;color:#d8cbb0;font-size:11.5px;line-height:1.3}
 #qx .qx-lyinote{margin-top:6px;color:#bfb08e;font-size:11.5px}
-#qx .qx-lyibox .qx-mfoot{margin-top:8px;margin-left:-90px}#qx .qx-lyibox .qx-mfoot .qx-dbt{width:120px;min-width:0;height:36px;padding:0}
+#qx .qx-lyibox .qx-mfoot{margin-top:12px;margin-left:-100px}#qx .qx-lyibox .qx-mfoot .qx-dbt{width:120px;min-width:0;height:36px;padding:0}
 #qx .qx-box.qx-lybox{width:700px;max-width:94vw;min-height:0;padding:16px 26px 18px}
 #qx .qx-lystaff{position:relative;width:640px;height:190px;margin:10px auto 0;border-radius:12px;background:linear-gradient(180deg,rgba(255,246,220,.07),rgba(255,246,220,.02));border:1px solid rgba(220,190,120,.25)}
 #qx .qx-lysl{position:absolute;left:18px;right:18px;height:1.5px;background:linear-gradient(90deg,rgba(240,210,140,.35),rgba(240,210,140,.9) 8%,rgba(240,210,140,.9) 92%,rgba(240,210,140,.35))}
