@@ -1051,6 +1051,8 @@
       // 要弃固定的多张（如弃牌阶段弃 8 张）：可以分几次弃——先选几张点确定就先弃掉这些，提示里的张数随之减少，直到弃够
       if (min > 1 && min === max && !(extra && extra.canBack) && !(this._optCtx && this._optCtx.first && this._optCtx.owner === p)) {
         let left = min; const all = [];
+        const ntPrev = this._ntBatch; if (this.nightsOn) this._ntBatch = p;   // 【天方夜谭】：分几次弃的牌算一次弃牌，弃完后才问是否改写
+        try {
         while (left > 0 && !p.dead) {
           let opts = this.cardsIn(p, zones || 'h'); if (filter) opts = opts.filter(filter); if (!opts.length) break;
           if (opts.length <= left) { yield* this.discard(p, opts.slice(), reason); all.push(...opts); break; }
@@ -1058,6 +1060,11 @@
           let sel = Array.isArray(a) ? [...new Set(a)].map(id => this.cards[id]).filter(c => c && opts.includes(c)).slice(0, left) : [];
           if (!sel.length) for (const c of opts) { if (sel.length >= left) break; sel.push(c); }
           yield* this.discard(p, sel, reason); all.push(...sel); left -= sel.length;
+        }
+        } finally { this._ntBatch = ntPrev; }
+        if (all.length && !p.dead && this.nightsOn && SKILLS.nights && this._ntBatch !== p) {   // 改写：弃掉的牌先回到手里，再执行改写后的效果
+          const self = this, back = all.slice();
+          yield* SKILLS.nights.hook(this, p, 'discard', all.length, p, { restore: function* () { const cs = back.filter(c => c.loc && c.loc.zone === 'discard'); if (cs.length) yield* self.gainCards(p, cs, 'nightsBack'); } }, false);
         }
         return all;
       }
@@ -8770,7 +8777,7 @@
   // 临时牌：牌名随机（从所有牌名里等概率），花色点数随机或由技能指定；进入弃牌堆时改为移出游戏（见引擎 moveCards）
   const tempNames = () => { const D = (E.Game.defaultDeck ? E.Game.defaultDeck() : []); return [...new Set(D.map(x => x[0]))].filter(n => E.CARD_DEFS[n]); };
   E.makeTemp = (g, suit, rank) => {
-    const ns = tempNames(); const cats = ['basic', 'stratagem', 'omen', 'equip'].map(t => ns.filter(n => E.CARD_DEFS[n].type === t)).filter(x => x.length);   // 先按类别各 25%（基本牌、谋略牌、天兆牌、军备牌），再在该类别里按牌名平分
+    const ns = tempNames(); const cats = [['basic'], ['equip'], ['stratagem', 'omen']].map(ts => ns.filter(n => ts.includes(E.CARD_DEFS[n].type))).filter(x => x.length);   // 三类各 1/3：基本牌、军备牌、谋略牌与天兆牌（合为一类），再在该类里按牌名平分
     const cat = cats[Math.floor(g.rand() * cats.length)]; const name = cat[Math.floor(g.rand() * cat.length)];
     const id = Math.max(...Object.keys(g.cards).map(Number)) + 1;
     const c = new E.Card(id, name, suit || SUITS4[Math.floor(g.rand() * 4)], rank || (1 + Math.floor(g.rand() * 13))); c.g = g; g.cards[id] = c; c.temp = true; c.loc = { zone: 'void' };
@@ -9039,7 +9046,7 @@
   H.apollo = { faction: 'god', god: true, seatArt: 'fiend/seat-apollo.webp', hp: 7, gender: 'male', skills: ['heptachord'], name: ['阿波罗', 'Apollo'], title: ['光明与乐音之神', 'God of Light and Song'], rating: 10 };
   const LY_NOTES = ['Do', 'Re', 'Mi', 'Fa', 'Sol', 'La', 'Si'];
   E.LY_NOTES = LY_NOTES;
-  const LY_DMG = new Set(['duel', 'invasion', 'arrowstorm', 'damocles', 'greekfire']);   // 伤害牌：任意【杀】、【决斗】、【铁蹄压境】、【万箭齐发】、【达摩克利斯之剑】、【火攻】
+  const LY_DMG = new Set(['duel', 'invasion', 'arrowstorm', 'greekfire']);   // 伤害牌：任意【杀】、【决斗】、【铁蹄压境】、【万箭齐发】、【火攻】
   const lyDmg = c => !!c && (E.family(c) === 'strike' || LY_DMG.has(c.name));
   E.lyDmg = lyDmg;
   const lySt = (g, o) => {
@@ -9321,11 +9328,12 @@
   };
   S.nights = {
     name: ['天方夜谭', 'NIGHTS'], type: 'normal',
-    desc: ['每轮开始时，你获得 2 枚「夜灯」标记（本轮结束时弃置）。每回合限三次，当一名角色受到不是由本技能产生的正面或负面效果前，你可以将此效果改为随机一项数值为 1 的效果，然后你摸一张牌并获得 1 枚「夜灯」标记；改为前，你可以弃置 1 枚「夜灯」标记，重新随机一次。',
-      'At the start of each round, gain 2 Lamps (discarded at the end of the round). Up to three times per turn, before a character receives a positive or negative effect not produced by this skill, you may change it into a random effect with a value of 1, then draw 1 and gain 1 Lamp. Before the change, you may discard 1 Lamp to roll again.'],
+    desc: ['每轮开始时，你获得 2 枚「夜灯」标记（本轮结束时弃置）。每回合限三次，当一名角色受到不是由本技能产生的正面或负面效果前，你可以将此效果改为随机一项数值为 1 的效果，然后你摸一张牌并获得 1 枚「夜灯」标记。修改效果前，你可以弃置 1 枚「夜灯」标记，重新随机选择一次效果。',
+      'At the start of each round, gain 2 Lamps (discarded at the end of the round). Up to three times per turn, before a character receives a positive or negative effect not produced by this skill, you may change it into a random effect with a value of 1, then draw 1 and gain 1 Lamp. Before changing the effect, you may discard 1 Lamp to randomly choose the effect again.'],
     // 由引擎在每个正面 / 负面效果结算前调用；返回 true = 原效果不再结算
     *hook(g, t, kind, n, by, extra, pos) {
       if (!t || t.dead || !g.inPlay || g._ntAsking) return false;
+      if (kind === 'discard' && g._ntBatch === t && !(extra && extra.restore)) return false;   // 分几次弃牌：弃完后统一问
       const sk = g._nightsSkip; if (sk && sk.length) { const tk = sk.find(x => x.p === t && x.kind === kind); if (tk) { sk.splice(sk.indexOf(tk), 1); return false; } }
       const ids = kind === 'loseSkill' || kind === 'nullify' || kind === 'gainSkill' ? (Array.isArray(extra) ? extra.slice() : null) : null;
       const orig = { kind, n: NT_NOVAL.includes(kind) ? 0 : n, pos, ids, txt: ntTxt(kind, n, ids) };
@@ -9347,8 +9355,9 @@
         } finally { g._ntAsking = false; }
         if (a !== 'nightsOk') return false;
         st.used++;
-        g.log('skill', { seat: o.seat, skill: 'nights', targets: [t.seat], line: res.pos ? 1 : 2 });
+        g.log('skill', { seat: o.seat, skill: 'nights', targets: [t.seat] });
         g.log('nightsTurn', { seat: o.seat, target: t.seat, from: orig.txt, to: res.txt, kind: res.kind, pos: res.pos });
+        if (extra && extra.restore) yield* extra.restore();   // 分次弃掉的牌回到手里
         yield* ntApply(g, o, t, res, by);
         if (!o.dead) { const tok = { p: o, kind: 'draw' }; (g._nightsSkip || (g._nightsSkip = [])).push(tok); try { yield* g.draw(o, 1, 'nights'); } finally { const L = g._nightsSkip, i = L.indexOf(tok); if (i >= 0) L.splice(i, 1); } }
         if (!o.dead) { const st2 = ntSt(g, o); st2.lamps++; g.log('nightsLamp', { seat: o.seat, lamps: st2.lamps }); }
@@ -18132,7 +18141,7 @@ window.QX_SCH_ART = {"bg": "qxi/75ab5a6fb541ad.webp", "lamp": "qxi/1dbd863d2da4e
       <div class="qx-lyihd"><span></span><span></span><span class="qx-lyiu">${zh ? '正弦 · 体力值增加时' : 'Rising · when health increases'}<small>${nx('up')}</small></span><span class="qx-lyid">${zh ? '逆弦 · 体力值减少时' : 'Falling · when health decreases'}<small>${nx('down')}</small></span></div>
       <div class="qx-lyirs">${rows}</div>
       <div class="qx-lyits">${toks}</div>
-      <div class="qx-lyinote">${esc(zh ? '伤害牌：【杀】【火杀】【雷杀】【决斗】【铁蹄压境】【万箭齐发】【达摩克利斯之剑】【火攻】；其余为非伤害牌。' : 'Damage cards: Strike, Fire Strike, Thunder Strike, Duel, Invasion, Arrowstorm, Damocles, Greek Fire; all others are non-damage cards.')}</div>
+      <div class="qx-lyinote">${esc(zh ? '伤害牌：【杀】【火杀】【雷杀】【决斗】【铁蹄压境】【万箭齐发】【火攻】；其余为非伤害牌。' : 'Damage cards: Strike, Fire Strike, Thunder Strike, Duel, Invasion, Arrowstorm, Greek Fire; all others are non-damage cards.')}</div>
       <div class="qx-mfoot"><button class="qx-dbt qx-primary" data-lyiclose="1">${esc(zh ? '关闭' : 'Close')}</button></div></div>`;
     guard(el);
     // 拖动：按住窗口任意空白处拖（按钮除外）；拖过之后松手不算点击
@@ -18251,7 +18260,7 @@ window.QX_SCH_ART = {"bg": "qxi/75ab5a6fb541ad.webp", "lamp": "qxi/1dbd863d2da4e
   const gNow = () => window.qxTable && window.qxTable.g;
   // 标记：「夜灯」（本轮的重抽次数）、「失章」（被永久失去的阶段）
   if (TK) {
-    TK.ntLamp = { name: ['「夜灯」', 'Lamp'], count: p => { const s = ntOf(p), g = gNow(); return s && g && s.round === g.round ? s.lamps || 0 : 0; }, show: p => { const s = ntOf(p), g = gNow(); return !p.dead && !!s && !!g && s.round === g.round && s.lamps > 0; }, from: p => p.seat, srcSkill: 'nights', icon: () => AR().lamp || '' };
+    TK.ntLamp = { name: ['「夜灯」', 'Lamp'], count: p => { const s = ntOf(p), g = gNow(); return s && g && s.round === g.round ? s.lamps || 0 : 0; }, show: p => !p.dead && !!(p.skills && p.skills.includes('nights')) && !(p.nullSkills && p.nullSkills.nights), /* 常驻：没有「夜灯」时显示 0；失去技能或技能无效时才消失 */ from: p => p.seat, srcSkill: 'nights', icon: () => AR().lamp || '' };
     TK.ntLost = { name: ['「失章」', 'Lost Chapter'], count: p => ((p.marks && p.marks.lostPhases) || []).length, show: p => !p.dead && !!(p.marks && p.marks.lostPhases && p.marks.lostPhases.length), from: p => p.marks && p.marks.lostBy != null ? p.marks.lostBy : p.seat, srcSkill: 'cliffhanger', icon: () => AR().book || '',
       label: p => { const L = (p.marks && p.marks.lostPhases) || []; const T = window.qxTable && window.qxTable.T; const nm = ph => T ? T.phaseLabel(ph) : ph; return ['「失章」：' + L.map(nm).join('、'), 'Lost Chapter: ' + L.map(nm).join(', ')]; } };
   }
@@ -18783,7 +18792,7 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
       B('交换体力值不算受到伤害，也不算回复体力。', 'Swapping health is neither damage nor recovery.'),
     ],
     odin: [
-      B('临时牌：牌名随机，基本牌、谋略牌、天兆牌、军备牌各占 25%，同一类别里每种牌名机会相同；花色和点数随机或由技能指定；进入弃牌堆时改为移出游戏。', 'Temporary card: its name is random: basic card, Stratagem, Omen or Arsenal card with 25% each, then every name in that category equally likely; and its suit and rank are random or set by the skill. When it would go to the discard pile, it is removed from the game instead.'),
+      B('临时牌：牌名随机，先在三类中各以 1/3 的机会选一类：基本牌、军备牌、谋略牌与天兆牌（合为一类），再在该类里每种牌名机会相同；花色和点数随机或由技能指定；进入弃牌堆时改为移出游戏。', 'Temporary card: its name is random: first one of three groups with 1/3 each (basic cards, Arsenal cards, or Stratagems and Omens together), then every name in that group equally likely; and its suit and rank are random or set by the skill. When it would go to the discard pile, it is removed from the game instead.'),
       B('宿命效果：不是技能，不会被失去或无效，奥丁阵亡后照样有效；同一效果可以叠加，每一个单独计算。在第 R 轮开始时获得、持续 X 轮的效果，到第 R+X 轮开始时（【诸神黄昏】之前）移除。', 'Wyrd effects are not skills: they cannot be lost or nullified, and they stay after Odin dies. The same effect can stack, and each copy works on its own. An effect gained at the start of round R that lasts X rounds is removed at the start of round R+X, before Ragnarok.'),
     ],
     scheherazade: [
@@ -18793,7 +18802,7 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
       B('永久失去的阶段不再进行，也不会触发该阶段的时机。', 'A lost phase never happens again, and nothing triggers at it.'),
     ],
     apollo: [
-      B('伤害牌：【杀】【火杀】【雷杀】【决斗】【铁蹄压境】【万箭齐发】【达摩克利斯之剑】【火攻】；其余都是非伤害牌。', 'Damage cards: Strike, Fire Strike, Thunder Strike, Duel, Invasion, Arrowstorm, Damocles and Greek Fire; all others are non-damage cards.'),
+      B('伤害牌：【杀】【火杀】【雷杀】【决斗】【铁蹄压境】【万箭齐发】【火攻】；其余都是非伤害牌。', 'Damage cards: Strike, Fire Strike, Thunder Strike, Duel, Invasion, Arrowstorm and Greek Fire; all others are non-damage cards.'),
       B('军备栏右侧的「弦音」按钮可查看每点体力对应的正弦 / 逆弦效果和各标记的含义。', 'The Notes button right of the arsenal area shows the Rising / Falling effect at each health and what each token means.'),
       B('【七弦神律】与【神息还生】不能同时拥有。', 'Heptachord and Ankh cannot be held together.'),
     ],
@@ -18965,9 +18974,9 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
       B(['重置', '横置的角色解除横置，背面朝上的武将牌翻至正面；两者都有时两者都执行。'], ['Reset', 'A chained character becomes unchained and a face-down hero card turns face up; if both apply, do both.']),
       B(['永久失去阶段', '该角色此后的每个回合都没有这个阶段，也不会触发这个阶段的任何时机（山鲁佐德【悬而未决】）。'], ['Losing a phase', 'That character\'s turns no longer have this phase, and nothing triggers at it (Scheherazade\'s Cliffhanger).']),
       B(['宿命效果', '奥丁赋予的效果：不是技能，不会被失去或无效，奥丁阵亡后照样有效；同一效果可以叠加，持续若干轮后移除。'], ['Wyrd effects', 'Effects given by Odin: not skills, so they cannot be lost or nullified, and they stay after Odin dies. They stack, and each is removed after its rounds run out.']),
-      B(['临时牌', '牌名随机生成的牌（奥丁、阿波罗）；进入弃牌堆时改为移出游戏。'], ['Temporary card', 'A card with a randomly generated name (Odin, Apollo); when it would go to the discard pile, it is removed from the game instead.']),
+      B(['临时牌', '牌名随机生成的牌（奥丁、阿波罗）：基本牌、军备牌、谋略牌与天兆牌（合为一类）三类各占 1/3，同一类里每种牌名机会相同；进入弃牌堆时改为移出游戏。'], ['Temporary card', 'A card with a randomly generated name (Odin, Apollo): basic cards, Arsenal cards, and Stratagems with Omens each have 1/3, then every name in the group is equally likely; when it would go to the discard pile, it is removed from the game instead.']),
       B(['弦音', '阿波罗【七弦神律】的七个音符 Do Re Mi Fa Sol La Si，分别对应体力 1～7。体力值增加后触发当前体力的「正弦」，减少后触发「逆弦」；每两次「弱音」后第三次为「强音」。'], ['Notes', 'The seven notes of Apollo\'s Heptachord, Do to Si, one for each health 1-7. After health rises, the current note\'s Rising effect triggers; after it falls, its Falling effect. Every third trigger after two Pianos is a Forte.']),
-      B(['伤害牌', '【杀】【火杀】【雷杀】【决斗】【铁蹄压境】【万箭齐发】【达摩克利斯之剑】【火攻】；其余都是非伤害牌。'], ['Damage cards', 'Strike, Fire Strike, Thunder Strike, Duel, Invasion, Arrowstorm, Damocles and Greek Fire; all others are non-damage cards.']),
+      B(['伤害牌', '【杀】【火杀】【雷杀】【决斗】【铁蹄压境】【万箭齐发】【火攻】；其余都是非伤害牌。'], ['Damage cards', 'Strike, Fire Strike, Thunder Strike, Duel, Invasion, Arrowstorm and Greek Fire; all others are non-damage cards.']),
       B(['三项数值', '出牌阶段使用【杀】的次数上限、摸牌阶段的摸牌数、体力上限。有些技能会永久改变它们。'], ['The three values', 'Your Strike limit in the Play phase, the number of cards you draw in the Draw phase, and your max health. Some skills change them for good.']),
       B(['回溯', '一种特殊结算（梅林【溯时归元】）：记录时在其区域里的牌，从现在的位置回到原来的位置；记录后才进入其区域的牌置入弃牌堆，原栏位被新的军备牌占住时，新的军备牌也置入弃牌堆；体力、体力上限和技能直接改回记录时的数值。回溯过程中不触发任何技能。'], ['Rewind', 'A special resolution (Merlin\'s Rewind): the cards that were in their areas when recorded return to where they were, wherever they are now; cards that entered their areas afterwards are discarded, including a new Arsenal card occupying a recorded slot; health, max health and skills are simply set back to the recorded values. No skill triggers during a rewind.']),
       B(['真实伤害', '伤害类型的一种。真实伤害不会触发受伤角色因此伤害进入的以下时机的技能：受到伤害时、受到伤害后、进入濒死状态时、处于濒死状态时、死亡时。它不是属性伤害，不会传导。'], ['True damage', 'A damage type. It does not trigger any skill of the damaged character at these timings caused by it: when taking damage, after taking damage, on entering the dying state, while dying, and on death. It is not elemental, so it does not conduct.']),
@@ -20819,7 +20828,7 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
     // 技能名横幅（黑框）和台词一起出：台词不是由「发动」记录触发的（用牌时念的技能、锁定技生效、补播等），就在这里同时弹出横幅；之后同一次发动的「发动」记录不再弹第二次
     if (src.type !== 'skill' && this.skillFx && this.animMult && this.animMult() && g) { try { const ek = l.seat + ':' + l.skill + ':' + win; this._fxEarly = this._fxEarly || new Set(); if (this._fxEarly.size > 200) this._fxEarly.clear(); this._fxEarly.add(ek); this.skillFx(l.seat, l.skill, this.animMult(), true); } catch (e) {} }
     if (lord) { const p = this.g && this.g.p(l.seat); const h = p && E.HEROES[p.hero]; return this.voPlay(`voice/lord_${h && h.gender === 'female' ? 'f' : 'm'}_${lordVo(l.skill)}${n}.mp3`, 'voice', l.seat, l.skill); }
-    const vf = `voice/${v[0]}_${l.skill}${l.skill === 'allseeing' ? (src.retouch || l.retouch ? 2 : 1) : l.skill === 'heptachord' ? (l.note != null ? l.note + 1 : src.note != null ? src.note + 1 : 8) : l.skill === 'nights' && (l.line || src.line) ? (l.line || src.line) : pick(v[0] + ':' + l.skill, v[1])}.mp3`;   /* 【卢恩启示】：判定无效说第 1 句，改判说第 2 句 */
+    const vf = `voice/${v[0]}_${l.skill}${l.skill === 'allseeing' ? (src.retouch || l.retouch ? 2 : 1) : l.skill === 'heptachord' ? (l.note != null ? l.note + 1 : src.note != null ? src.note + 1 : 8) : pick(v[0] + ':' + l.skill, v[1])}.mp3`;   /* 【卢恩启示】：判定无效说第 1 句，改判说第 2 句 */
     if (l.skill === 'hemlock' && this._vo) { const d = (this._vo.seat[l.seat] || []).find(x => !x.ended && !x.paused && !x._sk && x._vk === 'voice'); if (d) { d.addEventListener('ended', () => this.voPlay(vf, 'voice', l.seat, l.skill)); return null; } }   // 【恪守原则】与阵亡同时：等阵亡台词说完再说
     return this.voPlay(vf, 'voice', l.seat, l.skill);
   };
