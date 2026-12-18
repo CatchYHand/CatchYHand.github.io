@@ -8337,7 +8337,7 @@
     finish: ['pearl', 'telescope', 'favor', 'vendetta', 'overhang', 'aquila', 'automata', 'homeward'],   // 【魂归故里】：回合结束时（没有「魂」才发动）
     damaged: ['divert', 'narrows', 'unchain', 'vengeance', 'calling', 'trade', 'exile', 'ravage', 'wrath', 'centralize', 'forbear', 'treason', 'purge', 'frenzy', 'pillage', 'mandate', 'unbeaten', 'guernsey'],   // 【百战百胜】受到伤害后令来源执行相同效果；【孤岛藏锋】受到伤害后与来源交换手牌
     play: ['schiltron', 'reform', 'eppur', 'vici', 'allure', 'lever', 'lecture', 'proof', 'anoint', 'domesday', 'alliance', 'journal', 'codex', 'invert', 'scheme', 'fireship', 'volley', 'emancipate', 'address', 'lamp', 'laurel', 'coil', 'intrigue', 'marrow', 'beguile', 'dominion', 'slander', 'purge', 'charm',
-      'elenchus', 'longing', 'suzerain', 'gambit', 'voyage', 'lucky', 'press', 'minutiae', 'lepanto', 'quixote', 'siege', 'delaware', 'candlesticks', 'revolutionary', 'destiny'],   // 新武将：逐个对照描述，只收出牌阶段主动发动的技能（【抒情残篇】【宽仁厚德】【曲诉衷肠】【精密解剖】等出牌阶段内被动触发的不算）
+      'elenchus', 'longing', 'suzerain', 'gambit', 'voyage', 'lucky', 'press', 'minutiae', 'lepanto', 'quixote', 'siege', 'delaware', 'candlesticks', 'revolutionary', 'destiny', 'heptachord'],   /* 【七弦神律】：出牌阶段限一次交换两个弦音；获得时体力上限变为 7，失去后保留 */   // 新武将：逐个对照描述，只收出牌阶段主动发动的技能（【抒情残篇】【宽仁厚德】【曲诉衷肠】【精密解剖】等出牌阶段内被动触发的不算）
   };
   const seekAt = (id, ev) => { const d = S[id]; return !!d && ((d.seekAt && d.seekAt.includes(ev)) || SEEK_AT[ev].includes(id)); };
   E.SEEK_AT = SEEK_AT;
