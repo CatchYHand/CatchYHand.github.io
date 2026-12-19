@@ -838,7 +838,7 @@
     duelFlush() {   // 议会：只剩执笔者与伏笔者两人时，所有结算完成后播报一次「最终对决」
       if (!this._duelPending || this.over || this.players.some(q => q.dying)) return;
       this._duelPending = false; const al = this.alive;
-      if (al.length === 2 && al.some(q => q.role === 'chancellor') && al.some(q => q.role === 'schemer')) { this._duelDone = true; this.log('finalDuel', { seats: al.map(q => q.seat) }); }
+      if (al.length === 2 && al.some(q => q.role === 'chancellor') && al.some(q => q.role === 'schemer')) { this._duelDone = true; this.log('finalDuel', { seats: al.map(q => q.seat).sort((a, b) => (this.players[a].role === 'chancellor' ? -1 : 1)) }); }
     }
     *pressFlush() {
       const cs = this.processing.filter(c => c && c.pressHold != null); if (!cs.length) return;
@@ -1792,6 +1792,7 @@
     assignHero(p, key) {
       const h = HEROES[key]; if (!h) return;
       p.hero = key; p.gender = h.gender || 'male'; p.faction = h.faction; p.maxHp = h.hp; p.skills = (h.skills || []).slice();
+      if (h.fiend === 2 && !this.colossus) p.maxHp = 3;   // 议会模式：魔将（完全体）体力上限为 3
       if (p.role === 'chancellor') {
         if (this.n >= 5 && !h.god && !(h.skills || []).some(id => SKILLS[id] && SKILLS[id].noLordHp)) p.maxHp += 1;   // 【宇宙洪荒】：伽利略当执笔者也不加   // 神将当执笔者不加体力上限（也没有执笔技）
         const lord = this.opts.noLord ? null : Game.lordSkills[h.faction]; if (lord) p.skills.push(lord);
@@ -11844,9 +11845,11 @@ window.qxImgRetry = window.qxImgRetry || function (im) { const n = +im.dataset.r
 #qx .qx-hpksovt{font:900 22px/1.2 "Ma Shan Zheng","Noto Serif SC",serif;letter-spacing:.2em;padding-left:.2em;color:#f6d98a;text-shadow:0 2px 3px #000,0 0 10px rgba(240,190,80,.3)}
 #qx.qx-l-en .qx-hpksovt{font:700 16px/1.3 Cinzel,Georgia,serif;letter-spacing:.06em}
 #qx .qx-hpkc.qx-hpkbig{width:170px;height:227px;cursor:default}
+#qx .qx-cfhpx{position:absolute;left:83.33%;top:26.48%;width:9.09%;aspect-ratio:1;border-radius:50%;z-index:3;pointer-events:none;background:radial-gradient(circle,rgba(18,8,22,.7) 0 62%,rgba(18,8,22,0) 72%)}
+#qx .qx-cfhpx::after{content:'';position:absolute;inset:14%;background:linear-gradient(45deg,transparent 42%,#e02a20 42% 58%,transparent 58%),linear-gradient(-45deg,transparent 42%,#e02a20 42% 58%,transparent 58%);filter:drop-shadow(0 0 1px #000) drop-shadow(0 0 2px rgba(0,0,0,.8))}
 #qx .qx-hpkc.qx-hpkbig,#qx .qx-hpkc.qx-hpkbig:hover{top:0;transform:none;transition:none;box-shadow:0 6px 16px rgba(0,0,0,.6)}
 #qx .qx-hpksk{width:100%;box-sizing:border-box;flex:1;min-height:0;overflow:hidden;font-size:13px;line-height:1.55;color:#e8dcbc;background:rgba(14,10,6,.55);border:1px solid rgba(214,176,90,.35);border-radius:6px;padding:7px 12px}
-#qx .qx-hpksk p{margin:0 0 9px}#qx .qx-hpksk p:last-child{margin-bottom:0}#qx .qx-box.qx-hpk.qx-hpk2{width:1100px}#qx .qx-hpk2 .qx-hpkbody{height:auto;min-height:484px;align-items:stretch;gap:34px}#qx .qx-hpk2 .qx-hpkgrid{gap:18px 30px;padding-right:8px}#qx .qx-hpk2 .qx-hpksov{height:auto}#qx .qx-hpk2 .qx-hpksk{flex:none;overflow:visible}#qx .qx-hpk2 .qx-hpkgrid{align-self:center}#qx .qx-hpk2 .qx-hpkrc{display:flex;flex-direction:column;align-items:center;justify-content:center}#qx .qx-hpk2 .qx-hpkrc .qx-hpkgrid{margin:auto 0}#qx .qx-hpk2 .qx-hpkrc .qx-hpkft{margin-top:18px}
+#qx .qx-hpksk p{margin:0 0 9px}#qx .qx-hpksk p:last-child{margin-bottom:0}#qx .qx-box.qx-hpk.qx-hpk2{width:1260px}#qx .qx-hpk2 .qx-hpkbody{height:540px;min-height:0;align-items:stretch;gap:34px}#qx .qx-hpk2 .qx-hpkgrid{gap:18px 30px;padding-right:8px}#qx .qx-hpk2 .qx-hpksov{height:auto;min-height:0}#qx .qx-hpk2 .qx-hpksk{flex:1 1 auto;min-height:0;overflow:hidden}#qx .qx-hpk2 .qx-hpkgrid{align-self:center}#qx .qx-hpk2 .qx-hpkrc{display:flex;flex-direction:column;align-items:center;justify-content:center}#qx .qx-hpk2 .qx-hpkrc .qx-hpkgrid{margin:auto 0}#qx .qx-hpk2 .qx-hpkrc .qx-hpkft{margin-top:18px}
 #qx .qx-hpksk b{color:#f6d98a;margin-right:4px}
 #qx .qx-hpksk .qx-tagi{margin-right:4px}
 #qx .qx-hpkvl{align-self:stretch;width:1px;background:linear-gradient(180deg,transparent,rgba(214,176,90,.75) 15%,rgba(214,176,90,.75) 85%,transparent);position:relative}
@@ -13640,6 +13643,9 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     smallSrc(name) { const k = `${this.artKey(name)}-${this.lang}`; const O = window.QX_NEW_ART && window.QX_NEW_ART.small; return (O && O[k]) || this.asset(`small/${k}.webp`); }   // 修过的小卡图优先
     largeSrc(name) { const k = `${this.artKey(name)}-${this.lang}`; const O = window.QX_NEW_ART && window.QX_NEW_ART.large; return (O && O[k]) || this.asset(`large/${k}.webp`); }
     idSrc(role, big) { const u = this.asset(`identity/${role}-${this.lang}${big ? '' : '-small'}.webp`); return (window.QX_IDBLOB && QX_IDBLOB[u]) || u; }   // 身份牌：开局前载入后留一份在内存里（blob），之后不再走网络，避免网站更新/缓存过期时偶发载不出来
+    heroHpOf(key) { const h = E.HEROES[key]; if (!h) return 4; return h.fiend === 2 && !this.colMode() ? 3 : h.hp; }   // 议会模式：魔将体力上限为 3
+    colMode() { return this.g ? !!this.g.colossus : !!(this.settings && this.settings.mode === 'colossus'); }
+    cfHpX(key) { const h = E.HEROES[key]; return h && h.fiend === 2 && !this.colMode() ? '<i class="qx-cfhpx" aria-hidden="true"></i>' : ''; }   // 议会模式的魔将牌：右上角第 4 格体力打叉
     heroSrc(key, big) { const h = E.HEROES[key]; if (h && h.artDir) return this.asset(`${h.artDir}/${h.artFile || key}-${this.lang}${big ? '' : '-small'}.webp`); return this.asset(`heroes/${h.faction}/${key}-${this.lang}${big ? '' : '-small'}.webp`); }
     heroPicHTML(p, size) { // 座位武将牌：小图 + 身份牌角标
       const shown = this.heroShown(p);
@@ -13729,7 +13735,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       if (heroKey) {
         const T = this.T, t = T.t, h = E.HEROES[heroKey];
         const sk = h.skills.concat(this.g && this.g.players.some(p => p.hero === heroKey && p.role === 'chancellor') ? [] : []).map(id => { const d = E.SKILLS[id] || {}; const tag = this.skTagText(d), tgk = this.skTagKey(d); return `<p><b>${esc(T.skillName(id))}</b>${tag ? ' [' + esc(tag) + ']' : ''} ${esc(T.skillDesc(id))}</p>`; }).join('');
-        inner = `<div class="qx-zoomcard qx-zhero"><img src="${this.heroSrc(heroKey, true)}" alt="${esc(T.heroName(heroKey))}"></div><div class="qx-zside"><h4>${esc(T.heroName(heroKey))} · ${esc(T.heroTitle(heroKey))}</h4><div class="qx-meta">${esc(T.faction(h.faction))} · ${esc(t('hpN', { n: h.hp }))}</div>${sk}</div>`;
+        inner = `<div class="qx-zoomcard qx-zhero"><img src="${this.heroSrc(heroKey, true)}" alt="${esc(T.heroName(heroKey))}">${this.cfHpX(heroKey)}</div><div class="qx-zside"><h4>${esc(T.heroName(heroKey))} · ${esc(T.heroTitle(heroKey))}</h4><div class="qx-meta">${esc(T.faction(h.faction))} · ${esc(t('hpN', { n: this.heroHpOf(heroKey) }))}</div>${sk}</div>`;
       }
       else if (idRole) inner = `<div class="qx-zoomcard"><img src="${idRole === 'back' ? this.backSrc('identity', true) : this.idSrc(idRole, true)}" alt=""></div>`;
       else {
@@ -13903,7 +13909,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       const star = this.asset('seatgen/star-on.png');
       const sk = ids.map(id => { const of = p ? this.asmFac(p, id) : null; const d0 = E.SKILLS[id]; const d = of ? this.skBorrowDef(d0) : d0; const tag = this.skTagText(d), tgk = this.skTagKey(d); const used = p && d.type === 'limited' && p.skillState[id];   // 借来的技能：牌匾用原本时代的，魔将技能去掉「变身技」标签
         return `<div class="qx-hvsk"><div class="qx-hvskh">${this.hvPlaque(of || this.skFac(d, h.faction), T.skillName(id))}${tag ? `<i class="qx-tg qx-tg-${tgk}"><span class="qx-tgt">${esc(tag)}</span></i>${this.skTag2(tgk, 'qx-tg ')}` : ''}${d.derivedFrom ? `<i class="qx-tg qx-rblatertag"><span class="qx-tgt">${esc(this.lang === 'zh' ? `由【${T.skillName(d.derivedFrom)}】获得` : `Gained via ${T.skillName(d.derivedFrom)}`)}</span></i>` : ''}${used ? `<i class="qx-tg qx-hvused"><span class="qx-tgt">${esc(t('used'))}</span></i>` : ''}</div><p>${esc(T.skillDesc(id))}</p></div>`; }).join('');
-      return `<div class="qx-hvhead">${cfg.emblem ? `<img class="qx-hvemb" src="${this.asset(cfg.emblem)}" alt="" draggable="false">` : ''}<b>${esc(T.heroName(key))}</b><em>${esc(T.heroTitle(key))}</em><span class="qx-hvfac" style="background:${T.factionColor(h.faction)}">${esc(T.faction(h.faction))}</span><span class="qx-hvhp" data-tip="${esc(t('hpN', { n: h.hp }))}">${p ? (() => { const hp = this.hpOf(p); return `<b class="qx-hvhpn${hp <= 0 ? ' qx-hvhplow' : ''}">${hp}/${p.maxHp}</b>`; })() : ''}${Array.from({ length: h.hp }, () => `<img src="${star}" alt="">`).join('')}</span></div><div class="qx-hvsks">${sk}</div>`;
+      return `<div class="qx-hvhead">${cfg.emblem ? `<img class="qx-hvemb" src="${this.asset(cfg.emblem)}" alt="" draggable="false">` : ''}<b>${esc(T.heroName(key))}</b><em>${esc(T.heroTitle(key))}</em><span class="qx-hvfac" style="background:${T.factionColor(h.faction)}">${esc(T.faction(h.faction))}</span><span class="qx-hvhp" data-tip="${esc(t('hpN', { n: this.heroHpOf(key) }))}">${p ? (() => { const hp = this.hpOf(p); return `<b class="qx-hvhpn${hp <= 0 ? ' qx-hvhplow' : ''}">${hp}/${p.maxHp}</b>`; })() : ''}${Array.from({ length: this.heroHpOf(key) }, () => `<img src="${star}" alt="">`).join('')}</span></div><div class="qx-hvsks">${sk}</div>`;
     }
     // 右键武将：立绘原图在左（窗口外），右边半透明信息窗；整体放在桌面中央那块空地（上方武将牌之下、提示文字之上），不挡武将和操作按钮
     openHeroDetail(src, key, touch) {
@@ -16606,8 +16612,8 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       if (fx && !fx.ta && req.options[fx.i] !== fx.old) fx.ta = now;   // 新武将到了：烧完之后（或现在，如果已经烧完）翻面
       // 换一个：旧武将从下往上烧掉，露出同一格里背面朝上的新武将，再翻面
       const fxHTML = (k2, i) => fx && fx.i === i ? `<div class="qx-hpkfx" data-fixstyle style="--hpkd:-${now - fx.t0}ms"><div class="qx-hpkfp${fx.ta ? ' qx-hpkgo' : ''}"${fx.ta ? ' data-fixstyle' : ''} style="--hpkf:${fx.ta ? Math.max(fx.t0 + HPK_BURN_MS, fx.ta) - now : 0}ms"><img class="qx-hpkbk" src="${this.asset('seatgen/art/ui-heroback.webp')}" alt="" draggable="false">${fx.ta ? `<img class="qx-hpkfnt" src="${this.heroSrc(k2)}" alt="" draggable="false">` : ''}</div><img class="qx-hpkold" src="${this.heroSrc(fx.old)}" alt="" draggable="false"><img class="qx-hpkedge" src="${this.heroSrc(fx.old)}" alt="" draggable="false"><i class="qx-hpkemb"></i>${[12, 27, 41, 55, 68, 83, 34, 61].map((x, j) => { const sd = (j * 211) % 820; return `<b class="qx-hpkspk" style="left:${x}%;bottom:${Math.max(0, Math.round(sd / 950 * 124 - 12))}%;--sd:${sd}ms;--sx:${(j % 2 ? 1 : -1) * (6 + j * 2)}px"></b>`; }).join('')}</div>` : '';
-      const card = (k2, i) => `<div class="qx-hpkcell"><div class="qx-hpkc${sel === k2 ? ' qx-on' : ''}${fxHTML(k2, i) ? ' qx-hpkburn' : ''}" data-hpk="${k2}" data-hpkhover="${k2}"><img src="${this.heroSrc(k2)}" alt="${esc(T.heroName(k2))}" draggable="false">${fxHTML(k2, i)}</div>${req.noRefresh ? '' : `<button class="qx-hpkre" data-refresh="${i}"${req.refreshed[i] || (fx && fx.i === i) || (fx && !fx.ta) ? ' disabled' : ''}>${esc(t(req.refreshed[i] || (fx && fx.i === i) ? 'hpkReDone' : 'hpkRe'))}</button>`}</div>`;
-      const sovHTML = sov ? `<div class="qx-hpksov${E.HEROES[sov].faction === 'fiend' ? ' qx-hpksovF' : ''}"><div class="qx-hpksovt">${esc(t(g.colossus ? 'hpkFiendPicked' : 'hpkSovPicked'))}</div><div class="qx-hpkc qx-hpkbig"><img src="${this.heroSrc(sov)}" alt="" draggable="false"></div><div class="qx-hpksovn"><b>${esc(T.heroName(sov))}</b><em>${esc(T.heroTitle(sov))}</em><span class="qx-hpksovhp" title="${esc(t('hpN', { n: E.HEROES[sov].hp }))}">${Array.from({ length: E.HEROES[sov].hp }, () => `<img src="${E.HEROES[sov].faction === 'fiend' && window.QX_FIEND_ART ? window.QX_FIEND_ART.yy.gy1 : this.asset('seatgen/star-on.png')}" alt="">`).join('')}</span></div><div class="qx-hpksk" style="font-size:${this._hpkFs && this._hpkFs.k === sov ? this._hpkFs.fs : 13.5}px">${(E.HEROES[sov].fiendNext ? E.HEROES[E.HEROES[sov].fiendNext].skills : ((g.players.find(p => p.role === 'chancellor') || {}).skills || E.HEROES[sov].skills)).map(id => { const d = E.SKILLS[id] || {}; const tg = this.skTagText(d), tk = this.skTagKey(d); return `<p><b>${esc(T.skillName(id))}</b>${tg ? `<i class="qx-tagi qx-tg qx-tg-${tk}"><span class="qx-tgt">${esc(tg)}</span></i>${this.skTag2(tk, 'qx-tagi qx-tg ')}` : ''}${esc(T.skillDesc(id))}</p>`; }).join('')}</div></div><div class="qx-hpkvl"></div>` : '';
+      const card = (k2, i) => `<div class="qx-hpkcell"><div class="qx-hpkc${sel === k2 ? ' qx-on' : ''}${fxHTML(k2, i) ? ' qx-hpkburn' : ''}" data-hpk="${k2}" data-hpkhover="${k2}"><img src="${this.heroSrc(k2)}" alt="${esc(T.heroName(k2))}" draggable="false">${fxHTML(k2, i) || this.cfHpX(k2)}</div>${req.noRefresh ? '' : `<button class="qx-hpkre" data-refresh="${i}"${req.refreshed[i] || (fx && fx.i === i) || (fx && !fx.ta) ? ' disabled' : ''}>${esc(t(req.refreshed[i] || (fx && fx.i === i) ? 'hpkReDone' : 'hpkRe'))}</button>`}</div>`;
+      const sovHTML = sov ? `<div class="qx-hpksov${E.HEROES[sov].faction === 'fiend' ? ' qx-hpksovF' : ''}"><div class="qx-hpksovt">${esc(t(g.colossus ? 'hpkFiendPicked' : 'hpkSovPicked'))}</div><div class="qx-hpkc qx-hpkbig"><img src="${this.heroSrc(sov)}" alt="" draggable="false">${this.cfHpX(sov)}</div><div class="qx-hpksovn"><b>${esc(T.heroName(sov))}</b><em>${esc(T.heroTitle(sov))}</em><span class="qx-hpksovhp" title="${esc(t('hpN', { n: this.heroHpOf(sov) }))}">${Array.from({ length: this.heroHpOf(sov) }, () => `<img src="${E.HEROES[sov].faction === 'fiend' && window.QX_FIEND_ART ? window.QX_FIEND_ART.yy.gy1 : this.asset('seatgen/star-on.png')}" alt="">`).join('')}</span></div><div class="qx-hpksk" style="font-size:${this._hpkFs && this._hpkFs.k === sov ? this._hpkFs.fs : 13.5}px${this._hpkFs && this._hpkFs.k === sov && this._hpkFs.lh ? ';line-height:' + this._hpkFs.lh : ''}">${(E.HEROES[sov].fiendNext ? E.HEROES[E.HEROES[sov].fiendNext].skills : ((g.players.find(p => p.role === 'chancellor') || {}).skills || E.HEROES[sov].skills)).map(id => { const d = E.SKILLS[id] || {}; const tg = this.skTagText(d), tk = this.skTagKey(d); return `<p><b>${esc(T.skillName(id))}</b>${tg ? `<i class="qx-tagi qx-tg qx-tg-${tk}"><span class="qx-tgt">${esc(tg)}</span></i>${this.skTag2(tk, 'qx-tagi qx-tg ')}` : ''}${esc(T.skillDesc(id))}</p>`; }).join('')}</div></div><div class="qx-hpkvl"></div>` : '';
       const cols = sov ? 2 : (req.noRefresh && req.options.every(k => (E.HEROES[k] || {}).fiend === 1) ? Math.min(5, req.options.length) : 4);   // 魔将选将：一行 5 个，多的换行（最多 10 个）
       const ft = `<div class="qx-hpkft"><button class="qx-dbt qx-primary" data-act="heroOk"${sel ? '' : ' disabled'}>${esc(t('confirm'))}</button></div>`;   // 有执笔者 / 魔将展示时，确认按钮放在右边候选武将的正下方
       return `<div class="qx-box qx-uwin qx-hpk${sov ? ' qx-hpk2' : ''}"><i class="qx-optcn qx-optcn1"></i><i class="qx-optcn qx-optcn2"></i><i class="qx-optcn qx-optcn3"></i><i class="qx-optcn qx-optcn4"></i>
@@ -16632,11 +16638,12 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     // 执笔者已选的武将技能：窗口大小固定，字号自动缩小到全部写得下（不出现滚动条）
     fitHpkSkills() {
       const b = this.$('.qx-modal .qx-hpksk'); if (!b) return; const box = b.closest('.qx-box');
-      // 窗口按技能文字变高，字号不缩小；只有窗口比屏幕还高时，才把字号略微缩小（最小 12px）
+      // 窗口高度固定（所有武将一样高）：技能文字写不下时把字号略微缩小（最小 11.5px）
       let fs = 13.5; b.style.fontSize = fs + 'px';
-      const tooTall = () => box && box.getBoundingClientRect().height > innerHeight - 16;
-      while (fs > 12 && tooTall()) { fs -= 0.5; b.style.fontSize = fs + 'px'; }
-      const sov = this.ui && this.ui.req && this.ui.req.chancellorHero; this._hpkFs = { k: sov, fs };
+      const over = () => b.scrollHeight > b.clientHeight + 1 || (box && box.getBoundingClientRect().height > innerHeight - 16);
+      while (fs > 11.5 && over()) { fs -= 0.25; b.style.fontSize = fs + 'px'; }
+      b.style.lineHeight = ''; if (over()) b.style.lineHeight = '1.42';   // 最长的技能：行距再收紧一点
+      const sov = this.ui && this.ui.req && this.ui.req.chancellorHero; this._hpkFs = { k: sov, fs, lh: b.style.lineHeight };
     }
     // 悬停在候选武将上：技能窗口（和武将详情同样式，不带立绘）跟着鼠标走
     bindHeroHover() {
@@ -16657,7 +16664,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       const T = this.T, t = T.t, h = E.HEROES[key];
       const sk = h.skills.map(id => { const d = E.SKILLS[id] || {}; const tag = this.skTagText(d), tgk = this.skTagKey(d); return `<div class="qx-hsk"><b>${esc(T.skillName(id))}</b>${tag ? `<i class="qx-tagi qx-tg qx-tg-${tgk}"><span class="qx-tgt">${esc(tag)}</span></i>${this.skTag2(tgk, 'qx-tagi qx-tg ')}` : ''} ${esc(T.skillDesc(id))}</div>`; }).join('');
       return `<div class="qx-hcard"><div class="qx-hpic" data-zoomhero="${key}"><img src="${this.heroSrc(key)}" alt="${esc(T.heroName(key))}" draggable="false"></div><div><span class="qx-fac" style="background:${T.factionColor(h.faction)}"></span><span class="qx-meta">${esc(T.faction(h.faction))}</span></div>
-        <div class="qx-hname">${esc(T.heroName(key))}</div><div class="qx-meta">${esc(T.heroTitle(key))} · ${esc(t('hpN', { n: h.hp }))}</div>${sk}
+        <div class="qx-hname">${esc(T.heroName(key))}</div><div class="qx-meta">${esc(T.heroTitle(key))} · ${esc(t('hpN', { n: this.heroHpOf(key) }))}</div>${sk}
         <div class="qx-hbtns"><button class="qx-btn qx-primary" data-hero="${key}">${t('pickHero')}</button>${refreshed ? '' : `<button class="qx-btn" data-refresh="${i}">${t('refresh')}</button>`}</div></div>`;
     }
     skillsHTML(p) {
@@ -16792,7 +16799,7 @@ window.QX_FIEND_ART = {"hero": {"nero-zh": "fiend/nero-zh.webp", "nero-en": "fie
     let html; if (h0 && h0.fiend === 1 && h0.fiendNext && this.ui && this.ui.req && this.ui.req.kind === 'chooseHero' && this.ui.req.noRefresh) { const sk = h0.skills; h0.skills = HS[h0.fiendNext].skills; try { html = ohv.call(this, key, ...a); } finally { h0.skills = sk; } } else html = ohv.call(this, key, ...a);
     const h = h0;
     if (!h || h.faction !== 'fiend') return html;
-    const imgs = Array.from({ length: h.hp }, () => A.yy.gy1);   /* 每点体力一枚单独的半边阴阳鱼（勾玉）*/   // 武将信息里：每点体力一枚半边勾玉，排在一起
+    const imgs = Array.from({ length: this.heroHpOf ? this.heroHpOf(key) : h.hp }, () => A.yy.gy1);   /* 每点体力一枚单独的半边阴阳鱼（勾玉）*/   // 武将信息里：每点体力一枚半边勾玉，排在一起
     return html.replace(/(<span class="qx-hvhp"[^>]*>)([\s\S]*?)(<\/span>)/, (m0, a1, mid, a2) => { const num = (mid.match(/<b class="qx-hvhpn[^"]*">[^<]*<\/b>/) || [''])[0]; return a1 + num + imgs.map(src => `<img src="${src}" alt="">`).join('') + a2; });   // 保留「当前体力/体力上限」
   };
   if (!document.getElementById('qx-fiend-style')) {
@@ -16824,7 +16831,7 @@ window.QX_FIEND_ART = {"hero": {"nero-zh": "fiend/nero-zh.webp", "nero-en": "fie
 #qx .qx-pilemodal{z-index:125}
 #qx .qx-box.qx-pilebox{min-height:0;width:auto;min-width:300px;max-width:min(92vw,820px);padding:12px 22px 14px}
 #qx .qx-box.qx-pilebox .qx-mfoot{margin-top:10px}
-/* 魔将选将：武将牌和文字不再缩小，窗口按内容变高（见 qx-ui 的 .qx-hpk2） */
+/* 魔将选将：窗口高度固定，文字写不下时略微缩小字号（见 qx-ui 的 .qx-hpk2） */
 #qx .qx-sfiend .qx-sart{left:137px;top:47px;width:932px;height:1360px}
 #qx .qx-sfiend .qx-sstrip{left:16px;top:176px;width:106px;height:1231px;background:none!important;box-shadow:none}
 #qx .qx-sfiend .qx-snm{left:16px;top:216px;width:106px;max-height:930px}
@@ -19808,7 +19815,7 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
     C('cfiends', x('魔将', 'Fiends'),
       p(x('魔将是三英模式的特殊武将。议会模式里也可能出现魔将，他们直接以魔化后的完全体登场。', 'Fiends are special heroes of All for One. They can also appear in Council Mode, entering play already in their transformed, complete form.'))
       + sub(x('如何出现', 'How They Appear'), p(x('魔将不会出现在选将的候选里。选将时每点一次「换一个」，有 10% 的几率换出一名随机的神将，10% 的几率换出一名随机的魔将。电脑玩家不换将：每名电脑玩家各有 2% 的几率直接是一名神将，2% 的几率直接是一名魔将。已经被选走或已经出现过的魔将不会再换出来。', 'Fiends never appear among the starting candidates. Each time you click Swap while choosing a hero, there is a 10% chance the new candidate is a random Ascendant and a 10% chance it is a random Fiend. Computer players never swap: each computer player has a 2% chance to simply be an Ascendant and a 2% chance to simply be a Fiend. A Fiend who has already been picked or shown will not appear again.')))
-      + sub(x('特别规则', 'Special Rules'), p(x('魔将使用魔化后的武将牌：体力上限为 4，拥有两个阶段的全部技能。身份和其他武将一样照常分配。魔将当执笔者时加 1 点体力上限，但没有执笔技。威慑技、阵法技和魔威滔天是三英模式专属，议会模式里没有。', 'A Fiend uses its transformed hero card: 4 max health and every skill from both stages. Roles are dealt as usual. A Fiend who is the Chancellor gains the extra 1 max health but has no Chancellor skill. Menace skills, Formation skills and Dread belong to All for One only and are not used in Council Mode.')))
+      + sub(x('特别规则', 'Special Rules'), p(x('魔将使用魔化后的武将牌，体力上限为 3（第 4 格体力打叉），拥有两个阶段的全部技能。身份和其他武将一样照常分配。魔将当执笔者时加 1 点体力上限，但没有执笔技。威慑技、阵法技和魔威滔天是三英模式专属，议会模式里没有。', 'A Fiend uses its transformed hero card with 3 max health (the fourth slot is crossed out) and every skill from both stages. Roles are dealt as usual. A Fiend who is the Chancellor gains the extra 1 max health but has no Chancellor skill. Menace skills, Formation skills and Dread belong to All for One only and are not used in Council Mode.')))
       + sub(x('武将详情', 'Hero Details'), p(x('每名魔将的技能和相关名词，请查看三英模式的规则书。', 'For each Fiend\'s skills and related terms, see the All for One rulebook.'))), null, 'fiend');
 
     C('ui', x('界面与操作', 'Controls'),
