@@ -8965,8 +8965,8 @@
   const AS_GOOD = new Set(['remedy', 'windfall', 'feast', 'respite', 'grog']);
   S.allseeing = {
     name: ['卢恩启示', 'RUNECASTING'], type: 'locked', locked: true,
-    desc: ['锁定技，当你成为其他角色使用的【杀】或谋略牌的目标时，你可以进行一次天意判定：若结果为红色，此牌对你无效。一名角色的天意牌生效前，你可以失去 1 点体力，以一张你指定花色和点数的随机临时牌代替之；以此法代替的天意牌生效后，你获得之。',
-      'Compulsory skill. When you become the target of a {Strike} or Stratagem used by another character, you may invoke Fate: if it is red, the card has no effect on you. Before any Fate card takes effect, you may lose 1 health to put in its place a random temporary card of the suit and rank you choose; after that card takes effect, you gain it.'],
+    desc: ['锁定技，当你成为其他角色使用的【杀】或谋略牌的目标时，你可以进行一次天意判定：若结果为红色，此牌对你无效。然后你获得此天意牌。一名角色的天意牌生效前，你可以失去 1 点体力，以一张你指定花色和点数的随机临时牌代替之；以此法代替的天意牌生效后，你获得之。',
+      'Compulsory skill. When you become the target of a {Strike} or Stratagem used by another character, you may invoke Fate: if it is red, the card has no effect on you. Then gain that Fate card. Before any Fate card takes effect, you may lose 1 health to put in its place a random temporary card of the suit and rank you choose; after that card takes effect, you gain it.'],
     triggers: {
       targeted: { optional: true, can: (g, o, d) => d.target === o && !o.dead && d.use.from && d.use.from !== o && (isStrike(d.use.card) || cTypeO(d.use.card) === 'stratagem') && !d.use.nullified.has(o),
         *on(g, o, d) {
@@ -8987,7 +8987,8 @@
           yield* g.retouch(j, o, c);
         } },
       // 以此法代替的天意牌生效后，你获得之（先于其他「天意牌生效后」获得它的效果）
-      judgeDone: { optional: false, silent: true, noCue: true, first: true, can: (g, o, j) => !o.dead && j.card && j.card.temp && j.card.tmpBy === o.seat && j.card.loc && j.card.loc.zone === 'process',
+      // 因【卢恩启示】进行的天意判定：无论结果，生效后你获得此天意牌
+      judgeDone: { optional: false, silent: true, noCue: true, first: true, can: (g, o, j) => !o.dead && j.card && j.card.loc && j.card.loc.zone === 'process' && ((j.card.temp && j.card.tmpBy === o.seat) || (j.reason === 'allseeing' && j.player === o)),
         *on(g, o, j) { yield* g.gainCards(o, [j.card], 'allseeing'); } },
     },
     ai: {
