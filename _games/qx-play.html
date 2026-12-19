@@ -8856,8 +8856,8 @@
   // ♥ 恩赐
   W('ingwaz', '种子', 'Seed', '你的摸牌阶段开始时，令此阶段的摸牌数 +3。', 'At the start of your Draw phase, you draw 3 more cards this phase.', { triggers: {
     drawCount: tOn((g, o, d) => d.player === o && !o.dead, function* (g, o, d, inst) { wfx(g, o, inst); d.n += 3; }) } });
-  W('berkano', '白桦', 'Birch', '当你使用【药】后，你增加 1 点体力上限并回复 1 点体力。', 'After you use a {Remedy}, gain 1 max health and recover 1 health.', { triggers: {
-    cardUsed: tOn((g, o, d) => d.use.from === o && d.use.card && d.use.card.name === 'remedy' && !o.dead, function* (g, o, d, inst) { wfx(g, o, inst); yield* g.changeMaxHp(o, 1, 'berkano', o); if (!o.dead) yield* g.recover(o, 1, o); }) } });
+  W('berkano', '白桦', 'Birch', '当你使用【药】后，你增加 2 点体力上限并回复 1 点体力。', 'After you use a {Remedy}, gain 2 max health and recover 1 health.', { triggers: {
+    cardUsed: tOn((g, o, d) => d.use.from === o && d.use.card && d.use.card.name === 'remedy' && !o.dead, function* (g, o, d, inst) { wfx(g, o, inst); yield* g.changeMaxHp(o, 2, 'berkano', o); if (!o.dead) yield* g.recover(o, 1, o); }) } });
   W('othala', '传承', 'Heritage', '当你使用谋略牌指定其他角色为目标后，你获得这些角色各一张手牌。', 'After you use a Stratagem targeting other characters, take 1 card from the hand of each of them.', { triggers: {
     targetConfirmed: tOn((g, o, d) => d.use.from === o && !o.dead && cTypeO(d.use.card) === 'stratagem' && d.use.targets.some(t => t !== o && !t.dead && t.hand.length), function* (g, o, d, inst) {
       wfx(g, o, inst);
@@ -8923,11 +8923,11 @@
   } });
   // ♠ 荆棘
   const NAT = ['strike', 'fire_strike', 'thunder_strike'];
-  W('thurisaz', '荆棘', 'Thorn', '每回合限一次，当你成为其他角色使用的实体【杀】的目标且此【杀】结算后，其视为对你使用七张随机属性的【杀】。', 'Once per turn, after a physical {Strike} that another character used on you resolves, they are treated as using 7 {Strike}s of random natures on you.', { triggers: {
+  W('thurisaz', '荆棘', 'Thorn', '每回合限一次，当你成为其他角色使用的实体【杀】的目标且此【杀】结算后，其视为对你使用三张随机属性的【杀】。', 'Once per turn, after a physical {Strike} that another character used on you resolves, they are treated as using 3 {Strike}s of random natures on you.', { triggers: {
     cardUsed: tOn((g, o, d, inst) => { const u = d.use; return !o.dead && u.from && u.from !== o && !u.from.dead && isStrike(u.card) && !u.card.virtual && u.targets.includes(o) && (o.marks.thorn || {})[inst.w.uid] !== g.turnSeq; },
       function* (g, o, d, inst) {
         (o.marks.thorn = o.marks.thorn || {})[inst.w.uid] = g.turnSeq; const from = d.use.from; wfx(g, o, inst);
-        for (let i = 0; i < 7; i++) { if (o.dead || from.dead || g.over) break; const vc = V(g.pick(NAT), [], { viaSkill: null }); if (!g.targetAllowed(from, o, vc)) break; yield* g.useCard(from, vc, [o], { noCount: true, ignoreDistance: true, viaReason: 'thurisaz' }); }
+        for (let i = 0; i < 3; i++) { if (o.dead || from.dead || g.over) break; const vc = V(g.pick(NAT), [], { viaSkill: null }); if (!g.targetAllowed(from, o, vc)) break; yield* g.useCard(from, vc, [o], { noCount: true, ignoreDistance: true, viaReason: 'thurisaz' }); }
       }) } });
   W('hagalaz', '冰雹', 'Hail', '你的判定阶段内，你额外进行三次【达摩克利斯之剑】的天意判定。', 'During your Judge phase, invoke Fate for {Damocles} three extra times.', { triggers: {
     phaseEnd: tOn((g, o, d) => d.player === o && d.phase === 'judge' && !o.dead, function* (g, o, d, inst) {
@@ -8945,8 +8945,8 @@
     }) } });
   W('eihwaz', '紫杉', 'Yew', '当你回复 1 点体力后，你失去 2 点体力。', 'After you recover 1 health, lose 2 health.', { triggers: {
     recovered: tOn((g, o, d) => d.player === o && !o.dead && d.amount > 0, function* (g, o, d, inst) { wfx(g, o, inst); yield* g.loseHp(o, 2 * d.amount, 'eihwaz', o); }) } });
-  W('kenaz', '火炬', 'Torch', '你的每个阶段开始时，你对自己造成 1 点火焰伤害。', 'At the start of each of your phases, deal 1 fire damage to yourself.', { triggers: {
-    phaseStart: tOn((g, o, d) => d.player === o && !o.dead, function* (g, o, d, inst) { wfx(g, o, inst); yield* g.damage({ from: o, to: o, amount: 1, nature: 'fire' }); }) } });
+  W('kenaz', '火炬', 'Torch', '你的判定阶段、摸牌阶段、出牌阶段和弃牌阶段开始时，你对自己造成 1 点火焰伤害。', 'At the start of your Judge, Draw, Play and Discard phases, deal 1 fire damage to yourself.', { triggers: {
+    phaseStart: tOn((g, o, d) => d.player === o && !o.dead && ['judge', 'draw', 'play', 'discard'].includes(d.phase), function* (g, o, d, inst) { wfx(g, o, inst); yield* g.damage({ from: o, to: o, amount: 1, nature: 'fire' }); }) } });
   const MANNAZ = ['maxHp', 'hp', 'draw', 'strike', 'hand'];
   const statNow = (g, o, k) => k === 'maxHp' ? o.maxHp : k === 'hp' ? o.hp : k === 'hand' ? g.handLimit(o) : k === 'strike' ? g.strikeLimit(o) : g.statVal(o, k);
   W('mannaz', '凡躯', 'Mortal', '当任意角色的天意牌生效后，你随机令以下一项不为 0 的数值 -1：体力上限、体力值、摸牌阶段的摸牌数、使用【杀】的次数上限、手牌上限。', 'After any Fate card takes effect, reduce one of these that is not 0 by 1 at random: max health, health, Draw-phase draws, {Strike} limit, hand limit.', { triggers: {
