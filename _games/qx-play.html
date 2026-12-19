@@ -9430,7 +9430,7 @@
   H.prometheus = { faction: 'god', god: true, seatArt: 'fiend/seat-prometheus.webp', hp: 3, gender: 'male', skills: ['firebrand', 'promethean'], name: ['普罗米修斯', 'Prometheus'], title: ['盗火者', 'The Firebringer'], rating: 10 };
   E.GOD_ORDER.push('prometheus');
   // 技能标签：「赐火」里「获得两个随机进攻 / 防御技能」的技能池
-  E.SK_OFF = new Set(["campaign", "gordian", "rubicon", "vici", "alps", "cannae", "comrades", "chariot", "allure", "elenchus", "hemlock", "ambush", "gambit", "calling", "triumph", "domesday", "knights", "voyage", "scheme", "soliloquy", "plunder", "fireship", "volley", "reform", "lepanto", "quixote", "kanun", "siege", "judith", "austerlitz", "square", "address", "radiate", "coil", "destiny", "evolve", "delaware", "redshirts", "revolutionary", "intrigue", "inferno", "ashes", "revel", "cruelty", "tyranny", "marrow", "doomsign", "beguile", "thrice", "pursuit", "wrath", "charge", "supremacy", "dominion", "nightshade", "vendetta", "heresy", "barren", "overhang", "slander", "rapine", "venom", "purge", "eradicate", "charm", "glamour", "roar", "crescent", "majesty", "thunderbolt", "usurp", "cliffhanger"]);
+  E.SK_OFF = new Set(["campaign", "gordian", "rubicon", "vici", "alps", "cannae", "comrades", "chariot", "allure", "elenchus", "hemlock", "ambush", "gambit", "calling", "triumph", "domesday", "knights", "voyage", "scheme", "soliloquy", "plunder", "fireship", "volley", "reform", "lepanto", "quixote", "kanun", "siege", "judith", "austerlitz", "square", "address", "radiate", "coil", "destiny", "evolve", "delaware", "redshirts", "revolutionary", "intrigue", "inferno", "ashes", "revel", "cruelty", "tyranny", "marrow", "doomsign", "beguile", "thrice", "pursuit", "wrath", "charge", "supremacy", "dominion", "nightshade", "vendetta", "heresy", "barren", "overhang", "slander", "rapine", "venom", "purge", "eradicate", "charm", "glamour", "roar", "crescent", "majesty", "thunderbolt", "usurp"]);
   E.SK_DEF = new Set(["divert", "zama", "narrows", "vengeance", "feud", "paladins", "valiant", "ransom", "undying", "retreat", "freedom", "bulwark", "lure", "unbeaten", "mystic", "mantle", "sophist", "gravity", "returnx", "lamp", "tend", "current", "neverlost", "teano", "ravage", "bloodmoon", "apotheosis", "abyss", "mandate", "graft", "ankh", "rewind", "allseeing"]);
   const pmPool = (g, t, tag) => { const out = new Set(); for (const f of ['classical', 'medieval', 'renaissance', 'revolution', 'god', 'fiend']) for (const id of facSkills(f)) out.add(id); return [...out].filter(id => (!tag || tag.has(id)) && !t.skills.includes(id) && g.canGainSkill(t, id) && S[id] && !S[id].hidden && !S[id].formation && !S[id].menace); };
   const pmGainRand = function* (g, t, n, tag) { for (let i = 0; i < n && !t.dead; i++) { const p = pmPool(g, t, tag); if (!p.length) break; yield* g.gainSkillY(t, g.pick(p), 'promethean'); } };
@@ -9443,13 +9443,13 @@
   // 以「火种」视为对其使用（牌由普罗米修斯使用，目标为该角色；【驱虎吞狼】另选其攻击范围内的一名角色）
   const fbUseOn = function* (g, o, t, c) {
     let tg = [t];
-    if (c.name === 'catspaw') { const vs = g.alive.filter(v => v !== t && v !== o && g.inAttackRange(t, v)); if (!vs.length) { yield* g.moveCards({ cards: [c], to: 'discard', by: o.seat, reason: 'firebrand' }); return; } const [v] = yield* g.chooseTargets(o, vs, 1, 1, 'fbVictim', { skill: 'firebrand', target: t.seat }); tg = [t, v || vs[0]]; }
-    yield* g.useCard(o, c, tg, { noCount: true, ignoreDistance: true, viaReason: 'firebrand' });
+    if (c.name === 'catspaw') { const vs = g.alive.filter(v => v !== t && v !== o && g.inAttackRange(t, v)); if (!vs.length) return; const [v] = yield* g.chooseTargets(o, vs, 1, 1, 'fbVictim', { skill: 'firebrand', target: t.seat }); tg = [t, v || vs[0]]; }
+    yield* g.useCard(o, V(c.name, [], { suit: c.suit, rank: c.rank, viaSkill: 'firebrand' }), tg, { noCount: true, ignoreDistance: true, viaReason: 'firebrand' });   // 视为使用：用的是虚拟牌，「火种」留在武将牌上
   };
   S.firebrand = {
     name: ['窃取神辉', 'FIREBRAND'], type: 'normal',
-    desc: ['每回合限两次，当一名角色使用一张出牌阶段可以使用的、非转化的实体基本牌或谋略牌时，你可以将此牌置于一名角色的武将牌上，称为「火种」，然后你可以令此牌无效。一名角色的回合开始时，你可以视为对其依次使用其武将牌上的所有「火种」。',
-      'Twice per turn, when a character uses a non-converted physical basic or stratagem card that can be used in the Play phase, you may place it on a character\'s hero card as an Ember, then you may make that card have no effect. At the start of a character\'s turn, you may use all Embers on their hero card on them, one by one.'],
+    desc: ['每回合限两次，当一名角色使用一张出牌阶段可以使用的、非转化的实体基本牌或谋略牌时，你可以将此牌置于一名角色的武将牌上，称为「火种」，然后你可以令此牌无效。一名角色的回合开始时，你可以视为对其依次使用其武将牌上的所有「火种」（「火种」仍留在其武将牌上）。',
+      'Twice per turn, when a character uses a non-converted physical basic or stratagem card that can be used in the Play phase, you may place it on a character\'s hero card as an Ember, then you may make that card have no effect. At the start of a character\'s turn, you may treat yourself as using each Ember on their hero card on them, one by one (the Embers stay there).'],
     triggers: {
       cardUsing: { optional: false, silent: true, noCue: true,
         can: (g, o, d) => { const u = d.use; if (o.dead || !u || !u.card || u.card.virtual || u.data.aborted || (u.opts && u.opts.response)) return false; const c = u.card; return fbType(c) && !!c.loc && c.loc.zone === 'process' && fbUsed(g, o) < 2; },
@@ -9467,7 +9467,7 @@
         *on(g, o, d) {
           const t = d.player; if (!(yield* g.confirm(o, 'firebrand', { reason: 'fbUse', target: t.seat, n: emb(t).length }))) return;
           g.log('skill', { seat: o.seat, skill: 'firebrand', targets: [t.seat] });
-          for (const c of emb(t).slice()) { if (t.dead || o.dead || g.over) break; if (!c.loc || c.loc.zone !== 'pile' || c.loc.seat !== t.seat) continue; yield* fbUseOn(g, o, t, c); }
+          for (const c of emb(t).slice()) { if (t.dead || o.dead || g.over) break; yield* fbUseOn(g, o, t, c); }
         } },
     },
     ai: {
@@ -9683,8 +9683,8 @@
   };
   S.promethean = {
     name: ['薪火启世', 'PROMETHEAN'], type: 'normal',
-    desc: ['一名角色的出牌阶段开始时，或其受到伤害时，若其武将牌上有「火种」，你可以将其中一张置于牌堆顶，令其进行一次「赐火」。',
-      'At the start of a character\'s Play phase, or when they take damage, if they have an Ember on their hero card, you may put one of them on top of the deck; they receive a Boon.'],
+    desc: ['一名角色的出牌阶段开始时，或其受到伤害时，若其武将牌上有「火种」，你可以选择其中一张置于牌堆顶，令其进行一次「赐火」。',
+      'At the start of a character\'s Play phase, or when they take damage, if they have an Ember on their hero card, you may choose one of them and put it on top of the deck; they receive a Boon.'],
     triggers: {
       phaseStart: { optional: false, silent: true, noCue: true, can: (g, o, d) => d.phase === 'play' && !o.dead && !!d.player && !d.player.dead && emb(d.player).length > 0,
         *on(g, o, d) { yield* pmKindle(g, o, d.player); } },
@@ -9716,7 +9716,9 @@
     const es = emb(t); if (!es.length || t.dead) return;
     if (!(yield* g.confirm(o, 'promethean', { reason: 'pmAsk', target: t.seat }))) return;
     g.log('skill', { seat: o.seat, skill: 'promethean', targets: [t.seat] });
-    yield* g.moveCards({ cards: [es[0]], to: 'deck', by: o.seat, reason: 'promethean' });
+    let c = es[0];
+    if (es.length > 1) { const ids = es.map(x => x.id); const a = yield* g.ask(o, { kind: 'pick', multi: { count: 1 }, options: ids, reason: 'pmEmber', skill: 'promethean', target: t.seat, pile: 'ember' }); const id = Array.isArray(a) ? a[0] : a; if (g.cards[id] && ids.includes(id)) c = g.cards[id]; }   // 由普罗米修斯选一张「火种」
+    yield* g.moveCards({ cards: [c], to: 'deck', by: o.seat, reason: 'promethean' });
     yield* E.boon(g, t, o);
   };
   Object.assign(OPTION_TEXT, { 'bf:war': ['战火', 'Warfire'], 'bf:hearth': ['炉火', 'Hearthfire'], 'bf:wild': ['野火', 'Wildfire'], skDone: ['完成', 'Done'] });
@@ -9726,6 +9728,7 @@
   PROMPT_TEXT.fbUse = ['窃取神辉：是否视为对{t}依次使用其武将牌上的所有「火种」？', 'Firebrand: use all Embers on {t}\'s hero card on them?'];
   PROMPT_TEXT.fbVictim = ['窃取神辉：选择【驱虎吞狼】中被【杀】的角色。', 'Firebrand: choose who the {Cat\'s Paw} {Strike} is aimed at.'];
   PROMPT_TEXT.pmAsk = ['薪火启世：是否将{t}的一张「火种」置于牌堆顶，令其进行一次「赐火」？', 'Promethean: put one of {t}\'s Embers on top of the deck and grant them a Boon?'];
+  PROMPT_TEXT.pmEmber = ['薪火启世：选择{t}的一张「火种」置于牌堆顶。', 'Promethean: choose one of {t}\'s Embers to put on top of the deck.'];
   PROMPT_TEXT.boonFire = ['赐火：选择一种火。', 'Boon: choose a fire.'];
   PROMPT_TEXT.boonPick = ['赐火：选择一个效果。', 'Boon: choose an effect.'];
   PROMPT_TEXT.boonT = ['赐火：{k}', 'Boon: {k}'];
@@ -17250,7 +17253,7 @@ window.QX_PROM_ART = {"war": "qxi/561cec45667772.webp", "hearth": "qxi/e09afd04e
 #qx .qx-rsec{flex:none;font-size:13px;color:#c9a85a;letter-spacing:.2em;margin:4px 0 6px;display:flex;align-items:center;gap:10px}#qx .qx-rsec::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,rgba(201,168,90,.5),transparent)}
 #qx .qx-rtgs{flex:none;display:flex;justify-content:center;gap:12px;height:150px}
 #qx .qx-rtg{width:96px;height:146px;flex:none;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer}
-#qx .qx-rtgimg{width:90px;height:120px;border-radius:8px;overflow:hidden;border:2px solid #5a4a2a;box-shadow:0 4px 10px rgba(0,0,0,.6);transition:transform .12s,border-color .12s,box-shadow .12s}
+#qx .qx-rtgimg{width:90px;height:120px;border-radius:8px;overflow:hidden;border:2px solid #5a4a2a;box-shadow:0 4px 10px rgba(0,0,0,.6);transition:border-color .12s,box-shadow .12s}
 #qx .qx-rtgimg img{width:100%;height:100%;object-fit:cover;object-position:50% 12%;display:block}
 #qx .qx-rtgnm{font-size:13px;line-height:18px;height:18px;color:#e9dcb8;white-space:nowrap;max-width:96px;overflow:hidden;text-overflow:ellipsis}
 #qx .qx-rtg:hover .qx-rtgimg{transform:translateY(-3px);border-color:#c9a85a}
@@ -18384,7 +18387,7 @@ window.QX_PROM_ART = {"war": "qxi/561cec45667772.webp", "hearth": "qxi/e09afd04e
 @keyframes qxsrfrost{from{transform:translateY(0)}to{transform:translateY(26px)}}@keyframes qxsrtwk{0%{opacity:.2}50%{opacity:1}100%{opacity:.2}}@keyframes qxsrswirl{to{transform:rotate(-360deg)}}@keyframes qxsrthorn{from{background-position:0 0,10px 6px}to{background-position:34px 34px,-18px 34px}}#qx .qx-srnew b{font:700 24px/1 Cinzel,Georgia,serif;font-variant-numeric:lining-nums}#qx .qx-srnew.qx-red{color:#ff8a8a}#qx .qx-srnew.qx-srq{font:700 30px/1 Georgia,serif;color:#a9c4e6}
 #qx .qx-srsec{margin:10px 0 6px;color:#d8c08a;font-size:13px;letter-spacing:2px;text-align:center}
 #qx .qx-srrks{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;width:412px;max-width:100%;margin:0 auto}#qx .qx-srrks .qx-srrk{width:52px;flex:none}
-#qx .qx-srrk,#qx .qx-srst{height:40px;border-radius:8px;cursor:pointer;background:linear-gradient(180deg,#3a2f1c,#1d170c);border:1.5px solid rgba(220,190,120,.5);color:#f4e4bc;font:700 18px/1 Cinzel,Georgia,serif;font-variant-numeric:lining-nums;display:flex;align-items:center;justify-content:center;padding:0;transition:transform .12s,border-color .12s,box-shadow .12s}
+#qx .qx-srrk,#qx .qx-srst{height:40px;border-radius:8px;cursor:pointer;background:linear-gradient(180deg,#3a2f1c,#1d170c);border:1.5px solid rgba(220,190,120,.5);color:#f4e4bc;font:700 18px/1 Cinzel,Georgia,serif;font-variant-numeric:lining-nums;display:flex;align-items:center;justify-content:center;padding:0;transition:border-color .12s,box-shadow .12s}
 #qx .qx-srrk:hover,#qx .qx-srst:hover{transform:translateY(-2px);border-color:rgba(255,220,140,.9)}
 #qx .qx-srrk.qx-on,#qx .qx-srst.qx-on{border-color:#ffd77a;background:linear-gradient(180deg,#7a5a20,#3c2a0c);box-shadow:0 0 0 2px rgba(255,215,122,.5),0 0 14px rgba(255,200,100,.5)}
 #qx .qx-srsts{display:flex;gap:12px;justify-content:center}#qx .qx-srst{width:68px;display:flex;align-items:center;justify-content:center}#qx .qx-srst svg{width:24px;height:24px}
@@ -18721,7 +18724,7 @@ window.QX_PROM_ART = {"war": "qxi/561cec45667772.webp", "hearth": "qxi/e09afd04e
   const QX = window.QXUI; if (!QX || !QX.Table) return; const P = QX.Table.prototype;
   const GW = () => window.QX_GOD_WIN || {};
   const CLS = { abbox: 'zhaoyun', roarbox: 'zhaoyun', ablist: 'zhaoyun', apbox: 'augustus', wolfbox: 'augustus', armbox: 'genghis', mkbox: 'jazari', gskbox: 'jazari', usbox: 'zeus', tmbox: 'merlin', rvbox: 'merlin', doombox: 'odin', srbox: 'odin', boonbox: 'prometheus' };
-  const FIXH = ['abbox', 'roarbox', 'ablist', 'mkbox', 'skrbox'];
+  const FIXH = ['abbox', 'roarbox', 'ablist', 'mkbox', 'skrbox', 'boonbox'];
   P.gwGodOf = function (box) {
     for (const c of box.classList) { const k = c.replace(/^qx-/, ''); if (CLS[k]) return CLS[k]; }
     const r = this.ui && this.ui.req;
@@ -18762,6 +18765,8 @@ window.QX_PROM_ART = {"war": "qxi/561cec45667772.webp", "hearth": "qxi/e09afd04e
     const nz = Math.max(.7, Math.min(1, Math.floor(cap / nat * 1000) / 1000));
     if (Math.abs(nz - z) > .005) { if (nz >= 1) box.style.removeProperty('--gwz'); else box.style.setProperty('--gwz', String(nz)); }
   };
+  // 窗口内容一换就同步套上框（不等下一帧），避免先按原尺寸画出来再跳到新位置
+  const osm = P.showModal; P.showModal = function () { const r = osm.apply(this, arguments); try { this.gwScan(); } catch (e) {} return r; };
   const orender = P.render; P.render = function () {
     const r = orender.apply(this, arguments);
     if (!this._gwObs && this.root && window.MutationObserver) {
@@ -18812,10 +18817,9 @@ window.QX_PROM_ART = {"war": "qxi/561cec45667772.webp", "hearth": "qxi/e09afd04e
     return ocm.apply(this, arguments);
   };
   const css = `
-#qx .qx-boonbox{width:min(94vw,820px);text-align:center}
+#qx .qx-box.qx-boonbox{width:820px;max-width:94vw;height:330px;display:flex;flex-direction:column;text-align:center;overflow:hidden}
 #qx .qx-bfrow{display:flex;gap:18px;justify-content:center;margin:10px 0 6px}
-#qx .qx-bfcol{flex:1 1 0;max-width:230px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 10px 14px;border-radius:12px;cursor:pointer;background:linear-gradient(180deg,rgba(30,16,10,.82),rgba(14,8,6,.88));border:1.5px solid rgba(214,150,80,.45);color:#f2e2c4;font:inherit;transition:transform .15s,box-shadow .15s,border-color .15s}
-#qx .qx-bfcol:hover{transform:translateY(-4px)}
+#qx .qx-bfcol{flex:1 1 0;max-width:230px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 10px 14px;border-radius:12px;cursor:pointer;background:linear-gradient(180deg,rgba(30,16,10,.82),rgba(14,8,6,.88));border:1.5px solid rgba(214,150,80,.45);color:#f2e2c4;font:inherit;transition:box-shadow .15s,border-color .15s}
 #qx .qx-bfimg{width:128px;height:128px;background:center/contain no-repeat;filter:drop-shadow(0 4px 10px rgba(0,0,0,.6))}
 #qx .qx-bfcol b{font:700 21px/1.3 "Noto Serif SC",serif;letter-spacing:3px}
 #qx.qx-l-en .qx-bfcol b{font:700 18px/1.3 Cinzel,Georgia,serif;letter-spacing:1px}
@@ -18831,8 +18835,8 @@ window.QX_PROM_ART = {"war": "qxi/561cec45667772.webp", "hearth": "qxi/e09afd04e
 #qx .qx-bphead span{font-size:13px;color:#d9c49e}
 #qx .qx-bf-war.qx-bphead b{color:#ff9a6a}#qx .qx-bf-hearth.qx-bphead b{color:#ffd27a}#qx .qx-bf-wild.qx-bphead b{color:#d6a4ff}
 #qx .qx-bplist{display:flex;flex-direction:column;gap:10px;margin:0 auto;width:min(100%,600px)}
-#qx .qx-bprow{display:flex;align-items:center;gap:12px;min-height:52px;padding:8px 16px;border-radius:10px;cursor:pointer;text-align:left;background:linear-gradient(90deg,rgba(34,18,10,.9),rgba(18,10,8,.9));border:1.5px solid rgba(214,150,80,.4);color:#f3e6cc;font:inherit;font-size:14.5px;line-height:1.5;transition:transform .12s,border-color .12s,box-shadow .12s}
-#qx .qx-bprow:hover{transform:translateX(3px);border-color:#ffb870;box-shadow:0 0 14px rgba(255,150,70,.35)}
+#qx .qx-bprow{display:flex;align-items:center;gap:12px;min-height:52px;padding:8px 16px;border-radius:10px;cursor:pointer;text-align:left;background:linear-gradient(90deg,rgba(34,18,10,.9),rgba(18,10,8,.9));border:1.5px solid rgba(214,150,80,.4);color:#f3e6cc;font:inherit;font-size:14.5px;line-height:1.5;transition:border-color .12s,box-shadow .12s}
+#qx .qx-bprow:hover{border-color:#ffb870;box-shadow:0 0 14px rgba(255,150,70,.35)}
 #qx .qx-bf-wild.qx-bprow:hover{border-color:#c084ff;box-shadow:0 0 14px rgba(180,110,255,.4)}
 #qx .qx-bpno{flex:none;width:26px;height:26px;border-radius:50%;background:linear-gradient(#f3c46a,#b07a26);color:#2a1606;font:700 13px/26px Cinzel,Georgia,serif;text-align:center;font-style:normal}
 #qx .qx-bpextra{margin-top:10px;font-size:12.5px;color:#bfa883}
