@@ -11845,6 +11845,7 @@ window.qxImgRetry = window.qxImgRetry || function (im) { const n = +im.dataset.r
 #qx .qx-hpksovt{font:900 22px/1.2 "Ma Shan Zheng","Noto Serif SC",serif;letter-spacing:.2em;padding-left:.2em;color:#f6d98a;text-shadow:0 2px 3px #000,0 0 10px rgba(240,190,80,.3)}
 #qx.qx-l-en .qx-hpksovt{font:700 16px/1.3 Cinzel,Georgia,serif;letter-spacing:.06em}
 #qx .qx-hpkc.qx-hpkbig{width:170px;height:227px;cursor:default}
+#qx .qx-bpar{display:inline}#qx .qx-bpo{margin-left:-.42em}#qx .qx-bpc{margin-right:-.42em}
 #qx .qx-cfhpx{position:absolute;left:84.39%;top:27.33%;width:6.52%;aspect-ratio:1;z-index:3;pointer-events:none;background:var(--qx-cfx) center/100% 100% no-repeat}
 #qx .qx-hpkc.qx-hpkbig,#qx .qx-hpkc.qx-hpkbig:hover{top:0;transform:none;transition:none;box-shadow:0 6px 16px rgba(0,0,0,.6)}
 #qx .qx-hpksk{width:100%;box-sizing:border-box;flex:1;min-height:0;overflow:hidden;font-size:13px;line-height:1.55;color:#e8dcbc;background:rgba(14,10,6,.55);border:1px solid rgba(214,176,90,.35);border-radius:6px;padding:7px 12px}
@@ -13182,6 +13183,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
         <div class="qx-modal qx-hidden"></div>
       </div>`;
       this.root = this.host.querySelector('#qx');
+      this.bparWatch();   // 按钮里的全角括号：去掉括号外侧的空白
       this.zhFix();   // 中文字在框里视觉居中：按实际加载到的字体度量修正（见 zhFix）
       if (window.QX_TABLEBG) setTimeout(() => window.QX_TABLEBG(this.root), 0);   // 牌桌底纹：铺满整个牌桌，按窗口大小对准中心
       this.syncSeg(); this.root.querySelectorAll('[data-seg]').forEach(b => b.onclick = () => { const [k, v] = b.dataset.seg.split('|'); this.settings[k] = k === 'n' ? +v : v; this.syncSeg(); });
@@ -13642,6 +13644,13 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     smallSrc(name) { const k = `${this.artKey(name)}-${this.lang}`; const O = window.QX_NEW_ART && window.QX_NEW_ART.small; return (O && O[k]) || this.asset(`small/${k}.webp`); }   // 修过的小卡图优先
     largeSrc(name) { const k = `${this.artKey(name)}-${this.lang}`; const O = window.QX_NEW_ART && window.QX_NEW_ART.large; return (O && O[k]) || this.asset(`large/${k}.webp`); }
     idSrc(role, big) { const u = this.asset(`identity/${role}-${this.lang}${big ? '' : '-small'}.webp`); return (window.QX_IDBLOB && QX_IDBLOB[u]) || u; }   // 身份牌：开局前载入后留一份在内存里（blob），之后不再走网络，避免网站更新/缓存过期时偶发载不出来
+    // 全角括号「（」「）」的字形自带半个字宽的外侧空白：按钮里的「刷新（3）」会显得偏左。把括号包一层，用负边距收掉外侧空白
+    bparWatch() {
+      const R = /[（）]/, fix = bt => { if (!R.test(bt.textContent)) return; const w = document.createTreeWalker(bt, NodeFilter.SHOW_TEXT); const ns = []; for (let n = w.nextNode(); n; n = w.nextNode()) if (R.test(n.nodeValue) && !(n.parentNode && n.parentNode.classList && n.parentNode.classList.contains('qx-bpar'))) ns.push(n);
+        for (const n of ns) { const fr = document.createDocumentFragment(); for (const part of n.nodeValue.split(/([（）])/)) { if (!part) continue; if (part === '（' || part === '）') { const sp = document.createElement('span'); sp.className = 'qx-bpar ' + (part === '（' ? 'qx-bpo' : 'qx-bpc'); sp.textContent = part; fr.appendChild(sp); } else fr.appendChild(document.createTextNode(part)); } n.parentNode.replaceChild(fr, n); } };
+      const scan = el => { if (el.nodeType !== 1) { const b = el.parentElement && el.parentElement.closest('button'); if (b) fix(b); return; } if (el.tagName === 'BUTTON') fix(el); else if (el.firstElementChild) for (const b of el.getElementsByTagName('button')) fix(b); const up = el.parentElement && el.parentElement.closest('button'); if (up) fix(up); };
+      scan(this.root); new MutationObserver(ms => { for (const m of ms) { if (m.type === 'characterData') { scan(m.target); continue; } for (const n of m.addedNodes) if (!(n.classList && n.classList.contains('qx-bpar'))) scan(n); } }).observe(this.root, { childList: true, subtree: true, characterData: true });
+    }
     heroHpOf(key) { const h = E.HEROES[key]; if (!h) return 4; return h.fiend === 2 && !this.colMode() ? 3 : h.hp; }   // 议会模式：魔将体力上限为 3
     colMode() { return this.g ? !!this.g.colossus : !!(this.settings && this.settings.mode === 'colossus'); }
     cfHpX(key) { const h = E.HEROES[key]; return h && h.fiend === 2 && !this.colMode() && window.QX_CF_XDISC ? `<i class="qx-cfhpx" aria-hidden="true" style="--qx-cfx:url(${window.QX_CF_XDISC})"></i>` : ''; }   // 议会模式的魔将牌：第 4 格体力用三血武将同款的灰色叉形圆片盖住
