@@ -191,8 +191,12 @@
       };
       requestAnimationFrame(frame);
     });
-    cv.remove(); if (tok0 !== this.token) return;   // 已经新开一局：不再改动新牌桌
-    this.fiendMarked = true; this.fmkSeat = null; this.render(); setTimeout(() => el.classList.remove('qx-fmkhit'), 700);
+    if (tok0 !== this.token) { cv.remove(); return; }   // 已经新开一局：不再改动新牌桌
+    // 画布先留着：边框图换成魔将边框并解码完成、真正画上屏幕之后再撤掉画布（否则换图的那一帧会闪回原来的边框）
+    { const fr0 = seat === this.me ? this.$('.qx-dpor .qx-sfr') : this.$(`.qx-st[data-seat="${seat}"] .qx-sfr`); const fsrc = this.asset('seatgen/frame-fiend.webp'); if (fr0) { fr0.style.opacity = '0'; if (fr0.getAttribute('src') !== fsrc) fr0.setAttribute('src', fsrc); try { await fr0.decode(); } catch (e) {} } }
+    this.fiendMarked = true; this.fmkSeat = null; this.render();
+    { const fr1 = seat === this.me ? this.$('.qx-dpor .qx-sfr') : this.$(`.qx-st[data-seat="${seat}"] .qx-sfr`); if (fr1 && fr1.decode) { try { await fr1.decode(); } catch (e) {} } }
+    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); cv.remove(); setTimeout(() => el.classList.remove('qx-fmkhit'), 700);
   };
 
   if (!document.getElementById('qx-col-style')) {
