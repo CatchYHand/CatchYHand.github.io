@@ -12284,7 +12284,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
 #qx .qx-pkcard{position:relative;height:min(78vh,620px);aspect-ratio:750/1140;container-type:inline-size;border-radius:12px;overflow:hidden;box-shadow:0 14px 50px rgba(0,0,0,.85)}
 #qx .qx-pkcard img{width:100%;height:100%;display:block}
 
-#qx .qx-pkhero{height:min(70vh,560px);aspect-ratio:750/1000;filter:drop-shadow(0 14px 40px rgba(0,0,0,.85))}
+#qx .qx-pkhero{position:relative;height:min(70vh,560px);aspect-ratio:750/1000;filter:drop-shadow(0 14px 40px rgba(0,0,0,.85))}
 #qx .qx-pkhero img{width:100%;height:100%;display:block}
 #qx .qx-pkside{width:340px;max-height:min(70vh,560px);overflow:hidden;background:rgba(22,17,10,.96);border:1px solid #c9a032;border-radius:8px;padding:12px 14px;font-size:14px;line-height:1.65;color:#eadfc4;box-shadow:0 10px 30px rgba(0,0,0,.8)}
 #qx .qx-pkside h4{margin:0 0 6px;color:#f0d080;font-size:17px}
@@ -13658,7 +13658,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     heroPicHTML(p, size) { // 座位武将牌：小图 + 身份牌角标
       const shown = this.heroShown(p);
       const cls = ['qx-hpic']; if (size === 'big') cls.push('qx-hbig'); if (p.dead) cls.push('qx-hdead'); else if (p.faceDown) cls.push('qx-hflip');
-      const pic = shown ? `<img src="${this.heroSrc(p.hero)}" alt="${esc(this.T.heroName(p.hero))}" draggable="false">` : `<div class="qx-hblank">?</div>`;
+      const pic = shown ? `<img src="${this.heroSrc(p.hero)}" alt="${esc(this.T.heroName(p.hero))}" draggable="false">${this.cfHpX(p.hero)}` : `<div class="qx-hblank">?</div>`;
       return `<div class="${cls.join(' ')}"${shown ? ` data-zoomhero="${p.hero}"` : ''}>${pic}</div><div class="qx-idcor">${this.identityHTML(p, size === 'big' ? '' : 'sm')}</div>`;
     }
     backSrc(kind, big) { const u = this.asset(`identity/back-${kind}${big ? '' : '-small'}.webp`); return (window.QX_IDBLOB && QX_IDBLOB[u]) || u; }
@@ -13792,7 +13792,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
         const p = this.g && this.g.players.find(q => q.hero === key);
         const ids = (p ? p.skills : h.skills).filter(id => E.SKILLS[id] && !E.SKILLS[id].hidden);
         const skHTML = ids.map(id => { const d = E.SKILLS[id]; const tag = this.skTagText(d), tgk = this.skTagKey(d); const used = p && d.type === 'limited' && p.skillState[id]; return `<p><b>${esc(T.skillName(id))}</b>${tag ? `<i class="qx-tg qx-tg-${tgk}"><span class="qx-tgt">${esc(tag)}</span></i>${this.skTag2(tgk, 'qx-tg ')}` : ''}${used ? `<i>${esc(t('used'))}</i>` : ''} ${esc(T.skillDesc(id))}</p>`; }).join('');
-        inner = `<div class="qx-pkhero"><img src="${this.heroSrc(key, true)}" alt=""></div><div class="qx-pkside"><h4>${esc(T.heroName(key))}<span>${esc(T.heroTitle(key))} · ${esc(T.faction(h.faction))}</span></h4>${skHTML}</div>`;
+        inner = `<div class="qx-pkhero"><img src="${this.heroSrc(key, true)}" alt="">${this.cfHpX(key)}</div><div class="qx-pkside"><h4>${esc(T.heroName(key))}<span>${esc(T.heroTitle(key))} · ${esc(T.faction(h.faction))}</span></h4>${skHTML}</div>`;
       } else if (el.dataset.rolegoal) {
         const r = el.dataset.rolegoal;
         inner = `<div class="qx-rgw qx-rgw-${r}"><div class="qx-rgwh"><img src="${this.asset('seat/badge-' + r + '.png')}" alt="" draggable="false"><div><b>${esc(T.role(r))}</b><span>${esc(t('rgTitle'))}</span></div></div><div class="qx-rgwg">${esc(t('goal_' + r))}</div><div class="qx-rgwd">${esc(t('winc_' + r))}</div></div>`;
@@ -15128,6 +15128,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       if (feastLog) this.feast = { ids: feastLog.cards.slice(), hidden: !!mult };   // 窗口在亮牌那一刻才出现，不提前
       if (mult) for (const l of logs) if (l.type === 'skill' && !l.quiet && ['limited', 'awaken'].includes((E.SKILLS[l.skill] || {}).type)) { this.skMarkHold = this.skMarkHold || new Set(); this.skMarkHold.add(l.seat + ':' + l.skill); }   // 限定技 / 觉醒技标记：动画到这一拍才变色
       if (mult) for (const l of logs) if (l.type === 'viewRole' && l.seat === this.me) { this.roleHold = this.roleHold || new Set(); this.roleHold.add(l.target); }   // 看身份：动画播完前身份标签不变
+      if (this.stepHoldFns) for (const fn of this.stepHoldFns) fn.call(this, logs, mult);   // 各模块自己的「这一步动画播完前先按旧值显示」
       // 这一步里有技能变动：先按变动前的技能显示，等对应那一拍再更新
       if (mult && logs.some(l => ['skillGained', 'skillLost', 'skillsLost', 'assimGain', 'skillChanged'].includes(l.type))) {
         this.skHold = {}; for (const p of g.players) this.skHold[p.seat] = p.skills.slice();
@@ -16595,19 +16596,20 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       return { keys, taken }; }
     freePickHTML(req) {
       const T = this.T, t = T.t; const { keys, taken } = this.freePickPool(req); const sel = this.fpSel && keys.includes(this.fpSel) && !taken.has(this.fpSel) ? this.fpSel : null;
-      const cell = k2 => `<div class="qx-fpkcell"><div class="qx-fpkc${sel === k2 ? ' qx-fpkon' : ''}${taken.has(k2) ? ' qx-fpkoff' : ''}" ${taken.has(k2) ? '' : `data-fpsel="${k2}" `}data-hpkhover="${k2}"><img src="${this.heroSrc(k2)}" alt="${esc(T.heroName(k2))}" draggable="false"></div><div class="qx-fpkn" style="color:${T.factionColor(E.HEROES[k2].faction)}">${esc(T.heroName(k2))}</div></div>`;
+      const cell = k2 => `<div class="qx-fpkcell"><div class="qx-fpkc${sel === k2 ? ' qx-fpkon' : ''}${taken.has(k2) ? ' qx-fpkoff' : ''}" ${taken.has(k2) ? '' : `data-fpsel="${k2}" `}data-hpkhover="${k2}"><img src="${this.heroSrc(k2)}" alt="${esc(T.heroName(k2))}" draggable="false">${this.cfHpX(k2)}</div><div class="qx-fpkn" style="color:${T.factionColor(E.HEROES[k2].faction)}">${esc(T.heroName(k2))}</div></div>`;
       return `<div class="qx-box qx-uwin qx-fpkw"><i class="qx-optcn qx-optcn1"></i><i class="qx-optcn qx-optcn2"></i><i class="qx-optcn qx-optcn3"></i><i class="qx-optcn qx-optcn4"></i>
         <div class="qx-opthd"><i></i><span>${esc(t('freePickTitle'))}</span><i></i></div>
         <div class="qx-fpkgrid">${keys.map(cell).join('')}</div>
         <div class="qx-fpkft"><button class="qx-dbt qx-fpkback" data-act="freePickOff">${esc(t('freePickBack'))}</button><button class="qx-dbt qx-primary" data-act="freePickOk"${sel ? '' : ' disabled'}>${esc(t('confirm'))}</button></div></div>`;
     }
-    fitFreePick() {   // 点将：一行 10 个（正好一个时代），窗口高度固定，网格上下滚动（右侧细金条）
+    fitFreePick() {   // 点将：一行 10 个（正好一个时代），窗口按内容变高，最高不超出弹窗区域，超出时网格上下滚动（右侧细金条）
       const box = this.$('.qx-modal .qx-fpkw'); if (!box) return; const grid = box.querySelector('.qx-fpkgrid');
-      const z = parseFloat(getComputedStyle(box).zoom) || 1; const W = (innerWidth - 32) / z, H = (innerHeight - 32) / z;
+      const z = parseFloat(getComputedStyle(box).zoom) || 1; const nv = this.$('.qx-nav'); const nb = nv ? Math.max(0, nv.getBoundingClientRect().bottom) : 0; const W = (innerWidth - 32) / z, H = (innerHeight - nb - 16) / z;   // 只用导航栏下面的空间，窗口不钻到导航栏底下
+      box.style.marginTop = (nb / z) + 'px';
       const cols = 10, gap = 10; const fw = Math.max(58, Math.min(118, Math.floor((W - 44 - 24 - gap * (cols - 1)) / cols)));
       grid.style.gridTemplateColumns = `repeat(${cols},${fw}px)`;
       grid.style.setProperty('--fpw', fw + 'px'); grid.style.setProperty('--fpf', Math.max(11, Math.min(14, fw / 8)).toFixed(1) + 'px');
-      box.style.maxWidth = W + 'px'; box.style.height = Math.min(H, 860) + 'px'; box.style.maxHeight = H + 'px'; grid.style.minHeight = '0'; grid.style.flex = '1 1 auto';
+      box.style.maxWidth = W + 'px'; box.style.height = 'auto'; box.style.maxHeight = Math.min(H, 860) + 'px';   /* 窗口按武将数量变高：放得下就不留大片空白，放不下才在网格里滚动 */ grid.style.minHeight = '0'; grid.style.flex = '1 1 auto';
     }
     // 选将时输入 ↑↑↓↓←→←→BABA：右下角出现「点将」按钮
     // 秘籍按钮画在选将窗口里（右下角）：开启后重绘一次选将窗口
@@ -16636,7 +16638,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     tendPickHTML(req) {
       const T = this.T, t = T.t, zh = this.lang === 'zh'; const cur = req.player.hero; const all = [cur, ...req.options];
       const sel = this.heroSel && all.includes(this.heroSel) ? this.heroSel : cur;
-      const cell = k2 => `<div class="qx-hpkcell"><div class="qx-hpkc${sel === k2 ? ' qx-on' : ''}" data-hpk="${k2}" data-hpkhover="${k2}"><img src="${this.heroSrc(k2)}" alt="${esc(T.heroName(k2))}" draggable="false"></div><div class="qx-tdpkn"><b>${esc(T.heroName(k2))}</b><em>${esc(T.heroTitle(k2))}</em></div></div>`;
+      const cell = k2 => `<div class="qx-hpkcell"><div class="qx-hpkc${sel === k2 ? ' qx-on' : ''}" data-hpk="${k2}" data-hpkhover="${k2}"><img src="${this.heroSrc(k2)}" alt="${esc(T.heroName(k2))}" draggable="false">${this.cfHpX(k2)}</div><div class="qx-tdpkn"><b>${esc(T.heroName(k2))}</b><em>${esc(T.heroTitle(k2))}</em></div></div>`;
       return `<div class="qx-box qx-uwin qx-hpk qx-tdpk"><i class="qx-optcn qx-optcn1"></i><i class="qx-optcn qx-optcn2"></i><i class="qx-optcn qx-optcn3"></i><i class="qx-optcn qx-optcn4"></i>
         <div class="qx-opthd"><i></i><span>${esc(T.skillName('tend'))}</span><i></i></div>
         <div class="qx-hpkrole">${esc(zh ? '保留当前武将，或从右侧选择一名武将替换。' : 'Keep your hero, or choose one on the right to replace it.')}</div>
@@ -16671,7 +16673,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     heroCardHTML(key, i, refreshed) {
       const T = this.T, t = T.t, h = E.HEROES[key];
       const sk = h.skills.map(id => { const d = E.SKILLS[id] || {}; const tag = this.skTagText(d), tgk = this.skTagKey(d); return `<div class="qx-hsk"><b>${esc(T.skillName(id))}</b>${tag ? `<i class="qx-tagi qx-tg qx-tg-${tgk}"><span class="qx-tgt">${esc(tag)}</span></i>${this.skTag2(tgk, 'qx-tagi qx-tg ')}` : ''} ${esc(T.skillDesc(id))}</div>`; }).join('');
-      return `<div class="qx-hcard"><div class="qx-hpic" data-zoomhero="${key}"><img src="${this.heroSrc(key)}" alt="${esc(T.heroName(key))}" draggable="false"></div><div><span class="qx-fac" style="background:${T.factionColor(h.faction)}"></span><span class="qx-meta">${esc(T.faction(h.faction))}</span></div>
+      return `<div class="qx-hcard"><div class="qx-hpic" data-zoomhero="${key}"><img src="${this.heroSrc(key)}" alt="${esc(T.heroName(key))}" draggable="false">${this.cfHpX(key)}</div><div><span class="qx-fac" style="background:${T.factionColor(h.faction)}"></span><span class="qx-meta">${esc(T.faction(h.faction))}</span></div>
         <div class="qx-hname">${esc(T.heroName(key))}</div><div class="qx-meta">${esc(T.heroTitle(key))} · ${esc(t('hpN', { n: this.heroHpOf(key) }))}</div>${sk}
         <div class="qx-hbtns"><button class="qx-btn qx-primary" data-hero="${key}">${t('pickHero')}</button>${refreshed ? '' : `<button class="qx-btn" data-refresh="${i}">${t('refresh')}</button>`}</div></div>`;
     }
@@ -17096,8 +17098,14 @@ window.QX_CF_XDISC = "qxi/365563da363271.webp";
     this.root.appendChild(el); this._roarWin = el; this._roarReq = req;
     if (this.modalToTable) { this.modalToTable(el); setTimeout(() => { if (el.isConnected) this.modalToTable(el); }, 450); }
   };
+  // 这一步里有「潜渊」标记飞入：从这一步开始就把数字停在飞入之前的值（否则先显示新值、飞行时又退回旧值，看起来像回溯）
+  (P.stepHoldFns = P.stepHoldFns || []).push(function (logs, mult) {
+    this._abHold = null; if (!mult) return; const H = {};
+    for (const l of logs) if (l.type === 'abyssRec') { const h = H[l.seat]; if (h) h.left++; else H[l.seat] = { n: Math.max(0, (l.tok || 1) - 1), left: 1 }; }
+    if (Object.keys(H).length) this._abHold = H;
+  });
   // 飞行途中标记上的数字先停在旧值，标记落到位那一刻再 +1
-  const orend = P.render; P.render = function () { const r = orend.apply(this, arguments); try { this.roarWinSync(); const h = this._abHold; if (h) for (const b of this.root.querySelectorAll(`.qx-tok-abyss[data-skmk^="${h.seat}|"] .qx-tokn`)) b.textContent = h.n; } catch (e) { console.error(e); } return r; };
+  const orend = P.render; P.render = function () { const r = orend.apply(this, arguments); try { this.roarWinSync(); const H = this._abHold; if (H) for (const sk in H) for (const b of this.root.querySelectorAll(`.qx-tok-abyss[data-skmk^="${sk}|"] .qx-tokn`)) b.textContent = H[sk].n; } catch (e) { console.error(e); } return r; };
 
   // ── 「潜渊」记录窗口（右键标记）──
   P.openAbyssList = function (p) {
@@ -17137,7 +17145,7 @@ window.QX_CF_XDISC = "qxi/365563da363271.webp";
   // 新标记：立绘正中亮出 → 飞向标记位，重合的一瞬间数字 +1（标记位一直显示，不会先消失）
   P.abTokFly = async function (seat, mult, newN) {
     const pe = this.porEl(seat), fx = this.$('.qx-fx'); if (!pe || !fx) return;
-    this._abHold = { seat, n: Math.max(0, newN - 1) }; this.render();
+    this._abHold = this._abHold || {}; const hd = this._abHold[seat] || (this._abHold[seat] = { left: 1 }); hd.n = Math.max(0, newN - 1); this.render();
     const r = this.rel(pe); const S0 = Math.min(r.w, r.h) * .62;
     const t = document.createElement('div'); t.className = 'qx-abfly'; t.style.cssText = `width:${S0}px;height:${S0}px;background-image:url(${A.tok.abyss})`;
     const cx = r.x + r.w / 2, cy = r.y + r.h / 2; t.style.left = (cx - S0 / 2) + 'px'; t.style.top = (cy - S0 / 2) + 'px'; fx.appendChild(t);
@@ -17146,7 +17154,7 @@ window.QX_CF_XDISC = "qxi/365563da363271.webp";
     const D1 = Math.max(350, 650 * mult), D2 = Math.max(300, 520 * mult);
     await t.animate([{ opacity: 0, transform: 'scale(.2) rotate(-40deg)', filter: 'brightness(2.5)' }, { opacity: 1, transform: 'scale(1.12) rotate(6deg)', filter: 'brightness(1.6) drop-shadow(0 0 18px #9fe3ff)', offset: .6 }, { opacity: 1, transform: 'scale(1) rotate(0)', filter: 'drop-shadow(0 0 10px #9fe3ff)' }], { duration: D1, easing: 'ease-out', fill: 'forwards' }).finished.catch(() => {});
     await t.animate([{ transform: 'translate(0,0) scale(1)', opacity: 1 }, { transform: `translate(${dx}px,${dy}px) scale(${sc})`, opacity: 1 }], { duration: D2, easing: 'cubic-bezier(.5,0,.7,1)', fill: 'forwards' }).finished.catch(() => {});
-    t.remove(); this._abHold = null; this.render();
+    t.remove(); { const H = this._abHold, hd = H && H[seat]; if (hd) { hd.left--; hd.n = newN; if (hd.left <= 0) delete H[seat]; } } this.render();
     slot = findSlot(); if (slot) { slot.animate([{ transform: 'scale(1.45)', filter: 'brightness(2.2) drop-shadow(0 0 8px #9fe3ff)' }, { transform: 'none', filter: 'none' }], { duration: 420, easing: 'ease-out' }); const b = slot.querySelector('.qx-tokn'); if (b) b.animate([{ transform: 'scale(1.9)', color: '#fff6c8' }, { transform: 'none' }], { duration: 480, easing: 'cubic-bezier(.3,1.5,.5,1)' }); }
   };
   P.abVolley = async function (from, to, k, mult) {
