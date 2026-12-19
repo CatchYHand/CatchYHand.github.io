@@ -15174,6 +15174,8 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       };
       const run = new Map(prevLocs); const hopped = new Set();
       for (const l of logs) {
+        if (l.type === 'judge' && l.card != null) { const id = l.card, k0 = run.get(id);   // 判定牌直接从牌堆亮到桌上（没有 move 日志）：先补这一跳，之后被获得时再从桌上飞走（否则会从牌堆直接飞进手里，看不到亮牌和勾叉）
+          if (k0 === 'deck') { mkMove(id, 'deck', 'center', l, !hopped.has(id)); hopped.add(id); run.set(id, 'center'); } continue; }
         if (l.type !== 'move' || !l.ids) continue;
         for (const id of l.ids) {
           let k0 = run.get(id); const k1 = keyOf(l, id);
@@ -15367,7 +15369,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
           if (inWin) { mv.forEach(m => { if (this.disp) this.disp.set(m.id, 'win'); }); beats.push(async () => { if (this.feast) this.feast.hidden = false; if (this.revealWin) this.revealWin.hidden = false; if (this.schemeWin) this.schemeWin.hidden = false; this.renderWins(); this.renderTable(); await sleep(Math.max(200, 350 * mult)); }); }
           else beats.push(() => this.flyMany(mv, mult));
         }
-        else if (ty === 'judge') { const mv = byIds(l.card); beats.push(async () => { await this.flyMany(mv, mult); await sleep(1000 * mult); }); }   // 无名杀：亮出判定牌后停 2 个单位时长
+        else if (ty === 'judge') { let mv = claim(m => m.logRef === l); if (!mv.length) mv = byIds(l.card); beats.push(async () => { await this.flyMany(mv, mult); await sleep(1000 * mult); }); }   // 无名杀：亮出判定牌后停 2 个单位时长
         else if (ty === 'judgeResult') {
           const ok = this.judgeVerdict(l, omenHit);
           if (ok != null) beats.push(async () => { if (mult && ok && l.reason === 'damocles' && this.voPlay) this.voPlay('sfx/damocles.mp3', 'csfx'); this.judgeMark(l.card, ok); await sleep(Math.max(900, 1200 * mult)); });   // 勾 / 叉写完、看清楚之后，判定牌才会被收走
@@ -16935,7 +16937,7 @@ window.QX_CF_XDISC = "qxi/365563da363271.webp";
     const stars = Array.from({ length: p.maxHp }, (_, i) => `<img src="${i < p.hp ? A.starOn : A.starOff}" alt="">`).join('');
     const sk = p.skills.filter(id => E.SKILLS[id] && !E.SKILLS[id].hidden).map(id => { const d = E.SKILLS[id]; return `<div class="qx-apsk">${this.hvPlaque(d.formation || d.menace ? this.skFac(d, 'god') : 'god', T.skillName(id))}</div>`; }).join('');   // 神将记录的技能（包括新获得的）一律用神将的牌匾
     // 一排放不下时和选牌窗口一样叠起来（可用宽度约 760px，牌宽 108px）
-    const ovOf = n => n > 1 ? Math.min(10, Math.max(-80, Math.floor((640 - 108) / (n - 1)) - 108)) : 0;
+    const ovOf = n => n > 1 ? Math.min(10, Math.max(-80, Math.floor((840 - 108) / (n - 1)) - 108)) : 0;   // 牌缩小到 0.74 倍：按缩小前的单位算，可用宽度约 840
     const row = (lab, inner, n, mk) => `<div class="qx-crow qx-aprow"><div class="qx-aplab"><div class="qx-clab">${esc(lab)}</div><b class="qx-apn">${n}</b></div><div class="qx-cards qx-nowrap" style="--ov:${ovOf(n)}px">${inner || `<span class="qx-cnone">—</span>`}</div><i class="qx-apmark" style="background-image:url(&quot;${mk}&quot;)"></i></div>`;
     const el = document.createElement('div'); el.className = 'qx-modal qx-apmodal';
     el.innerHTML = `<div class="qx-box qx-mwide qx-apbox qx-th-god"><div class="qx-mtitle"><i></i><span>${esc(zh ? '神威永存 · 记录当前状态' : 'Apotheosis · Record Your State')}</span><i></i></div>
@@ -16990,14 +16992,14 @@ window.QX_CF_XDISC = "qxi/365563da363271.webp";
 #qx .qx-apst{margin-left:auto;display:flex;gap:4px}#qx .qx-apst img{width:30px;height:30px;filter:drop-shadow(0 1px 2px #000)}
 #qx .qx-apsks{display:flex;align-items:center;gap:10px;margin:0 0 10px;padding:6px 10px;background:rgba(0,0,0,.32);border:1px solid #4a3a20;border-radius:6px}
 #qx .qx-apskl{writing-mode:vertical-rl;letter-spacing:6px;color:#d8b868;font-size:15px;font-weight:bold;padding:2px 4px;border-right:1px solid #4a3a20}
-#qx .qx-apskw{display:grid;grid-template-columns:repeat(3,max-content);gap:8px 22px;align-items:center;align-content:center;min-height:100px}
-#qx .qx-apsk{display:flex;align-items:center;gap:6px;zoom:1.25}
+#qx .qx-apskw{display:grid;grid-template-columns:repeat(3,max-content);gap:6px 20px;align-items:center;align-content:center;min-height:64px}
+#qx .qx-apsk{display:flex;align-items:center;gap:6px;zoom:1.1}
 #qx .qx-apsk i.qx-tg{font-size:9.5px;line-height:15px;height:15px;padding:0 5px;border-radius:3px;font-style:normal}
-#qx .qx-aprow{position:relative;margin-bottom:10px;min-height:150px}
+#qx .qx-aprow{position:relative;margin-bottom:8px}#qx .qx-apbox .qx-crow.qx-aprow{min-height:94px}#qx .qx-apbox .qx-aprow .qx-mcard{zoom:.74}
 #qx .qx-aplab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;border-right:1px solid #4a3a20;padding-right:4px}#qx .qx-aplab .qx-clab{border-right:0}
 #qx .qx-apn{min-width:26px;height:28px;padding:0 3px;box-sizing:border-box;border-radius:5px;background:rgba(26,20,14,.94);border:2px solid #deb464;display:flex;align-items:center;justify-content:center;font:700 16px/1 Cinzel,Georgia,serif;color:#faecc8}
-#qx .qx-aprow{padding-right:150px}#qx .qx-aprow .qx-cards{position:relative;z-index:1;flex:1;min-width:0}
-#qx .qx-apmark{position:absolute;right:18px;top:50%;width:118px;height:118px;margin-top:-59px;background:center/contain no-repeat;filter:grayscale(1) brightness(.55) contrast(1.4) drop-shadow(0 -1px 0 rgba(255,235,190,.18)) drop-shadow(0 2px 1px rgba(0,0,0,.9));opacity:.5;pointer-events:none}
+#qx .qx-aprow{padding-right:120px}#qx .qx-aprow .qx-cards{position:relative;z-index:1;flex:1;min-width:0}
+#qx .qx-apmark{position:absolute;right:22px;top:50%;width:88px;height:88px;margin-top:-44px;background:center/contain no-repeat;filter:grayscale(1) brightness(.55) contrast(1.4) drop-shadow(0 -1px 0 rgba(255,235,190,.18)) drop-shadow(0 2px 1px rgba(0,0,0,.9));opacity:.5;pointer-events:none}
 #qx .qx-apq{text-align:center;color:#f0e2bd;font-size:15px;margin:4px 0 2px}
 #qx .qx-armbox{width:min(94vw,780px)}#qx .qx-armrow{margin-bottom:6px;min-height:0!important;padding:4px 6px!important}#qx .qx-armbox .qx-mcard{zoom:.72}#qx .qx-armbox .qx-clab{font-size:13px;letter-spacing:3px;white-space:nowrap}
 #qx .qx-pilebox .qx-msub{text-align:center;color:var(--qx-dim);font-size:13px;margin:-4px 0 10px}`;
