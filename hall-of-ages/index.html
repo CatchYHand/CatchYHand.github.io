@@ -8865,10 +8865,10 @@
   // ── 宿命 ──
   // 四个花色各六个效果；X（1~3）轮内有效：在第 R 轮开始时揭示的，持续第 R 至 R+X-1 轮，第 R+X 轮开始时（【诸神黄昏】之前）移除
   const WYRD = {
-    diamond: { name: ['宿命·烈阳', 'Wyrd of the Sun'], kind: ['吉', 'Boon'], motto: ['日轮高悬，万途皆明', 'The sun rides high; every road lies clear'], runes: ['dagaz', 'algiz', 'jera', 'fehu', 'laguz', 'sowilo'] },
-    heart: { name: ['宿命·恩赐', 'Wyrd of the Gift'], kind: ['惠', 'Aid'], motto: ['有施有受，福泽相承', 'What is given returns; blessings pass on'], runes: ['ingwaz', 'berkano', 'othala', 'ansuz', 'wunjo', 'gebo'] },
-    club: { name: ['宿命·寒冰', 'Wyrd of the Ice'], kind: ['缚', 'Bind'], motto: ['坚冰封途，万象止息', 'Ice seals the road; all things fall still'], runes: ['isa', 'uruz', 'nauthiz', 'perthro', 'raidho', 'ehwaz'] },
-    spade: { name: ['宿命·荆棘', 'Wyrd of the Thorn'], kind: ['祸', 'Bane'], motto: ['荆棘噬血，乱世终焉', 'Thorns drink blood; the age of strife ends'], runes: ['thurisaz', 'hagalaz', 'tiwaz', 'eihwaz', 'kenaz', 'mannaz'] },
+    diamond: { name: ['宿命·天光', 'Wyrd of Radiance'], kind: ['吉', 'Boon'], motto: ['日轮高悬，万途皆明', 'The sun rides high; every road lies clear'], runes: ['dagaz', 'algiz', 'jera', 'fehu', 'laguz', 'sowilo'] },
+    heart: { name: ['宿命·福泽', 'Wyrd of Blessing'], kind: ['惠', 'Aid'], motto: ['有施有受，福泽相承', 'What is given returns; blessings pass on'], runes: ['ingwaz', 'berkano', 'othala', 'ansuz', 'wunjo', 'gebo'] },
+    club: { name: ['宿命·霜缚', 'Wyrd of Frost'], kind: ['缚', 'Bind'], motto: ['坚冰封途，万象止息', 'Ice seals the road; all things fall still'], runes: ['isa', 'uruz', 'nauthiz', 'perthro', 'raidho', 'ehwaz'] },
+    spade: { name: ['宿命·劫灭', 'Wyrd of Ruin'], kind: ['祸', 'Bane'], motto: ['血雨腥风，乱世终焉', 'Blood falls like rain; the age of strife ends'], runes: ['thurisaz', 'hagalaz', 'tiwaz', 'eihwaz', 'kenaz', 'mannaz'] },
   };
   const RUNE_SUIT = {}; for (const s of Object.keys(WYRD)) for (const r of WYRD[s].runes) RUNE_SUIT[r] = s;
   const RUNE_GLYPH = { dagaz: 'ᛞ', algiz: 'ᛉ', jera: 'ᛃ', fehu: 'ᚠ', laguz: 'ᛚ', sowilo: 'ᛋ', ingwaz: 'ᛜ', berkano: 'ᛒ', othala: 'ᛟ', ansuz: 'ᚨ', wunjo: 'ᚹ', gebo: 'ᚷ', isa: 'ᛁ', uruz: 'ᚢ', nauthiz: 'ᚾ', perthro: 'ᛈ', raidho: 'ᚱ', ehwaz: 'ᛖ', thurisaz: 'ᚦ', hagalaz: 'ᚺ', tiwaz: 'ᛏ', eihwaz: 'ᛇ', kenaz: 'ᚲ', mannaz: 'ᛗ' };
@@ -8878,7 +8878,7 @@
   const W = (rune, nameZh, nameEn, zh, en, body) => { S['wy_' + rune] = Object.assign({ name: [nameZh, nameEn.toUpperCase()], type: 'wyrd', wyrd: true, hidden: true, locked: true, desc: [zh, en] }, body || {}); };
   const tOn = (can, on, more) => Object.assign({ optional: false, silent: true, noCue: true, can, on }, more || {});
   const isNatural = p => !(p.turnState && p.turnState.isExtra);
-  // ♦ 烈阳
+  // ♦ 天光
   W('dagaz', '破晓', 'Dawn', '你的回合结束后，若此回合不是额外回合，你进行一个额外回合；此额外回合内，当你使用一张牌后，你摸一张牌。', 'After each of your turns that is not an extra turn, take an extra turn. During that extra turn, after you use a card, draw 1.', { triggers: {
     afterTurn: tOn((g, o, d) => d.player === o && !o.dead && isNatural(o), function* (g, o, d, inst) { wfx(g, o, inst); g.giveExtraTurn(o, 'dawn'); }),
     cardUsed: tOn((g, o, d) => d.use.from === o && g.current === o && !o.dead && o.turnState.extraTag === 'dawn', function* (g, o, d, inst) { wfx(g, o, inst); yield* g.draw(o, 1, 'dagaz'); }),
@@ -8911,7 +8911,7 @@
     mods: { strikeLimit: (g, o, v, p) => p === o ? Infinity : v, ignoreDistance: (g, o, v, p, t, card) => p === o && card && E.family(card) === 'strike' ? true : v },
     triggers: { targetConfirmed: tOn((g, o, d) => d.use.from === o && isStrike(d.use.card) && !o.dead, function* (g, o, d, inst) {
       const u = d.use; wfx(g, o, inst); for (const t of u.targets) u.noResponse.add(t); u.data.ignoreArmor = u.data.ignoreArmor || new Set(); for (const t of u.targets) u.data.ignoreArmor.add(t); }) } });
-  // ♥ 恩赐
+  // ♥ 福泽
   W('ingwaz', '种子', 'Seed', '你的摸牌阶段开始时，令此阶段的摸牌数 +3。', 'At the start of your Draw phase, you draw 3 more cards this phase.', { triggers: {
     drawCount: tOn((g, o, d) => d.player === o && !o.dead, function* (g, o, d, inst) { wfx(g, o, inst); d.n += 3; }) } });
   W('berkano', '白桦', 'Birch', '当你使用【药】后，你增加 2 点体力上限并回复 1 点体力。', 'After you use a {Remedy}, gain 2 max health and recover 1 health.', { triggers: {
@@ -8948,7 +8948,7 @@
     hpLost: tOn((g, o, d) => d.player === o && !o.dead, function* (g, o, d, inst) { yield* geboGo(g, o, inst); }),
     recovered: tOn((g, o, d) => d.player === o && !o.dead && d.amount > 0, function* (g, o, d, inst) { yield* geboGo(g, o, inst); }),
   } });
-  // ♣ 寒冰
+  // ♣ 霜缚
   W('isa', '冰封', 'Ice', '你的非锁定技和军备技能无效。', 'Your non-Compulsory skills and Arsenal skills have no effect.');   // 引擎 skillList 里处理
   const uruzGo = function* (g, o, inst) {
     if (o.dead || g.over) return; const cs = o.hand.filter(c => canHurt(c)); if (!cs.length) return;
@@ -8979,7 +8979,7 @@
     phaseStart: tOn((g, o, d) => d.player === o && d.phase === 'prepare' && !o.dead && !o.faceDown, function* (g, o, d, inst) { wfx(g, o, inst); yield* g.setFaceDown(o, true, o); }),
     phaseEnd: tOn((g, o, d) => d.player === o && d.phase === 'discard' && !o.dead && !o.faceDown, function* (g, o, d, inst) { wfx(g, o, inst); yield* g.setFaceDown(o, true, o); }),
   } });
-  // ♠ 荆棘
+  // ♠ 劫灭
   const NAT = ['strike', 'fire_strike', 'thunder_strike'];
   W('thurisaz', '荆棘', 'Thorn', '每回合限一次，当你成为其他角色使用的实体【杀】的目标且此【杀】结算后，其视为对你使用三张随机属性的【杀】。', 'Once per turn, after a physical {Strike} that another character used on you resolves, they are treated as using 3 {Strike}s of random natures on you.', { triggers: {
     cardUsed: tOn((g, o, d, inst) => { const u = d.use; return !o.dead && u.from && u.from !== o && !u.from.dead && isStrike(u.card) && !u.card.virtual && u.targets.includes(o) && (o.marks.thorn || {})[inst.w.uid] !== g.turnSeq; },
@@ -15192,11 +15192,12 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       const f = this.feast; if (!f || f.hidden) return '';
       const g = this.g, t = this.T.t; const u = this.ui; const myPick = u && u.req.kind === 'pick' && u.req.reason === 'feast';
       const cards = f.ids.map(id => { const c = g.card(id); if (!c) return '';
-        const taken = c.loc && ['hand', 'equip', 'pile'].includes(c.loc.zone) && c.loc.seat != null ? c.loc.seat : null;   // 被拿走后又放到武将牌上（锦龙锐甲）或直接装备的，也算被这名角色拿走
+        let taken = c.loc && ['hand', 'equip', 'pile'].includes(c.loc.zone) && c.loc.seat != null ? c.loc.seat : null;   // 被拿走后又放到武将牌上（锦龙锐甲）或直接装备的，也算被这名角色拿走
+        f.takenBy = f.takenBy || {}; if (taken != null && f.takenBy[id] == null) f.takenBy[id] = taken; else if (taken == null && f.takenBy[id] != null) taken = f.takenBy[id];   // 拿走后在结算中又打出去（离开手牌）：仍算已被拿走，不再亮起
         const can = myPick && u.req.options.includes(id);
         // 拿走这张牌的人：写在牌面下部的小框里（框的大小、字号固定，最长的名字也放得下），窗口尺寸不因此变化
         return `<div class="qx-fcell${taken != null ? ' qx-ftaken' : ''}${can ? ' qx-fcan' : ''}" data-mk="f${id}"><div class="qx-fwrap"${can ? ` data-opt="${id}"` : ''}>${this.cardHTML(c, 'qx-wcard').replace(/ data-id="\d+"/, ` data-cid="${id}"`)}${taken != null ? `<div class="qx-ftag" style="font-size:${this.feastTagFs()}px">${esc(this.who(taken))}</div>` : ''}</div></div>`; }).join('');
-      return `<div class="qx-win qx-feast" data-mk="feast"><div class="qx-mtitle"><i></i><span>${esc(this.T.cardName('feast'))}</span><i></i></div><div class="qx-msub">${esc(myPick ? t('pick_feast') : t('feastWait'))}</div><div class="qx-frow${f.ids.length > 5 ? ' qx-frow2' : ''}"${f.ids.length > 5 ? ` style="grid-template-columns:repeat(${Math.ceil(f.ids.length / 2)},auto)"` : ''}>${cards}</div>${this.wTimerHTML('f' + f.ids.filter(id => { const c = g.card(id); return c && c.loc && c.loc.zone === 'hand'; }).length)}</div>`;
+      return `<div class="qx-win qx-feast" data-mk="feast"><div class="qx-mtitle"><i></i><span>${esc(this.T.cardName('feast'))}</span><i></i></div><div class="qx-msub">${esc(myPick ? t('pick_feast') : t('feastWait'))}</div><div class="qx-frow${f.ids.length > 5 ? ' qx-frow2' : ''}"${f.ids.length > 5 ? ` style="grid-template-columns:repeat(${Math.ceil(f.ids.length / 2)},auto)"` : ''}>${cards}</div>${this.wTimerHTML('f' + Object.keys(f.takenBy || {}).length)}</div>`;
     }
     // 五谷丰登名字框的字号：按当前语言里最长的名字（所有武将名和「你」）算一次，保证都装得下
     feastTagFs() {
@@ -19113,7 +19114,7 @@ window.QX_SUNZI_ART = {"bf_calc": "qxi/98fcb411954493.webp", "bf_forage": "qxi/4
       const sts = SUITS.map(s => `<button class="qx-srst${suit === s ? ' qx-on' : ''}${s === 'heart' || s === 'diamond' ? ' qx-red' : ''}" data-srs="${s}">${this.suitSVG(s)}</button>`).join('');
       const doom = req.judgeReason === 'doomsight', red = suit === 'heart' || suit === 'diamond';   /* 改【诸神黄昏】的判定：选了花色后，临时牌框里流动对应「宿命」颜色的光 */
       const W = doom && suit && E.WYRD[suit], fl = W ? ` qx-srfl qx-srfl-${suit}" style="--qx-srfd:-${((Date.now() % 12000) / 1000).toFixed(2)}s` : '';
-      const flx = W ? `<i class="qx-srflx"></i><em class="qx-srfln">${esc(W.name[zh ? 0 : 1].replace(/^宿命·|^Wyrd of the /, ''))}<small>${esc(W.kind[zh ? 0 : 1])}</small></em>` : '';
+      const flx = W ? `<i class="qx-srflx"></i><em class="qx-srfln">${esc(W.name[zh ? 0 : 1].replace(/^宿命·|^Wyrd of (the )?/, ''))}<small>${esc(W.kind[zh ? 0 : 1])}</small></em>` : '';
       const prev = rank || suit ? `<span class="qx-srnew${red ? ' qx-red' : ''}${fl}">${flx}${suit ? this.suitSVG(suit) : '<b class="qx-srqm">?</b>'}<b>${rank ? esc(T.rank(rank)) : '?'}</b></span>` : `<span class="qx-srnew qx-srq">?</span>`;
       bx.innerHTML = `<div class="qx-mtitle"><i></i><span>${esc(T.skillName('allseeing'))}</span><i></i></div>
         <div class="qx-msub">${esc(zh ? `失去 1 点体力（现在 ${me.hp} 点），以一张你指定花色和点数的随机临时牌代替${this.who(req.judgeSeat)}的天意牌` : `Lose 1 health (now ${me.hp}) to replace ${req.judgeSeat === this.me ? 'your' : this.who(req.judgeSeat) + "'s"} Fate card with a random temporary card of your chosen suit and rank`)}</div>
