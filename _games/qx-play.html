@@ -9207,8 +9207,9 @@
     const L = lySt(g, o); const note = lyNoteAt(o, o.hp); if (note == null) return;
     const c = L.cnt[dir]; const strong = c >= 2;
     let t = null;
+    const pre = !!L.preOk && L.preOk.hp === o.hp && L.preOk.dir === dir && L.preOk.t === (g.turnSeq || 0); L.preOk = null;   /* 刚在「是否将体力值调整为 X 并……」里确认过：不需要选目标的效果直接触发，不再问第二次 */
     if (lyNeedsT(note, dir)) { t = yield* lyChooseT(g, o, note, strong, false); if (!t) return; }
-    else { const ok = yield* g.confirm(o, 'heptachord', { reason: dir === 'up' ? 'lyreUp' : 'lyreDown2', note, strong, dir, a: lyTag(note, dir, strong), k: lyEff(note, dir, strong, 'one') }); if (!ok) return; }
+    else if (!pre) { const ok = yield* g.confirm(o, 'heptachord', { reason: dir === 'up' ? 'lyreUp' : 'lyreDown2', note, strong, dir, a: lyTag(note, dir, strong), k: lyEff(note, dir, strong, 'one') }); if (!ok) return; }
     L.cnt[dir] = strong ? 0 : c + 1;
     g.log('skill', { seat: o.seat, skill: 'heptachord', note, dir, strong, targets: t && t !== o ? [t.seat] : [] });
     g.log('lyreNote', { seat: o.seat, note, dir, strong, to: t ? t.seat : null });
@@ -9245,7 +9246,7 @@
             const L0 = lySt(g, o); const st0 = L0.cnt[dir] >= 2; const ok = yield* g.confirm(o, 'heptachord', { reason: 'lyreShift', n: v, nb: o.hp, hp: o.hp, a: lyTag(note, dir, st0), k: lyEff(note, dir, st0, 'one'), dir, note });
             if (!ok || o.dead) return;
             g.log('lyreShift', { seat: o.seat, from: o.hp, to: v });
-            yield* g.setHp(o, v, 'heptachord');
+            L0.preOk = { hp: v, dir, t: g.turnSeq || 0 }; yield* g.setHp(o, v, 'heptachord');   /* 体力改变后触发的弦音读这个标记（可能在本函数返回后才结算），用掉即清 */
           });
         } },
       hpChanged: { optional: false, silent: true, noCue: true,
@@ -19241,10 +19242,13 @@ window.QX_SUNZI_ART = {"bf_calc": "qxi/98fcb411954493.webp", "bf_forage": "qxi/4
   if (TK) for (const [k, nm, cnt] of TOKS) TK[k] = { name: nm, count: p => { const L = lyOf(p); return L ? cnt(L) : 0; }, show: p => !p.dead && !!lyOf(p) && cnt(lyOf(p)) > 0, from: p => p.seat, srcSkill: 'heptachord', icon: () => ART[k] || '',
     noNum: k === 'lyStrike' ? (p => freeNow(lyOf(p))) : false, badge: k === 'lyStrike' ? (p => freeNow(lyOf(p)) ? '∞' : null) : undefined };
   // 夹在装备栏和手牌之间的小按钮：打开「弦音一览」
+  // 无论谁拥有【七弦神律】，按钮都出现在自己的装备栏右侧（别人的弦音也要能看）；自己有就看自己的，多人有则并排
+  const lyHolders = (g, me) => { const ps = g ? (g.players || []).filter(q => q && !q.dead && lyOf(q)) : []; return me && lyOf(me) ? [me, ...ps.filter(q => q !== me)] : ps; };
   P.dashExtra = function (me) {
-    if (!lyOf(me)) return ''; const zh = this.lang === 'zh';
-    const ly = AA().lyre;
-    return `<button class="qx-lyib" data-lyinfo="${me.seat}" data-tip="${esc(zh ? '弦音一览：每点体力对应的正弦 / 逆弦效果' : 'Notes: the Rising / Falling effect at each health')}">${ly ? `<img src="${ly}" alt="" draggable="false">` : ''}<b>${zh ? '弦音' : 'Notes'}</b></button>`;
+    const hs = lyHolders(this.g, me); if (!hs.length) return ''; const zh = this.lang === 'zh';
+    const ly = AA().lyre; const HN = q => { const h = E.HEROES && E.HEROES[q.hero]; return h ? h.name[zh ? 0 : 1] : ''; };
+    return hs.map((q, i) => { const mine = q === me; const tip = mine ? (zh ? '弦音一览：每点体力对应的正弦 / 逆弦效果' : 'Notes: the Rising / Falling effect at each health') : (zh ? `${HN(q)}的弦音一览：每点体力对应的正弦 / 逆弦效果` : `${HN(q)}'s Notes: the Rising / Falling effect at each health`);
+      return `<button class="qx-lyib" data-lyinfo="${q.seat}"${i ? ` style="left:${146 + 68 * i}px"` : ''} data-tip="${esc(tip)}">${ly ? `<img src="${ly}" alt="" draggable="false">` : ''}<b>${zh ? '弦音' : 'Notes'}</b></button>`; }).join('');
   };
   // 防止窗口里的点击传到牌桌（否则会触发牌桌的点击逻辑、窗口位置跳动）
   const guard = el => { for (const ev of ['click', 'mousedown', 'pointerdown', 'contextmenu', 'dblclick']) el.addEventListener(ev, e => { e.stopPropagation(); if (ev === 'contextmenu') e.preventDefault(); }); };
@@ -19263,7 +19267,7 @@ window.QX_SUNZI_ART = {"bf_calc": "qxi/98fcb411954493.webp", "bf_forage": "qxi/4
     const toks = TOKS.map(([k, nm, cnt, d]) => `<div class="qx-lyit"><img src="${ART[k] || ''}" alt=""><div><b>${esc(nm[li])}${cnt(L) ? `<span>${freeNow(L) && k === 'lyStrike' ? '∞' : '×' + cnt(L)}</span>` : ''}</b><small>${esc(d[li]).replace(/[；;]\s*∞/, '<br>∞')}</small></div></div>`).join('');
     const el = document.createElement('div'); el.className = 'qx-modal qx-lyimodal';
     el.innerHTML = `<div class="qx-box qx-lyibox qx-th-god"${A.bg ? ` style="--lyibg:url(&quot;${A.bg}&quot;)"` : ''}>${A.lyre ? `<img class="qx-lyilyre" src="${A.lyre}" alt="">` : ''}
-      <div class="qx-mtitle"><i></i><span>${esc(zh ? '七弦神律 · 弦音一览' : 'Heptachord · Notes')}</span><i></i></div>
+      <div class="qx-mtitle"><i></i><span>${esc((zh ? '七弦神律 · 弦音一览' : 'Heptachord · Notes') + (seat !== this.me && E.HEROES && E.HEROES[p.hero] ? (zh ? '（' + E.HEROES[p.hero].name[0] + '）' : ' (' + E.HEROES[p.hero].name[1] + ')') : ''))}</span><i></i></div>
       <div class="qx-lyihd"><span></span><span></span><span class="qx-lyiu">${zh ? '正弦 · 体力值增加时' : 'Rising · when health increases'}<small>${nx('up')}</small></span><span class="qx-lyid">${zh ? '逆弦 · 体力值减少时' : 'Falling · when health decreases'}<small>${nx('down')}</small></span></div>
       <div class="qx-lyirs">${rows}</div>
       <div class="qx-lyits">${toks}</div>
@@ -19278,7 +19282,7 @@ window.QX_SUNZI_ART = {"bf_calc": "qxi/98fcb411954493.webp", "bf_forage": "qxi/4
     const end = () => { if (!dr) return; dr = null; box.classList.remove('qx-lyidrag'); setTimeout(() => { moved = 0; }, 0); };
     box.addEventListener('pointerup', end); box.addEventListener('pointercancel', end);
     el.addEventListener('click', e => { if (moved) return; if (e.target.closest('[data-lyiclose]') || e.target === el) this.lyInfoClose(); });
-    this.root.appendChild(el); this._lyInfo = el;
+    this.root.appendChild(el); this._lyInfo = el; this._lyInfoSeat = seat;
     if (this.modalToTable) this.modalToTable(el);
   };
   P.lyInfoClose = function () { if (this._lyInfo) { this._lyInfo.remove(); this._lyInfo = null; } };
@@ -19321,7 +19325,7 @@ window.QX_SUNZI_ART = {"bf_calc": "qxi/98fcb411954493.webp", "bf_forage": "qxi/4
     const r = orend.apply(this, arguments);
     try {
       this.lySwapSync();
-      if (this._lyInfo && !(this.g && lyOf(this.g.p(this.me)))) this.lyInfoClose();
+      if (this._lyInfo && !(this.g && lyOf(this.g.p(this._lyInfoSeat != null ? this._lyInfoSeat : this.me)))) this.lyInfoClose();
       if (!this._lyBound && this.root) { this._lyBound = true; this.root.addEventListener('click', e => { const b = e.target.closest('[data-lyinfo]'); if (!b) return; e.stopPropagation(); e.preventDefault(); this.lyInfoOpen(+b.dataset.lyinfo); }, true); }
     } catch (e) { console.error(e); }
     return r;
