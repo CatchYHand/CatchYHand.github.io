@@ -9826,8 +9826,8 @@
     espionage: ['五间俱起，莫知其道，是谓神纪，人君之宝也。', 'When the five kinds of spy are all at work, none can discover the secret system.'],
   };
   const BF_DESC = {
-    calc: ['此战局规则生效时，所有其他角色各秘密选择一张其可以于出牌阶段使用的实体手牌并预先指定目标（「预谋」），没有这样的牌的角色失去 2 点体力。这些角色的下个出牌阶段开始时，须优先按「预谋」使用此牌；无法按「预谋」使用的，失去 2 点体力并弃置这张牌。你不能成为「预谋」的目标。结束时：取消剩余的「预谋」，你从牌堆获得不同名称的谋略牌各一张。',
-      'When this rule begins, every other character secretly picks a physical card in hand they could use in the Play phase and its targets (a Scheme); a character with no such card loses 2 health. At the start of their next Play phase they must first use it as planned; if they can\'t, they lose 2 health and discard it. You cannot be a Scheme\'s target. At the end: cancel the remaining Schemes; you gain one Stratagem of each different name from the deck.'],
+    calc: ['此战局规则生效时，所有其他角色立即各秘密选择当前手牌中一张其可以于出牌阶段使用的实体非军备手牌，并预先指定此牌的目标（「预谋」），没有这样的牌的角色失去 2 点体力。这些角色的下个出牌阶段开始时，须优先按「预谋」使用此牌；无法按「预谋」使用的，失去 2 点体力并弃置这张牌。你不能成为「预谋」的目标。结束时：取消剩余的「预谋」，你从牌堆获得不同名称的谋略牌各一张。',
+      'When this rule begins, every other character at once secretly picks a physical non-Arsenal card in hand they could use in the Play phase and its targets (a Scheme); a character with no such card loses 2 health. At the start of their next Play phase they must first use it as planned; if they can\'t, they lose 2 health and discard it. You cannot be a Scheme\'s target. At the end: cancel the remaining Schemes; you gain one Stratagem of each different name from the deck.'],
     forage: ['此战局规则生效期间，任意角色被弃置的牌改为置入公共的「粮道区」。一名角色摸牌时，可以改为从「粮道区」获得至多等量的牌（其余照常摸），然后将牌堆顶等量的牌置入「粮道区」。结束时：你获得「粮道区」内所有的牌。',
       'While this rule lasts, cards discarded by anyone go to the public Supply Line instead. When a character draws, they may take up to that many cards from the Supply Line instead (drawing the rest), then put as many cards from the top of the deck into the Supply Line. At the end: you gain every card in the Supply Line.'],
     subjugate: ['此战局规则生效时，你可以与至多两名其他角色各进行一次「议和」。生效期间，一名其他角色的回合开始时，其可以与一名未与其「停战」的角色进行一次「议和」。「议和」：双方秘密选择是否同意，同时公布；均同意则「停战」并各摸三张牌，否则双方各弃置一张牌。「停战」的两名角色不能主动使用伤害牌指定对方为目标（目标中包含对方的群体伤害牌也不能使用）。结束时：解除所有「停战」，你摸 X 张牌（X 为期间达成「停战」次数的三倍）。',
@@ -10118,13 +10118,13 @@
   // 「火线」沿战场位置（【因地制宜】不在同一轮）移动：按座次
   // ── 庙算：选「预谋」──
   function bfPlotValid(g, q, o, card, ts) {
-    if (!card || card.virtual || !q.hand.includes(card) || card.fake) return false;
+    if (!card || card.virtual || !q.hand.includes(card) || card.fake || (E.CARD_DEFS[card.name] || {}).type === 'equip') return false;   // 「预谋」只能是非军备牌
     if (ts.includes(o)) return false;
     return g.canUseCard(q, card, ts, { phase: true, plot: true, noCount: true });
   }
   function bfPlotAuto(g, q, o) {
     for (const c of q.hand) {
-      if (c.fake) continue; const d = E.CARD_DEFS[c.name] || {}; if (d.noActiveUse) continue;
+      if (c.fake) continue; const d = E.CARD_DEFS[c.name] || {}; if (d.noActiveUse || d.type === 'equip') continue;
       const auto = g.autoTargets(q, c);
       if (auto) { if (!auto.includes(o) && g.canUseCard(q, c, auto, { phase: true, plot: true, noCount: true })) return { card: c, ts: auto }; continue; }
       for (const t of g.targetCandidates(q, c, [])) { if (t !== o && g.canUseCard(q, c, [t], { phase: true, plot: true, noCount: true })) return { card: c, ts: [t] }; }
@@ -10432,7 +10432,7 @@
   });
   Object.assign(PROMPT_TEXT, {
     bfPick: ['兵者诡道：选择本轮的「兵法」。', 'Deception: choose this round\'s chapter.'],
-    bfPlot: ['庙算多胜：秘密选择一张出牌阶段可以使用的手牌并指定目标（「预谋」）。', 'Calculations: secretly pick a card to use in your Play phase and its targets (your Scheme).'],
+    bfPlot: ['庙算多胜：秘密选择一张出牌阶段可以使用的非军备手牌并指定目标（「预谋」）。', 'Calculations: secretly pick a non-Arsenal card to use in your Play phase and its targets (your Scheme).'],
     bfParleyStart: ['不战屈兵：你可以选择至多两名其他角色，与其各进行一次「议和」。', 'Subjugation: you may choose up to two other characters to hold a Parley with.'],
     bfParleyAsk: ['不战屈兵：你可以选择一名角色进行「议和」。', 'Subjugation: you may choose a character to hold a Parley with.'],
     bfParley: ['不战屈兵：是否同意与{t}「议和」？均同意则停战并各摸三张牌，否则各弃一张牌。', 'Subjugation: agree to a Truce with {t}? Both agree: Truce and each draws 3; otherwise each discards 1.'],
@@ -17200,12 +17200,14 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     modalToTable(m0) {
       const m = m0 || this.$('.qx-modal'), st = this.$('.qx-stage'), rec = this.$('.qx-rec'); if (!m || !st) return; const box = m.querySelector('.qx-box'); if (!box) return;
       m.dataset.tbl = '1'; box.style.left = '0px'; box.style.top = '0px';
+      const tr = box.style.translate; box.style.translate = '';   // 按不含拖动位移的位置居中，量完再把玩家拖动的位移加回去（窗口内容刷新时不会弹回原处）
       const sr = st.getBoundingClientRect(), rr = rec ? rec.getBoundingClientRect() : null;
       const right = rr && rr.width ? rr.left : sr.right; const cx = (sr.left + right) / 2, cy = sr.top + sr.height / 2;   // 牌桌左边缘到对战记录栏左边缘的正中
       // 弹窗层可能被缩放（zoom / transform），所以按实测位移逐步修正，保证屏幕上真正居中
       let L = 0, T = 0;
       for (let k = 0; k < 3; k++) { const r = box.getBoundingClientRect(); const dx = cx - (r.left + r.width / 2), dy = cy - (r.top + r.height / 2); if (Math.abs(dx) < .5 && Math.abs(dy) < .5) break;
         const s0 = box.offsetWidth ? r.width / box.offsetWidth : 1; L += dx / (s0 || 1); T += dy / (s0 || 1); box.style.left = L.toFixed(1) + 'px'; box.style.top = T.toFixed(1) + 'px'; }
+      if (tr) box.style.translate = tr;
     }
     openChoiceModal() {
       const u = this.ui, T = this.T, t = T.t, g = this.g, req = u.req, k = req.kind;
@@ -19531,7 +19533,7 @@ window.QX_SUNZI_ART = {"bf_calc": "qxi/f3af44020141a0.webp", "bf_forage": "qxi/e
 (function () {
   const QX = window.QXUI; if (!QX || !QX.Table) return; const P = QX.Table.prototype;
   const GW = () => window.QX_GOD_WIN || {};
-  const CLS = { abbox: 'zhaoyun', roarbox: 'zhaoyun', ablist: 'zhaoyun', apbox: 'augustus', wolfbox: 'augustus', armbox: 'genghis', mkbox: 'jazari', gskbox: 'jazari', usbox: 'zeus', tmbox: 'merlin', rvbox: 'merlin', doombox: 'odin', srbox: 'odin', boonbox: 'prometheus', spbox: 'sunzi', szcurbox: 'sunzi', szpick: 'sunzi', szov: 'sunzi', szoptbox: 'sunzi', szorder: 'sunzi', szhandbox: 'sunzi', szforage: 'sunzi' };
+  const CLS = { abbox: 'zhaoyun', roarbox: 'zhaoyun', ablist: 'zhaoyun', apbox: 'augustus', wolfbox: 'augustus', armbox: 'genghis', mkbox: 'jazari', gskbox: 'jazari', usbox: 'zeus', tmbox: 'merlin', rvbox: 'merlin', doombox: 'odin', srbox: 'odin', boonbox: 'prometheus', spbox: 'sunzi', szcurbox: 'sunzi', szpick: 'sunzi', szov: 'sunzi', szoptbox: 'sunzi', szorder: 'sunzi', szhandbox: 'sunzi', szforage: 'sunzi', szzonebox: 'sunzi' };
   const FIXH = ['abbox', 'roarbox', 'ablist', 'mkbox', 'skrbox', 'boonbox'];
   P.gwGodOf = function (box) {
     for (const c of box.classList) { const k = c.replace(/^qx-/, ''); if (CLS[k]) return CLS[k]; }
@@ -19911,7 +19913,7 @@ window.QX_SUNZI_ART = {"bf_calc": "qxi/f3af44020141a0.webp", "bf_forage": "qxi/e
     const sub = req.reason === 'bfParley' ? (zh ? `与${this.who(req.target)}「议和」：双方秘密选择，同时公布` : `Parley with ${this.who(req.target)}: both choose in secret, then reveal`)
       : req.reason === 'bfFireDir' ? (zh ? `「火线」在${this.who(req.at)}处燃起，选择传播方向` : `A Fire Line starts at ${this.who(req.at)}: choose its direction`)
       : (zh ? '选择摸两张牌，或弃置两张牌' : 'Draw 2 cards or discard 2 cards');
-    const tiles = req.options.map((o, i) => `<button class="qx-szopt" data-szopt="${i}"><img src="${A[OPT_ICO[o]] || ''}" alt="" draggable="false"><b>${esc(T.option(o))}</b><span>${esc((OPT_NOTE[o] || ['', ''])[L])}</span></button>`).join('');
+    const tiles = req.options.map((o, i) => `<button class="qx-szopt" data-szopt="${i}"><img src="${A[OPT_ICO[o]] || ''}" alt="" draggable="false"${o === 'bff:ccw' ? ' style="transform:scaleX(-1)"' : ''}><b>${esc(T.option(o))}</b><span>${esc((OPT_NOTE[o] || ['', ''])[L])}</span></button>`).join('');
     return `<div class="qx-box qx-szbox qx-szoptbox"><div class="qx-mtitle"><i></i><span>${esc(BFN(rule, L))}</span><i></i></div><div class="qx-msub">${esc(sub)}</div><div class="qx-szopts">${tiles}</div></div>`;
   };
   // 君命不受：依次选出新的阶段顺序（上面一排是已经排好的，下面是剩下的阶段）
@@ -20026,9 +20028,18 @@ window.QX_SUNZI_ART = {"bf_calc": "qxi/f3af44020141a0.webp", "bf_forage": "qxi/e
   };
   // ── 公共区托盘：粮道区（因粮于敌）/ 在途区（半济而击），放在牌桌上方正中 ──
   const ZN = { forage: ['粮道区', 'Supply Line', 'tk_supply'], transit: ['在途区', 'In Transit', 'tk_transit'] };
+  // 区内牌的顺序固定：先来的在前（动画中的显示状态是按牌的编号排的，不能直接用，否则每一步都会换位置）
   P.szZone = function (key) {
-    const g = this.g; if (!this.disp) return ((g.bfZones && g.bfZones[key]) || []).slice();
-    const out = []; for (const [id, v] of this.disp) if (v === 'z:' + key) { const c = g.card(id); if (c) out.push(c); } return out;
+    const g = this.g; const realIds = ((g.bfZones && g.bfZones[key]) || []).map(c => c.id);
+    let want; if (!this.disp) want = new Set(realIds); else { want = new Set(); for (const [id, v] of this.disp) if (v === 'z:' + key) want.add(id); }
+    const O = this._szZO || (this._szZO = {}); const prev = (O[key] || []).filter(id => want.has(id));
+    const add = realIds.filter(id => want.has(id) && !prev.includes(id)); const rest = [...want].filter(id => !prev.includes(id) && !add.includes(id)).sort((a, b) => a - b);
+    const ord = O[key] = prev.concat(add, rest); return ord.map(id => g.card(id)).filter(Boolean);
+  };
+  // 一排叠放的牌（牌多时相互压住一部分，鼠标移上去的那张浮到最上面）
+  P.szFanHTML = function (cs, W) {
+    W = W || 700; const cw = 96, n = cs.length; const ov = n > 1 ? Math.min(8, Math.floor((W - cw) / (n - 1)) - cw) : 0;
+    return `<div class="qx-szfan">${cs.map((c, i) => `<div class="qx-szfi" style="margin-left:${i ? ov : 0}px;z-index:${i + 1}">${this.cardHTML(c, 'qx-mcard')}</div>`).join('')}</div>`;
   };
   P.szTraySync = function () {
     const box = this.$('.qx-rec'); if (!box) return; const g = this.g; const zh = this.lang === 'zh', L = zh ? 0 : 1;
@@ -20049,7 +20060,7 @@ window.QX_SUNZI_ART = {"bf_calc": "qxi/f3af44020141a0.webp", "bf_forage": "qxi/e
     const el = document.createElement('div'); el.className = 'qx-modal qx-pilemodal';
     const from = {}; for (const it of (stOf(this.g).transit || [])) for (const c of it.real) from[c.id] = it.use;
     const cap = c => { const u = from[c.id]; if (!u) return ''; return `<i class="qx-sztown">${esc(this.who(u.from.seat))}${u.targets.length ? ' → ' + esc(u.targets.map(t => this.who(t.seat)).join(zh ? '、' : ', ')) : ''}</i>`; };
-    el.innerHTML = `<div class="qx-box qx-pilebox"><div class="qx-mtitle"><i></i><span>${esc(ZN[k][L])}（${cs.length}）</span><i></i></div><div class="qx-mcards">${cs.map(c => `<div class="qx-szzv">${this.cardHTML(c, 'qx-mcard')}${cap(c)}</div>`).join('')}</div><div class="qx-mfoot"><button class="qx-dbt qx-primary" data-pileclose="1">${esc(this.T.t('close'))}</button></div></div>`;
+    el.innerHTML = `<div class="qx-box qx-pilebox qx-szzonebox"><div class="qx-mtitle"><i></i><span>${esc(ZN[k][L])}（${cs.length}）</span><i></i></div>${this.szFanHTML(cs)}${k === 'transit' ? `<div class="qx-szzcap">${cs.map((c, i) => `<span>${i + 1}. ${esc(this.T.cardName(c.name))}：${cap(c).replace(/<[^>]+>/g, '')}</span>`).join('')}</div>` : ''}<div class="qx-mfoot"><button class="qx-dbt qx-primary" data-pileclose="1">${esc(this.T.t('close'))}</button></div></div>`;
     el.addEventListener('click', e => { if (e.target.closest('[data-pileclose]') || e.target === el) { el.remove(); if (this._szPv === el) this._szPv = null; } });
     this.szShowWin(el);
   };
@@ -20061,7 +20072,7 @@ window.QX_SUNZI_ART = {"bf_calc": "qxi/f3af44020141a0.webp", "bf_forage": "qxi/e
     this.szCloseWin();
     const el = document.createElement('div'); el.className = 'qx-modal qx-pilemodal';
     const title = scout ? (zh ? `侦察：${this.who(seat)}的手牌` : `Scouting: ${this.who(seat)}'s hand`) : (zh ? `${this.who(seat)}的手牌` : `${this.who(seat)}'s hand`);
-    el.innerHTML = `<div class="qx-box qx-pilebox qx-szhandbox"><div class="qx-mtitle"><i></i><span>${esc(title)}</span><i></i></div><div class="qx-msub">${esc(scout ? (zh ? `「侦察」时（共 ${cs.length} 张）` : `At the time of Scouting (${cs.length} cards)`) : (zh ? '五间俱起：所有其他角色的手牌对你可见' : 'Espionage: you can see every other character\'s hand'))}</div><div class="qx-mcards">${cs.length ? cs.map(c => this.cardHTML(c, 'qx-mcard')).join('') : `<div class="qx-szempty">${zh ? '没有手牌' : 'No cards'}</div>`}</div><div class="qx-mfoot"><button class="qx-dbt qx-primary" data-pileclose="1">${esc(this.T.t('close'))}</button></div></div>`;
+    el.innerHTML = `<div class="qx-box qx-pilebox qx-szhandbox"><div class="qx-mtitle"><i></i><span>${esc(title)}</span><i></i></div><div class="qx-msub">${esc(scout ? (zh ? `「侦察」时（共 ${cs.length} 张）` : `At the time of Scouting (${cs.length} cards)`) : (zh ? '五间俱起：所有其他角色的手牌对你可见' : 'Espionage: you can see every other character\'s hand'))}</div>${cs.length ? this.szFanHTML(cs) : `<div class="qx-szempty">${zh ? '没有手牌' : 'No cards'}</div>`}<div class="qx-mfoot"><button class="qx-dbt qx-primary" data-pileclose="1">${esc(this.T.t('close'))}</button></div></div>`;
     el.addEventListener('click', e => { if (e.target.closest('[data-pileclose]') || e.target === el) { el.remove(); if (this._szPv === el) this._szPv = null; } });
     this.szShowWin(el);
   };
@@ -20242,7 +20253,7 @@ window.QX_SUNZI_ART = {"bf_calc": "qxi/f3af44020141a0.webp", "bf_forage": "qxi/e
 .qx-szdrag.qx-ph-judge{background:linear-gradient(#7a5ab4,#4a2c7a)}.qx-szdrag.qx-ph-draw{background:linear-gradient(#2f6fc0,#173f80)}.qx-szdrag.qx-ph-play{background:linear-gradient(#c23a3a,#7a1616)}.qx-szdrag.qx-ph-discard{background:linear-gradient(#3a9a5a,#1c6034)}
 /* 对战记录栏的牌匾 */
 #qx .qx-szplq{flex:none;padding:5px 8px 4px;border-bottom:1px solid rgba(176,138,60,.35);cursor:pointer;display:flex;flex-direction:column;align-items:center}
-#qx .qx-szplqb{position:relative;width:206px;height:60px;box-sizing:border-box;padding-top:16px;background:top center/100% auto no-repeat;display:flex;align-items:center;justify-content:center}
+#qx .qx-szplqb{position:relative;width:206px;height:60px;box-sizing:border-box;padding-top:9px;background:top center/100% auto no-repeat;display:flex;align-items:center;justify-content:center}
 #qx .qx-szplqb b{display:block;height:44px;line-height:44px;width:180px;text-align:center;font-weight:400;font-family:"Ma Shan Zheng","Noto Serif SC",serif;font-size:23px;color:#ffe2a0;letter-spacing:3px;text-indent:3px;text-shadow:0 2px 2px #000,0 0 8px rgba(255,190,90,.45);white-space:nowrap}
 #qx.qx-l-en .qx-szplqb b{font:700 15px/44px Cinzel,Georgia,serif;letter-spacing:1px;text-indent:1px}
 #qx .qx-szplq0 .qx-szplqb b{color:#bfa87a}
@@ -20295,7 +20306,12 @@ window.QX_SUNZI_ART = {"bf_calc": "qxi/f3af44020141a0.webp", "bf_forage": "qxi/e
 #qx .qx-szstampfx img{width:96px;height:96px;filter:drop-shadow(0 4px 10px rgba(0,0,0,.7))}
 #qx .qx-szstampfx b{white-space:nowrap;padding:3px 10px;border-radius:6px;background:rgba(60,8,4,.9);border:1px solid #e0a050;color:#ffe2b0;font:700 14px/1.3 "Noto Serif SC",serif}
 #qx .qx-szrole{position:absolute;left:0;top:0;width:60px;height:90px;border-radius:5px;z-index:60;pointer-events:none;box-shadow:0 6px 16px rgba(0,0,0,.6)}
-#qx .qx-box.qx-szhandbox{min-width:620px;width:auto;max-width:94vw}
+#qx .qx-box.qx-szhandbox,#qx .qx-box.qx-szzonebox{width:780px;max-width:94vw}
+#qx .qx-szfan{display:flex;justify-content:center;padding:8px 0 10px}
+#qx .qx-szfi{flex:none;transition:transform .12s}
+#qx .qx-szfi .qx-card{width:96px!important;height:146px!important}
+#qx .qx-szfi:hover{transform:translateY(-10px);z-index:99!important}
+#qx .qx-szzcap{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 14px;font-size:12px;color:#d9c8a0;margin-bottom:6px}
 #qx .qx-szhandbox .qx-mtitle span{white-space:nowrap}
 /* 五间俱起：可查看手牌 */
 #qx .qx-shc.qx-szeye{cursor:pointer;background:linear-gradient(180deg,#2e8a4a,#145a2a);border-color:#9fe0a8}
