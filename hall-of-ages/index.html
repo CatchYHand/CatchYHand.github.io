@@ -925,6 +925,8 @@
       if (yield* this.discardReplaced(p, cards, p, reason)) return;
       yield* this.preLose(cards);
       this.log('discard', { seat: p.seat, cards: cards.map(c => c.id) });
+      const hold = this._dHold && this._dHold.p === p ? this._dHold : null;   // 分几次弃的同一次弃牌（如弃牌阶段一张一张弃）：「移动后」「弃置后」的时机攒到弃完再一起结算，只算一次
+      if (hold) { const o = { defer: true }; yield* this.moveCards({ cards, to: 'discard', reason: reason || 'discard', by: p.seat, disc: true }, o); if (o.record) hold.recs.push(...o.record); hold.cards.push(...cards); if (!hold.reason) hold.reason = reason; return; }
       yield* this.moveCards({ cards, to: 'discard', reason: reason || 'discard', by: p.seat, disc: true });
       yield* this.trigger('discarded', { player: p, cards, reason });
     }
@@ -1070,6 +1072,7 @@
       if (min > 1 && min === max && !(extra && extra.canBack) && !(this._optCtx && this._optCtx.first && this._optCtx.owner === p)) {
         let left = min; const all = [];
         const ntPrev = this._ntBatch; if (this.nightsOn) this._ntBatch = p;   // 【天方夜谭】：分几次弃的牌算一次弃牌，弃完后才问是否改写
+        const dPrev = this._dHold, hold = this._dHold = { p, recs: [], cards: [], reason: null };   // 分几次弃也只算一次弃牌：失去牌、弃置牌的时机（如【抒情残篇】【念念不忘】）弃完后只结算一次
         try {
         while (left > 0 && !p.dead) {
           let opts = this.cardsIn(p, zones || 'h'); if (filter) opts = opts.filter(filter); if (!opts.length) break;
@@ -1079,7 +1082,9 @@
           if (!sel.length) for (const c of opts) { if (sel.length >= left) break; sel.push(c); }
           yield* this.discard(p, sel, reason); all.push(...sel); left -= sel.length;
         }
-        } finally { this._ntBatch = ntPrev; }
+        } finally { this._ntBatch = ntPrev; this._dHold = dPrev; }
+        if (hold.recs.length) yield* this.trigger('afterMove', { moves: hold.recs });
+        if (hold.cards.length) yield* this.trigger('discarded', { player: p, cards: hold.cards, reason: hold.reason || reason });
         if (all.length && !p.dead && this.nightsOn && SKILLS.nights && this._ntBatch !== p) {   // 改写：弃掉的牌先回到手里，再执行改写后的效果
           const self = this, back = all.slice();
           yield* SKILLS.nights.hook(this, p, 'discard', all.length, p, { restore: function* () { const cs = back.filter(c => c.loc && c.loc.zone === 'discard'); if (cs.length) yield* self.gainCards(p, cs, 'nightsBack'); } }, false);
