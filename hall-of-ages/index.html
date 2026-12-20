@@ -13979,6 +13979,16 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
           const kk = (e.key || '').toLowerCase(); pos = kk === SEQ[pos] ? pos + 1 : kk === 'arrowup' ? (pos >= 2 ? 2 : 1) : 0; if (kk.startsWith('arrow')) e.preventDefault();
           if (pos === SEQ.length) { pos = 0; if (!this.kmOn) { this.kmOn = true; if (this.$('.qx-modal .qx-hpk') && !this.freePick) this.openChoiceModal(); } } });
         addEventListener('resize', () => { if (this.freePick) this.fitFreePick(); const m = this.$('.qx-modal'); if (m && m.dataset.tbl) this.modalToTable(); }); }
+      { const SEQ = ['left', 'right', 'left', 'right']; let pos = 0, st = null, last = 0;   // 触屏版秘籍：选将窗口里双指 左右左右 划，呼出「点将」（平板没有键盘时用；只认窗口里面起手的双指，单指滚动不受影响）
+        const on = () => this.ui && this.ui.req && this.ui.req.kind === 'chooseHero' && document.contains(this.root);
+        const mid = ts => [(ts[0].clientX + ts[1].clientX) / 2, (ts[0].clientY + ts[1].clientY) / 2];
+        document.addEventListener('touchstart', e => { if (!on()) { pos = 0; st = null; return; } if (e.touches.length === 2 && e.target.closest && e.target.closest('.qx-modal .qx-box')) st = { p: mid(e.touches), q: mid(e.touches) }; else if (e.touches.length !== 2) st = null; }, { passive: true });
+        document.addEventListener('touchmove', e => { if (st && e.touches.length === 2) st.q = mid(e.touches); }, { passive: true });
+        document.addEventListener('touchend', e => { if (!st || e.touches.length >= 2) return; const dx = st.q[0] - st.p[0], dy = st.q[1] - st.p[1]; st = null;
+          if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return; const now = Date.now(); if (now - last > 3000) pos = 0; last = now;
+          const d = dx < 0 ? 'left' : 'right'; pos = d === SEQ[pos] ? pos + 1 : d === 'left' ? 1 : 0;
+          if (pos === SEQ.length) { pos = 0; if (!this.kmOn) { this.kmOn = true; if (this.$('.qx-modal .qx-hpk') && !this.freePick) this.openChoiceModal(); } } }, { passive: true });
+        document.addEventListener('touchcancel', () => { st = null; }, { passive: true }); }
       document.addEventListener('pointerdown', e => { if (this.logOpen && !e.target.closest('.qx-logdd') && !e.target.closest('[data-act="log"]')) { this.logOpen = false; this.render(); } });
       this.bindHandDrag(); this.bindHandSpread(); this.bindWinDrag(); this.bindHeroHover(); this.bindArrangeDrag(); this.bindRevealDrag();
       // 右键（手机长按）：在鼠标处弹出大卡，跟随鼠标；离开该区域或左键单击即消失
