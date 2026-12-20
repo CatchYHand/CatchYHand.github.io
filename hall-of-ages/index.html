@@ -16311,18 +16311,20 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     }
     // 拖动窗口：按住窗口里不是牌、不是按钮的地方拖（牌桌上的拼点 / 五谷丰登 / 雕琢等窗口，以及弹出的选牌窗口）
     bindWinDrag() {
-      const root = this.root; let d = null;
+      const root = this.root; let d = null; const tp = new Set(); let multi = false;   // 多指触摸（如双指秘籍手势）时不拖窗口，已挪动的退回原位
       const NO = 'button,select,input,textarea,a,[data-cid],[data-id],[data-rv],[data-opt],[data-arr],[data-mul],[data-ord],[data-hero],[data-hpk],[data-refresh],[data-act],[data-fpsel],[data-zoom],[data-zoomid],[data-zoomhero],[data-skmk],[data-seat],.qx-pic,.qx-mback,.qx-mcard,.qx-cc,.qx-hpkc,.qx-aslot,.qx-optc,.qx-fcell,.qx-pdslot,.qx-schslot,[data-szslip],[data-szph],[data-szslot],[data-szfc],[data-szopt],.qx-spt';   // 只有按在不能交互的地方（标题、空白、说明文字）才能拖动窗口
       root.addEventListener('pointerdown', e => {
+        if (e.pointerType === 'touch') { tp.add(e.pointerId); if (tp.size >= 2) { multi = true; if (d) { d.st.dx = d.dx0; d.st.dy = d.dy0; d.w.style.translate = `${d.dx0}px ${d.dy0}px`; d.w.classList.remove('qx-wdrag'); d = null; } return; } }
+        if (multi) return;
         if (e.button !== 0) return; const w = e.target.closest('.qx-wins > .qx-win, .qx-modal .qx-box'); if (!w || e.target.closest(NO)) return;
         const isWin = w.classList.contains('qx-win'); let st;
         if (isWin) { const k = w.dataset.mk || w.className; st = this._winFit && this._winFit[k]; if (!st) return; }
         else { st = this._modalOff = this._modalOff || { dx: 0, dy: 0 }; }
         const host = isWin ? this.$('.qx-wins') : root; const hr = host.getBoundingClientRect(); const zs = isWin ? ((hr.width / (host.offsetWidth || hr.width)) || 1) : (this.scale || 1);   // 弹窗是按牌桌比例 zoom 的，位移也要按这个比例换算
-        d = { w, st, x0: e.clientX, y0: e.clientY, dx0: st.dx, dy0: st.dy, zs, isWin, on: false };
+        d = { w, st, x0: e.clientX, y0: e.clientY, dx0: st.dx, dy0: st.dy, zs, isWin, on: false, id: e.pointerId };
       });
       root.addEventListener('pointermove', e => {
-        if (!d) return;
+        if (!d || multi || e.pointerId !== d.id) return;
         if (!d.on) { if (Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 5) return; d.on = true; d.w.classList.add('qx-wdrag'); }   // 移动超过 5px 才算拖动：单击不会让窗口挪位
         e.preventDefault(); const r = d.w.getBoundingClientRect();
         let dx = d.dx0 + (e.clientX - d.x0) / d.zs, dy = d.dy0 + (e.clientY - d.y0) / d.zs;
@@ -16333,8 +16335,9 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
         if (cy < 0) dy -= cy / d.zs; if (cy > vh - 40) dy -= (cy - (vh - 40)) / d.zs;
         d.st.dx = Math.round(dx); d.st.dy = Math.round(dy); d.w.style.translate = `${d.st.dx}px ${d.st.dy}px`; void mx; void my;
       });
-      const end = () => { if (!d) return; d.w.classList.remove('qx-wdrag'); d = null; };
+      const end = e => { if (e && e.pointerType === 'touch') { tp.delete(e.pointerId); if (!tp.size) multi = false; } if (!d || (e && e.pointerId !== d.id)) return; d.w.classList.remove('qx-wdrag'); d = null; };
       root.addEventListener('pointerup', end); root.addEventListener('pointercancel', end);
+      for (const ev of ['pointerup', 'pointercancel']) document.addEventListener(ev, e => { if (e.pointerType === 'touch') { tp.delete(e.pointerId); if (!tp.size) multi = false; } }, true);   // 手指在牌桌外抬起也要清掉
     }
     // 权术：独立窗口，左右两侧是两名角色的立绘，中间各一个牌槽，两边对称；自己发动时可拖动 / 点击交换两张牌，确定后分牌
     schemeHTML() {
