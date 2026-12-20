@@ -11911,7 +11911,8 @@ return { RandomAgent, SmartAgent, defaultAnswer, rel, tracker };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
-<script>
+<script>window.QX_MINI = ["aegis-en","aegis-zh","arion-en","arion-zh","arquebus-en","arquebus-zh","arrowstorm-en","arrowstorm-zh","babieca-en","babieca-zh","berserker-en","berserker-zh","blockade-en","blockade-zh","bucephalus-en","bucephalus-zh","catspaw-en","catspaw-zh","chainshot-en","chainshot-zh","copenhagen-en","copenhagen-zh","damocles-en","damocles-zh","duel-en","duel-zh","excalibur-en","excalibur-zh","feast-en","feast-zh","gatling-en","gatling-zh","gemini-en","gemini-zh","greekfire-en","greekfire-zh","grog-en","grog-zh","invasion-en","invasion-zh","linothorax-en","linothorax-zh","longbow-en","longbow-zh","lotus-en","lotus-zh","marengo-en","marengo-zh","misericorde-en","misericorde-zh","nemean-en","nemean-zh","parry-en","parry-zh","pegasus-en","pegasus-zh","pilfer-en","pilfer-zh","ram-en","ram-zh","remedy-en","remedy-zh","respite-en","respite-zh","sabotage-en","sabotage-zh","sarissa-en","sarissa-zh","sleipnir-en","sleipnir-zh","strike-en","strike-zh","testudo-en","testudo-zh","trident-en","trident-zh","veto-en","veto-zh","windfall-en","windfall-zh","winter-en","winter-zh"];   // 有手牌小图（qxi/mini-*.webp）的牌面
+
 window.qxImgRetry = window.qxImgRetry || function (im) { const n = +im.dataset.rt || 0; if (n >= 5 || /^(blob|data):/.test(im.src)) return; im.dataset.rt = n + 1; const s = im.src.split('?')[0]; setTimeout(() => { im.src = s + '?r=' + Date.now(); }, 1500 * (1 << n)); };   // 图片偶发载不出来（网站正在更新等）：隔 1.5 / 3 / 6 / 12 / 24 秒重试
 /* 群星议会 — 简略界面（文字 + 色块）
  * 用法：QXUI.mount(document.getElementById('某容器'), { lang: 'zh' })
@@ -12255,12 +12256,12 @@ window.qxImgRetry = window.qxImgRetry || function (im) { const n = +im.dataset.r
 #qx .qx-deq .qx-ebar{height:41px}
 #qx .qx-dhand{position:absolute;left:240px;top:46px;height:156px}
 #qx .qx-hslot{position:absolute;top:0}
-#qx .qx-hslot .qx-pic{width:100px;height:152px;transition:transform .12s,box-shadow .12s,filter .12s}
+#qx .qx-hslot .qx-pic{width:100px;height:152px;transition:transform .12s,box-shadow .12s}
 #qx .qx-hslot .qx-pic.qx-sel{cursor:pointer}
 @media (hover:hover){#qx .qx-hslot:hover{z-index:60!important}}   /* 触屏没有悬停：点过的牌不能一直浮在最上面挡住右边那张 */
 @media (hover:hover){#qx .qx-hslot .qx-pic.qx-sel:hover{transform:translateY(-8px)}}
 #qx .qx-hslot .qx-pic.qx-picked{transform:translateY(-28px);box-shadow:0 0 0 2px #f6d873,0 0 16px 4px rgba(246,216,115,.85)}
-#qx .qx-hslot .qx-pic.qx-dim{opacity:1;filter:brightness(.42)}
+#qx .qx-hslot .qx-pic::after{content:'';position:absolute;inset:0;z-index:20;background:#000;opacity:0;pointer-events:none;transition:opacity .12s;border-radius:inherit}#qx .qx-hslot .qx-pic.qx-dim{opacity:1}#qx .qx-hslot .qx-pic.qx-dim::after{opacity:.58}
 #qx .qx-dsk{position:absolute;left:844px;top:16px;width:110px;display:flex;flex-direction:column;gap:7px}
 #qx .qx-skb{display:block;font:inherit;font-size:14px;padding:6px 4px;text-align:center;border-radius:5px;background:linear-gradient(#3a3350,#262036);border:1px solid #6a5a98;color:#d8ccf4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:default}
 #qx .qx-skb.qx-ska{cursor:pointer;background:linear-gradient(#6c50b4,#3d2a78);border-color:#c9b4ff;color:#fff;box-shadow:0 0 9px rgba(160,130,255,.55)}
@@ -13077,9 +13078,9 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
 #qx .qx-mcards{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
 /* 【活字印刷】印刷牌：错版重影、油墨流光、边缘铅字压痕；本回合用过后墨迹干涸 */
 #qx .qx-card.qx-printed{filter:url(#qxEmb) drop-shadow(3px 2px 0 rgba(16,12,30,.55)) drop-shadow(-1.5px -1px 0 rgba(52,84,160,.42))}   /* 印刷牌：整张牌（卡面 + 左上角花色点数）一起做浮雕，融为一体 */
-#qx .qx-hslot .qx-pic.qx-printed.qx-dim{filter:url(#qxEmb) brightness(.42) drop-shadow(3px 2px 0 rgba(16,12,30,.55)) drop-shadow(-1.5px -1px 0 rgba(52,84,160,.42))}
+#qx .qx-hslot .qx-pic.qx-printed.qx-dim{filter:url(#qxEmb) drop-shadow(3px 2px 0 rgba(16,12,30,.55)) drop-shadow(-1.5px -1px 0 rgba(52,84,160,.42))}
 #qx .qx-card.qx-printed.qx-prdry{filter:url(#qxEmb) brightness(.72) contrast(.9) drop-shadow(3px 2px 0 rgba(16,12,30,.55)) drop-shadow(-1.5px -1px 0 rgba(52,84,160,.42))}
-#qx .qx-hslot .qx-pic.qx-printed.qx-prdry.qx-dim{filter:url(#qxEmb) brightness(.4) contrast(.9) drop-shadow(3px 2px 0 rgba(16,12,30,.55)) drop-shadow(-1.5px -1px 0 rgba(52,84,160,.42))}
+#qx .qx-hslot .qx-pic.qx-printed.qx-prdry.qx-dim{filter:url(#qxEmb) contrast(.9) drop-shadow(3px 2px 0 rgba(16,12,30,.55)) drop-shadow(-1.5px -1px 0 rgba(52,84,160,.42))}
 #qx .qx-card .qx-prghost{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit;transform:translate(3px,2px);opacity:.3;mix-blend-mode:multiply;pointer-events:none;z-index:1}
 #qx .qx-card .qx-predge{position:absolute;inset:0;border-radius:inherit;padding:4%;pointer-events:none;z-index:2;opacity:.26;padding:3.2%;background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='26' height='12'><text x='1' y='9' font-family='serif' font-size='9' font-weight='bold' fill='%23140c22'>aGxR</text></svg>") 0 0/9px 4px;-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
 #qx .qx-card .qx-prsheen{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none;z-index:3;background:linear-gradient(118deg,transparent 40%,rgba(18,14,34,.34) 45.5%,rgba(185,205,255,.55) 48.8%,rgba(255,255,255,.3) 49.6%,rgba(18,14,34,.3) 53%,transparent 58%) no-repeat;background-size:260% 100%;animation:qxprsheen 5s ease-in-out infinite}
@@ -14415,6 +14416,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     // ── 牌面图片 ──
     asset(path) { return this.base + path; }
     artKey(name) { return QC.artKey ? QC.artKey(name) : name; }
+    miniSrc(name) { const k = `${this.artKey(name)}-${this.lang}`; return this.lite && (window.QX_MINI || []).includes(k) ? 'qxi/mini-' + k + '.webp' : this.smallSrc(name); }   // 手机 / 平板 / Safari 的手牌：用 220×330 的小图（原图 512×768，几十张同时解码很占内存、很卡）
     smallSrc(name) { const k = `${this.artKey(name)}-${this.lang}`; const O = window.QX_NEW_ART && window.QX_NEW_ART.small; return (O && O[k]) || this.asset(`small/${k}.webp`); }   // 修过的小卡图优先
     largeSrc(name) { const k = `${this.artKey(name)}-${this.lang}`; const O = window.QX_NEW_ART && window.QX_NEW_ART.large; return (O && O[k]) || this.asset(`large/${k}.webp`); }
     idSrc(role, big) { const u = this.asset(`identity/${role}-${this.lang}${big ? '' : '-small'}.webp`); return (window.QX_IDBLOB && QX_IDBLOB[u]) || u; }   // 身份牌：开局前载入后留一份在内存里（blob），之后不再走网络，避免网站更新/缓存过期时偶发载不出来
@@ -14427,7 +14429,8 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     }
     heroHpOf(key) { const h = E.HEROES[key]; if (!h) return 4; return h.fiend === 2 && !this.colMode() ? 3 : h.hp; }   // 议会模式：魔将体力上限为 3
     colMode() { return this.g ? !!this.g.colossus : !!(this.settings && this.settings.mode === 'colossus'); }
-    cfHpX(key) { const h = E.HEROES[key]; return h && h.fiend === 2 && !this.colMode() && window.QX_CF_XDISC ? `<i class="qx-cfhpx" aria-hidden="true" style="--qx-cfx:url(${window.QX_CF_XDISC})"></i>` : ''; }   // 议会模式的魔将牌：第 4 格体力用三血武将同款的灰色叉形圆片盖住
+    cfHpX(key) { return ''; }   // 议会模式魔将牌的叉已经画进专用的武将牌图（fiend/*-cf.webp），不再另外盖一层
+    cfHpXOld(key) { const h = E.HEROES[key]; return h && h.fiend === 2 && !this.colMode() && window.QX_CF_XDISC ? `<i class="qx-cfhpx" aria-hidden="true" style="--qx-cfx:url(${window.QX_CF_XDISC})"></i>` : ''; }   // 议会模式的魔将牌：第 4 格体力用三血武将同款的灰色叉形圆片盖住
     heroSrc(key, big) { const h = E.HEROES[key]; if (h && h.artDir) return this.asset(`${h.artDir}/${h.artFile || key}-${this.lang}${big ? '' : '-small'}.webp`); return this.asset(`heroes/${h.faction}/${key}-${this.lang}${big ? '' : '-small'}.webp`); }
     heroPicHTML(p, size) { // 座位武将牌：小图 + 身份牌角标
       const shown = this.heroShown(p);
@@ -14501,7 +14504,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       const tip = `${T.cardName(name)} ${T.suit(c.suit)}${T.rank(c.rank)}${extra}`;
       const prC = c.printedBy != null ? ' qx-printed' + (this.g && c.printLock === (this.g.turnSeq || 0) && c.loc && c.loc.zone === 'hand' ? ' qx-prdry' : '') + (this.prFresh && this.prFresh.has(c.id) ? ' qx-prfresh' : '') : '';   // 【活字印刷】的印刷牌：错版重影 + 油墨流光 + 边缘铅字压痕
       const prH = prC ? `<i class="qx-predge"></i><i class="qx-prsheen"></i><i class="qx-prdent"></i>` : '';
-      return `<div class="qx-card qx-pic ${cls || ''}${prC}" ${c.id ? `data-id="${c.id}"` : ''} data-zoom="${name}|${c.suit || ''}|${c.rank || 0}"><img src="${this.smallSrc(name)}" alt="${esc(T.cardName(name))}" draggable="false">${prH}${this.rsHTML(c, name)}${c.bloodMark != null && this.g && c.bloodMark === this.g.turnSeq && c.loc && c.loc.zone === 'hand' ? `<i class="qx-bloodmk" style="background-image:url(&quot;${(window.QX_FIEND_ART && window.QX_FIEND_ART.tok && window.QX_FIEND_ART.tok.blood) || BLOOD_SVG}&quot;)"></i>` : ''}${c.eagle && window.QX_GOD_ART ? `<i class="qx-eaglemk" style="background-image:url(&quot;${window.QX_GOD_ART.tok.eagle}&quot;)"></i>` : ''}${this.natBadge(name)}</div>`;
+      return `<div class="qx-card qx-pic ${cls || ''}${prC}" ${c.id ? `data-id="${c.id}"` : ''} data-zoom="${name}|${c.suit || ''}|${c.rank || 0}"><img src="${opts && opts.mini ? this.miniSrc(name) : this.smallSrc(name)}" alt="${esc(T.cardName(name))}" draggable="false">${prH}${this.rsHTML(c, name)}${c.bloodMark != null && this.g && c.bloodMark === this.g.turnSeq && c.loc && c.loc.zone === 'hand' ? `<i class="qx-bloodmk" style="background-image:url(&quot;${(window.QX_FIEND_ART && window.QX_FIEND_ART.tok && window.QX_FIEND_ART.tok.blood) || BLOOD_SVG}&quot;)"></i>` : ''}${c.eagle && window.QX_GOD_ART ? `<i class="qx-eaglemk" style="background-image:url(&quot;${window.QX_GOD_ART.tok.eagle}&quot;)"></i>` : ''}${this.natBadge(name)}</div>`;
     }
     chip(c, omen) { return this.cardHTML(c, 'qx-tiny', omen ? { as: c.omenAs || c.name } : null); }
     identityHTML(p, size) {
@@ -15277,7 +15280,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
         const lit0 = noDim || (playLit && playLit.has(c.id) && !(u && (u.active || u.skill)));   // 发动技能选牌时：不符合条件的牌照常暗下去（如【攻其无备】选了一张后，凑不成牌型的牌变暗）
         if (u) { if (u.sel.includes(c)) cls += ' qx-picked'; else if (this.cardSelectable(c)) cls += ' qx-sel'; else if (!lit0) cls += ' qx-dim'; } else if (!lit0) cls += ' qx-dim';   // 只有现在能用 / 能打出的牌是亮的；回合外、等待中、修整中都是暗的
         // 锁定的转化（如演化：闪视为酒）：这张牌在你手里时，牌面下方一直标着「当作酒」
-        const la = this.lockedAs(me, c); let ch = this.cardHTML(c, cls); if (la) ch = ch.replace(/<\/div>$/, `<div class="qx-astag qx-hastag">${esc(t('asCard', { c: T.cardName(la) }))}</div></div>`);
+        const la = this.lockedAs(me, c); let ch = this.cardHTML(c, cls, { mini: 1 }); if (la) ch = ch.replace(/<\/div>$/, `<div class="qx-astag qx-hastag">${esc(t('asCard', { c: T.cardName(la) }))}</div></div>`);
         if (rpx.includes(c)) { ch = ch.replace(/<\/div>$/, `<div class="qx-astag qx-hastag qx-szrptag">${esc(this.lang === 'zh' ? '壁垒' : 'Rampart')}</div></div>`); return `<div class="qx-hslot qx-szrps" data-hid="${c.id}" style="left:${Math.round(i * step)}px;z-index:${i + 1}">${ch}</div>`; }
         return `<div class="qx-hslot" data-hid="${c.id}" style="left:${Math.round(i * step)}px;z-index:${i + 1}">${ch}</div>`;
       }).join('');
@@ -17575,7 +17578,7 @@ window.QX_FIEND_ART = {"hero": {"nero-zh": "fiend/nero-zh.webp", "nero-en": "fie
   // 魔将立绘是素材包 fiend/ 文件夹里的独立图片（不内嵌进 html，控制文件大小）：相对路径按素材根目录解析
   const fart = (t, v) => (v && !/^data:/.test(v) ? oa.call(t, v) : v);
   const os = P.seatArtSrc; P.seatArtSrc = function (key) { return fart(this, A.hero['seat-' + key]) || os.call(this, key); };
-  const oh = P.heroSrc; P.heroSrc = function (key, big) { return fart(this, A.hero[key + '-' + this.lang + (big ? '' : '-small')] || A.hero[key + '-' + this.lang]) || oh.call(this, key, big);   /* 魔将只存一种尺寸的武将牌（控制文件大小） */ };
+  const oh = P.heroSrc; P.heroSrc = function (key, big) { const h0 = window.QXEngine.HEROES[key]; if (h0 && h0.fiend === 2 && !(this.colMode && this.colMode()) && A.hero[key + '-' + this.lang]) return fart(this, A.hero[key + '-' + this.lang].replace(/\.webp$/, '-cf.webp'));   /* 议会模式的魔将牌：第 4 格体力的叉直接画在图里（单独一套图），换将翻面时一转过来就是三血 */ return fart(this, A.hero[key + '-' + this.lang + (big ? '' : '-small')] || A.hero[key + '-' + this.lang]) || oh.call(this, key, big);   /* 魔将只存一种尺寸的武将牌（控制文件大小） */ };
   const opq = P.hvPlaques; P.hvPlaques = function () { const o = opq.call(this); if (!o['fiend-zh']) { o['fiend-zh'] = [A.plaqueBox, A.plaque]; o['fiend-en'] = [A.plaqueBoxEn, A.plaqueEn]; } return o; };
   // 座位上的体力：第一阶段一枚勾玉（阴阳鱼的右半边）+「8/8」；魔化后四枚勾玉，一枚一点。
   // 座位上的体力：每点一枚单独的半边阴阳鱼（勾玉）；带边框的魔化武将牌图上本身画着四个圈
