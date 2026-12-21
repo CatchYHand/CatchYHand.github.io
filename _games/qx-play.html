@@ -749,7 +749,7 @@
       const loc = card.loc; if (!loc) return null;
       if (loc.zone === 'equip') { const p = this.players[loc.seat]; if (p.equips[loc.slot] === card) p.equips[loc.slot] = null; }
       else { const arr = this.zoneArray(loc); const i = arr ? arr.indexOf(card) : -1; if (i >= 0) arr.splice(i, 1); }
-      const old = loc; card.loc = null; if (card.tmMark && old.zone === 'hand') delete card.tmMark; return old;
+      const old = loc; card.loc = null; if (card.tmMark && old.zone === 'hand') delete card.tmMark; if (card.wjFree && old.zone === 'hand') delete card.wjFree; return old;
     }
     attach(card, zone, p, slot) {
       if (zone === 'deck') { this.deck.push(card); card.loc = { zone: 'deck' }; }
@@ -802,6 +802,10 @@
             const pr = this.players[c.printedBy];
             if (pr && !pr.dead && c.loc && c.loc.zone === 'process' && c.procOwner === pr.seat && ['use', 'play'].includes(c.procReason)) { c.pressHold = pr.seat; continue; }   // 先留在桌面上，等这段结算结束、桌面清空时再收回手牌（见 pressFlush）
             else { to = 'void'; toP = null; rsn = 'pressVoid'; this.log('pressVoid', { seat: c.printedBy, card: c.id }); }
+          }
+          if (to === 'hand' && toP && this.inPlay && toP.seat !== (c.loc && c.loc.zone === 'hand' ? c.loc.seat : -1) && this.q('noGain', false, toP)) {   // 【困厄】：无法获得牌——别处的牌留在原处；已经亮出到处理区的牌改为进入弃牌堆
+            if (!m._gb) { m._gb = 1; this.log('gainBlocked', { seat: toP.seat }); }
+            if (c.loc && c.loc.zone === 'process') { to = 'discard'; toP = null; rsn = 'noGain'; } else continue;
           }
           let slot = m.slot;
           if (to === 'discard' && this.bfRedirect) { const r = this.bfRedirect(c, m); if (r) { to = r.to; toP = r.toP || null; slot = r.slot; rsn = r.reason || rsn; } }   // 孙武「兵法」：被弃置的牌改为置入粮道区；「壁垒」用过的牌回到孙武的武将牌上
@@ -894,6 +898,7 @@
       if (n <= 0 || p.dead) return [];
       if (n >= 2) { const by = this.tributeTo(p, 'draw'); if (by) p = by; }
       if (this.q('noDraw', false, p)) return [];
+      if (this.inPlay && this.q('noGain', false, p)) { this.log('gainBlocked', { seat: p.seat }); return []; }   // 【困厄】：自己回合内无法获得牌（摸牌也算）
       if (this.nightsOn && (yield* this.posHook(p, 'draw', n, null))) return [];   // 【天方夜谭】：即将摸牌（正面效果）
       { const dd = { player: p, n, reason, replaced: false, got: [] }; yield* this.trigger('beforeDraw', dd); if (dd.replaced) return dd.got; }   // 即将摸牌：可被技能替换（如【巧取豪夺】）   // 技能可令某角色无法摸牌（通用接口）
       const bot0 = this.q('drawBottom', false, p); if (bot0) this.cue(p, 'blindside', 'draw');   // 【独目难支】从牌堆底摸牌：播报
@@ -906,6 +911,7 @@
     }
     *gainCards(p, cards, reason, from) {
       if (!cards.length || p.dead) return;
+      if (this.inPlay && this.q('noGain', false, p)) { this.log('gainBlocked', { seat: p.seat }); for (const c of cards) if (c && c.loc && c.loc.zone === 'process') yield* this.moveCards({ cards: [c], to: 'discard', reason: 'noGain' }); return; }   // 【困厄】
       const mo = { defer: true }; yield* this.moveCards({ cards, to: 'hand', toPlayer: p, reason: reason || 'gain', by: from ? from.seat : null }, mo);
       this.log('gain', { seat: p.seat, n: cards.length, from: from ? from.seat : null, reason: reason || 'gain' });
       yield* this.afterMoveOf(mo);
@@ -2315,7 +2321,7 @@
       return false;
     }
     *discardPhase(p) {
-      const ex = c => !!c.tmMark || c.printedBy === p.seat;   // 【化形易质】的牌、【活字印刷】自己的印刷牌：不计入手牌上限
+      const ex = c => !!c.tmMark || !!c.wjFree || c.printedBy === p.seat;   /* 【安乐】的临时基本牌也不计入 */   // 【化形易质】的牌、【活字印刷】自己的印刷牌：不计入手牌上限
       const limit = this.handLimit(p); const tmN = p.hand.filter(ex).length; const over = p.hand.length - tmN - limit;
       if (p.hand.length > Math.max(0, p.hp) && limit > Math.max(0, p.hp) && this.skillList(p).some(x => x.id === 'valiant')) this.log('voCue', { seat: p.seat, skill: 'valiant', event: 'handLimit' });   // 【狮心无畏】手牌上限生效：少弃了牌
       if (over > 0) yield* this.askDiscard(p, over, over, 'h', 'phaseDiscard', tmN ? (c => !ex(c)) : undefined);
@@ -8850,16 +8856,16 @@
   H.odin = { faction: 'god', god: true, seatArt: 'fiend/seat-odin.webp', hp: 8, gender: 'male', skills: ['allseeing', 'doomsight'], name: ['奥丁', 'Odin'], title: ['众神之父', 'The Allfather'], rating: 10 };
   // 临时牌：牌名随机（从所有牌名里等概率），花色点数随机或由技能指定；进入弃牌堆时改为移出游戏（见引擎 moveCards）
   const tempNames = () => { const D = (E.Game.defaultDeck ? E.Game.defaultDeck() : []); return [...new Set(D.map(x => x[0]))].filter(n => E.CARD_DEFS[n]); };
-  E.makeTemp = (g, suit, rank) => {
-    const ns = tempNames(); const cats = [['basic'], ['equip'], ['stratagem', 'omen']].map(ts => ns.filter(n => ts.includes(E.CARD_DEFS[n].type))).filter(x => x.length);   // 三类各 1/3：基本牌、军备牌、谋略牌与天兆牌（合为一类），再在该类里按牌名平分
+  E.makeTemp = (g, suit, rank, only) => {   // only：只要某一类（如 ['basic']）
+    const ns = tempNames(); const cats = (only ? [only] : [['basic'], ['equip'], ['stratagem', 'omen']]).map(ts => ns.filter(n => ts.includes(E.CARD_DEFS[n].type))).filter(x => x.length);   // 三类各 1/3：基本牌、军备牌、谋略牌与天兆牌（合为一类），再在该类里按牌名平分
     const cat = cats[Math.floor(g.rand() * cats.length)]; const name = cat[Math.floor(g.rand() * cat.length)];
     const id = Math.max(...Object.keys(g.cards).map(Number)) + 1;
     const c = new E.Card(id, name, suit || SUITS4[Math.floor(g.rand() * 4)], rank || (1 + Math.floor(g.rand() * 13))); c.g = g; g.cards[id] = c; c.temp = true; c.loc = { zone: 'void' };
     (g.voidPile = g.voidPile || []).push(c);
     return c;
   };
-  const gainTemps = function* (g, p, n, reason) {
-    const cs = []; for (let i = 0; i < n; i++) cs.push(E.makeTemp(g));
+  const gainTemps = function* (g, p, n, reason, only, mark) {
+    const cs = []; for (let i = 0; i < n; i++) { const c = E.makeTemp(g, null, null, only); if (mark) c[mark] = true; cs.push(c); }
     g.log('tempMake', { seat: p.seat, cards: cs.map(c => c.id), reason });
     yield* g.gainCards(p, cs, reason);
   };
@@ -8917,8 +8923,8 @@
     triggers: { targetConfirmed: tOn((g, o, d) => d.use.from === o && isStrike(d.use.card) && !o.dead, function* (g, o, d, inst) {
       const u = d.use; wfx(g, o, inst); for (const t of u.targets) u.noResponse.add(t); u.data.ignoreArmor = u.data.ignoreArmor || new Set(); for (const t of u.targets) u.data.ignoreArmor.add(t); }) } });
   // ♥ 福泽
-  W('ingwaz', '种子', 'Seed', '你的摸牌阶段开始时，令此阶段的摸牌数 +3。', 'At the start of your Draw phase, you draw 3 more cards this phase.', { triggers: {
-    drawCount: tOn((g, o, d) => d.player === o && !o.dead, function* (g, o, d, inst) { wfx(g, o, inst); d.n += 3; }) } });
+  W('ingwaz', '种子', 'Seed', '你的摸牌阶段开始时，令此阶段的摸牌数 +X（X 为存活角色数）。', 'At the start of your Draw phase, you draw X more cards this phase (X = the number of living characters).', { triggers: {
+    drawCount: tOn((g, o, d) => d.player === o && !o.dead, function* (g, o, d, inst) { wfx(g, o, inst); d.n += g.alive.length; }) } });
   W('berkano', '白桦', 'Birch', '当你使用【药】后，你增加 2 点体力上限并回复 1 点体力。', 'After you use a {Remedy}, gain 2 max health and recover 1 health.', { triggers: {
     cardUsed: tOn((g, o, d) => d.use.from === o && d.use.card && d.use.card.name === 'remedy' && !o.dead, function* (g, o, d, inst) { wfx(g, o, inst); yield* g.changeMaxHp(o, 2, 'berkano', o); if (!o.dead) yield* g.recover(o, 1, o); }) } });
   W('othala', '传承', 'Heritage', '当你使用谋略牌指定其他角色为目标后，你获得这些角色各一张手牌。', 'After you use a Stratagem targeting other characters, take 1 card from the hand of each of them.', { triggers: {
@@ -8937,9 +8943,9 @@
   W('ansuz', '神谕', 'Oracle', '你的判定阶段、出牌阶段和弃牌阶段开始时，你随机获得一个与你同时代且武将不在场的技能。', 'At the start of your Judge, Play and Discard phases, gain a random skill of your era whose hero is not in play.', { triggers: {
     phaseStart: tOn((g, o, d) => d.player === o && !o.dead && ['judge', 'play', 'discard'].includes(d.phase), function* (g, o, d, inst) {
       const pool = oraclePool(g, o); if (!pool.length) return; const id = g.pick(pool); wfx(g, o, inst); yield* g.gainSkillY(o, id); g.log('oracleGain', { seat: o.seat, skill: id }); }) } });
-  W('wunjo', '安乐', 'Joy', '你的准备阶段开始时，你可以进行一次天意判定：若结果为红色，你获得五张随机的临时牌。', 'At the start of your Prepare phase, you may invoke Fate: if it is red, gain 5 random temporary cards.', { triggers: {
+  W('wunjo', '安乐', 'Joy', '你的准备阶段开始时，你可以进行一次天意判定：若结果为红色，你获得五张随机的临时基本牌，这些牌不计入你的手牌上限。', 'At the start of your Prepare phase, you may invoke Fate: if it is red, gain 5 random temporary basic cards. They do not count toward your hand limit.', { triggers: {
     phaseStart: { optional: true, silent: true, noCue: true, can: (g, o, d) => d.player === o && d.phase === 'prepare' && !o.dead,
-      *on(g, o, d, inst) { wfx(g, o, inst); let red = false; yield* g.judge(o, 'wy_wunjo', function* (c) { red = c.color === 'red'; }); if (red && !o.dead) yield* gainTemps(g, o, 5, 'wunjo'); } } },
+      *on(g, o, d, inst) { wfx(g, o, inst); let red = false; yield* g.judge(o, 'wy_wunjo', function* (c) { red = c.color === 'red'; }); if (red && !o.dead) yield* gainTemps(g, o, 5, 'wunjo', ['basic'], 'wjFree'); } } },
     ai: { confirm: () => true } });
   E.Game.judgeOk.wy_wunjo = c => c.color === 'red';
   E.Game.judgeOk.allseeing = c => c.color === 'red'; E.Game.judgeOk.doomsight = () => true;   // 【诸神黄昏】的天意判定：无论什么花色都生效（打勾）
@@ -8964,7 +8970,7 @@
     cardUsed: tOn((g, o, d) => d.use.from === o && !o.dead && !(d.use.opts && d.use.opts.uruz) && o.hand.some(canHurt), function* (g, o, d, inst) { yield* laterQ(g, () => uruzGo(g, o, inst)); }),
     cardPlayed: tOn((g, o, d) => (d.player === o || d.from === o) && !o.dead && o.hand.some(canHurt), function* (g, o, d, inst) { yield* laterQ(g, () => uruzGo(g, o, inst)); }),
   } });
-  W('nauthiz', '困厄', 'Need', '你受到的伤害 +1。', 'Damage you take is increased by 1.', { triggers: {
+  W('nauthiz', '困厄', 'Need', '你受到的伤害 +1，且你于你的回合内无法获得牌。', 'Damage you take is increased by 1, and you cannot gain cards during your turn.', { mods: { noGain: (g, o, v, p) => p === o && g.current === o && !o.dead ? true : v }, triggers: {
     damageTaking: tOn((g, o, d) => d.to === o && !o.dead && d.amount > 0, function* (g, o, d, inst) { wfx(g, o, inst); d.amount += 1; }) } });
   W('perthro', '命签', 'Lot', '当你受到伤害后，你从你的牌和技能中随机失去 X 项（X 为伤害值）。', 'After you take damage, lose X random items from among your cards and skills (X = the damage).', { triggers: {
     damaged: tOn((g, o, d) => d.to === o && !o.dead && d.amount > 0, function* (g, o, d, inst) {
@@ -8977,20 +8983,20 @@
         else yield* g.loseSkills(o, [x.id], null, o);
       }
     }) } });
-  W('raidho', '逆旅', 'Journey', '你的摸牌阶段改为弃牌阶段；你的出牌阶段开始时，你对自己造成 1 点伤害。', 'Your Draw phase becomes a Discard phase. At the start of your Play phase, deal 1 damage to yourself.', {
+  W('raidho', '逆旅', 'Journey', '你的摸牌阶段改为弃牌阶段；你的出牌阶段开始时，你失去 X 点体力（X 为你当前手牌数的一半，向下取整）。', 'Your Draw phase becomes a Discard phase. At the start of your Play phase, lose X health (X = half the cards in your hand, rounded down).', {
     mods: { phaseAs: (g, o, v, p, orig) => p === o && v === orig && orig === 'draw' ? 'discard' : v },
-    triggers: { phaseStart: tOn((g, o, d) => d.player === o && d.phase === 'play' && !o.dead, function* (g, o, d, inst) { wfx(g, o, inst); yield* g.damage({ from: o, to: o, amount: 1 }); }) } });
+    triggers: { phaseStart: tOn((g, o, d) => d.player === o && d.phase === 'play' && !o.dead && Math.floor(o.hand.length / 2) > 0, function* (g, o, d, inst) { wfx(g, o, inst); yield* g.loseHp(o, Math.floor(o.hand.length / 2), 'raidho', o); }) } });
   W('ehwaz', '坠马', 'Horse', '你的准备阶段开始时和弃牌阶段结束时，你翻至背面朝上。', 'At the start of your Prepare phase and the end of your Discard phase, flip face down.', { triggers: {
     phaseStart: tOn((g, o, d) => d.player === o && d.phase === 'prepare' && !o.dead && !o.faceDown, function* (g, o, d, inst) { wfx(g, o, inst); yield* g.setFaceDown(o, true, o); }),
     phaseEnd: tOn((g, o, d) => d.player === o && d.phase === 'discard' && !o.dead && !o.faceDown, function* (g, o, d, inst) { wfx(g, o, inst); yield* g.setFaceDown(o, true, o); }),
   } });
   // ♠ 劫灭
   const NAT = ['strike', 'fire_strike', 'thunder_strike'];
-  W('thurisaz', '荆棘', 'Thorn', '每回合限一次，当你成为其他角色使用的实体【杀】的目标且此【杀】结算后，其视为对你使用三张随机属性的【杀】。', 'Once per turn, after a physical {Strike} that another character used on you resolves, they are treated as using 3 {Strike}s of random natures on you.', { triggers: {
+  W('thurisaz', '荆棘', 'Thorn', '每回合限一次，当你成为其他角色使用的实体【杀】的目标且此【杀】结算后，其视为对你使用四张随机属性的【杀】。', 'Once per turn, after a physical {Strike} that another character used on you resolves, they are treated as using 4 {Strike}s of random natures on you.', { triggers: {
     cardUsed: tOn((g, o, d, inst) => { const u = d.use; return !o.dead && u.from && u.from !== o && !u.from.dead && isStrike(u.card) && !u.card.virtual && u.targets.includes(o) && (o.marks.thorn || {})[inst.w.uid] !== g.turnSeq; },
       function* (g, o, d, inst) {
         (o.marks.thorn = o.marks.thorn || {})[inst.w.uid] = g.turnSeq; const from = d.use.from; wfx(g, o, inst);
-        for (let i = 0; i < 3; i++) { if (o.dead || from.dead || g.over) break; const vc = V(g.pick(NAT), [], { viaSkill: null }); if (!g.targetAllowed(from, o, vc)) break; yield* g.useCard(from, vc, [o], { noCount: true, ignoreDistance: true, viaReason: 'thurisaz' }); }
+        for (let i = 0; i < 4; i++) { if (o.dead || from.dead || g.over) break; const vc = V(g.pick(NAT), [], { viaSkill: null }); if (!g.targetAllowed(from, o, vc)) break; yield* g.useCard(from, vc, [o], { noCount: true, ignoreDistance: true, viaReason: 'thurisaz' }); }
       }) } });
   W('hagalaz', '冰雹', 'Hail', '你的判定阶段内，你额外进行三次【达摩克利斯之剑】的天意判定。', 'During your Judge phase, invoke Fate for {Damocles} three extra times.', { triggers: {
     phaseEnd: tOn((g, o, d) => d.player === o && d.phase === 'judge' && !o.dead, function* (g, o, d, inst) {
@@ -10800,6 +10806,7 @@ formlockedTag: ['阵法技', 'Formation skill'], formactiveTag: ['阵法技', 'F
         case 'seatSwap': return ['', zh ? `${S(e.a)}与${S(e.b)}交换了座位` : `${S(e.a)} and ${S(e.b)} swapped seats`];
         case 'canticleNote': return ['', zh ? `${S(e.seat)}奏出第 ${e.k} 种花色（${{ spade: '♠', heart: '♥', club: '♣', diamond: '♦' }[e.suit] || ''}）` : `${S(e.seat)} sounds suit #${e.k} (${{ spade: '♠', heart: '♥', club: '♣', diamond: '♦' }[e.suit] || ''})`];
         case 'luckyMiss': return ['', zh ? `亮出的牌类别不同，${S(e.seat)}失去 1 点体力` : `The revealed card is a different type: ${S(e.seat)} loses 1 health`];
+        case 'gainBlocked': return ['', zh ? `${S(e.seat)}本回合内无法获得牌（困厄）` : `${S(e.seat)} cannot gain cards this turn (Need)`];
         case 'sealedGain': return ['', zh ? `${S(e.seat)}的手牌不能被获得` : `Cards in ${S(e.seat)}'s hand cannot be taken`];
         case 'delawareSet': return ['', zh ? `${S(e.seat)}本回合：距离为 1 的角色不能使用或打出${e.color === 'red' ? '红色' : '黑色'}牌；【${N(e.name)}】无次数限制` : `This turn, characters at distance 1 from ${S(e.seat)} cannot use or play ${e.color} cards; ${N(e.name)} has no limit`];
         case 'delawareHit': return ['', zh ? `【夜渡奇袭】：对${S(e.target)}的伤害 +1` : `Delaware: +1 damage to ${S(e.target)}`];
@@ -19137,7 +19144,7 @@ window.QX_SUNZI_ART = {"bf_calc": "qxi/98fcb411954493.webp", "bf_forage": "qxi/4
       const sts = SUITS.map(s => `<button class="qx-srst${suit === s ? ' qx-on' : ''}${s === 'heart' || s === 'diamond' ? ' qx-red' : ''}" data-srs="${s}">${this.suitSVG(s)}</button>`).join('');
       const doom = req.judgeReason === 'doomsight', red = suit === 'heart' || suit === 'diamond';   /* 改【诸神黄昏】的判定：选了花色后，临时牌框里流动对应「宿命」颜色的光 */
       const W = doom && suit && E.WYRD[suit], fl = W ? ` qx-srfl qx-srfl-${suit}" style="--qx-srfd:-${((Date.now() % 12000) / 1000).toFixed(2)}s` : '';
-      const flx = W ? `<i class="qx-srflx"></i><em class="qx-srfln">${esc(W.name[zh ? 0 : 1].replace(/^宿命·|^Wyrd of (the )?/, ''))}<small>${esc(W.kind[zh ? 0 : 1])}</small></em>` : '';
+      const flx = W ? `<i class="qx-srflx"></i><em class="qx-srfln">${esc(W.name[zh ? 0 : 1].replace(/^宿命·|^Wyrd of (the )?/, ''))}</em>` : '';
       const prev = rank || suit ? `<span class="qx-srnew${red ? ' qx-red' : ''}${fl}">${flx}${suit ? this.suitSVG(suit) : '<b class="qx-srqm">?</b>'}<b>${rank ? esc(T.rank(rank)) : '?'}</b></span>` : `<span class="qx-srnew qx-srq">?</span>`;
       bx.innerHTML = `<div class="qx-mtitle"><i></i><span>${esc(T.skillName('allseeing'))}</span><i></i></div>
         <div class="qx-msub">${esc(zh ? `失去 1 点体力（现在 ${me.hp} 点），以一张你指定花色和点数的随机临时牌代替${this.who(req.judgeSeat)}的天意牌` : `Lose 1 health (now ${me.hp}) to replace ${req.judgeSeat === this.me ? 'your' : this.who(req.judgeSeat) + "'s"} Fate card with a random temporary card of your chosen suit and rank`)}</div>
