@@ -723,7 +723,7 @@
     handLimit(p) { return Math.max(0, this.q('handLimit', Math.max(0, p.hp) + ((p.statAdj && p.statAdj.hand) || 0), p)); }   // statAdj.hand：被永久改变的手牌上限（如机关技能）
     strikeOverLimit(p, card) { return family(card) === 'strike' && !this.tmFree(card) && !isFakeCard(card) && this.current === p && this.phase === 'play' && (p.phaseState.strikes || 0) >= this.strikeLimit(p) && this.q('strikeFreeAny', false, p, card); }
     // 【化形易质】摸到的牌：留在手里时不计入手牌上限，用它们不计入次数
-    tmFree(card) { if (!card) return false; const r = card.virtual ? (card.subcards || []) : [card]; return r.length > 0 && r.every(c => c && c.tmMark && c.loc && c.loc.zone === 'hand'); }
+    tmFree(card) { if (!card) return false; const r = card.virtual ? (card.subcards || []) : [card]; return r.length > 0 && r.every(c => c && (c.tmMark || c.wjFree) && c.loc && c.loc.zone === 'hand'); }   // 【化形易质】的牌、【安乐】的临时基本牌：无使用次数限制
     strikeLimit(p) { if (this.freeTurn(p)) return Infinity; return Math.max(0, this.q('strikeLimit', 1 + ((p.statAdj && p.statAdj.strike) || 0), p)); }   // statAdj：被技能永久改变的数值（如【唯朕独尊】）
     armorOf(p, use) { // 当前生效的护甲（被无视时返回 null）
       const a = p.equips.armor || (p.piles && p.piles.armory && p.skills.includes('armory') && !(p.nullSkills && p.nullSkills.armory) && !p.nullEquip ? p.piles.armory.find(c => (CARD_DEFS[c.name] || {}).sub === 'armor') : null); if (!a) return null;
@@ -8943,7 +8943,7 @@
   W('ansuz', '神谕', 'Oracle', '你的判定阶段、出牌阶段和弃牌阶段开始时，你随机获得一个与你同时代且武将不在场的技能。', 'At the start of your Judge, Play and Discard phases, gain a random skill of your era whose hero is not in play.', { triggers: {
     phaseStart: tOn((g, o, d) => d.player === o && !o.dead && ['judge', 'play', 'discard'].includes(d.phase), function* (g, o, d, inst) {
       const pool = oraclePool(g, o); if (!pool.length) return; const id = g.pick(pool); wfx(g, o, inst); yield* g.gainSkillY(o, id); g.log('oracleGain', { seat: o.seat, skill: id }); }) } });
-  W('wunjo', '安乐', 'Joy', '你的准备阶段开始时，你可以进行一次天意判定：若结果为红色，你获得五张随机的临时基本牌，这些牌不计入你的手牌上限。', 'At the start of your Prepare phase, you may invoke Fate: if it is red, gain 5 random temporary basic cards. They do not count toward your hand limit.', { triggers: {
+  W('wunjo', '安乐', 'Joy', '你的准备阶段开始时，你可以进行一次天意判定：若结果为红色，你获得五张随机的临时基本牌，这些牌无使用次数限制且不计入你的手牌上限。', 'At the start of your Prepare phase, you may invoke Fate: if it is red, gain 5 random temporary basic cards. They have no use limit and do not count toward your hand limit.', { triggers: {
     phaseStart: { optional: true, silent: true, noCue: true, can: (g, o, d) => d.player === o && d.phase === 'prepare' && !o.dead,
       *on(g, o, d, inst) { wfx(g, o, inst); let red = false; yield* g.judge(o, 'wy_wunjo', function* (c) { red = c.color === 'red'; }); if (red && !o.dead) yield* gainTemps(g, o, 5, 'wunjo', ['basic'], 'wjFree'); } } },
     ai: { confirm: () => true } });
