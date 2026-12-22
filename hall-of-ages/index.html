@@ -2825,7 +2825,16 @@
         if (pick === 1 || pick === 2) d.use.extraDamage += 1;
       },
     } },
-    ai: { option: (g, me, req, A) => { const u = A.lastUse(g); const ts = (u ? u.targets : []).map(s => g.p(s)); return ts.some(t => t.hand.length > 0 || (t.equips.armor && t.equips.armor.name === 'aegis')) ? 0 : 1; } },
+    // 「不能闪」还是「伤害 +1」：按公开信息估算两种的期望伤害（敌人手牌越多越可能有闪；一下能打死就要保证命中；【同族之怨】的人 1 点普通伤害无效）
+    ai: { option: (g, me, req, A) => { const u = A.lastUse(g); const ts = (u ? u.targets : []).map(s => g.p(s)).filter(t => t && !t.dead); if (!ts.length) return 0;
+      const card = u && u.card ? { name: u.card, rank: 0, virtual: true } : { name: 'strike', virtual: true }; const base = 1 + (me.turnState.drunk ? 1 : 0);
+      let v0 = 0, v1 = 0;
+      for (const t of ts) { const th = Math.max(0.2, A.threat(g, me, t)); const p = A.noDodge(g, me, t, card) ? 0 : A.pParry(g, t, {});
+        const d0 = A.effDmg(g, me, t, card, base), d1 = A.effDmg(g, me, t, card, base + 1);
+        const nm = t.equips.armor && t.equips.armor.name === 'nemean';
+        const val = d => Math.min(nm ? 1 : d, t.hp) + (d >= t.hp ? 1.5 : 0);
+        v0 += th * val(d0); v1 += th * (1 - p) * val(d1); }
+      return v1 > v0 ? 1 : 0; } },
   };
 
   // ── 凯撒 ──
@@ -2837,6 +2846,8 @@
       can: (g, o, d) => d.from === o && isStrike(d.card) && !o.skillState.rubicon && o.hand.length > o.maxHp && !o.dead,
       *on(g, o) { o.skillState.rubicon = true; yield* g.changeMaxHp(o, o.hand.length - o.maxHp); yield* g.recover(o, o.maxHp - o.hp, o); },
     } },
+    // 限定技：手牌越多越赚，但发动后【兵贵神速】只摸一张——收益够大或快死了才用
+    ai: { confirm: (g, me, req) => { if (req.skill !== 'rubicon') return undefined; const gain = me.hand.length - me.hp; return me.hp <= 1 || gain >= 4 || (me.hp <= 2 && gain >= 2) || me.maxHp <= 2; } },
   };
   S.vici = {
     name: ['兵贵神速', 'VICI'], type: 'normal',
@@ -3207,6 +3218,15 @@
       },
     },
     ai: { play(g, me, inst, A) {
+      const out = [];
+      // ② 与手牌不多于你的敌人交换军备区：对方装备明显更好时换过来（他也同时变弱）
+      if (!me.phaseState.lec2) { let bt = null, bv = 0;
+        for (const t of g.alive) { if (t === me || t.hand.length > me.hand.length || A.rel(g, me, t) > -0.15 || !(t.equipList.length || me.equipList.length)) continue;
+          const v = (A.eqSum(t) - A.eqSum(me)) * (1 + Math.min(1, -A.rel(g, me, t))) * 0.6; if (v > bv) { bv = v; bt = t; } }
+        if (bt && bv > 1.6) out.push({ score: bv, ans: { action: 'skill', skill: inst.key, option: 1, targets: [bt.seat] } }); }
+      return out.concat(S.lecture.ai._p1(g, me, inst, A));
+    }, option: (g, me, req) => req.reason === 'lectureSwap' ? 1 : undefined,
+    _p1(g, me, inst, A) {
       if (me.phaseState.lec1) return [];
       const givers = g.alive.filter(q => q !== me && q.hand.length > me.hand.length);
       if (!givers.length) return [];
@@ -3431,8 +3451,8 @@
       },
     },
     ai: {
-      confirm: (g, me, req, A) => { if (req.skill !== 'clemency') return undefined; const u = A.lastUse ? A.lastUse(g) : null; const ts = u ? u.targets.map(s => g.p(s)) : g.alive; return ts.some(t => t && A.rel(g, me, t) > 0.3); },
-      targets: (g, me, req, A) => { if (req.reason !== 'clemencyTargets') return undefined; const c = req.options.filter(s => A.rel(g, me, g.p(s)) > 0.3); return c.length ? c : [req.options[0]]; },
+      confirm: (g, me, req, A) => { if (req.skill !== 'clemency') return undefined; const ts = ((req.data && req.data.targets) || []).map(s => g.p(s)); return ts.some(t => t && !t.dead && A.rel(g, me, t) > 0.3); },
+      targets: (g, me, req, A) => { if (req.reason !== 'clemencyTargets') return undefined; const c = req.options.filter(s => A.rel(g, me, g.p(s)) > 0.3); return c.length ? c : [req.options.slice().sort((a, b) => A.rel(g, me, g.p(b)) - A.rel(g, me, g.p(a)))[0]]; },
     },
   };
   S.suzerain = {
@@ -3497,7 +3517,7 @@
     ai: {
       confirm: (g, me, req, A) => {
         if (req.skill !== 'ambush') return undefined; const d = req.data || {}; const t = d.to != null ? g.p(d.to) : null; if (!t || A.rel(g, me, t) >= 0) return false;
-        const amt = d.amount || 1; if (amt >= t.hp && !t.hand.some(c => c.name === 'remedy')) return false;   // 这一下就能打进濒死：直接打
+        const amt = d.amount || 1; if (amt >= t.hp && t.hand.length <= 1) return false;   // 只看公开信息（手牌数），不偷看手里有没有【药】   // 这一下就能打进濒死：直接打
         const left = ambushLeft(me, t); if (left.length === 1 && left[0] === 1) return t.skills.length > 0;   // 只剩「失去所有技能」：值得
         return g.cardsIn(t, 'e').length > 0 || amt <= 1;
       },
@@ -3548,8 +3568,14 @@
       if (me.phaseState.gambitWon || !me.hand.length) return [];
       const mk = me.marks.misjudge || 0; if (mk >= 5) return [];   // 再输一次就死：不赌了
       const best = Math.min(13, Math.max(...me.hand.map(c => c.rank)) + mk); if (best < 9 && mk < 2) return [];
-      const ts = g.alive.filter(t => t !== me && t.hand.length > 0 && A.rel(g, me, t) < -0.15).sort((a, b) => A.threat(g, me, b) - A.threat(g, me, a)); if (!ts.length) return [];
-      return [{ score: best >= 12 ? 3 : 1.4, ans: { action: 'skill', skill: inst.key, targets: [ts[0].seat] } }];
+      // 赢了对方直接失去所有体力：体力越多越赚（残血的用杀就能收）；对方只会拿手里最大的牌来拼——手牌越多越难赢
+      const pw = t => { const b = best; return Math.pow(Math.max(0, b - 1) / 13, Math.min(t.hand.length, 6)); };
+      let bt = null, bv = 0;
+      for (const t of g.alive) { if (t === me || !t.hand.length || A.rel(g, me, t) >= -0.15) continue;
+        const w = pw(t); const v = A.threat(g, me, t) / (t.hp <= 1 ? 2.3 : t.hp === 2 ? 1.4 : 1) * (1 + 0.35 * Math.max(0, t.hp - 1)) * w * 2.2 - (1 - w) * (mk >= 3 ? 2.5 : 1.1);
+        if (v > bv) { bv = v; bt = t; } }
+      if (!bt || bv < 0.4) return [];
+      return [{ score: bv + 0.6, ans: { action: 'skill', skill: inst.key, targets: [bt.seat] } }];
     } },
   };
   S.undaunted = {
@@ -3738,7 +3764,13 @@
     ai: {
       confirm: () => true,
       cards: (g, me, req, A) => { const cs = me.hand.slice().sort((a, b) => A.keep(g, me, a) - A.keep(g, me, b)); const n = Math.max(1, Math.min(2, cs.filter(c => A.keep(g, me, c) < 3.5).length)); return cs.slice(0, n).map(c => c.id); },
-      option: (g, me, req, A) => { const R = g.players.find(p => p.skills.includes('ransom') && p !== me) || null; const th = R ? A.threat(g, me, R) : 0; const cost = g.cardsIn(me, 'he').map(c => A.keep(g, me, c)).sort((a, b) => a - b).slice(0, req.n).reduce((a, b) => a + b, 0); return (th > 0.5 && cost < th * 3 && g.cardsIn(me, 'he').length >= req.n) ? 1 : 0; },
+      // 伤害来源：拿走展示的最好那张并放弃伤害，或弃等量的牌让伤害照常（展示的牌是公开的，可以看）
+      option: (g, me, req, A) => { if (req.reason !== 'ransom') return undefined; const R = g.players.find(p => p.skills.includes('ransom') && p !== me) || null; const th = R ? A.threat(g, me, R) : 0;
+        const takeV = Math.max(0, ...(req.shown || []).map(id => A.keep(g, me, g.card(id))));
+        const cost = g.cardsIn(me, 'he').map(c => A.keep(g, me, c)).sort((a, b) => a - b).slice(0, req.n).reduce((a, b) => a + b, 0);
+        const hitV = th * (R && R.hp <= 1 ? 6 : 2.2);
+        return (g.cardsIn(me, 'he').length >= req.n && hitV - cost > takeV) ? 1 : 0; },
+      pick: (g, me, req, A) => req.reason === 'ransomPick' ? req.options.slice().sort((a, b) => A.keep(g, me, g.card(b)) - A.keep(g, me, g.card(a)))[0] : undefined,
     },
   };
 
@@ -3784,7 +3816,9 @@
       },
     } },
     ai: {
-      confirm: (g, me) => me.hand.some(c => c.rank >= 9) || me.hand.length >= 3,
+      // 伤害 ≥2：没赢也能降成 1 点，稳赚；1 点伤害：要先送对方一张牌，手里有大牌才拼
+      confirm: (g, me, req, A) => { const d = req.data || {}; const f = d.from != null ? g.p(d.from) : null; if (f && A.rel(g, me, f) > 0.5 && (d.amount || 1) <= 1) return false;
+        if (!me.hand.length) return false; if ((d.amount || 1) >= 2) return true; const hi = Math.max(...me.hand.map(c => c.rank || 0)); return hi >= 10 || (hi >= 8 && me.hp <= 2); },
       cards: (g, me, req, A) => { const cs = me.hand.slice().sort((a, b) => b.rank - a.rank); return [cs[0].id]; },
     },
   };
@@ -4042,7 +4076,8 @@
       },
     } },
     ai: {
-      confirm: () => true,
+      // 翻面＝跳过下个回合：翻敌人（他摸的牌越多越亏），或把背面朝上的队友翻回来；没有合适的人就不发动（不翻自己）
+      confirm: (g, me, req, A) => { const n = lost(me); return g.alive.some(q => { const r = A.rel(g, me, q); return q.faceDown ? r > 0.15 : r < -0.15 && -r * 4 - n * 0.7 > 0; }); },
       targets: (g, me, req, A) => {
         const c = req.options.map(s => g.p(s));
         const val = q => { const r = A.rel(g, me, q); if (q.faceDown) return r > 0 ? 3 + req.n : -3; return r < -0.15 ? -r * 4 - req.n * 0.7 : (q === me ? -2 : -3); };
@@ -4607,12 +4642,15 @@
       play(g, me, inst, A) {
         const en = g.alive.filter(q => q !== me && A.threat(g, me, q) > 0.3).sort((a, b) => A.threat(g, me, b) - A.threat(g, me, a));
         if (!en.length) return [];
-        const other = en[1] || g.alive.filter(q => q !== me && q !== en[0]).sort((a, b) => A.threat(g, me, b) - A.threat(g, me, a))[0];
+        const other = en[1] || me;   // 只有一个敌人：把自己算进去——点数大的那张交给自己，由自己对他出【火杀】
         if (!other) return [];
         return [{ score: 2.5 + A.threat(g, me, en[0]), ans: { action: 'skill', skill: inst.key, targets: [en[0].seat, other.seat] } }];
       },
       targets: (g, me, req, A) => {
-        if (req.reason === 'schemeAssign') { const c = g.card(req.card); const opts = req.options.map(s => g.p(s)); const fr = opts.slice().sort((a, b) => A.rel(g, me, b) - A.rel(g, me, a)); return [(c.rank >= 7 ? fr[0] : fr[fr.length - 1]).seat]; }
+        // 两张亮出的牌都看得到：点数大的那张交给我方（或威胁更小的一方），让他对另一方出【火杀】
+        if (req.reason === 'schemeAssign') { const c = g.card(req.card); let other = null; for (let i = g.logs.length - 1; i >= 0; i--) { const l = g.logs[i]; if (l.type === 'reveal' && l.reason === 'scheme') { const id = l.cards.find(x => x !== c.id); other = id != null ? g.card(id) : null; break; } }
+          const fv = q => q === me ? 9 : A.rel(g, me, q); const opts = req.options.map(s => g.p(s)); const pref = opts.slice().sort((a, b) => fv(b) - fv(a) || A.threat(g, me, a) - A.threat(g, me, b));
+          const hiIsThis = !other || c.rank >= other.rank; return [(hiIsThis ? pref[0] : pref[pref.length - 1]).seat]; }
         return req.options.filter(s => A.threat(g, me, g.p(s)) > 0.2);
       },
     },
@@ -4639,7 +4677,10 @@
       },
     } },
     ai: {
-      confirm: (g, me, req, A) => !me.hand.some(c => c.name === 'parry') || me.hp <= 2 || g.alive.some(t => A.threat(g, me, t) > 0.6 && t !== me),
+      // 只转给攻击范围内的敌人；没有合适的人就自己扛（不能转给队友）
+      confirm: (g, me, req, A) => { const d = req.data || {}; const u = d.user != null ? d.user : d.from; const cand = g.alive.filter(t => t !== me && t.seat !== u && !(d.targets || []).includes(t.seat) && g.inAttackRange(me, t));
+        if (!cand.some(t => A.threat(g, me, t) > 0.2)) return false;
+        return !me.hand.some(c => c.name === 'parry') || me.hp <= 2 || cand.some(t => A.threat(g, me, t) > 0.6); },
       targets: (g, me, req, A) => { const c = req.options.map(s => g.p(s)).sort((a, b) => A.threat(g, me, b) - A.threat(g, me, a)); return [c[0].seat]; },
     },
   };
@@ -4678,7 +4719,11 @@
     } },
     ai: {
       confirm: (g, me, req, A) => true,
-      option: (g, me, req) => 0,
+      // 挑技能：主动技、能反复用的优先；已经用掉的限定技、觉醒技不要
+      option: (g, me, req) => { if (req.reason !== 'tragedySkill') return 0; const t = g.p(req.target);
+        const sc = o => { if (o === 'tragedyStop') return 0.1; const id = o.slice(3); const d = S[id] || {}; let v = d.active ? 2.2 : d.type === 'locked' ? 1.3 : 1.6;
+          if (d.type === 'limited') v = t && t.skillState && t.skillState[id] ? -5 : 1.2; if (d.type === 'awaken') v = -1; if (d.ai) v += 0.3; return v; };
+        let bi = 0, bv = -Infinity; req.options.forEach((o, i) => { const v = sc(o); if (v > bv) { bv = v; bi = i; } }); return bi; },
     },
   };
   // ── 伽利略 ──
@@ -4945,7 +4990,7 @@
       } } },
     ai: { confirm: (g, me, req, A) => {
       if (req.reason !== 'broadsideAsk') return undefined;
-      const good = BS_GOOD.has(req.cardName); const w = t => (t === me ? 1.2 : A.rel(g, me, t)) * (good ? 1 : -1);
+      const good = BS_GOOD.has(req.cardName); const w = t => (t === me ? 1.2 : A.relP(g, me, t)) * (good ? 1 : -1);   // 没表态的人按剩余身份数估计敌友
       const old = (req.targets || []).map(s => g.p(s)); const all = g.seatOrderFrom(g.p(req.from)).filter(t => !t.dead);
       const sum = arr => arr.reduce((s, t) => s + w(t), 0);
       return sum(all) - sum(old) > 0.8;
@@ -5183,7 +5228,9 @@
       option: (g, me, req, A) => {
       if (req.reason !== 'kanun') return undefined; const t = g.p(req.target);
       if (!t) return 0;
-      const cnt = { spade: 0, heart: 1, club: 0, diamond: 0 }; for (const c of t.equipList) cnt[c.suit] = (cnt[c.suit] || 0) + 1;
+      // 看不到对方手牌：按「还没公开的牌」里出牌阶段常用牌的花色分布来猜（牌堆构成是公开的）
+      const cnt = { spade: 0, heart: 0, club: 0, diamond: 0 }; const seen = new Set([...g.discardPile, ...g.alive.flatMap(q => q.equipList), ...g.alive.flatMap(q => q.judgeZone)].map(c => c.id));
+      for (const id in g.cards) { const c = g.cards[id]; if (!c || c.virtual || seen.has(c.id) || c.name === 'parry' || c.name === 'veto') continue; cnt[c.suit] = (cnt[c.suit] || 0) + 1; }
       const best = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0]; return KANUN_KEYS.indexOf(Object.keys(KANUN_SUIT).find(k => KANUN_SUIT[k] === best));
     } },
   };
@@ -5376,11 +5423,14 @@
     },
     ai: {
       confirm(g, me, req, A) {   // 可以只挑敌人出【杀】
-        const u = A.lastUse(g); const ts = ((u && u.targets) || []).map(x => g.p(x)).filter(t => t && t !== me && !t.dead);
-        const en = ts.filter(t => A.threat(g, me, t) > 0.2).length;
+        const u = A.lastUse(g); const tl = (req.data && req.data.targets) || (u && u.targets) || []; const ts = tl.map(x => g.p(x)).filter(t => t && t !== me && !t.dead);
+        const vs = E.virtualCard('strike', []); const good = ts.filter(t => A.strikeValue(g, me, t, vs, 0) > 0.25); const en = good.length;
+        // 一张都没打中要失去 1 点体力：按命中率算期望
+        const pMiss = good.reduce((m, t) => m * (A.noDodge(g, me, t, vs) ? 0 : A.pParry(g, t, {})), 1); const gain = good.reduce((s2, t) => s2 + A.strikeValue(g, me, t, vs, 0), 0);
+        if (en && gain - pMiss * (me.hp <= 1 ? 9 : me.hp <= 2 ? 2.6 : 1.3) <= 0.2) return false;
         return en > 0 && (me.hp >= 2 || en >= 2);
       },
-      targets: (g, me, req, A) => { const en = req.options.filter(x => A.threat(g, me, g.p(x)) > 0.2); return en.length ? en : [req.options.slice().sort((a, b) => A.threat(g, me, g.p(b)) - A.threat(g, me, g.p(a)))[0]]; },
+      targets: (g, me, req, A) => { const vs = E.virtualCard('strike', []); const sv = x => A.strikeValue(g, me, g.p(x), vs, 0); const en = req.options.filter(x => sv(x) > 0.2); return en.length ? en : [req.options.slice().sort((a, b) => sv(b) - sv(a))[0]]; },
     },
   };
   S.returnx = {
@@ -5490,7 +5540,7 @@
         }
       },
     },
-    ai: { play: (g, me, inst, A) => { const en = g.alive.filter(t => t !== me && t.hand.length > 0 && A.rel(g, me, t) < -0.15).sort((a, b) => b.cardCount - a.cardCount); if (!en.length) return []; const other = en[1] || g.alive.find(t => t !== en[0] && t !== me && t.hand.length > 0); if (!other) return []; return [{ score: 2.4, ans: { action: 'skill', skill: inst.key, targets: [other.seat, en[0].seat] } }]; } },
+    ai: { play: (g, me, inst, A) => { const en = g.alive.filter(t => t !== me && t.hand.length > 0 && A.rel(g, me, t) < -0.15).sort((a, b) => b.cardCount - a.cardCount); if (!en.length) return []; const other = en[1] || g.alive.filter(t => t !== en[0] && t !== me && t.hand.length > 0 && A.rel(g, me, t) < 0.15).sort((a, b) => A.rel(g, me, a) - A.rel(g, me, b))[0]; if (!other) return [];   /* 另一方也不能是队友（拼输了要被弃两张） */ return [{ score: 2.4, ans: { action: 'skill', skill: inst.key, targets: [other.seat, en[0].seat] } }]; } },
   };
 
   // ── 玻利瓦尔 ──
@@ -6032,7 +6082,7 @@
       pickName: (g, me, req, A) => {
       if (req.skill !== 'legacy') return undefined; const t = g.p(req.target);
       if (A.rel(g, me, t) > 0.3) return 'remedy';
-      if (A.rel(g, me, t) < -0.3 && req.n >= 2) return 'feast';
+      if (A.rel(g, me, t) < -0.3 && req.n >= 2) { const v = (req.n - 1) * 0.7 * -A.rel(g, me, t) + g.alive.filter(q => q !== t).reduce((s2, q) => s2 + (q === me ? 1 : A.relP(g, me, q)) * 0.5, 0); return v > 0.4 ? 'feast' : null; }   // 【联军盛宴】人人摸一张：算上其他人
       return null;
     } },
   };
@@ -6853,7 +6903,8 @@
       },
       cards: (g, me, req) => { if (req.reason !== 'dominionPay') return undefined; const ok = req.options.map(id => g.cards[id]).sort((a, b) => a.rank - b.rank); return ok.length ? [ok[0].id] : []; },
       pickName: (g, me, req) => { const pref = ['duel', 'thunder_strike', 'fire_strike', 'strike', 'greekfire', 'chainshot', 'sabotage']; return pref.find(n => req.options.includes(n)) || req.options[0]; },
-      targets: (g, me, req, A) => { const os = req.options.map(s => g.p(s)).filter(q => q !== me); const foe = os.filter(q => A.rel(g, me, q) < 0).sort((a, b) => a.hp - b.hp); const pick = foe[0] || os[0]; return pick ? [pick.seat] : (req.min ? [req.options[0]] : []); },
+      targets: (g, me, req, A) => { const os = req.options.map(s => g.p(s)).filter(q => q !== me); const foe = os.filter(q => A.rel(g, me, q) < 0).sort((a, b) => a.hp - b.hp); if (foe[0]) return [foe[0].seat];   // 没有敌人可指定：必须选时挑最不友好的，绝不主动指队友
+        if (!req.min) return []; const least = (os.length ? os : req.options.map(s => g.p(s))).sort((a, b) => A.rel(g, me, a) - A.rel(g, me, b))[0]; return [least.seat]; },
     },
   };
   S.nightshade = {
@@ -8655,7 +8706,7 @@
         if (!tmType(u.card.name) || !u.prevUsed || u.card.suit === u.prevUsed.suit) return false; return tmOpts(g, u).length > 0; },
       *on(g, o, d) {
         const u = d.use; const names = tmOpts(g, u); if (!names.length) return;
-        const a = yield* g.ask(o, { kind: 'pickName', skill: 'transmute', reason: 'transmutePick', options: names, fromName: u.card.name, fromId: u.card.id, prevSuit: u.prevUsed.suit, user: u.from.seat });   // 不写 optional：由「确认发动后的第一个选择」机制允许取消，取消 = 没发动（不记发动、不播语音和特效）
+        const a = yield* g.ask(o, { kind: 'pickName', skill: 'transmute', reason: 'transmutePick', options: names, fromName: u.card.name, fromId: u.card.id, prevSuit: u.prevUsed.suit, user: u.from.seat, targets: u.targets.map(t => t.seat) });   // 不写 optional：由「确认发动后的第一个选择」机制允许取消，取消 = 没发动（不记发动、不播语音和特效）
         const nm = names.includes(a) ? a : null; if (!nm) return;
         o.marks.tm = { turn: g.turnSeq, n: tmUsed(g, o) + 1 };
         u.data.reName = nm; u.data.trueDmg = true; u.data.unvetoable = true;
@@ -8667,6 +8718,15 @@
       confirm: (g, me, req, A) => true,
       pickName: (g, me, req, A) => {
         if (req.reason !== 'transmutePick') return undefined;
+        // 按这张牌的目标是谁来估值：目标是敌人就改成伤害最高的，目标是自己人就改成有益的；都不如原牌（扣掉摸两张的收益）就不改
+        const ts = (req.targets || []).map(s2 => g.p(s2)).filter(Boolean);
+        if (ts.length) {
+          const HV = { thunder_strike: 3.2, fire_strike: 3, strike: 2.8, duel: 2.5, invasion: 2.2, arrowstorm: 2.2, pilfer: 1.6, sabotage: 1.5, greekfire: 1.5, lotus: 2, blockade: 1.6, chainshot: 0.3 };
+          const GV = { remedy: 2, windfall: 2, feast: 0.8, respite: 1, grog: 0.4 };
+          const val = n => ts.reduce((s2, t) => { const r = t === me ? 1 : A.rel(g, me, t); if (HV[n] != null) return s2 - HV[n] * r; if (GV[n] != null) return s2 + (n === 'remedy' && !t.wounded ? 0 : GV[n]) * r; return s2; }, 0);
+          const base = val(req.fromName); let bn = null, bv = -Infinity; for (const n of req.options) { const v = val(n); if (v > bv) { bv = v; bn = n; } }
+          return bn != null && bv + 0.9 > base ? bn : null;
+        }
         const u = g.p(req.user); const r = A.rel(g, me, u);
         const HARM = ['strike', 'fire_strike', 'thunder_strike', 'duel', 'invasion', 'arrowstorm', 'sabotage', 'pilfer', 'greekfire'];
         const GOOD = ['remedy', 'windfall', 'respite', 'feast'];
@@ -9800,9 +9860,10 @@
         if (req.reason !== 'boonT') return undefined;
         const x = BOON_ITEM[req.item]; const good = x && x.fire === 'hearth'; const cs = req.options.map(s => g.p(s));
         const max = req.max || 1, min = req.min || 1;
-        if (req.item === 'x_damo') { const en = cs.filter(t => A.rel(g, me, t) < -0.2); return (en.length ? en : [cs[0]]).map(t => t.seat); }
-        if (req.item === 'x_brawl') { const en = cs.filter(t => A.rel(g, me, t) < -0.2); return (en.length >= 2 ? en : cs.slice(0, 2)).map(t => t.seat); }
-        if (req.item === 'x_loot') { const en = cs.filter(t => A.rel(g, me, t) < 0); return (en.length ? en : [cs[0]]).map(t => t.seat); }
+        const lo = () => [cs.slice().sort((a, b) => A.rel(g, me, a) - A.rel(g, me, b))[0]];   // 没有敌人时挑最不友好的，不随手点队友
+      if (req.item === 'x_damo') { const en = cs.filter(t => A.rel(g, me, t) < -0.2); return (en.length ? en : lo()).map(t => t.seat); }
+        if (req.item === 'x_brawl') { const en = cs.filter(t => A.rel(g, me, t) < -0.2); return (en.length >= 2 ? en : cs.slice().sort((a, b) => A.rel(g, me, a) - A.rel(g, me, b)).slice(0, 2)).map(t => t.seat); }
+        if (req.item === 'x_loot') { const en = cs.filter(t => A.rel(g, me, t) < 0); return (en.length ? en : lo()).map(t => t.seat); }
         const sorted = cs.slice().sort((a, b) => good ? A.rel(g, me, b) - A.rel(g, me, a) : A.rel(g, me, a) - A.rel(g, me, b));
         const pick = sorted.filter(t => good ? A.rel(g, me, t) > 0 || t === me : A.rel(g, me, t) < 0).slice(0, max);
         return (pick.length >= min ? pick : sorted.slice(0, Math.max(min, 1))).map(t => t.seat);
@@ -11194,8 +11255,12 @@ function rel(g, me, T) {
       const G = alive.filter(p => p.role === 'keeper');
       const Rs = alive.filter(p => p.role === 'insurgent');
       const sov = alive.find(p => p.role === 'chancellor');
-      const ls = (sov ? sov.hp + 1 : 0) + G.reduce((x, p) => x + p.hp + 1, 0);
-      const rs = Rs.reduce((x, p) => x + p.hp + 1, 0);
+      // 只用公开信息估算两边实力：亮明/已知身份的按身份算，其余按战报推断的倾向分摊（不偷看身份）
+      let ls = sov ? sov.hp + 1 : 0, rs = 0;
+      for (const p of alive) { if (p === me || p === sov) continue; const k = p.roleShown ? p.role : (me.knownRoles && me.knownRoles[p.seat]) || null; const w = p.hp + 1;
+        if (k === 'keeper') ls += w; else if (k === 'insurgent') rs += w; else if (k === 'schemer') continue;
+        else { const c = clamp(tr.aff[p.seat] / 3, -1, 1); const pl = clamp(0.5 + 0.5 * c, 0, 1);
+          const share = (G.length + Rs.length) ? 1 : 0; ls += w * pl * share; rs += w * (1 - pl) * share; } }
       const S2 = alive.filter(p => p.role === 'schemer').length > 1;   /* 还有另一名伏笔者：执笔者此时死了算焚卷人赢，必须先除掉对方，最后再打执笔者 */
       const mode = Rs.length === 0 ? 'endgame' : G.length === 0 ? 'helpLoyal' : rs > ls * 1.15 ? 'helpLoyal' : rs < ls * 0.85 ? 'helpInsurgent' : 'neutral';
       const tab = {
@@ -11215,6 +11280,16 @@ function rel(g, me, T) {
   return 0;
 }
 
+// 立场不明的人：按剩余身份的公开数量给一个先验（例如护卷人眼里，没表态的人多半是敌人）。只用于「对所有人都生效」的牌/技能估值
+function relPrior(g, me, T) {
+  const r = rel(g, me, T); if (T === me || Math.abs(r) >= 0.15 || T.roleShown || (me.knownRoles && me.knownRoles[T.seat])) return r;
+  if (g.opts.mode === 'colossus' || me.role === 'schemer') return r;
+  const alive = g.alive; const unk = alive.filter(p => p !== me && !p.roleShown && !(me.knownRoles && me.knownRoles[p.seat])).length || 1;
+  const cnt = role => alive.filter(p => p.role === role && p !== me && !p.roleShown).length;   // 各身份剩余人数是公开的
+  const allies = me.role === 'insurgent' ? cnt('insurgent') : cnt('keeper');
+  const pAlly = Math.min(1, allies / unk);
+  return r + 0.5 * (2 * pAlly - 1);
+}
 const EQUIP_VAL = { gatling: 2.5, excalibur: 3, gemini: 2.4, winter: 2.5, misericorde: 2.8, berserker: 3, sarissa: 3, ram: 3, trident: 2.5, arquebus: 2.6, longbow: 2.5,
   aegis: 4, testudo: 3.5, linothorax: 3, nemean: 4 };
 function equipVal(name) { const d = E.CARD_DEFS[name]; if (d.sub === 'plus') return 3.5; if (d.sub === 'minus') return 3; return (EQUIP_VAL[name] || 2) + (d.range ? (d.range - 1) * 0.35 : 0); }
@@ -11254,10 +11329,38 @@ class SmartAgent {
     return v;
   }
   pParry(g, T, use) {
-    let p = 1 - Math.pow(0.72, T.hand.length);
+    let p = 1 - Math.pow(0.72, this.hn(g, T));
     const a = T.equips.armor;
     if (a && a.name === 'aegis' && !(use && use.ignore)) p = 1 - (1 - p) * 0.5;
     return p;
+  }
+  // ── 公开信息下的伤害修正（只看双方明面上的技能、体力、装备，不看手牌）──
+  // 这张牌对 T 会不会直接无效（【温泉关】受伤后的免疫、【扎马】多目标无效）
+  immune(g, me, T, card, nTargets) {
+    if (!card || T === me) return false;
+    const fam = E.family(card), ty = (E.CARD_DEFS[card.name] || {}).type;
+    if ((fam === 'strike' || ty === 'stratagem') && g.hasSkill(T, 'narrows') && T.marks.narrows === (g.turnSeq || 0)) return true;
+    if ((fam === 'strike' || ty === 'stratagem') && (nTargets || 1) > 1 && g.hasSkill(T, 'zama')) return true;
+    if ((card.name === 'strike' || ty === 'stratagem') && (nTargets || 1) === 1 && g.hasSkill(T, 'bloodmoon')) return true;   // 弗拉德：普通杀 / 谋略牌单独指定他无效
+    if ((ty === 'basic' || ty === 'stratagem') && g.hasSkill(T, 'bulwark') && !(T.skillState.bulwark || []).includes(card.name)) return true;
+    if ((fam === 'strike' || ty === 'stratagem') && g.hasSkill(T, 'homeward') && T.piles && T.piles.soul && T.piles.soul[0] && card.suit && T.piles.soul[0].suit === card.suit) return true;   // 肖邦：与「魂」同花色的杀 / 谋略牌无效   // 狄奥多拉：她没用过的同名基本 / 谋略牌对她无效（她用过什么是公开的）
+    return false;
+  }
+  // me 用 card 对 T 造成 base 点伤害时，T 实际会受到几点（0 = 被防止）
+  effDmg(g, me, T, card, base) {
+    let d = base;
+    const nm = card ? card.name : '', nature = nm === 'fire_strike' ? 'fire' : nm === 'thunder_strike' ? 'thunder' : 'normal';
+    if (card && g.hasSkill(me, 'alps') && !card.virtual && (card.rank || 0) % 2 === 1) d += 2;   // 汉尼拔：奇数点数的牌伤害 3
+    if (card && E.family(card) === 'strike' && g.hasSkill(me, 'chariot') && me.equips.plus && me.equips.minus) d += 1;
+    if (g.hasSkill(me, 'narrows')) d = Math.max(1, Math.ceil(Math.max(0, T.hp) / 2));   // 列奥尼达：伤害 = 目标体力的一半
+    if (g.hasSkill(T, 'feud')) { if (nature === 'normal' && d <= 1) return 0; if (d >= 2) d += 1; }
+    if (nature === 'thunder' && g.hasSkill(T, 'current')) return 0;   // 特斯拉：雷电伤害改为回血   // 阿米尼乌斯：1 点普通伤害无效，≥2 再 +1
+    return d;
+  }
+  // T 能不能出【闪】响应 me 的杀（公开规则：【同袍之义】体力高于斯巴达克斯的不能响应）
+  noDodge(g, me, T, card) {
+    if (card && E.family(card) === 'strike' && g.hasSkill(me, 'comrades') && T.hp > me.hp) return true;
+    return false;
   }
   strikeValue(g, me, T, card, extra) {
     const th = this.threat(g, me, T); if (th <= 0) return th;
@@ -11266,17 +11369,28 @@ class SmartAgent {
     if (armor && armor.name === 'linothorax' && card.name === 'strike' && !(me.equips.weapon && me.equips.weapon.name === 'arquebus')) return -0.2;
     let dmg = 1 + (extra || 0);
     if (armor && armor.name === 'linothorax' && card.name === 'fire_strike') dmg += 1;
-    if (me.equips.weapon && me.equips.weapon.name === 'misericorde' && T.hand.length === 0) dmg += 1;
-    if (armor && armor.name === 'nemean') dmg = 1;
-    const hit = 1 - this.pParry(g, T, { ignore: !armor });
+    if (me.equips.weapon && me.equips.weapon.name === 'misericorde' && this.hn(g, T) === 0) dmg += 1;
+    dmg = this.effDmg(g, me, T, card, dmg);
+    if (armor && armor.name === 'nemean') dmg = Math.min(dmg, 1);
+    if (dmg <= 0 || this.immune(g, me, T, card, 1)) return -0.3;   // 打了也白打（还暴露立场）
+    let selfCost = 0; if ((g.hasSkill(T, 'gravity') || g.hasSkill(T, 'glamour')) && T !== me) selfCost = (1 - this.pParry(g, me, {})) * (me.hp <= 1 ? 4 : me.hp <= 2 ? 1.8 : 1.1);   // 牛顿：杀他时自己也成为目标
+    if (dmg >= T.hp) dmg = Math.max(dmg, T.hp);
+    let pp = this.pParry(g, T, { ignore: !armor });
+    if (g.hasSkill(me, 'knights')) pp *= 1 - Math.pow(0.72, Math.max(0, this.hn(g, T) - 1));   // 巴巴罗萨：要连出两张【闪】
+    const hit = this.noDodge(g, me, T, card) ? 1 : 1 - pp;
     let v = th * hit * (0.6 + 0.4 * dmg) * 1.6;
     { const fd = this.dmgFeed(g, T, card); if (fd > 0 && T.hp > dmg) v -= Math.min(v * 0.5, fd * 0.06); }
     if (T.chained && card.name !== 'strike') v += g.alive.filter(p => p !== T && p.chained).reduce((s, p) => s + this.threat(g, me, p) * 0.5, 0);
     if (g.opts.mode === 'colossus' && me.role !== 'fiend' && T.role === 'fiend') v = Math.max(v, 0.4);   // 三英模式：就算多半被闪，也能逼魔将交出【闪】
-    return v;
+    return v - selfCost;
   }
 
   rel(g, me, t) { return rel(g, me, t); }
+  relP(g, me, t) { return relPrior(g, me, t); }
+  equipVal(name) { return equipVal(name); }
+  // 看得到的手牌数（【神秘主义】：别人看不到其手牌数，按 3 张估计）
+  hn(g, T) { return g.q && g.q('handHidden', false, T) ? 3 : T.hand.length; }
+  eqSum(p) { return (p.equipList || []).reduce((s, c) => s + equipVal(c.name), 0); }
   // T 每受到一次伤害，自己能白拿多少（折算成牌）：如【中央集权】摸三张、【血债血偿】反打等
   dmgFeed(g, T, card) {
     let v = 0;
@@ -11385,7 +11499,7 @@ class SmartAgent {
           const max = g.maxTargets(me, c);
           // 贪心加目标：每加一个都检查整体是否合法（坎尼要求相邻等）
           let tg = [scored[0][0]], val = scored[0][1];
-          for (const [t, v] of scored.slice(1)) { if (tg.length >= max) break; if (g.canUseCard(me, c, [...tg, t], { phase: true })) { tg.push(t); val += v; } }
+          for (const [t, v] of scored.slice(1)) { if (tg.length >= max) break; if ([...tg, t].some(x => this.immune(g, me, x, c, 2))) continue; if (g.canUseCard(me, c, [...tg, t], { phase: true })) { tg.push(t); val += v; } }   // 多目标时【扎马】的人不会被打到
           if (!g.canUseCard(me, c, tg, { phase: true })) break;
           push(val + 0.5, { action: 'card', cardIds: ids, targets: tg.map(t => t.seat) });
           break;
@@ -11413,26 +11527,26 @@ class SmartAgent {
         case 'windfall': push(5, { action: 'card', cardIds: ids }); break;
         case 'duel': {
           const myS = me.hand.filter(x => E.family(x) === 'strike').length;
-          const [t, v] = best(tgts, t => { const th = this.threat(g, me, t); if (th <= 0) return th; const pw = myS + 0.5 > t.hand.length * 0.35 ? 0.75 : 0.4; return th * pw * 1.5 - (1 - pw) * (me.hp <= 1 ? 3 : 1); });
+          const [t, v] = best(tgts, t => { const th = this.threat(g, me, t); if (th <= 0) return th; if (this.immune(g, me, t, c, 1) || this.effDmg(g, me, t, c, 1) <= 0) return -0.5; let pw = myS + 0.5 > this.hn(g, t) * 0.35 ? 0.75 : 0.4; if (g.hasSkill(t, 'knights')) pw *= 0.55;   /* 和巴巴罗萨决斗：每次要出两张杀 */ if (g.hasSkill(me, 'knights')) pw = Math.min(0.92, pw * 1.25); return th * pw * 1.5 - (1 - pw) * (me.hp <= 1 ? 3 : 1); });
           if (t && v > 0.3) push(v, { action: 'card', cardIds: ids, targets: [t.seat] }); break;
         }
         case 'sabotage': case 'pilfer': {
           const [t, v] = best(tgts, t => {
-            const r = rel(g, me, t);
+            const r = rel(g, me, t); if (this.immune(g, me, t, c, 1)) return -1;
             if (r > 0.2) return t.judgeZone.some(j => ['lotus', 'blockade'].includes(j.omenAs || j.name)) ? 3 * r : -1;
-            if (r > -0.15) return 0.3;
-            if (!t.hand.length && !t.equipList.length) return -1;   // 敌人只剩天兆区的牌（多半是我们放的坏牌）：不去拿 / 拆，不然等于帮他解掉
-            return -r * 2 + (t.equips.armor ? 1.2 : 0) + (t.equips.weapon ? 0.4 : 0) + (t.hand.length <= 1 ? 0.5 : 0);
+            if (r > -0.15) return 0;   // 立场不明：不拿（可能是队友）
+            if (!this.hn(g, t) && !t.equipList.length) return -1;   // 敌人只剩天兆区的牌（多半是我们放的坏牌）：不去拿 / 拆，不然等于帮他解掉
+            return -r * 2 + (t.equips.armor ? 1.2 : 0) + (t.equips.weapon ? 0.4 : 0) + (this.hn(g, t) <= 1 ? 0.5 : 0);
           });
           if (t && v > 0.25) push(v + (c.name === 'pilfer' ? 1 : 0), { action: 'card', cardIds: ids, targets: [t.seat] }); break;
         }
         case 'lotus': case 'blockade': {
-          const [t, v] = best(tgts, t => { const r = rel(g, me, t); return r < -0.15 ? -r * (c.name === 'lotus' ? 3.2 : 2.6) + Math.min(t.hand.length, 4) * 0.15 : -1; });
+          const [t, v] = best(tgts, t => { const r = rel(g, me, t); if (this.immune(g, me, t, c, 1)) return -1; return r < -0.15 ? -r * (c.name === 'lotus' ? 3.2 : 2.6) + Math.min(this.hn(g, t), 4) * 0.15 : -1; });
           if (t && v > 0.5) push(v, { action: 'card', cardIds: ids, targets: [t.seat] }); break;
         }
         case 'damocles': if (me.hp >= 3 && me.hand.length > g.handLimit(me)) push(0.4, { action: 'card', cardIds: ids }); break;
         case 'feast': {
-          const f = g.alive.filter(p => rel(g, me, p) > 0.2).length, e = g.alive.filter(p => rel(g, me, p) < -0.2).length;
+          const f = g.alive.filter(p => relPrior(g, me, p) > 0.2).length, e = g.alive.filter(p => relPrior(g, me, p) < -0.2).length;
           const v = 1.2 + 0.45 * (f - e); if (v > 0.4) push(v, { action: 'card', cardIds: ids }); break;
         }
         case 'respite': {
@@ -11442,13 +11556,15 @@ class SmartAgent {
         case 'invasion': case 'arrowstorm': {
           // 三英模式的盟军：魔将是唯一的敌人；队友多半出得起【闪】/【杀】，被波及的代价小，只有残血队友才要顾忌
           if (g.opts.mode === 'colossus' && me.role !== 'fiend') {
-            const v = others.reduce((s, p) => { const a = p.equips.armor; if (a && a.name === 'linothorax') return s; const miss = Math.pow(0.7, p.hand.length);
+            const v = others.reduce((s, p) => { const a = p.equips.armor; if (a && a.name === 'linothorax') return s; const miss = Math.pow(0.7, this.hn(g, p));
               return s + (p.role === 'fiend' ? this.threat(g, me, p) * miss + 0.35 : -(p.hp <= 1 ? 2.5 : 0.35) * miss); }, 0);
             if (v > 0.3) push(v * 1.3, { action: 'card', cardIds: ids }); break;
           }
           const v = others.reduce((s, p) => {
             if (c.name === 'invasion' || c.name === 'arrowstorm') { const a = p.equips.armor; if (a && a.name === 'linothorax') return s; }
-            const miss = Math.pow(0.7, p.hand.length);
+            if (this.immune(g, me, p, c, others.length)) return s + (g.hasSkill(p, 'zama') ? -rel(g, me, p) * 0.3 : 0);   // 无效；【扎马】的人还摸一张
+            if (this.effDmg(g, me, p, c, 1) <= 0) return s;
+            const miss = Math.pow(0.7, this.hn(g, p));
             const th = this.threat(g, me, p);
             return s + (th > 0 ? th * miss : th * miss * (p.hp <= 1 ? 3 : 1));
           }, 0);
@@ -11457,7 +11573,7 @@ class SmartAgent {
         case 'greekfire': {
           const suits = new Set(me.hand.filter(x => x !== c).map(x => x.suit));
           const pm = suits.size / 4;
-          const [t, v] = best(tgts.filter(t => t !== me), t => this.threat(g, me, t) * pm * 1.4 - 0.4);
+          const [t, v] = best(tgts.filter(t => t !== me && !this.immune(g, me, t, c, 1)), t => this.threat(g, me, t) * pm * 1.4 - 0.4);
           if (t && v > 0.3) push(v, { action: 'card', cardIds: ids, targets: [t.seat] }); break;
         }
         case 'chainshot': {
@@ -11567,7 +11683,7 @@ class SmartAgent {
       if (th > 0 || (w && equipVal(w.name) > 3 && rel(g, me, T) < 0.5)) return Object.assign({ target: T.seat }, opt.ans);
       return null;
     }
-    return th > 0 ? Object.assign({ target: T.seat }, opt.ans) : null;
+    return th > 0 && this.strikeValue(g, me, T, E.virtualCard('strike', []), 0) > 0.1 ? Object.assign({ target: T.seat }, opt.ans) : null;
   }
   chooseHero(g, me, req) {
     if (req.noRefresh || me.role === 'fiend') return { pick: req.options[Math.floor(this.r() * req.options.length)] };   // 魔将：每名候选魔将的概率相等
@@ -11630,7 +11746,7 @@ class SmartAgent {
         return r > 0.15 ? (bad ? 6 + 4 * bad : 0.5) : (bad ? -6 * bad : 0.5); }
       if (r > 0) return z === 'hand' ? 0 : -1;
       if (z === 'equip') { const sub = E.CARD_DEFS[n].sub; return sub === 'armor' ? 5 + equipVal(n) * 0.2 : sub === 'weapon' ? 3 + equipVal(n) * 0.2 : sub === 'plus' ? 3.5 : 2.5; }
-      return T.hand.length <= 2 ? 4 : 3;
+      return this.hn(g, T) <= 2 ? 4 : 3;
     };
     cs.sort((a, b) => score(b) - score(a));
     return cs[0].id;
