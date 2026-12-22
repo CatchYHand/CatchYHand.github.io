@@ -6423,7 +6423,8 @@
         } finally { o.marks.doomBusy = false; }
       },
     } },
-    ai: { confirm: () => true },
+    // 随机一人打随机一人：受伤的人更可能是敌人才发动
+    ai: { confirm: (g, me, req, A) => { const os = g.alive.filter(t => t !== me); return os.length > 0 && os.reduce((v, t) => v - A.relP(g, me, t), 0) / os.length > 0.05; } },
   };
   // ── 魔将：玛塔·哈里 ──
   H.matahari = { faction: 'fiend', hp: 8, gender: 'female', hidden: true, fiend: 1, fiendNext: 'matahari_fiend', skills: ['havoc'], name: ['玛塔·哈里', 'Mata Hari'], title: ['黎明之眼', 'The Eye of Dawn'], rating: 9 };
@@ -6519,8 +6520,10 @@
         }
       },
     } },
-    ai: { confirm(g, me, req) {   // 攒够标记再一起清算：有人会被打倒、平均每人 2 枚以上、或自己危险时才发动
-      if (req.reason === 'preachGive' || req.reason === 'preachHit1' || req.reason === 'preachHit2') return true;
+    ai: { confirm(g, me, req, A) {   // 攒够标记再一起清算：有人会被打倒、平均每人 2 枚以上、或自己危险时才发动
+      // 议会模式：不给队友上「道法」；全场伤害要算上会打到的队友
+      if (req.reason === 'preachGive') { const t = g.p(req.target); return !t || A.relP(g, me, t) < 0.2; }
+      if (req.reason === 'preachHit1' || req.reason === 'preachHit2') return g.alive.filter(q => q !== me).reduce((v, q) => v - A.relP(g, me, q) * (q.hp <= 1 ? 2.5 : 1), 0) > 0.3;
       const foes = g.alive.filter(q => q !== me); const n = req.n || 0, h = me.hand.length + n;
       const sH = foes.reduce((a, q) => a + q.hand.length, 0), sP = foes.reduce((a, q) => a + Math.max(0, q.hp), 0);
       if (h >= sH && h >= sP) return true;   // 两项都满足：立刻清算
@@ -6679,7 +6682,8 @@
       skillsNullified: { optional: false, silent: true, can: (g, o, d) => d.player === o && d.ids.length > 0 && wrathCan(g, o), *on(g, o, d) { const n = d.ids.length; yield* wrathGo(g, o, 'nullify', n, function* (q) { const own = q.skills.filter(id => S[id] && !S[id].hidden && !(q.nullSkills && q.nullSkills[id])); const pick = []; while (pick.length < n && own.length) pick.push(own.splice(Math.floor(g.rand() * own.length), 1)[0]); yield* g.nullifySkills(q, pick, d.until, o); }); } },
       flipChanged: { optional: false, silent: true, can: (g, o, d) => d.player === o && d.faceDown && wrathCan(g, o), *on(g, o) { yield* wrathGo(g, o, 'flip', 1, function* (q) { yield* g.setFaceDown(q, true, o); }); } },
     },
-    ai: { confirm: () => true },
+    // 对所有其他角色施加：议会模式里也会打到队友，按公开的敌友估计合计
+    ai: { confirm: (g, me, req, A) => g.alive.filter(t => t !== me).reduce((v, t) => v - A.relP(g, me, t) * (t.hp <= 1 ? 2 : 1), 0) > 0.4 },
   };
   PROMPT_TEXT.coronationTake = ['妄尊加冕：选择{t}的一张牌作为「冠」', 'Coronation: choose 1 card of {t} to become a "Crown"'];
   PROMPT_TEXT.coronationGain = ['妄尊加冕：选择一张「冠」获得', 'Coronation: choose a "Crown" to take'];
@@ -6835,7 +6839,7 @@
     } },
     ai: { stat: (g, me, req) => {
       const v = { strike: g.statVal(me, 'strike'), draw: g.statVal(me, 'draw'), maxHp: g.statVal(me, 'maxHp') };
-      const sc = w => Math.min(w.strike, 4) * 1.1 + w.draw * 1.3 + w.maxHp * 0.6 - Math.max(0, me.hp - w.maxHp) * 2.5;
+      const sc = w => Math.min(w.strike, 4) * 1.1 + w.draw * 1.3 + w.maxHp * 1.3 - Math.max(0, me.hp - w.maxHp) * 2.5 - (w.maxHp <= 2 ? 3 : 0);   // 体力上限是保命的：议会模式里被集火时尤其重要
       let best = null, bs = sc(v) + 0.4;
       for (const [x, y] of [['strike', 'draw'], ['strike', 'maxHp'], ['draw', 'maxHp']]) { if (!req.options.includes(x) || !req.options.includes(y)) continue; const w = Object.assign({}, v); [w[x], w[y]] = [v[y], v[x]]; const z = STATS.find(k => k !== x && k !== y); w[z] += 1; const s2 = sc(w); if (s2 > bs) { bs = s2; best = [x, y]; } }
       return best; } },
@@ -7238,7 +7242,10 @@
   }
   // 弃哪张：估算能让敌人弃掉的牌最多（点数越大、类型越常见越好），同时尽量留下有用的牌
   const purgeAI = (g, me, req, A) => { const os = req.options || []; let best = null, bv = -1e9;
-    for (const id of os) { const c = g.cards[id]; if (!c) continue; let v = 0; for (const t of g.alive) if (t !== me && A.rel(g, me, t) < -0.15) v += t.hand.filter(x => cardType(x) === cardType(c) && x.rank < c.rank).length; v -= A.keep(g, me, c) * 0.4; if (v > bv) { bv = v; best = id; } }
+    // 看不到别人的手牌：按牌堆里各类型的占比和点数估计每人会被弃几张；队友也会被弃，要扣分
+    const all = Object.values(g.cards).filter(x => x && !x.virtual); const frac = ty => all.filter(x => cardType(x) === ty).length / Math.max(1, all.length);
+    for (const id of os) { const c = g.cards[id]; if (!c) continue; const pc = frac(cardType(c)) * Math.max(0, (c.rank || 1) - 1) / 13; let v = 0;
+      for (const t of g.alive) if (t !== me) v += -A.relP(g, me, t) * A.hn(g, t) * pc; v -= A.keep(g, me, c) * 0.4; if (v > bv) { bv = v; best = id; } }
     return best != null ? [best] : undefined; };
   S.purge = {
     name: ['肃清异己', 'PURGE'], type: 'normal', fiend: true,
@@ -7404,7 +7411,12 @@
         },
       },
     },
-    ai: { confirm: () => true },
+    // 议会（身份）模式里随机抽到的可能是队友：按公开的敌友估计算期望；三英模式全是敌人，照常发动
+    ai: { confirm: (g, me, req, A) => {
+      const os = g.alive.filter(t => t !== me); if (!os.length) return false; const rp = t => A.relP(g, me, t);
+      if (req.reason === 'pillageDraw') { const w = os.map(t => g.cardsIn(t, 'he').length); const tot = w.reduce((a, b) => a + b, 0) || 1; return os.reduce((v, t, k) => v - rp(t) * w[k] / tot, 0) > -0.15; }
+      if (req.reason === 'pillageHurt') { const live = os.filter(t => t.hp > 0); if (!live.length) return false; const ev = live.reduce((v, t) => v - rp(t) * (t.hp <= 1 ? 2.5 : 1), 0) / live.length; return ev * req.n + Math.min(req.n, me.maxHp - me.hp) * 0.8 > 0.3; }
+      return true; } },
   };
   PROMPT_TEXT.pillageDraw = ['是否发动【巧取豪夺】，不摸这 {n} 张牌，改为随机获得其他角色的 {n} 张牌？', 'Use Pillage: instead of drawing {n} cards, take {n} cards at random from other characters?'];
   PROMPT_TEXT.pillageHurt = ['是否发动【巧取豪夺】，随机偷取其他角色共 {n} 点体力？', 'Use Pillage: steal {n} health at random from other characters?'];
