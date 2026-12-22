@@ -4185,11 +4185,14 @@
       confirm: (g, me, req, A) => {
         if (req.reason === 'lureRefill') return g.current !== me || me.faceDown || g.phase !== 'play';   // 自己出牌阶段打空手牌时翻面会跳过下回合：只在回合外或已背面时发动
         if (req.skill === 'lure' && req.event === 'askResponse') return true;
-        if (req.skill === 'lure' && req.event === 'strikeParried') { const f = g.current; return !!f && f !== me && A.rel(g, me, f) < -0.15 && me.hand.length >= 1; }
+        if (req.skill === 'lure' && req.event === 'strikeParried') { const d = req.data || {}; const f = d.use && d.use.from != null ? g.p(d.use.from) : g.current; return !!f && f !== me && A.rel(g, me, f) < -0.15 && me.hand.length >= 1; }
         return undefined;
       },
       cards: (g, me, req, A) => {
-        if (req.reason === 'lureDiscard') { const f = g.p(req.target); const fn = g.cardsIn(f, 'he').length; const vals = req.options.map(id => g.card(id)).sort((a, b) => A.keep(g, me, a) - A.keep(g, me, b)); const k = Math.max(1, Math.min(fn, vals.filter(c => A.keep(g, me, c) < 3).length || 1)); return vals.slice(0, k).map(c => c.id); }
+        if (req.reason === 'lureDiscard') { const f = g.p(req.target); const fn = g.cardsIn(f, 'he').length; const vals = req.options.map(id => g.card(id)).sort((a, b) => A.keep(g, me, a) - A.keep(g, me, b));
+          // 回合外：把手牌全弃掉最划算——对方弃等量的牌，我打空手牌后又能把手牌摸到体力上限（再翻成背面，之后需要【闪】时翻回来白嫖一张）
+          if (g.current !== me && vals.length <= fn + 1 && me.maxHp >= vals.length) return vals.map(c => c.id);
+          const k = Math.max(1, Math.min(fn, vals.filter(c => A.keep(g, me, c) < 3).length || 1)); return vals.slice(0, k).map(c => c.id); }
         return undefined;
       },
     },
@@ -5127,12 +5130,18 @@
     ai: {
       play(g, me, inst, A) {
         if (me.skillState.quixote) return [];
-        const e = g.alive.filter(t => t !== me && A.rel(g, me, t) < -0.15 && g.targetAllowed(me, t, qxDuel())).sort((a, b) => (b.maxHp + b.hand.length) - (a.maxHp + a.hand.length));
-        if (!e.length) return []; const t = e[0];
-        if (me.hp > 2 && t.hand.length < me.hand.length + 2) return [];   // 留到危急时刻或者对方手牌很多时
-        return [{ score: 2.4, ans: { action: 'skill', skill: inst.key, cardIds: [], targets: [t.seat] } }];
+        // 决斗赢了：对方的体力上限变成我减过之后的（越低越好）、手牌数变成我的；我体力上限回到 4 并回复 3 点。
+        // 所以要挑体力上限高、手里【杀】少（决斗打不过我）的敌人；把体力上限一口气减到 1、摸满牌去决斗最狠
+        const isS = c => E.family(c) === 'strike'; const x = Math.max(0, me.maxHp - 1); const myS = me.hand.filter(isS).length + x * 0.3;
+        let best = null, bv = 0;
+        for (const t of g.alive) { if (t === me || A.rel(g, me, t) >= -0.15 || !g.targetAllowed(me, t, qxDuel())) continue;
+          const tS = t.hand.length * 0.3; if (myS < tS + 0.8 && me.hp > 1) continue;   // 决斗大概率打不过：不送
+          const v = (t.maxHp - 1) * 1.3 + Math.max(0, t.hand.length - 2) * 0.3 + (A.threat ? A.threat(g, me, t) : 0) - tS * 0.6; if (v > bv) { bv = v; best = t; } }
+        if (!best) return [];
+        if (bv < 3.2 && me.hp > 2) return [];   // 收益不大又不危急：留着
+        return [{ score: 2.2 + bv * 0.4, ans: { action: 'skill', skill: inst.key, cardIds: [], targets: [best.seat] } }];
       },
-      number: (g, me, req) => { if (req.reason !== 'quixoteNum') return undefined; return Math.max(0, Math.min(req.max, me.maxHp - 2)); },
+      number: (g, me, req) => { if (req.reason !== 'quixoteNum') return undefined; const s = me.hand.filter(c => E.family(c) === 'strike').length; return (s >= 1 || me.hp <= 1) ? req.max : Math.max(0, req.max - 1); },
     },
   };
 
@@ -11144,6 +11153,10 @@ function tracker(g) {
   };
   for (; t.idx < g.logs.length; t.idx++) {
     const e = g.logs[t.idx];
+    // 技能造成的伤害、替别人回血、拆别人的牌：也算表态（牌造成的伤害已经在「使用」那条里算过）
+    if (e.type === 'damage' && !e.card && e.from != null && e.from !== e.to) { upd(e.from, e.to, Math.min(2, 0.7 * (e.n || 1)), -1); continue; }
+    if (e.type === 'recover' && e.src != null && e.src !== e.seat) { upd(e.src, e.seat, 1.1, +1); continue; }
+    if (e.type === 'discardOf' && e.by != null && e.by !== e.seat) { upd(e.by, e.seat, 0.35, -1); continue; }
     if (e.type !== 'use' || !e.targets || !e.targets.length) continue;
     const w = HOSTILE[e.card];
     if (w && e.targets.length <= 3) {
@@ -17496,7 +17509,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
         return `<span class="qx-sk${used ? ' qx-skused' : ''}" data-tip="${esc((tag ? '[' + tag + '] ' : '') + T.skillDesc(id))}">${esc(T.skillName(id))}</span>`;
       }).join('')}</div>`;
     }
-    heroShown(p) { const g = this.g; return !!p.hero && (g.heroesRevealed || g.colossus || !g.opts.selectHeroes || p.role === 'chancellor' || p.role === 'fiend' || p.seat === this.me); }   // 魔将选完即亮出
+    heroShown(p) { const g = this.g; if (this.idDealt === false) return false;   /* 开局身份牌还在发（主公身份牌飞上去之前）：谁的武将都先不亮（AI 主公有 2% 直接定为神将 / 魔将，开局前就已经定好了） */ return !!p.hero && (g.heroesRevealed || g.colossus || !g.opts.selectHeroes || p.role === 'chancellor' || p.role === 'fiend' || p.seat === this.me); }   // 魔将选完即亮出
     heroLine(p) {
       const T = this.T; if (!this.heroShown(p)) return '';
       return `<span class="qx-fac" style="background:${T.factionColor(p.faction)}"></span><span class="qx-hero">${esc(T.heroName(p.hero))}</span>`;
