@@ -2900,7 +2900,7 @@
   H.scipio = { faction: 'classical', hp: 4, gender: 'male', skills: ['divert', 'zama'], name: ['西庇阿', 'Scipio'], title: ['扎马胜者', 'The Victor'], rating: 6 };
   S.divert = {
     name: ['围魏救赵', 'DIVERT'], type: 'normal',
-    desc: ['当你受到其他角色造成的伤害后，你可以视为对伤害来源使用一张无距离限制且无视防具的【杀】。若此【杀】造成了伤害，你回复 1 点体力。', 'After another character deals damage to you, you may be treated as using a {Strike} on them with no distance limit that ignores armor. If it deals damage, recover 1 health.'],
+    desc: ['当你受到其他角色造成的伤害后，你可以视为对伤害来源使用一张无距离限制且无视防具的【杀】。若此【杀】造成了伤害，你回复 1 点体力并摸两张牌。', 'After another character deals damage to you, you may be treated as using a {Strike} on them with no distance limit that ignores armor. If it deals damage, recover 1 health and draw 2.'],
     triggers: {
       targetConfirmed: { silent: true, optional: false, can: (g, o, d) => d.use.from === o && d.use.card.viaSkill === 'divert', *on(g, o, d) { d.use.data.ignoreArmor = d.use.data.ignoreArmor || new Set(); d.use.targets.forEach(t => d.use.data.ignoreArmor.add(t)); } },   // 无视防具
       damaged: {
@@ -2908,7 +2908,7 @@
       *on(g, o, d) {
         const vc = V('strike', [], { viaSkill: 'divert' }); if (!g.targetAllowed(o, d.from, vc)) return;
         const u = yield* g.useCard(o, vc, [d.from], { noCount: true, ignoreDistance: true });
-        if (u.data.dealt && !o.dead) yield* g.recover(o, 1, o);
+        if (u.data.dealt && !o.dead) { yield* g.recover(o, 1, o); if (!o.dead) yield* g.draw(o, 2, 'divert'); }
       },
     },
     },
@@ -4571,7 +4571,7 @@
   H.machiavelli = { faction: 'renaissance', hp: 3, gender: 'male', skills: ['scheme', 'sophist'], name: ['马基雅维利', 'Machiavelli'], title: ['君王之师', "The Prince's Tutor"], rating: 7 };
   S.scheme = {
     name: ['隔岸观火', 'SCHEME'], type: 'normal',
-    desc: ['出牌阶段限一次，你可以亮出牌堆顶的两张牌并分别交给两名角色（可以包括你），然后视为获得点数较大的牌的角色对另一名角色使用【火杀】；之后你可以视为对其中任意名其他角色使用【火杀】。以此法使用的【火杀】造成伤害后，你获得受伤角色的一张牌。', 'Once per Play phase, reveal the top 2 cards and give one each to two characters (you may be one). The one with the higher rank is treated as using a {Fire Strike} on the other; then you may be treated as using a {Fire Strike} on any of them other than yourself. Whenever these {Fire Strike} cards deal damage, you take 1 card from the damaged character.'],
+    desc: ['出牌阶段限一次，你可以亮出牌堆顶的两张牌并分别交给两名角色（可以包括你），然后视为获得点数较大的牌的角色对另一名角色使用【火杀】；之后你可以视为对其中任意名其他角色使用【火杀】。以此法使用的【火杀】造成伤害后，你获得受伤角色的两张牌。', 'Once per Play phase, reveal the top 2 cards and give one each to two characters (you may be one). The one with the higher rank is treated as using a {Fire Strike} on the other; then you may be treated as using a {Fire Strike} on any of them other than yourself. Whenever these {Fire Strike} cards deal damage, you take 1 card from the damaged character.'],
     active: {
       cards: { min: 0, max: 0 }, targets: { min: 2, max: 2, filter: () => true },
       can: (g, p) => !p.phaseState.scheme && g.alive.length >= 2,
@@ -4598,7 +4598,7 @@
     triggers: { damageDone: {
       can: (g, o, d) => d.card && d.card.schemeBy === o.seat && !d.to.dead && d.to !== o && g.cardsIn(d.to, 'he').length > 0 && !o.dead,
       optional: false,
-      *on(g, o, d) { const c = yield* g.chooseCardOf(o, d.to, 'he', 'scheme', { skill: 'scheme' }); if (c) yield* g.gainCards(o, [c], 'scheme', d.to); },
+      *on(g, o, d) { const cs = yield* g.chooseCardsOf(o, d.to, 'he', 2, 'scheme', { skill: 'scheme' }); if (cs && cs.length) yield* g.gainCards(o, cs, 'scheme', d.to); },
     } },
     ai: {
       play(g, me, inst, A) {
@@ -4723,13 +4723,13 @@
   }
   S.chisel = {
     name: ['精雕细琢', 'CHISEL'], type: 'locked', locked: true,
-    desc: ['锁定技，摸牌阶段，你放弃摸牌，改为亮出牌堆顶的五张牌，获得其中每种花色各一张，弃置其余的牌。若你第一次以此法获得的牌少于三张，你可以再这样做一次。', 'Compulsory skill. In your Draw phase, instead of drawing, reveal the top five cards, take one of each suit, and discard the rest. If you took fewer than three the first time, you may do this once more.'],
+    desc: ['锁定技，摸牌阶段，你放弃摸牌，改为亮出牌堆顶的五张牌，获得其中每种花色各一张，弃置其余的牌。若你第一次以此法获得的牌少于四张，你可以再这样做一次。', 'Compulsory skill. In your Draw phase, instead of drawing, reveal the top five cards, take one of each suit, and discard the rest. If you took fewer than four the first time, you may do this once more.'],
     triggers: { drawCount: {
       can: (g, o, d) => d.player === o && !d.replaced,
       *on(g, o, d) {
         d.replaced = true;
         const n = yield* chiselOnce(g, o);
-        if (n < 3 && !o.dead && (yield* g.confirm(o, 'chisel', { again: true }))) yield* chiselOnce(g, o);
+        if (n < 4 && !o.dead && (yield* g.confirm(o, 'chisel', { again: true }))) yield* chiselOnce(g, o);
       },
     } },
     ai: { confirm: () => true, pick: (g, me, req, A) => { const by = {}; for (const id of req.options) { const c = g.card(id); if (!by[c.suit] || A.keep(g, me, c) > A.keep(g, me, by[c.suit])) by[c.suit] = c; } return Object.values(by).map(c => c.id); } },
@@ -5438,7 +5438,7 @@
   const omenName = c => c.omenAs || c.name;
   S.emancipate = {
     name: ['解民倒悬', 'EMANCIPATE'], type: 'normal', tagType: 'locked',   // 第一句是锁定技：描述里要有锁定技标签；出牌阶段那部分仍可主动发动
-    desc: ['锁定技，你跳过判定阶段。出牌阶段限一次，你可以将一名其他角色天兆区里的一张牌移到你的天兆区，然后你与其各回复 1 点体力，并且你摸三张牌。', 'You always skip your Judge phase. Once per Play phase, you may move 1 card from another character\'s omen area to yours; then you both recover 1 health, and you draw 3.'],
+    desc: ['锁定技，你跳过判定阶段。出牌阶段限一次，你可以将一名其他角色天兆区里的一张牌移到你的天兆区，然后你与其各回复 1 点体力并各摸三张牌。', 'You always skip your Judge phase. Once per Play phase, you may move 1 card from another character\'s omen area to yours; then you both recover 1 health and each draw 3.'],
     triggers: { turnStart: { optional: false, silent: true, can: (g, o, d) => d.player === o, *on(g, o) { g.skipPhase(o, 'judge'); } } },
     active: {
       cards: { min: 0, max: 0 },
@@ -5454,10 +5454,11 @@
         const as = omenName(c);
         yield* g.moveCards({ cards: [c], to: 'judge', toPlayer: p, reason: 'emancipate' }); c.omenAs = as;
         yield* g.recover(p, 1, p); yield* g.recover(t, 1, p);
-        yield* g.draw(p, 3, 'emancipate');
+        if (!p.dead) yield* g.draw(p, 3, 'emancipate'); if (!t.dead) yield* g.draw(t, 3, 'emancipate');
       },
     },
-    ai: { play: (g, me, inst, A) => { let bt = null, bv = 0; for (const t of g.alive) { if (t === me || !inst.def.active.targets.filter(g, me, t)) continue; const v = 3 + (A.rel(g, me, t) > 0 ? 2 : A.rel(g, me, t) < -0.3 ? -3.5 : -1); if (v > bv) { bv = v; bt = t; } } return bt ? [{ score: bv, ans: { action: 'skill', skill: inst.key, targets: [bt.seat] } }] : []; } },
+    ai: { play: (g, me, inst, A) => {   // 对方也回 1 血、摸三张：只帮确定的友方（顺手把其天兆区的坏牌接过来——你跳过判定阶段，接过来也不会判定）；身份不明或敌方一律不用
+      let bt = null, bv = 0; for (const t of g.alive) { if (t === me || !inst.def.active.targets.filter(g, me, t)) continue; const r = A.rel(g, me, t); if (r < 0.35) continue; const v = 4 + 3 * r + (t.hp < t.maxHp ? 1 : 0); if (v > bv) { bv = v; bt = t; } } return bt ? [{ score: bv, ans: { action: 'skill', skill: inst.key, targets: [bt.seat] } }] : []; } },
   };
   S.address = {
     name: ['兄弟阋墙', 'ADDRESS'], type: 'normal',
@@ -6756,7 +6757,7 @@
   };
   S.eternity = {
     name: ['千秋万代', 'ETERNITY'], type: 'normal', fiend: true,
-    desc: ['回合开始时，你可以将你以下两项大于 0 的数值互换，然后令另一项永久 +1：1. 出牌阶段使用【杀】的次数上限；2. 摸牌阶段的摸牌数；3. 体力上限。', 'At the start of your turn, you may swap two of the following values of yours that are above 0, then permanently increase the third by 1: 1. your {Strike} limit in the Play phase; 2. the number of cards you draw in the Draw phase; 3. max health.'],
+    desc: ['回合开始时，你可以将你以下两项大于 0 的数值互换，然后令另一项永久 +1 并回复 1 点体力：1. 出牌阶段使用【杀】的次数上限；2. 摸牌阶段的摸牌数；3. 体力上限。', 'At the start of your turn, you may swap two of the following values of yours that are above 0, then permanently increase the third by 1 and recover 1 health: 1. your {Strike} limit in the Play phase; 2. the number of cards you draw in the Draw phase; 3. max health.'],
     triggers: { turnStart: {
       optional: false, silent: true,
       can: (g, o, d) => d.player === o && !o.dead && STATS.filter(k => g.statVal(o, k) > 0).length >= 2,
@@ -6770,6 +6771,7 @@
         yield* g.setStat(o, x, vy, 'eternity'); if (o.dead) return; yield* g.setStat(o, y, vx, 'eternity'); if (o.dead) return;
         const z = STATS.find(k => k !== x && k !== y);
         if (z === 'maxHp') yield* g.changeMaxHp(o, 1, 'eternity'); else yield* g.setStat(o, z, g.statVal(o, z) + 1, 'eternity');
+        if (!o.dead) yield* g.recover(o, 1, o);
       },
     } },
     ai: { stat: (g, me, req) => {
@@ -7307,9 +7309,10 @@
   // ── 皮萨罗（魔将）──
   H.pizarro = { faction: 'fiend', hp: 7, gender: 'male', hidden: true, fiend: 1, fiendNext: 'pizarro_fiend', skills: ['pillage'], name: ['皮萨罗', 'Pizarro'], title: ['秘鲁征服者', 'Conqueror of Peru'], rating: 9 };
   H.pizarro_fiend = { faction: 'fiend', hp: 4, gender: 'male', hidden: true, fiend: 2, skills: ['pillage', 'ambition'], name: ['皮萨罗', 'Pizarro'], title: ['黄金侯爵', 'The Golden Marquis'], rating: 9 };
+  const pillLeft = (g, o) => { const X = Math.max(1, Math.floor(g.alive.filter(t => t !== o).length / 2)); const m = o.marks.pillR; return X - (m && m.r === g.round ? m.n : 0); };   // 【巧取豪夺】②：本轮还能用几次
   S.pillage = {
     name: ['巧取豪夺', 'PILLAGE'], type: 'normal',
-    desc: ['1. 每回合限一次，当你摸牌时，你可以改为随机获得其他角色等量的牌；2. 每轮限一次，当你受到伤害后，你可以随机偷取其他角色等量的体力。', '1. Once per turn, when you draw cards, you may instead take that many cards at random from other characters. 2. Once per round, after you take damage, you may steal that much health at random from other characters.'],
+    desc: ['1. 每回合限一次，当你摸牌时，你可以改为随机获得其他角色等量的牌；2. 每轮限 X 次（X 为存活的其他角色数的一半，向下取整且至少为 1），当你受到伤害后，你可以随机偷取其他角色等量的体力。', '1. Once per turn, when you draw cards, you may instead take that many cards at random from other characters. 2. Once per round, after you take damage, you may steal that much health at random from other characters.'],
     triggers: {
       beforeDraw: {
         optional: false, silent: true,
@@ -7328,11 +7331,11 @@
       },
       damaged: {   // 每轮限一次：受到伤害后，随机偷取其他角色等量的体力
         optional: false, silent: true,
-        can: (g, o, d) => d.to === o && !o.dead && d.amount > 0 && o.marks.pillR !== g.round && g.alive.some(t => t !== o && t.hp > 0),
+        can: (g, o, d) => d.to === o && !o.dead && d.amount > 0 && pillLeft(g, o) > 0 && g.alive.some(t => t !== o && t.hp > 0),
         *on(g, o, d) {
           const n = d.amount;
           if (!(yield* g.confirm(o, 'pillage', { reason: 'pillageHurt', n }))) return;
-          o.marks.pillR = g.round; g.log('skill', { seat: o.seat, skill: 'pillage' });
+          { const m = o.marks.pillR && o.marks.pillR.r === g.round ? o.marks.pillR : (o.marks.pillR = { r: g.round, n: 0 }); m.n++; } g.log('skill', { seat: o.seat, skill: 'pillage' });
           // 每 1 点体力随机落在一名其他角色身上：他失去体力，你回复（满体力时只偷不回）
           const cnt = new Map(); for (let k = 0; k < n; k++) { const live = g.alive.filter(t => t !== o && t.hp - (cnt.get(t) || 0) > 0); if (!live.length) break; const t = g.pick(live); cnt.set(t, (cnt.get(t) || 0) + 1); }
           let got = 0;
@@ -8918,10 +8921,13 @@
   W('laguz', '流水', 'Water', '其他角色与你的距离 +4；其他角色对你使用的无距离限制的谋略牌对你无效。', 'The distance from other characters to you is increased by 4. Stratagems with no distance limit that other characters use on you have no effect on you.', {
     mods: { distance: (g, o, v, a, b) => b === o && a !== o ? v + 4 : v },
     triggers: { effectBefore: tOn((g, o, d) => d.target === o && !d.cancel && d.use.from && d.use.from !== o && cTypeO(d.use.card) === 'stratagem' && (!LIMITED_DIST.has(d.use.card.name) || !!(d.use.opts && d.use.opts.ignoreDistance)), function* (g, o, d, inst) { wfx(g, o, inst); d.cancel = true; }) } });
-  W('sowilo', '太阳', 'Sun', '你使用【杀】无次数和距离限制，且此【杀】不能被响应、无视防具。', 'Your {Strike} has no use limit or distance limit, cannot be responded to, and ignores armor.', {
+  W('sowilo', '太阳', 'Sun', '你使用【杀】无次数和距离限制，且此【杀】不能被响应、无视防具；以此【杀】造成伤害后，你可以获得受伤角色的一张牌。', 'Your {Strike} has no use limit or distance limit, cannot be responded to, and ignores armor. After it deals damage, you may take 1 card from the damaged character.', {
     mods: { strikeLimit: (g, o, v, p) => p === o ? Infinity : v, ignoreDistance: (g, o, v, p, t, card) => p === o && card && E.family(card) === 'strike' ? true : v },
     triggers: { targetConfirmed: tOn((g, o, d) => d.use.from === o && isStrike(d.use.card) && !o.dead, function* (g, o, d, inst) {
-      const u = d.use; wfx(g, o, inst); for (const t of u.targets) u.noResponse.add(t); u.data.ignoreArmor = u.data.ignoreArmor || new Set(); for (const t of u.targets) u.data.ignoreArmor.add(t); }) } });
+      const u = d.use; wfx(g, o, inst); for (const t of u.targets) u.noResponse.add(t); u.data.ignoreArmor = u.data.ignoreArmor || new Set(); for (const t of u.targets) u.data.ignoreArmor.add(t); }),
+      damageDone: { optional: true, silent: true, noCue: true, can: (g, o, d) => d.from === o && !o.dead && d.card && isStrike(d.card) && d.to && d.to !== o && !d.to.dead && g.cardsIn(d.to, 'he').length > 0,
+        *on(g, o, d, inst) { wfx(g, o, inst); const c = yield* g.chooseCardOf(o, d.to, 'he', 'sowilo', { skill: 'wy_sowilo' }); if (c) yield* g.gainCards(o, [c], 'sowilo', d.to); } } },
+    ai: { confirm: (g, me, req, A) => req.skill === 'wy_sowilo' ? (req.data && req.data.to != null ? A.rel(g, me, g.p(req.data.to)) < 0.3 : true) : undefined } });
   // ♥ 福泽
   W('ingwaz', '种子', 'Seed', '你的摸牌阶段开始时，令此阶段的摸牌数 +X（X 为存活角色数）。', 'At the start of your Draw phase, you draw X more cards this phase (X = the number of living characters).', { triggers: {
     drawCount: tOn((g, o, d) => d.player === o && !o.dead, function* (g, o, d, inst) { wfx(g, o, inst); d.n += g.alive.length; }) } });
@@ -11402,6 +11408,7 @@ class SmartAgent {
             const r = rel(g, me, t);
             if (r > 0.2) return t.judgeZone.some(j => ['lotus', 'blockade'].includes(j.omenAs || j.name)) ? 3 * r : -1;
             if (r > -0.15) return 0.3;
+            if (!t.hand.length && !t.equipList.length) return -1;   // 敌人只剩天兆区的牌（多半是我们放的坏牌）：不去拿 / 拆，不然等于帮他解掉
             return -r * 2 + (t.equips.armor ? 1.2 : 0) + (t.equips.weapon ? 0.4 : 0) + (t.hand.length <= 1 ? 0.5 : 0);
           });
           if (t && v > 0.25) push(v + (c.name === 'pilfer' ? 1 : 0), { action: 'card', cardIds: ids, targets: [t.seat] }); break;
@@ -11606,7 +11613,8 @@ class SmartAgent {
     const cs = req.options.filter(id => id !== -1).map(id => g.card(id)); if (!cs.length) return req.options[0];   // -1：【神秘主义】空手牌区（选了什么都不发生）
     const score = (c) => {
       const z = c.loc.zone, n = c.omenAs || c.name;
-      if (z === 'judge') { const bad = ['lotus', 'blockade'].includes(n); return r > 0 ? (bad ? 10 : 1) : (bad ? -5 : 0.5); }
+      if (z === 'judge') { const bad = ['lotus', 'blockade'].includes(n) ? 1 : n === 'damocles' ? 0.5 : 0;   // 天兆区：友方的坏牌优先拿掉；敌方的坏牌留着不动（那是在帮他）
+        return r > 0.15 ? (bad ? 6 + 4 * bad : 0.5) : (bad ? -6 * bad : 0.5); }
       if (r > 0) return z === 'hand' ? 0 : -1;
       if (z === 'equip') { const sub = E.CARD_DEFS[n].sub; return sub === 'armor' ? 5 + equipVal(n) * 0.2 : sub === 'weapon' ? 3 + equipVal(n) * 0.2 : sub === 'plus' ? 3.5 : 2.5; }
       return T.hand.length <= 2 ? 4 : 3;
@@ -18997,7 +19005,7 @@ window.QX_SUNZI_ART = {"bf_calc": "qxi/98fcb411954493.webp", "bf_forage": "qxi/4
     isa: ['M50 10 L50 110'],
     jera: ['M48 18 L26 44 L48 70', 'M52 50 L74 76 L52 102'],
     eihwaz: ['M50 10 L50 110', 'M50 10 L72 28', 'M50 110 L28 92'],
-    perthro: ['M32 10 L32 110', 'M32 12 L54 36 L74 16', 'M32 108 L54 84 L74 104'],
+    perthro: ['M36 10 L36 110', 'M36 10 L68 36', 'M36 110 L68 84'],   // 和标记图一致：竖线上下各一条向右斜出的短枝（像 C）
     algiz: ['M50 110 L50 10', 'M50 48 L22 16', 'M50 48 L78 16'],
     sowilo: ['M62 10 L36 46 L64 74 L38 110'],
     tiwaz: ['M50 10 L50 110', 'M22 40 L50 10 L78 40'],
@@ -19011,7 +19019,7 @@ window.QX_SUNZI_ART = {"bf_calc": "qxi/98fcb411954493.webp", "bf_forage": "qxi/4
   };
   E.RUNE_STROKES = RUNE_STROKES;
   // 四个花色的颜色：金、红、蓝、黑（黑色笔画用暗红光晕衬出来）
-  const WY_COL = { diamond: { core: '#fff3c2', glow: '#ffbf2e', ring: '#ffd96a' }, heart: { core: '#ffe2d8', glow: '#ff3b2e', ring: '#ff7a5c' }, club: { core: '#e8f6ff', glow: '#3a9cff', ring: '#7cc4ff' }, spade: { core: '#120607', glow: '#d0283a', ring: '#8a1f4a' } };
+  const WY_COL = { diamond: { core: '#fff3c2', glow: '#ffbf2e', ring: '#ffd96a' }, heart: { core: '#ffe2d8', glow: '#ff3b2e', ring: '#ff7a5c' }, club: { core: '#e8f6ff', glow: '#3a9cff', ring: '#7cc4ff' }, spade: { core: '#fff0f2', glow: '#d0283a', ring: '#8a1f4a' } };   // 黑桃的笔画也用白色（和其他花色一样），暗红光晕
   const plen = d => { const pts = d.replace(/Z/g, '').trim().split(/[ML]\s*/).filter(Boolean).map(s => s.trim().split(/\s+/).map(Number)); let L = 0; for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); if (/Z/.test(d)) L += Math.hypot(pts[0][0] - pts[pts.length - 1][0], pts[0][1] - pts[pts.length - 1][1]); return L; };
   // 在武将牌中间画出符文：先画外圈，再按笔顺一笔一笔写出，写完亮一下后淡出。总长 dur 毫秒（获得时 2 秒）
   P.wyDraw = function (seat, rune, dur, opts) {
@@ -19242,7 +19250,7 @@ window.QX_SUNZI_ART = {"bf_calc": "qxi/98fcb411954493.webp", "bf_forage": "qxi/4
 #qx .qx-wydraw .qx-wydr{fill:rgba(0,0,0,.28);stroke:var(--r);stroke-width:3;filter:drop-shadow(0 0 6px var(--g))}
 #qx .qx-wydraw .qx-wydg{fill:none;stroke:var(--g);stroke-width:16;stroke-linecap:round;stroke-linejoin:round;opacity:.9}
 #qx .qx-wydraw .qx-wyds{fill:none;stroke:var(--c);stroke-width:8;stroke-linecap:round;stroke-linejoin:round}
-#qx .qx-wyd-spade .qx-wyds{stroke-width:9}#qx .qx-wyd-spade .qx-wydr{fill:rgba(40,0,8,.45)}
+#qx .qx-wyd-spade .qx-wyds{stroke-width:8}#qx .qx-wyd-spade .qx-wydr{fill:rgba(40,0,8,.45)}
 #qx .qx-wymote{position:absolute;border-radius:50%;pointer-events:none;z-index:61}#qx .qx-wymote.qx-wyleaf{border-radius:0 70% 0 70%}#qx .qx-wymote.qx-wyfire{border-radius:50% 50% 50% 50%/60% 60% 40% 40%}
 #qx .qx-wyshape{position:absolute;pointer-events:none;z-index:61}#qx svg.qx-wycrack{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:61;overflow:visible}
 #qx .qx-mkpk.qx-wypk .qx-mkpkin{max-width:300px;white-space:normal}#qx .qx-mkpk.qx-wypk .qx-mkpkin span{white-space:pre-line;line-height:1.5}#qx .qx-mkpk.qx-wypk b img{width:22px;height:22px;vertical-align:-5px;margin-right:4px}
