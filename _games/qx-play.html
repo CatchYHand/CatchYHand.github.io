@@ -11706,7 +11706,10 @@ class SmartAgent {
   chooseHero(g, me, req) {
     if (req.noRefresh || me.role === 'fiend') return { pick: req.options[Math.floor(this.r() * req.options.length)] };   // 魔将：每名候选魔将的概率相等
     const H = E.HEROES; let best = req.options[0], bv = -1;
-    for (const k of req.options) { const v = (H[k].rating || 5) * 0.12 + this.r() * 5; /* 基本随机，只略微偏向强一点的武将 */ if (v > bv) { bv = v; best = k; } }
+    // 场上已经选了几个同时代的：时代越扎堆越不想再选（同一时代基本不超过 3 个），其余照旧基本随机
+    const cnt = {}; for (const q of g.players) if (q.hero && H[q.hero] && !H[q.hero].god && !H[q.hero].fiend) cnt[H[q.hero].faction] = (cnt[H[q.hero].faction] || 0) + 1;
+    const crowd = f => { const c = cnt[f] || 0; return c >= 3 ? 9 : c === 2 ? 1.6 : 0; };
+    for (const k of req.options) { const v = (H[k].rating || 5) * 0.12 + this.r() * 5 - (H[k].god || H[k].fiend ? 0 : crowd(H[k].faction)); /* 基本随机，只略微偏向强一点的武将 */ if (v > bv) { bv = v; best = k; } }
     return { pick: best };
   }
   // 望远：整理牌堆顶
