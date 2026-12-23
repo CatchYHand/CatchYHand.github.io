@@ -4603,7 +4603,7 @@
   H.machiavelli = { faction: 'renaissance', hp: 3, gender: 'male', skills: ['scheme', 'sophist'], name: ['马基雅维利', 'Machiavelli'], title: ['君王之师', "The Prince's Tutor"], rating: 7 };
   S.scheme = {
     name: ['隔岸观火', 'SCHEME'], type: 'normal',
-    desc: ['出牌阶段限一次，你可以亮出牌堆顶的两张牌并分别交给两名角色（可以包括你），然后视为获得点数较大的牌的角色对另一名角色使用【火杀】；之后你可以视为对其中任意名其他角色使用【火杀】。以此法使用的【火杀】造成伤害后，你获得受伤角色的两张牌。', 'Once per Play phase, reveal the top 2 cards and give one each to two characters (you may be one). The one with the higher rank is treated as using a {Fire Strike} on the other; then you may be treated as using a {Fire Strike} on any of them other than yourself. Whenever these {Fire Strike} cards deal damage, you take 1 card from the damaged character.'],
+    desc: ['出牌阶段限一次，你可以亮出牌堆顶的两张牌并分别交给两名角色（可以包括你），然后视为获得点数较大的牌的角色对另一名角色使用【火杀】；之后你可以视为对其中任意名其他角色使用【火杀】。以此法使用的【火杀】造成伤害后，你获得受伤角色的两张牌。', 'Once per Play phase, reveal the top 2 cards and give one each to two characters (you may be one). The one with the higher rank is treated as using a {Fire Strike} on the other; then you may be treated as using a {Fire Strike} on any of them other than yourself. Whenever these {Fire Strike} cards deal damage, you take 2 cards from the damaged character.'],
     active: {
       cards: { min: 0, max: 0 }, targets: { min: 2, max: 2, filter: () => true },
       can: (g, p) => !p.phaseState.scheme && g.alive.length >= 2,
@@ -7377,7 +7377,7 @@
   const pillLeft = (g, o) => { const X = Math.max(1, Math.floor(g.alive.filter(t => t !== o).length / 2)); const m = o.marks.pillR; return X - (m && m.r === g.round ? m.n : 0); };   // 【巧取豪夺】②：本轮还能用几次
   S.pillage = {
     name: ['巧取豪夺', 'PILLAGE'], type: 'normal',
-    desc: ['1. 每回合限一次，当你摸牌时，你可以改为随机获得其他角色等量的牌；2. 每轮限 X 次（X 为存活的其他角色数的一半，向下取整且至少为 1），当你受到伤害后，你可以随机偷取其他角色等量的体力。', '1. Once per turn, when you draw cards, you may instead take that many cards at random from other characters. 2. Once per round, after you take damage, you may steal that much health at random from other characters.'],
+    desc: ['1. 每回合限一次，当你摸牌时，你可以改为随机获得其他角色等量的牌；2. 每轮限 X 次（X 为存活的其他角色数的一半，向下取整且至少为 1），当你受到伤害后，你可以随机偷取其他角色等量的体力。', '1. Once per turn, when you draw cards, you may instead take that many cards at random from other characters. 2. Up to X times per round (X = half the number of other living characters, rounded down, at least 1), after you take damage, you may steal that much health at random from other characters.'],
     triggers: {
       beforeDraw: {
         optional: false, silent: true,
