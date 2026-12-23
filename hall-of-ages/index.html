@@ -14971,7 +14971,9 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       const P5 = [null, [826, 232], [612, 4], [220, 4], [8, 232]];
       // 八人局两侧：上面那位顶到最上，下面那位往下挪，让上面那位的阶段条不被下面那位的阵营徽记挡住；下面那位的阶段条离手牌区分隔线仍留出空隙
       const P8 = [null, [842, 273], [842, 4], [636, 4], [425, 4], [214, 4], [8, 4], [8, 273]];
-      const sx = (this.bw() - this.seatW()) / (1012 - (n > 5 ? 162 : 180));
+      // 所有武将的标记都放在武将牌右边：最右侧武将的右边也要留出一列标记的位置，左右两边看起来对称（每个座位都是「武将牌 + 右侧标记列」）
+      const MK = 34;
+      const sx = (this.bw() - this.seatW() - MK) / (1012 - (n > 5 ? 162 : 180));
       if (n === 5) return [Math.round(P5[k][0] * sx), P5[k][1]];
       if (n === 8) return [Math.round(P8[k][0] * sx), P8[k][1]];
       if (n === 4) { const P4 = [null, [826, 232], [416, 4], [8, 232]]; return [Math.round(P4[k][0] * sx), P4[k][1]]; }   // 四人（3 打 1）：对面坐正上方
@@ -15229,7 +15231,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       const tokItems = toks.map(k => QX_TOKENS[k].plain && (!tokArt(k) || k === 'switchSk') ? `<div class="qx-skmk qx-tokplain qx-tok-${k}${bump(k)}" data-skmk="${p.seat}|tok:${k}|0"><i style="--skico:url(&quot;${QX_PLAIN_ICO[QX_TOKENS[k].plain.ico]}&quot;);background:${QX_TOKENS[k].plain.grad}"></i>${tokNoNum(k) ? '' : `<b class="qx-tokn qx-tokd${QX_TOKENS[k].count(p)}">${QX_TOKENS[k].count(p)}</b>`}</div>` : `<div class="qx-skmk qx-tokmk qx-tok-${k}${bump(k)}" data-skmk="${p.seat}|tok:${k}|0"><i style="background-image:url(&quot;${tokArt(k) || QX_TOKENS[k].icon(p)}&quot;);scale:${ringScale(tokArt(k) || QX_TOKENS[k].icon(p))}"></i>${QX_TOKENS[k].badge && QX_TOKENS[k].badge(p) ? `<b class="qx-tokn qx-tokd1">${QX_TOKENS[k].badge(p)}</b>` : tokNoNum(k) ? '' : `<b class="qx-tokn qx-tokd${QX_TOKENS[k].count(p)}">${QX_TOKENS[k].count(p)}</b>`}</div>`);
       { const sw = toks.indexOf('switchSk'); if (sw >= 0) { const pre = tokItems.splice(sw, 1)[0]; items = pre + items; } } items += tokItems.join('');
       if (side === 'dash') { const n = ids.length + toks.length, k = n > 6 ? +(202 / (240 * n - 40)).toFixed(4) : .138; return `<div class="qx-mymks" data-mk="mymks"><div class="qx-skmks qx-skmdash" style="transform:scale(${k})">${items}</div></div>`; }   // 标记多时整体缩小，不超出左边
-      return `<div class="qx-skmks ${p.seat === this.me ? 'qx-skmme' : side === 'r' ? 'qx-skml' : 'qx-skmo'}" data-mk="skm${p.seat}">${items}</div>`;
+      return `<div class="qx-skmks ${p.seat === this.me ? 'qx-skmme' : 'qx-skmo'}" data-mk="skm${p.seat}">${items}</div>`;   // 右侧的武将也放在右边（已为它留出位置），不再放到左边和别人的标记叠在一起
     }
     seatHTML(p, k) {
       const g = this.g, T = this.T, t = T.t, u = this.ui;
