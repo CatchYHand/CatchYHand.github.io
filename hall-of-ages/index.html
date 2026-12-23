@@ -1077,24 +1077,16 @@
       // 要弃固定的多张（如弃牌阶段弃 8 张）：可以分几次弃——先选几张点确定就先弃掉这些，提示里的张数随之减少，直到弃够
       if (min > 1 && min === max && !(extra && extra.canBack) && !(this._optCtx && this._optCtx.first && this._optCtx.owner === p)) {
         let left = min; const all = [];
-        const ntPrev = this._ntBatch; if (this.nightsOn) this._ntBatch = p;   // 【天方夜谭】：分几次弃的牌算一次弃牌，弃完后才问是否改写
-        const dPrev = this._dHold, hold = this._dHold = { p, recs: [], cards: [], reason: null };   // 分几次弃也只算一次弃牌：失去牌、弃置牌的时机（如【抒情残篇】【念念不忘】）弃完后只结算一次
-        try {
+        // 先分几次选，选完再一次性弃掉：所有「弃置前 / 失去前 / 弃置后」的时机（【晦明潜渊】【抒情残篇】【光影双生】【天方夜谭】……）都只按一次弃牌结算
         while (left > 0 && !p.dead) {
-          let opts = this.cardsIn(p, zones || 'h'); if (filter) opts = opts.filter(filter); if (!opts.length) break;
-          if (opts.length <= left) { yield* this.discard(p, opts.slice(), reason); all.push(...opts); break; }
-          const a = yield* this.ask(p, Object.assign({ kind: 'chooseCards', options: opts.map(c => c.id), min: left, max: left, reason: reason || 'discard', discard: true, partial: true, total: min }, extra || {}));
+          let opts = this.cardsIn(p, zones || 'h').filter(c => !all.includes(c)); if (filter) opts = opts.filter(filter); if (!opts.length) break;
+          if (opts.length <= left) { all.push(...opts); break; }
+          const a = yield* this.ask(p, Object.assign({ kind: 'chooseCards', options: opts.map(c => c.id), min: left, max: left, reason: reason || 'discard', discard: true, partial: true, total: min, pending: all.map(c => c.id) }, extra || {}));
           let sel = Array.isArray(a) ? [...new Set(a)].map(id => this.cards[id]).filter(c => c && opts.includes(c)).slice(0, left) : [];
           if (!sel.length) for (const c of opts) { if (sel.length >= left) break; sel.push(c); }
-          yield* this.discard(p, sel, reason); all.push(...sel); left -= sel.length;
+          all.push(...sel); left -= sel.length;
         }
-        } finally { this._ntBatch = ntPrev; this._dHold = dPrev; }
-        if (hold.recs.length) yield* this.trigger('afterMove', { moves: hold.recs });
-        if (hold.cards.length) yield* this.trigger('discarded', { player: p, cards: hold.cards, reason: hold.reason || reason });
-        if (all.length && !p.dead && this.nightsOn && SKILLS.nights && this._ntBatch !== p) {   // 改写：弃掉的牌先回到手里，再执行改写后的效果
-          const self = this, back = all.slice();
-          yield* SKILLS.nights.hook(this, p, 'discard', all.length, p, { restore: function* () { const cs = back.filter(c => c.loc && c.loc.zone === 'discard'); if (cs.length) yield* self.gainCards(p, cs, 'nightsBack'); } }, false);
-        }
+        if (all.length && !p.dead) yield* this.discard(p, all, reason);
         return all;
       }
       const cs = yield* this.chooseOwnCards(p, min, max, zones || 'h', reason || 'discard', filter, Object.assign({ discard: true }, extra || {}));
@@ -2212,7 +2204,7 @@
         if (p.dead || p.turnState.endNow) break;   // 「令当前回合结束」：剩下的阶段都不再进行
         let ph = phases[i];
         { const ph2 = this.q('phaseAs', ph, p, ph); if (ph2 && ph2 !== ph && PHASES.includes(ph2)) { this.log('phaseSwap', { seat: p.seat, from: ph, to: ph2 }); ph = ph2; } }   // 宿命【丰饶】【逆旅】：某个阶段改为另一个阶段
-        if (p.turnState.skip.has(ph)) { p.turnState.skip.delete(ph); this.log('skipPhase', { seat: p.seat, phase: ph }); if (ph === 'prepare' && !p.turnState.startFired) { p.turnState.startFired = true; yield* this.trigger('turnStart', { player: p }); } continue; }
+        if (p.turnState.skip.has(ph)) { p.turnState.skip.delete(ph); this.log('skipPhase', { seat: p.seat, phase: ph }); if (ph === 'prepare' && !p.turnState.startFired) { p.turnState.startFired = true; yield* this.trigger('turnStart', { player: p }); } if (!p.dead) yield* this.trigger('phaseSkipped', { player: p, phase: ph }); continue; }   // 阶段被跳过：也给技能一个时机（如【蓄势待发】：跳过了出牌阶段，当然也没出过杀）
         yield* this.runPhase(p, ph);
       }
       if (!p.dead) yield* this.trigger('turnEnd', { player: p });
@@ -4787,7 +4779,11 @@
   S.david = {
     name: ['蓄势待发', 'DAVID'], type: 'locked', locked: true,
     desc: ['锁定技，若你于出牌阶段内没有使用过【杀】，你跳过本回合的弃牌阶段；但若此时你的手牌数大于 20，则改为本回合的手牌上限为 20。', 'Compulsory skill. If you used no {Strike} during your Play phase, skip your Discard phase this turn; but if you have more than 20 cards in hand, your hand limit this turn is 20 instead.'],
-    triggers: { phaseEnd: { can: (g, o, d) => d.player === o && d.phase === 'play' && !o.turnState.usedStrikeInPlay, *on(g, o) { if (o.hand.length > 20) o.turnState.davidCap = true; else g.skipPhase(o, 'discard'); } } },
+    triggers: {
+      phaseEnd: { can: (g, o, d) => d.player === o && d.phase === 'play' && !o.turnState.usedStrikeInPlay, *on(g, o) { if (o.hand.length > 20) o.turnState.davidCap = true; else g.skipPhase(o, 'discard'); } },
+      // 出牌阶段被跳过（如【流连忘返】）：这个出牌阶段里当然没有使用过【杀】，照样跳过弃牌阶段
+      phaseSkipped: { can: (g, o, d) => d.player === o && d.phase === 'play' && !o.turnState.usedStrikeInPlay, *on(g, o) { if (o.hand.length > 20) o.turnState.davidCap = true; else g.skipPhase(o, 'discard'); } },
+    },
     mods: { handLimit: (g, o, v, p) => p === o && o.turnState.davidCap ? 20 : v },
   };
 
@@ -12156,7 +12152,7 @@ window.qxImgRetry = window.qxImgRetry || function (im) { const n = +im.dataset.r
 #qx .qx-card{width:74px;height:106px;border-radius:6px;border:1px solid #6b5a33;padding:4px 5px;position:relative;font-size:12px;background:#2a2318;cursor:default;display:flex;flex-direction:column;transition:transform .1s}
 #qx .qx-card.qx-sel:hover{transform:translateY(-3px)}
 #qx .qx-card.qx-picked{transform:translateY(-8px)}
-#qx .qx-card.qx-dim{opacity:.45}
+#qx .qx-card.qx-dim{opacity:.45}#qx .qx-card.qx-pendisc{transform:translateY(12px)}#qx .qx-card.qx-pendisc>*:not(.qx-pendtag){filter:grayscale(.9) brightness(.55)}#qx .qx-pendtag{position:absolute;left:3px;top:30%;writing-mode:vertical-rl;padding:6px 1px;z-index:6;border:2px solid #c0392b;color:#ff8a7a;font-weight:bold;font-size:12px;border-radius:4px;background:rgba(20,10,10,.85);letter-spacing:2px;pointer-events:none;filter:none}
 #qx .qx-card .qx-corner{font-weight:bold;font-size:13px}
 #qx .qx-card.qx-red .qx-corner{color:#ff7a6a}
 #qx .qx-card .qx-cname{margin-top:auto;margin-bottom:auto;text-align:center;font-weight:bold;font-size:13px;line-height:1.2}
@@ -15448,9 +15444,10 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       const handHTML = hand.map((c, i) => {
         let cls = 'qx-hc2';
         const lit0 = noDim || (playLit && playLit.has(c.id) && !(u && (u.active || u.skill)));   // 发动技能选牌时：不符合条件的牌照常暗下去（如【攻其无备】选了一张后，凑不成牌型的牌变暗）
+        { const rq = this.ui && this.ui.req; if (rq && rq.partial && rq.pending && rq.pending.includes(c.id) && rq.player && rq.player.seat === this.me) cls += this.lang === 'zh' ? ' qx-pendisc' : ' qx-pendisc qx-pendisc-en'; }   // 分次弃牌：已经选好、等最后一起弃掉的牌
         if (u) { if (u.sel.includes(c)) cls += ' qx-picked'; else if (this.cardSelectable(c)) cls += ' qx-sel'; else if (!lit0) cls += ' qx-dim'; } else if (!lit0) cls += ' qx-dim';   // 只有现在能用 / 能打出的牌是亮的；回合外、等待中、修整中都是暗的
         // 锁定的转化（如演化：闪视为酒）：这张牌在你手里时，牌面下方一直标着「当作酒」
-        const la = this.lockedAs(me, c); let ch = this.cardHTML(c, cls, { mini: 1 }); if (la) ch = ch.replace(/<\/div>$/, `<div class="qx-astag qx-hastag">${esc(t('asCard', { c: T.cardName(la) }))}</div></div>`);
+        const la = this.lockedAs(me, c); let ch = this.cardHTML(c, cls, { mini: 1 }); if (/qx-pendisc/.test(cls)) ch = ch.replace(/<\/div>$/, `<div class="qx-pendtag">${this.lang === 'zh' ? '待弃' : 'DISCARD'}</div></div>`); if (la) ch = ch.replace(/<\/div>$/, `<div class="qx-astag qx-hastag">${esc(t('asCard', { c: T.cardName(la) }))}</div></div>`);
         if (rpx.includes(c)) { ch = ch.replace(/<\/div>$/, `<div class="qx-astag qx-hastag qx-szrptag">${esc(this.lang === 'zh' ? '壁垒' : 'Rampart')}</div></div>`); return `<div class="qx-hslot qx-szrps" data-hid="${c.id}" style="left:${Math.round(i * step)}px;z-index:${i + 1}">${ch}</div>`; }
         return `<div class="qx-hslot" data-hid="${c.id}" style="left:${Math.round(i * step)}px;z-index:${i + 1}">${ch}</div>`;
       }).join('');
@@ -18251,11 +18248,11 @@ window.QX_SUNZI_ART = {"bf_calc": "qxi/98fcb411954493.webp", "bf_forage": "qxi/4
 /* 【九霄龙吟】窗口 */
 #qx .qx-box.qx-roarbox{width:740px;height:600px;min-height:0;max-width:94vw;padding:16px 26px 18px;overflow:hidden;justify-content:flex-start}
 #qx .qx-rsec{flex:none;font-size:13px;color:#c9a85a;letter-spacing:.2em;margin:4px 0 6px;display:flex;align-items:center;gap:10px}#qx .qx-rsec::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,rgba(201,168,90,.5),transparent)}
-#qx .qx-rtgs{flex:none;display:flex;justify-content:center;gap:12px;height:150px}
-#qx .qx-rtg{width:96px;height:146px;flex:none;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer}
-#qx .qx-rtgimg{width:90px;height:120px;border-radius:8px;overflow:hidden;border:2px solid #5a4a2a;box-shadow:0 4px 10px rgba(0,0,0,.6);transition:border-color .12s,box-shadow .12s}
+#qx .qx-rtgs{flex:none;display:flex;justify-content:center;gap:10px;width:100%;padding:6px 2px 0;box-sizing:border-box}
+#qx .qx-rtg{flex:1 1 0;min-width:0;max-width:96px;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer}
+#qx .qx-rtgimg{width:100%;max-width:90px;aspect-ratio:3/4;height:auto;box-sizing:border-box;border-radius:8px;overflow:hidden;border:2px solid #5a4a2a;box-shadow:0 4px 10px rgba(0,0,0,.6);transition:border-color .12s,box-shadow .12s}
 #qx .qx-rtgimg img{width:100%;height:100%;object-fit:cover;object-position:50% 12%;display:block}
-#qx .qx-rtgnm{font-size:13px;line-height:18px;height:18px;color:#e9dcb8;white-space:nowrap;max-width:96px;overflow:hidden;text-overflow:ellipsis}
+#qx .qx-rtgnm{font-size:13px;line-height:18px;height:18px;color:#e9dcb8;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 #qx .qx-rtg:hover .qx-rtgimg{transform:translateY(-3px);border-color:#c9a85a}
 #qx .qx-rtg.qx-on .qx-rtgimg{transform:translateY(-6px);border-color:#f6d873;box-shadow:0 0 0 2px #f6d873,0 0 18px rgba(246,216,115,.7)}#qx .qx-rtg.qx-on .qx-rtgnm{color:#f6d873;font-weight:bold}
 #qx .qx-rrows{flex:none;display:grid;grid-template-columns:repeat(2,322px);justify-content:center;align-content:center;gap:8px 14px;height:200px}   /* 两列排：单数时最后一个留在左列，不单独居中 */
