@@ -16324,7 +16324,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
           });
         }
         else if (ty === 'gain') {
-          const mv = claim(m => m.k1 === 'h:' + l.seat && m.k0 !== 'deck', l.n); if (!mv.length) continue;
+          const mv = claim(m => m.k1 === 'h:' + l.seat && (m.k0 !== 'deck' || !!(g.card(m.id) && g.card(m.id).temp)), l.n); if (!mv.length) continue;   // 刚生成的临时牌（从牌堆位置飞出）也算这次「获得」：一次获得几张就一起飞进来，不会被后面的摸牌分走
           const R = this.revealWin;
           if (R && mv.some(m => R.ids.includes(m.id))) {
             // 同一次结算里，窗口剩下的牌进弃牌堆：和拿牌同时开始（窗口淡出、选中的牌飞进手里、其余的牌落到桌上）
@@ -23028,7 +23028,7 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
     return a;
   };
   // 音效预载：开局前把所有音效下载并解码进 AudioContext，之后播放没有延迟
-  const SFX_FILES = ['controlback_slow', 'controlback_normal', 'controlback_fast', 'control_slow', 'control_normal', 'control_fast', 'rewind_slow', 'rewind_normal', 'rewind_fast', 'card_grog', 'heal', 'hurt', 'damocles', 'greekfire_hit', 'cheer', 'ev_limited', 'ev_press', 'ev_pressvoid', 'ev_voyage', 'ev_fiendshift', 'ev_pdflip', 'ev_flip', 'ev_heartbeat', 'ev_roar', 'ev_taiji', 'ev_knell', 'ev_gong', 'ev_chain', 'equip_weapon', 'equip_armor', 'equip_plus', 'equip_minus'];
+  const SFX_FILES = ['controlback_slow', 'controlback_normal', 'controlback_fast', 'control_slow', 'control_normal', 'control_fast', 'rewind_slow', 'rewind_normal', 'rewind_fast', 'card_grog', 'heal', 'hurt', 'damocles', 'greekfire_hit', 'cheer', 'ev_limited', 'ev_press', 'ev_pressvoid', 'ev_voyage', 'ev_fiendshift', 'ev_pdflip', 'ev_flip', 'ev_heartbeat', 'ev_roar', 'ev_taiji', 'ev_knell', 'ev_gong', 'ev_chain', 'equip_weapon', 'equip_armor', 'equip_plus', 'equip_minus', 'ev_duel', 'wyrd_fx_diamond', 'wyrd_fx_heart', 'wyrd_fx_club', 'wyrd_fx_spade', 'wyrd_gain_diamond', 'wyrd_gain_heart', 'wyrd_gain_club', 'wyrd_gain_spade'];   // 宿命的触发 / 获得音效也预先解码：和动画同时响，手机上也不会因为现加载而被拦下
   P.sfxList = function () { return SFX_FILES.map(n => 'sfx/' + n + '.mp3'); };
   P.sfxPreload = function () { if (this._voDq && this._voDq.size && this.sfx && this.sfx.ctx) { const q = [...this._voDq]; this._voDq.clear(); for (const r of q) this.voDecode(r); } if (!this._voWarmCards) { this._voWarmCards = 1; const fs = []; for (const g of ['m', 'f']) { for (const c of CARDS) fs.push(`narrator_${g}_${c}.mp3`); fs.push(`narrator_${g}_recast.mp3`); } this.voWarm(fs); } if (this._sfxB) return; const c = this.sfx && this.sfx.ensure && this.sfx.ensure(); if (!c) return; this._sfxB = {}; this._sfxSrc = new Set();
     const dec = f => fetch(this.asset(f)).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(ab => new Promise((ok, no) => c.decodeAudioData(ab, ok, no))).then(buf => { this._sfxB[f] = buf; }).catch(() => {});
