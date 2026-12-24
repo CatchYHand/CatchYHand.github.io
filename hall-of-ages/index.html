@@ -9028,7 +9028,7 @@
       for (const id of (h.skills || [])) { const d = S[id]; if (!d || d.hidden || d.mech || d.derivedFrom || d.formation || d.menace || d.perpetual || d.type === 'lord' || owned.has(id) || !g.canGainSkill(o, id)) continue; out.add(id); } }
     return [...out];
   };
-  W('ansuz', '神谕', 'Oracle', '你的判定阶段、出牌阶段和弃牌阶段开始时，你随机获得一个与你同时代且武将不在场的技能（魔将从不在场的其他魔将的技能中获得）。', 'At the start of your Judge, Play and Discard phases, gain a random skill of your era whose hero is not in play (a Fiend gains one from a Fiend not in play).', { triggers: {
+  W('ansuz', '神谕', 'Oracle', '你的判定阶段、出牌阶段和弃牌阶段开始时，你随机获得一个与你同时代且武将不在场的技能。', 'At the start of your Judge, Play and Discard phases, gain a random skill of your era whose hero is not in play.', { triggers: {
     phaseStart: tOn((g, o, d) => d.player === o && !o.dead && ['judge', 'play', 'discard'].includes(d.phase), function* (g, o, d, inst) {
       const pool = oraclePool(g, o); if (!pool.length) return; const id = g.pick(pool); wfx(g, o, inst); yield* g.gainSkillY(o, id); g.log('oracleGain', { seat: o.seat, skill: id }); }) } });
   W('wunjo', '安乐', 'Joy', '你的准备阶段开始时，你可以进行一次天意判定：若结果为红色，你获得五张随机的临时基本牌，这些牌无使用次数限制且不计入你的手牌上限。', 'At the start of your Prepare phase, you may invoke Fate: if it is red, gain 5 random temporary basic cards. They have no use limit and do not count toward your hand limit.', { triggers: {
