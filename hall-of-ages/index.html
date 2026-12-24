@@ -3120,7 +3120,7 @@
   };
   S.pearl = {
     name: ['一掷千金', 'PEARL'], type: 'normal',
-    desc: ['结束阶段开始时，你可以摸 Y+1 张牌（Y 为本回合内所有角色体力值变动的次数，且至多为存活的角色数）。', 'At the start of your Finish phase, you may draw Y+1 (Y = the number of times any health changed this turn, up to the number of characters alive).'],
+    desc: ['结束阶段开始时，你可以摸 X+1 张牌（X 为本回合内所有角色体力值变动的次数，且至多为存活的角色数）。', 'At the start of your Finish phase, you may draw X+1 (X = the number of times any health changed this turn, up to the number of characters alive).'],
     triggers: { phaseStart: { can: (g, o, d) => d.player === o && d.phase === 'finish', *on(g, o) { yield* g.draw(o, Math.min(g.hpChanges || 0, g.alive.length) + 1, 'pearl'); } } },
   };
 
@@ -13982,7 +13982,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     defiance: q => [`摸 ${q.n} 张牌，然后${q.w(q.d.player)}视为对你使用【杀】`, `draw ${q.n}, then ${q.w(q.d.player)} is treated as using a {Strike} on you`],
     unchain: ['摸两张牌，然后将这些牌任意分配给任意角色', 'draw 2, then give them out to any characters'],
     vengeance: q => [`判定，非红桃则${q.w(q.d.from)}弃置军备区或受到 1 点伤害`, `Fate; unless ♥, ${q.w(q.d.from)} drops their arsenal or takes 1 damage`],
-    pearl: ['摸 Y+1 张牌（Y 为本回合体力值变动的次数）', 'draw Y+1 (Y = health changes this turn)'],
+    pearl: ['摸 X+1 张牌（X 为本回合体力值变动的次数）', 'draw X+1 (X = health changes this turn)'],
     rally: q => [`获得对你造成伤害的${q.c(q.d.card, 'zh')}`, `take the ${q.c(q.d.card, 'en')} that damaged you`],
     calling: q => { const t = q.d.ev; const a = q.d.amount, m = q.d.delta != null ? -q.d.delta : 0, k = q.d.ncards;
       return t === 'hpLost' ? [`令一名其他角色也失去 ${a} 点体力`, `make another character lose ${a} health as well`]
@@ -21064,7 +21064,7 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
       B('「火种」放在武将牌上，点武将牌旁的「火种」按钮可查看。', 'Embers sit on a hero card; tap the Embers button beside it to see them.'),
       B('「赐火」：先选一种火，再从随机给出的三个效果中选一个执行，然后获得对应的临时牌。三个效果来自三个不同的类别，类别按权重抽取。', 'Boon: choose a fire, then choose one of three random effects and gain the matching temporary card. The three effects come from three different categories, drawn by weight.'),
       B('「赐火」中的伤害，来源为进行「赐火」的角色；「你」指进行「赐火」的角色。', 'In a Boon, "you" means the character receiving it, and its damage comes from them.'),
-      B('随机进攻 / 防御技能从四个时代的武将、神将和魔将的技能中按标签抽取（不含主公技、阵法技、威慑技）。', 'Random offensive / defensive skills are drawn by tag from the skills of all era heroes, gods and fiends (no Lord, Formation or Menace skills).'),
+      B('随机进攻 / 防御技能从四个时代的武将、神将和魔将的技能中按标签抽取（不含执笔技、阵法技、威慑技）。', 'Random offensive / defensive skills are drawn by tag from the skills of all era heroes, gods and fiends (no Chancellor, Formation or Menace skills).'),
     ],
     sunzi: [
       B('每轮开始时先执行上一篇的结束结算，再选新的一篇。对战记录栏里的牌匾显示本轮的战局规则，点它可以查看；右键孙武旁的「兵法」标记可以查看十三篇。', 'Each round starts with the end effect of the previous chapter, then the new chapter is chosen. The plaque in the Battle Record shows this round\'s rule (click to read it); right-click the Art of War token beside Sun Tzu to see all thirteen.'),
@@ -21465,7 +21465,7 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
       + sub(x('事件与响应', 'Responses'), p(x('一张牌或一个技能生效前，其他角色可能有机会响应：例如用【闪】响应【杀】，用【无懈可击】响应谋略牌。需要响应时，界面会给出提示和倒计时，你可以选择响应或放弃。', 'Before a card or skill takes effect, others may get a chance to respond: a Parry against a Strike, a Veto against a Stratagem. When a response is possible you get a prompt and a countdown, and you may respond or pass.')) + animVeto())
       + sub(x('伤害、失去体力与回复', 'Damage, Health Loss and Recovery'), p(x('伤害有来源：「A 对 B 造成伤害」时 A 是伤害来源；天兆牌等造成的伤害可能没有来源。伤害分为普通伤害和属性伤害（火焰、雷电）。', 'Damage has a source: when A damages B, A is the source. Some damage, such as from Omens, has no source. Damage is normal or elemental (fire or thunder).'))
         + p(x('「失去体力」不是伤害：不能被防具减免，也不会触发「受到伤害后」的技能。回复体力不会超过体力上限。', 'Losing health is not damage: armor cannot reduce it, and it does not trigger skills that react to damage. Recovery never takes you above your max health.'))
-        + p(x('一次伤害的结算顺序：造成伤害时（来源一方的加成）→ 受到伤害时（受伤一方的加成或减免）→ 扣减体力 → 造成伤害后 / 受到伤害后的技能 → 若体力不大于 0，进入濒死状态。', 'A hit resolves in this order: the source\'s boosts → the damaged character\'s boosts or reductions → health goes down → "after dealing / taking damage" skills → if health is 0 or less, the character is dying.')))
+        + p(x('一次伤害的结算顺序：造成伤害时（来源一方的加成）→ 受到伤害时（受伤一方的加成或减免）→ 扣减体力 → 若体力不大于 0，先结算濒死 → 造成伤害后 / 受到伤害后的技能（受伤的角色阵亡时，其自己的「受到伤害后」技能不发动）。', 'A hit resolves in this order: the source\'s boosts → the damaged character\'s boosts or reductions → health goes down → if health is 0 or less, dying is resolved first → "after dealing / taking damage" skills (if the damaged character falls, their own "after taking damage" skills do not trigger).')))
       + sub(x('横置与传导', 'Chains'), p(x('【铁索连环】等效果会让角色横置。横置的角色受到属性伤害后重置，然后其他所有横置的角色依次受到同样的伤害（只传导基础伤害值；受伤角色自身的加成不传导）。传导出的伤害不会再次传导。', 'Chain Shot and some skills chain characters. When a chained character takes elemental damage, they are unchained, then every other chained character takes the same damage in turn (only the base value carries over, not boosts on the damaged character\'s side). Conducted damage never conducts again.')) + animChain())
       + sub(x('最高原则', 'The Golden Rule'), p(x('规则书与牌面或技能描述冲突时，以牌面和技能描述为准；牌面与技能冲突时，以技能为准。', 'When this rulebook disagrees with a card or skill, the card or skill wins; when a card disagrees with a skill, the skill wins.'))));
 
