@@ -15217,7 +15217,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       const showId = this.shownCards && this.shownCards[p.seat];
       const showC = showId != null && this.g.card(showId);
       return `<div class="qx-por qx-sw" style="width:${w}px;height:${h}px"${shown ? ` data-zoomhero="${p.hero}"` : ''}><div class="qx-sc${p.faction === 'fiend' && shown ? (this.g.colossus ? ' qx-sfiend' : ' qx-sfiendc') : ''}${p.faction === 'god' && shown ? ' qx-sgod' : ''}" style="transform:scale(${s})">
-        <div class="qx-sart">${art}</div>${this.dSt(p, 'drunk') && !dead ? '<i class="qx-drunkfx"></i>' + this.grogBadge() : ''}${this.dSt(p, 'dying') && !dead ? `<i class="qx-dyingtx">${this.lang === 'zh' ? '救我……' : 'Save Me...'}</i>` : ''}${this.dSt(p, 'faceDown') && !dead ? `<img class="qx-fdback" src="${this.asset('seatgen/art/ui-heroback.webp')}" alt="" draggable="false">` : ''}
+        <div class="qx-sart">${art}</div>${this.ctrlFx ? this.ctrlFx('art', p) : ''}${this.dSt(p, 'drunk') && !dead ? '<i class="qx-drunkfx"></i>' + this.grogBadge() : ''}${this.dSt(p, 'dying') && !dead ? `<i class="qx-dyingtx">${this.lang === 'zh' ? '救我……' : 'Save Me...'}</i>` : ''}${this.dSt(p, 'faceDown') && !dead ? `<img class="qx-fdback" src="${this.asset('seatgen/art/ui-heroback.webp')}" alt="" draggable="false">` : ''}
         <img class="qx-sfr" src="${this.asset((p.faction === 'fiend' && this.g.colossus) || (this.fiendMarked && this.g.colossus && p.role === 'fiend') ? 'seatgen/frame-fiend.webp' : p.faction === 'god' && shown ? 'seatgen/frame-god.webp' : 'seatgen/frame.webp')}"${this.fmkSeat === p.seat ? ' style="opacity:0"' : ''} alt="" draggable="false">
         ${cfg ? `<div class="qx-sstrip" style="background:${cfg.strip}"></div>${cfg.emblem ? `<img class="qx-semb" src="${this.asset(cfg.emblem)}" alt="" draggable="false">` : ''}${this.nameHTML(p, cfg)}` : ''}
         ${!this.g.players.every(q => q.hero) ? '' : (() => { const sn = this.seatNum(p); const rn = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'][sn] || String(sn); const wide = { VII: 104, VIII: 104 }[rn]; return `<div class="qx-sno"><svg viewBox="0 0 112 104"><text x="56" y="82" text-anchor="middle"${wide ? ` textLength="${wide}" lengthAdjust="spacingAndGlyphs"` : ''}>${esc(rn)}</text></svg></div>`; })()}${this.idDealt === false ? '' : this.mysticHidden(p) ? `<div class="qx-shc qx-shcmy" data-tip="${esc(t('handHidden'))}"><i class="qx-mymist"></i><b>?</b></div>` : (p.seat === this.me && !p.dead && this.g.q('handHidden', false, p)) ? `<div class="qx-shc qx-shcmy qx-shcmyme" data-tip="${esc(t('hand'))}"><i class="qx-mymist"></i><b>${this.dHandN(p)}</b></div>` : `<div class="qx-shc" data-tip="${esc(t('hand'))}">${this.dHandN(p)}</div>`}
@@ -15579,7 +15579,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
         <div class="qx-dsep qx-dsep1"></div><div class="qx-dsep qx-dsep2"></div>${asmHTML ? `<div class="qx-dsep qx-dsep3"></div><div class="qx-dsk qx-dsk2"${skills.filter(col2).length > 5 ? ' data-scroll="1"' : ''}>${asmHTML}</div>` : ''}
         ${(() => { const nm = skills.filter(s => !col2(s)).length; return `<div class="qx-dsk"${nm > 5 ? ' data-scroll="1"' : ''}>${skHTML}</div>`; })()}
         <div class="qx-dpor${this.isDeadShown(me) ? ' qx-sdead' : ''}${this.dSt(me, 'dying') ? ' qx-sdying' : ''}${this.dSt(me, 'faceDown') && !this.isDeadShown(me) ? ' qx-sflip' : ''}${meSel}${mePicked}${dimMe}" data-seat="${me.seat}">
-          ${this.seatCardHTML(me, 160, false)}${this.ctrlFx ? this.ctrlFx('dpor', me) : ''}
+          ${this.seatCardHTML(me, 160, false)}
           ${mePicked ? `<div class="qx-pkb">${u.targets.length > 1 ? `<i>${u.targets.indexOf(me) + 1}</i>` : ''}${esc(this.T.t('pickedTag'))}</div>` : ''}
           ${(() => { const t0 = !me.dead && this.thinkBars && this.thinkBars[me.seat]; return t0 ? `<div class="qx-think qx-on qx-dthink"><i style="animation-delay:-${Date.now() - t0}ms"></i></div>` : ''; })()}
         </div>${this.ctrlFx ? this.ctrlFx('dashPost', me) : ''}`);
@@ -18658,14 +18658,13 @@ window.QX_SUNZI_ART = {"bf_calc": "qxi/98fcb411954493.webp", "bf_forage": "qxi/4
   // 被【窃名御神】操控的角色：武将牌上浮现伊西斯的安卡符印（呼吸般明暗）和缓缓旋转的象形文字环，武将牌边缘青绿色光同步明暗
   // 动画的相位按操控开始的时刻算（负的延迟），重绘时不会从头再来；刚开始时从亮光中浮现，结束时淡出
   const IS_ANKH = 'qxi/45dbd6092a9f56.webp', IS_RING = 'qxi/18e8a9c1770874.webp';
-  const ISFX = (c, w, h) => { const t = ((Date.now() - (c.t0 || Date.now())) / 1000).toFixed(2);
-    return `<div class="qx-isfx" data-mk="isfx" aria-hidden="true" style="--ist:-${t}s${w ? `;right:auto;bottom:auto;width:${w}px;height:${h}px` : ''}"><div class="qx-isart"><i class="qx-isring" style="background-image:url(&quot;${IS_RING}&quot;)"></i><i class="qx-isankh" style="background-image:url(&quot;${IS_ANKH}&quot;)"></i></div></div>`; };
+  const ISFX = c => { const t = ((Date.now() - (c.t0 || Date.now())) / 1000).toFixed(2);
+    return `<div class="qx-isfx" data-mk="isfx" aria-hidden="true" style="--ist:-${t}s"><div class="qx-isart"><div class="qx-isaur"><i></i><i></i><i></i></div><i class="qx-isring" style="background-image:url(&quot;${IS_RING}&quot;)"></i><i class="qx-isankh" style="background-image:url(&quot;${IS_ANKH}&quot;)"></i></div></div>`; };
   P.ctrlFx = function (kind, p, w, h) {
     const c = this.ctrlView; if (!c || !this.g || !p || p.seat !== c.seat) return '';
     const home = this.homeSeat();
     if (kind === 'dashPre') return `<div class="qx-csmk qx-csmk-d" data-mk="csmk" aria-hidden="true">${SMK(9)}</div>`;
-    if (kind === 'seat') return `<div class="qx-csmk qx-csmk-s" data-mk="csmk" aria-hidden="true" style="width:${Math.round(w * 124 / 152)}px;height:${Math.round(w * 165 / 152)}px">${SMK(5)}</div>${ISFX(c, w, h)}`;
-    if (kind === 'dpor') return ISFX(c);
+    if (kind === 'art') return ISFX(c);   // 画在武将牌牌面里（立绘之上、边框 / 装备 / 「救我」等之下）：场上的和自己右下角的都一样
     if (kind === 'dashPost' && c.seat === home && c.by !== home) {
       const zh = this.lang === 'zh'; const q = this.g.p(c.by); const nm = q && q.hero ? this.T.heroName(q.hero) : '';
       return `<div class="qx-cveil" data-mk="cveil"><span>${zh ? `${nm}正在操控你的回合……` : `${nm} is controlling your turn…`}</span></div>`;
@@ -18703,19 +18702,25 @@ window.QX_SUNZI_ART = {"bf_calc": "qxi/98fcb411954493.webp", "bf_forage": "qxi/4
 #qx .qx-cveil span{font:700 22px/1.3 "Noto Serif SC",Georgia,serif;color:#cdf5ef;letter-spacing:.08em;text-shadow:0 0 12px rgba(64,214,200,.9),0 1px 2px #000}
 #qx.qx-l-en .qx-cveil span{font:700 21px/1.3 Cinzel,Georgia,serif;letter-spacing:.04em}
 @keyframes qxcveil{from{opacity:0}to{opacity:1}}
-#qx .qx-isfx{position:absolute;left:0;top:0;right:0;bottom:0;pointer-events:none;z-index:6;border-radius:8px;animation:qxIsIn .9s ease-out var(--ist) both}
-#qx .qx-isfx::after{content:'';position:absolute;inset:0;border-radius:8px;box-shadow:inset 0 0 0 2px rgba(80,225,210,.85),inset 0 0 22px rgba(80,225,210,.45),0 0 14px 3px rgba(80,225,210,.55);animation:qxIsGlow 3.2s ease-in-out var(--ist) infinite alternate}
-#qx .qx-isart{position:absolute;inset:0;overflow:hidden;border-radius:8px}   /* 整张武将牌的正中（上下、左右都居中） */
-#qx .qx-isring{position:absolute;left:50%;top:50%;width:102.3%;aspect-ratio:1;margin-left:-51.1%;transform:translateY(-50%);background:center/contain no-repeat;mix-blend-mode:screen;opacity:.6;animation:qxIsSpin 40s linear var(--ist) infinite}
-#qx .qx-isankh{position:absolute;left:50%;top:50%;height:60.6%;aspect-ratio:321/460;transform:translate(-50%,-50%);background:center/contain no-repeat;mix-blend-mode:screen;animation:qxIsBreath 3.2s ease-in-out var(--ist) infinite alternate}
+#qx .qx-isfx{position:absolute;left:0;top:0;width:1086px;height:1448px;pointer-events:none;animation:qxIsIn .9s ease-out var(--ist) both}
+#qx .qx-isart{position:absolute;inset:0;overflow:hidden}
+#qx .qx-isaur{position:absolute;inset:0;mix-blend-mode:screen;background:radial-gradient(ellipse at 50% 50%,rgba(30,170,120,.10),rgba(20,110,90,.05) 60%,rgba(20,110,90,0) 80%);animation:qxIsGlow 3.2s ease-in-out var(--ist) infinite alternate}
+#qx .qx-isaur i{position:absolute;left:-30%;width:160%;height:22%;border-radius:50%;filter:blur(60px);opacity:.55;background:linear-gradient(90deg,rgba(20,220,120,0),rgba(20,220,120,.6) 22%,rgba(40,240,170,.5) 45%,rgba(30,190,200,.5) 68%,rgba(30,190,200,0))}
+#qx .qx-isaur i:nth-child(1){top:8%;transform:rotate(-14deg);animation:qxIsAur1 11s ease-in-out var(--ist) infinite alternate}
+#qx .qx-isaur i:nth-child(2){top:44%;transform:rotate(10deg);opacity:.45;background:linear-gradient(90deg,rgba(60,240,150,0),rgba(60,240,150,.55) 30%,rgba(20,170,130,.5) 60%,rgba(20,170,130,0));animation:qxIsAur2 14s ease-in-out var(--ist) infinite alternate}
+#qx .qx-isaur i:nth-child(3){top:72%;transform:rotate(-6deg);opacity:.45;animation:qxIsAur3 9s ease-in-out var(--ist) infinite alternate}
+@keyframes qxIsAur1{from{transform:translateX(-12%) rotate(-14deg) scaleY(.8)}to{transform:translateX(12%) rotate(-8deg) scaleY(1.25)}}
+@keyframes qxIsAur2{from{transform:translateX(14%) rotate(10deg) scaleY(1.2)}to{transform:translateX(-14%) rotate(4deg) scaleY(.8)}}
+@keyframes qxIsAur3{from{transform:translateX(-10%) rotate(-6deg) scaleY(.9)}to{transform:translateX(10%) rotate(-12deg) scaleY(1.3)}}
+#qx .qx-isring{position:absolute;left:50%;top:50%;width:70.7%;aspect-ratio:1;margin-left:-35.35%;transform:translateY(-50%);background:center/contain no-repeat;mix-blend-mode:screen;opacity:.72;animation:qxIsSpin 40s linear var(--ist) infinite}
+#qx .qx-isankh{position:absolute;left:50%;top:50%;height:42%;aspect-ratio:321/460;transform:translate(-50%,-50%);background:center/contain no-repeat;mix-blend-mode:screen;animation:qxIsBreath 3.2s ease-in-out var(--ist) infinite alternate}
 #qx .qx-isfx.qx-isout{animation:qxIsOut .65s ease-in forwards}
-#qx .qx-dpor .qx-isfx{z-index:8}
 @keyframes qxIsIn{0%{opacity:0;filter:brightness(2.6)}35%{opacity:1;filter:brightness(1.9)}100%{opacity:1;filter:none}}
 @keyframes qxIsOut{0%{opacity:1;filter:brightness(1.4)}100%{opacity:0;filter:brightness(2.2)}}
-@keyframes qxIsGlow{0%{opacity:.45}100%{opacity:1}}
+@keyframes qxIsGlow{0%{opacity:.7}100%{opacity:1}}
 @keyframes qxIsSpin{from{transform:translateY(-50%) rotate(0deg)}to{transform:translateY(-50%) rotate(360deg)}}
-@keyframes qxIsBreath{0%{opacity:.38;transform:translate(-50%,-50%) scale(.96)}100%{opacity:.85;transform:translate(-50%,-50%) scale(1.03)}}
-#qx.qx-ctrling .qx-dpor .qx-por{box-shadow:0 0 0 2px rgba(64,214,200,.9),0 0 18px 4px rgba(64,214,200,.55)}`;
+@keyframes qxIsBreath{0%{opacity:.62;transform:translate(-50%,-50%) scale(.96)}100%{opacity:.85;transform:translate(-50%,-50%) scale(1.03)}}
+`;
     document.head.appendChild(st); }
 })();
 /* 宙斯【神王攫权】：五项选择窗口（与【晦明潜渊】同一套卡片样式）。对这名角色已偷过的项变灰并标「已偷取」 */
