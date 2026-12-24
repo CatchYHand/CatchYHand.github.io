@@ -5622,7 +5622,7 @@
   };
   S.tend = {
     name: ['起死回生', 'TEND'], type: 'limited',
-    desc: ['限定技，当一名角色进入濒死状态时，你可以令其体力上限调整为 3 并回复所有体力，然后其可以从随机三张与其不同时代且不在场的非神将武将牌中选择一张替换其武将。', 'Limited skill. When a character enters the dying state, you may set their max health to 3 and fully heal them; then they may replace their hero with one of three random non-God heroes from a different era that are not in play.'],
+    desc: ['限定技，当一名角色进入濒死状态时，你可以令其体力上限调整为 3 并回复所有体力，然后其可以从随机三张与其不同时代且不在场的非神将武将牌中选择一张替换其武将。', 'Limited skill. When a character enters the dying state, you may set their max health to 3 and fully heal them; then they may replace their hero with one of three random non-Ascendant heroes from a different era that are not in play.'],
     triggers: { enterDying: {
       can: (g, o, d) => !o.skillState.tend && !d.player.dead && !o.dead,
       *on(g, o, d) {
@@ -8710,7 +8710,7 @@
   S.transmute = {
     name: ['化形易质', 'TRANSMUTE'], type: 'normal',
     desc: ['每回合限 X 次（X 为你的体力上限），当任意角色于濒死状态外使用出牌阶段可以使用的基本牌或谋略牌指定目标后，若此牌的花色与该角色使用的上一张牌不同，你可以将此牌的效果改为同类型且符合上一张牌花色的牌的效果，并令此牌无视防具、不能被响应且造成的伤害改为真实伤害，然后你摸两张牌并将这两张牌标记为「化形」。「化形」牌不计入手牌上限和次数限制。',
-      'Up to X times per turn (X is your max health): after any character not in the dying state uses a Basic or Stratagem card usable in the Play phase and chooses its targets, if its suit differs from the last card that character used, you may change its effect to that of a card of the same type that exists in the last card\'s suit; it then ignores armor, cannot be responded to and deals true damage. Then you draw 2 and mark them as Transmuted; Transmuted cards do not count toward your hand limit or usage limits.'],
+      'Up to X times per turn (X is your max health): after any character not in the dying state uses a basic or Stratagem card usable in the Play phase and chooses its targets, if its suit differs from the last card that character used, you may change its effect to that of a card of the same type that exists in the last card\'s suit; it then ignores armor, cannot be responded to and deals true damage. Then you draw 2 and mark them as Transmuted; Transmuted cards do not count toward your hand limit or usage limits.'],
     triggers: { targetConfirmed: { optional: true,
       can: (g, o, d) => { const u = d.use; if (!u || !u.from || u.from.dying || o.dead || u.opts.response || u.data.reName || u.data.pastConfirm || u.card.transmuted) return false; if (tmUsed(g, o) >= o.maxHp) return false;
         if (!tmType(u.card.name) || !u.prevUsed || u.card.suit === u.prevUsed.suit) return false; return tmOpts(g, u).length > 0; },
@@ -9697,9 +9697,9 @@
     combo('获得【铁蹄压境】、【万箭齐发】、【决斗】', 'Gain {Invasion}, {Arrowstorm} and {Duel}', ['invasion', 'arrowstorm', 'duel']),
     combo('获得【酒】×2、【杀】×3', 'Gain {Grog} ×2 and {Strike} ×3', ['grog', 'grog', 'strike', 'strike', 'strike']),
     combo('获得【釜底抽薪】、【探囊取物】、【决斗】、【酒】、【杀】', 'Gain {Sabotage}, {Pilfer}, {Duel}, {Grog} and {Strike}', ['sabotage', 'pilfer', 'duel', 'grog', 'strike']),
-    combo('获得【加特林】、随机进击战马、随机属性的【杀】×3', 'Gain {Gatling}, a random attack mount and random {Strike} ×3', ['gatling', '*atk', '*strike', '*strike', '*strike']),
+    combo('获得【加特林】、随机进击战马、随机属性的【杀】×3', 'Gain {Gatling}, a random Charger and random {Strike} ×3', ['gatling', '*atk', '*strike', '*strike', '*strike']),
     combo('获得【火绳枪】、【酒】、随机属性的【杀】×2', 'Gain {Arquebus}, {Grog} and random {Strike} ×2', ['arquebus', 'grog', '*strike', '*strike']),
-    combo('获得【攻城锤】、【酒】、随机属性的【杀】×2、随机谋略牌×2', 'Gain {Battering Ram}, {Grog}, random {Strike} ×2 and random stratagems ×2', ['ram', 'grog', '*strike', '*strike', '*instant', '*instant']),
+    combo('获得【攻城锤】、【酒】、随机属性的【杀】×2、随机谋略牌×2', 'Gain {Battering Ram}, {Grog}, random {Strike} ×2 and random Stratagems ×2', ['ram', 'grog', '*strike', '*strike', '*instant', '*instant']),
     combo('获得【狂战士斧】、随机属性的【杀】×4', 'Gain {Berserker} and random {Strike} ×4', ['berserker', '*strike', '*strike', '*strike', '*strike']),
     combo('获得【萨里沙长矛】、随机属性的【杀】×4', 'Gain {Sarissa} and random {Strike} ×4', ['sarissa', '*strike', '*strike', '*strike', '*strike']),
     combo('获得【双子剑】、【酒】、随机属性的【杀】×2', 'Gain {Gemini}, {Grog} and random {Strike} ×2', ['gemini', 'grog', '*strike', '*strike']),
@@ -9712,20 +9712,20 @@
     combo('获得【休养生息】×4', 'Gain {Respite} ×4', rep('respite', 4)), combo('获得【联军盛宴】×4', 'Gain {Feast} ×4', rep('feast', 4)),
     combo('获得【闪】×6', 'Gain {Parry} ×6', rep('parry', 6)), combo('获得【无懈可击】×6', 'Gain {Veto} ×6', rep('veto', 6)),
     combo('获得【天赐良机】×3', 'Gain {Windfall} ×3', rep('windfall', 3)), combo('获得【涅墨亚狮皮】×3', 'Gain {Nemean Lion} ×3', rep('nemean', 3)),
-    combo('获得随机守御战马、【雅典娜之盾】', 'Gain a random defense mount and {Aegis}', ['*def', 'aegis']), combo('获得随机守御战马、【龟甲阵】', 'Gain a random defense mount and {Testudo}', ['*def', 'testudo']),
-    combo('获得随机守御战马、【亚麻胸甲】', 'Gain a random defense mount and {Linothorax}', ['*def', 'linothorax']), combo('获得随机守御战马、【涅墨亚狮皮】', 'Gain a random defense mount and {Nemean Lion}', ['*def', 'nemean']),
+    combo('获得随机守御战马、【雅典娜之盾】', 'Gain a random Destrier and {Aegis}', ['*def', 'aegis']), combo('获得随机守御战马、【龟甲阵】', 'Gain a random Destrier and {Testudo}', ['*def', 'testudo']),
+    combo('获得随机守御战马、【亚麻胸甲】', 'Gain a random Destrier and {Linothorax}', ['*def', 'linothorax']), combo('获得随机守御战马、【涅墨亚狮皮】', 'Gain a random Destrier and {Nemean Lion}', ['*def', 'nemean']),
   ];
   const SUITF = { red: g => (g.rand() < .5 ? 'heart' : 'diamond'), black: g => (g.rand() < .5 ? 'spade' : 'club') };
   const WILD_COMBOS = [
     combo('获得随机临时基本牌×6', 'Gain random temporary basic cards ×6', rep('*basic', 6)),
     combo('获得随机红色临时牌×6', 'Gain random red temporary cards ×6', rep('*any', 6), { suitK: 'red' }), combo('获得随机黑色临时牌×6', 'Gain random black temporary cards ×6', rep('*any', 6), { suitK: 'black' }),
-    combo('获得随机红桃临时牌×6', 'Gain random heart temporary cards ×6', rep('*any', 6), { suitK: 'heart' }), combo('获得随机黑桃临时牌×6', 'Gain random spade temporary cards ×6', rep('*any', 6), { suitK: 'spade' }),
-    combo('获得随机梅花临时牌×6', 'Gain random club temporary cards ×6', rep('*any', 6), { suitK: 'club' }), combo('获得随机方块临时牌×6', 'Gain random diamond temporary cards ×6', rep('*any', 6), { suitK: 'diamond' }),
-    combo('获得随机谋略牌或天兆牌×5', 'Gain random stratagem or omen cards ×5', rep('*stromen', 5)), combo('获得随机谋略牌×5', 'Gain random stratagem cards ×5', rep('*instant', 5)),
-    combo('获得随机军备牌×4', 'Gain random arsenal cards ×4', rep('*equip', 4)), combo('获得随机武器牌×3', 'Gain random weapon cards ×3', rep('*weapon', 3)), combo('获得随机防具牌×3', 'Gain random armor cards ×3', rep('*armor', 3)),
-    combo('获得随机基本牌×3、随机谋略牌×3', 'Gain random basic cards ×3 and random stratagem cards ×3', [...rep('*basic', 3), ...rep('*instant', 3)]),
-    combo('获得随机谋略牌×3、随机军备牌×2', 'Gain random stratagem cards ×3 and random arsenal cards ×2', [...rep('*instant', 3), ...rep('*equip', 2)]),
-    combo('获得随机天兆牌×5', 'Gain random omen cards ×5', rep('*omen', 5)),
+    combo('获得随机红桃临时牌×6', 'Gain random Heart temporary cards ×6', rep('*any', 6), { suitK: 'heart' }), combo('获得随机黑桃临时牌×6', 'Gain random Spade temporary cards ×6', rep('*any', 6), { suitK: 'spade' }),
+    combo('获得随机梅花临时牌×6', 'Gain random Club temporary cards ×6', rep('*any', 6), { suitK: 'club' }), combo('获得随机方块临时牌×6', 'Gain random Diamond temporary cards ×6', rep('*any', 6), { suitK: 'diamond' }),
+    combo('获得随机谋略牌或天兆牌×5', 'Gain random Stratagem or Omen cards ×5', rep('*stromen', 5)), combo('获得随机谋略牌×5', 'Gain random Stratagem cards ×5', rep('*instant', 5)),
+    combo('获得随机军备牌×4', 'Gain random Arsenal cards ×4', rep('*equip', 4)), combo('获得随机武器牌×3', 'Gain random weapon cards ×3', rep('*weapon', 3)), combo('获得随机防具牌×3', 'Gain random armor cards ×3', rep('*armor', 3)),
+    combo('获得随机基本牌×3、随机谋略牌×3', 'Gain random basic cards ×3 and random Stratagem cards ×3', [...rep('*basic', 3), ...rep('*instant', 3)]),
+    combo('获得随机谋略牌×3、随机军备牌×2', 'Gain random Stratagem cards ×3 and random Arsenal cards ×2', [...rep('*instant', 3), ...rep('*equip', 2)]),
+    combo('获得随机天兆牌×5', 'Gain random Omen cards ×5', rep('*omen', 5)),
   ];
   const runCombo = function* (g, p, cb) {
     let specs = cb.specs.map(s => s === '*stromen' ? (g.rand() < pmNames('stratagem').length / (pmNames('stratagem').length + pmNames('omen').length) ? '*instant' : '*omen') : s);
@@ -9750,22 +9750,22 @@
   const it = (id, zh, en, run, ai) => ({ id, txt: [zh, en], run, ai: ai || 0 });
   const WAR = [
     { w: 25, items: [
-      it('w_give1', '令一名其他角色交给你四张牌', 'A character gives you 4 cards', function* (g, p) { for (const t of yield* pmT(g, p, pmOthers(g, p), 1, 1, 'w_give1')) yield* giveTo(g, p, t, 4); }, 3),
-      it('w_disc1', '令一名其他角色弃置六张牌', 'A character discards 6 cards', function* (g, p) { for (const t of yield* pmT(g, p, pmOthers(g, p), 1, 1, 'w_disc1')) yield* discBy(g, p, t, 6); }, 3),
-      it('w_give2', '令至多两名其他角色各交给你两张牌', 'Up to 2 characters each give you 2 cards', function* (g, p) { for (const t of yield* pmT(g, p, pmOthers(g, p), 1, 2, 'w_give2')) yield* giveTo(g, p, t, 2); }, 3),
-      it('w_disc2', '令至多两名其他角色各弃置四张牌', 'Up to 2 characters each discard 4 cards', function* (g, p) { for (const t of yield* pmT(g, p, pmOthers(g, p), 1, 2, 'w_disc2')) yield* discBy(g, p, t, 4); }, 3),
+      it('w_give1', '令一名其他角色交给你四张牌', 'Another character gives you 4 cards', function* (g, p) { for (const t of yield* pmT(g, p, pmOthers(g, p), 1, 1, 'w_give1')) yield* giveTo(g, p, t, 4); }, 3),
+      it('w_disc1', '令一名其他角色弃置六张牌', 'Another character discards 6 cards', function* (g, p) { for (const t of yield* pmT(g, p, pmOthers(g, p), 1, 1, 'w_disc1')) yield* discBy(g, p, t, 6); }, 3),
+      it('w_give2', '令至多两名其他角色各交给你两张牌', 'Up to 2 other characters each give you 2 cards', function* (g, p) { for (const t of yield* pmT(g, p, pmOthers(g, p), 1, 2, 'w_give2')) yield* giveTo(g, p, t, 2); }, 3),
+      it('w_disc2', '令至多两名其他角色各弃置四张牌', 'Up to 2 other characters each discard 4 cards', function* (g, p) { for (const t of yield* pmT(g, p, pmOthers(g, p), 1, 2, 'w_disc2')) yield* discBy(g, p, t, 4); }, 3),
       it('w_giveA', '令所有其他角色各交给你一张牌', 'Every other character gives you 1 card', function* (g, p) { for (const t of g.orderBySeat(pmOthers(g, p))) yield* giveTo(g, p, t, 1); }, 3),
       it('w_discA', '令所有其他角色各弃置两张牌', 'Every other character discards 2 cards', function* (g, p) { for (const t of g.orderBySeat(pmOthers(g, p))) yield* discBy(g, p, t, 2); }, 3),
     ] },
     { w: 30, items: [].concat(...['maxHp', 'loseHp', 'dmg', 'fire', 'thunder'].map(k => [
-      it('w_h1_' + k, '令一名其他角色' + fill(HURT[k][0], 2), 'A character ' + fill(HURT[k][1], 2), function* (g, p) { for (const t of yield* pmT(g, p, pmOthers(g, p), 1, 1, 'w_h1_' + k)) yield* pmHurt(g, p, t, k, 2); }, 4),
-      it('w_h2_' + k, '令至多两名其他角色各' + fill(HURT[k][0], 1), 'Up to 2 characters each ' + fill(HURT[k][1], 1), function* (g, p) { for (const t of yield* pmT(g, p, pmOthers(g, p), 1, 2, 'w_h2_' + k)) yield* pmHurt(g, p, t, k, 1); }, 4),
+      it('w_h1_' + k, '令一名其他角色' + fill(HURT[k][0], 2), 'Make another character ' + fill(HURT[k][1], 2), function* (g, p) { for (const t of yield* pmT(g, p, pmOthers(g, p), 1, 1, 'w_h1_' + k)) yield* pmHurt(g, p, t, k, 2); }, 4),
+      it('w_h2_' + k, '令至多两名其他角色各' + fill(HURT[k][0], 1), 'Up to 2 other characters each ' + fill(HURT[k][1], 1), function* (g, p) { for (const t of yield* pmT(g, p, pmOthers(g, p), 1, 2, 'w_h2_' + k)) yield* pmHurt(g, p, t, k, 1); }, 4),
       it('w_hA_' + k, '令所有其他角色各' + fill(HURT[k][0], 1), 'Every other character ' + fill(HURT[k][1], 1).replace(/^lose/, 'loses').replace(/^take/, 'takes'), function* (g, p) { for (const t of g.orderBySeat(pmOthers(g, p))) yield* pmHurt(g, p, t, k, 1); }, 4),
     ])) },
     { w: 15, items: [
-      it('w_skill2', '令一名其他角色随机失去两个技能', 'A character loses 2 random skills', function* (g, p) { for (const t of yield* pmT(g, p, pmOthers(g, p).filter(t => pmOwnSk(t).length), 1, 1, 'w_skill2')) yield* g.loseSkills(t, g.shuffle(pmOwnSk(t).slice()).slice(0, 2), null, p); }, 3),
-      it('w_skill1', '令至多两名其他角色各随机失去一个技能', 'Up to 2 characters each lose 1 random skill', function* (g, p) { for (const t of yield* pmT(g, p, pmOthers(g, p).filter(t => pmOwnSk(t).length), 1, 2, 'w_skill1')) yield* g.loseSkills(t, [g.pick(pmOwnSk(t))], null, p); }, 3),
-      it('w_flip', '令一名其他角色翻面', 'Flip a character over', function* (g, p) { for (const t of yield* pmT(g, p, pmOthers(g, p), 1, 1, 'w_flip')) yield* g.setFaceDown(t, !t.faceDown, p); }, 2),
+      it('w_skill2', '令一名其他角色随机失去两个技能', 'Another character loses 2 random skills', function* (g, p) { for (const t of yield* pmT(g, p, pmOthers(g, p).filter(t => pmOwnSk(t).length), 1, 1, 'w_skill2')) yield* g.loseSkills(t, g.shuffle(pmOwnSk(t).slice()).slice(0, 2), null, p); }, 3),
+      it('w_skill1', '令至多两名其他角色各随机失去一个技能', 'Up to 2 other characters each lose 1 random skill', function* (g, p) { for (const t of yield* pmT(g, p, pmOthers(g, p).filter(t => pmOwnSk(t).length), 1, 2, 'w_skill1')) yield* g.loseSkills(t, [g.pick(pmOwnSk(t))], null, p); }, 3),
+      it('w_flip', '令一名其他角色翻面', 'Another character flips their hero card', function* (g, p) { for (const t of yield* pmT(g, p, pmOthers(g, p), 1, 1, 'w_flip')) yield* g.setFaceDown(t, !t.faceDown, p); }, 2),
     ] },
     { w: 20, items: WAR_COMBOS.map((cb, i) => it('w_c' + i, cb.txt[0], cb.txt[1], function* (g, p) { yield* runCombo(g, p, cb); }, 2)) },
     { w: 10, items: [it('w_sk', '获得两个随机进攻技能', 'Gain 2 random offensive skills', function* (g, p) { yield* pmGainRand(g, p, 2, E.SK_OFF); }, 3)] },
@@ -9798,7 +9798,7 @@
   const WILD = [
     { w: 20, items: [
       it('x_damo', '选择任意名角色，各进行一次【达摩克利斯之剑】的判定', 'Choose any number of characters; each invokes Fate for {Damocles}', function* (g, p) { for (const t of g.orderBySeat(yield* pmT(g, p, pmAll(g), 1, g.alive.length, 'x_damo'))) yield* damoJudge(g, t); }, 1),
-      it('x_six', '连续进行六次天意判定：红桃，增加 1 点体力上限并回复 1 点体力；黑桃，失去 1 点体力；梅花，随机弃置一张手牌；方块，摸四张牌', 'Invoke Fate 6 times in a row: heart, gain 1 max health and recover 1; spade, lose 1 health; club, discard a random card from hand; diamond, draw 4', function* (g, p) {
+      it('x_six', '连续进行六次天意判定：红桃，增加 1 点体力上限并回复 1 点体力；黑桃，失去 1 点体力；梅花，随机弃置一张手牌；方块，摸四张牌', 'Invoke Fate 6 times in a row: Heart, gain 1 max health and recover 1; Spade, lose 1 health; Club, discard a random card from hand; Diamond, draw 4', function* (g, p) {
         for (let i = 0; i < 6 && !p.dead && !g.over; i++) yield* g.judge(p, 'promethean', function* (c) {
           if (c.suit === 'heart') { yield* g.changeMaxHp(p, 1, 'promethean', p); yield* g.recover(p, 1, p); }
           else if (c.suit === 'spade') yield* g.loseHp(p, 1, 'promethean', p);
@@ -9806,7 +9806,7 @@
           else if (c.suit === 'diamond') yield* g.draw(p, 4, 'promethean');
         }); }, 2),
     ] },
-    { w: 15, items: [it('x_hand', '弃置所有手牌，然后随机获得两倍数量的基本牌、谋略牌或军备牌（随机一类）', 'Discard your whole hand, then gain twice as many random basic, stratagem or arsenal cards (one random kind)', function* (g, p) {
+    { w: 15, items: [it('x_hand', '弃置所有手牌，然后随机获得两倍数量的基本牌、谋略牌或军备牌（随机一类）', 'Discard your whole hand, then gain twice as many random basic, Stratagem or Arsenal cards (one random kind)', function* (g, p) {
       const n = p.hand.length; if (n) yield* g.discard(p, p.hand.slice(), 'promethean', p); if (p.dead) return;
       const k = g.pick(['*basic', '*instant', '*equip']); yield* pmGive(g, p, rep(k, 2 * n)); }, 2)] },
     { w: 15, items: [it('x_skill', '失去任意个技能，然后随机获得三倍数量的技能', 'Lose any number of your skills, then gain three times as many random skills', function* (g, p) {
@@ -9933,11 +9933,11 @@
     forage: ['此战局规则生效期间，任意角色被弃置的牌改为置入公共的「粮道区」。一名角色摸牌时，可以改为从「粮道区」获得至多等量的牌（其余照常摸），然后将牌堆顶等量的牌置入「粮道区」。结束时：你获得「粮道区」内所有的牌。',
       'While this rule lasts, cards discarded by anyone go to the public Supply Line instead. When a character draws, they may take up to that many cards from the Supply Line instead (drawing the rest), then put as many cards from the top of the deck into the Supply Line. At the end: you gain every card in the Supply Line.'],
     subjugate: ['此战局规则生效时，你可以与至多两名其他角色各进行一次「议和」。生效期间，一名其他角色的回合开始时，其可以与一名未与其「停战」的角色进行一次「议和」。「议和」：双方秘密选择是否同意，同时公布；均同意则「停战」并各摸三张牌，否则双方各弃置一张牌。「停战」的两名角色不能主动使用伤害牌指定对方为目标（目标中包含对方的群体伤害牌也不能使用）。结束时：解除所有「停战」，你摸 X 张牌（X 为期间达成「停战」次数的三倍）。',
-      "When this rule begins, you may hold a Parley with up to two other characters. While it lasts, at the start of another character's turn they may hold a Parley with someone they have no Truce with. Parley: both secretly choose to agree or refuse; if both agree they form a Truce and each draws 3, otherwise each discards a card. Characters in a Truce cannot use damage cards on each other (nor area damage cards that would hit the other). At the end: all Truces end and you draw 3 cards per Truce formed."],
+      "When this rule begins, you may hold a Parley with up to two other characters. While it lasts, at the start of another character's turn they may hold a Parley with someone they have no Truce with. Parley: both secretly choose to agree or refuse; if both agree they form a Truce and each draws 3, otherwise each discards a card. Characters in a Truce cannot use damage cards on each other (nor area damage cards that would hit the other). At the end: all Truces end and you draw 3 per Truce formed."],
     rampart: ['此战局规则生效时，所有角色各摸两张牌，然后各将两张手牌背面朝上置于其武将牌上，称为「壁垒」。生效期间，一名角色需要响应时，可以使用或打出其「壁垒」中的牌。你能看到所有「壁垒」；你的「壁垒」使用或打出后回到你的武将牌上。结束时：你获得所有剩余的「壁垒」，然后视为对所有其他角色使用一张无视防具的【杀】。',
       'When this rule begins, every character draws 2, then puts 2 cards from hand face down on their hero card as a Rampart. While it lasts, a character may use or play Rampart cards whenever they respond. You can see every Rampart, and your own Rampart cards return to your hero card after use. At the end: you gain all remaining Rampart cards, then are treated as using a {Strike} that ignores armor on every other character.'],
     maneuver: ['此战局规则生效期间，每名其他角色的准备阶段开始时，须选择摸两张牌或弃置两张牌。选择摸牌的：若其出牌阶段内未造成伤害，其回合结束时随机弃置六张牌；选择弃牌的：若其出牌阶段内造成了伤害，其回合结束时摸六张牌。结束时：你将所有其他角色的体力值与已损失的体力值互换，然后摸 X 张牌（X 为互换前每名角色两者之差的绝对值之和）。',
-      'While this rule lasts, at the start of each other character\'s Prepare phase they must draw 2 cards or discard 2 cards. If they drew and deal no damage in their Play phase, they discard 6 random cards at the end of their turn; if they discarded and do deal damage in their Play phase, they draw 6 at the end of their turn. At the end: you swap every other character\'s health with their lost health, then draw X (the sum of the differences before the swap).'],
+      'While this rule lasts, at the start of each other character\'s Prepare phase they must draw 2 or discard 2 cards. If they drew and deal no damage in their Play phase, they discard 6 random cards at the end of their turn; if they discarded and do deal damage in their Play phase, they draw 6 at the end of their turn. At the end: you swap every other character\'s health with their lost health, then draw X (the sum of the differences before the swap).'],
     decoy: ['此战局规则生效时，所有角色各获得三张「虚牌」混入手牌（随机为【杀】【火杀】【雷杀】【决斗】）。「虚牌」不限次数、不计入使用次数，可以照常使用或打出、指定目标并被响应，但不产生任何效果；「虚牌」进入弃牌堆后将被移出游戏。其他角色选取未公开的手牌时若选中「虚牌」，则改为将其移出游戏。只有你能辨认所有人的「虚牌」；由你使用的「虚牌」能够产生实际效果，且不能对你造成伤害。结束时：移除所有「虚牌」，你获得八张随机的临时牌。',
       'When this rule begins, every character gets 3 Decoys mixed into their hand (random {Strike}, {Fire Strike}, {Thunder Strike} or {Duel}). Decoys have no use limit and do not count toward it; they can be used or played, target and be responded to as usual, but have no effect. A Decoy that enters the discard pile is removed from the game. If another character picks an unseen hand card and gets a Decoy, it is removed from the game instead. Only you can tell Decoys apart; Decoys you use take full effect and cannot damage you. At the end: all Decoys are removed and you gain 8 random temporary cards.'],
     initiative: ['此战局规则生效期间，每次确定下一个通常回合的行动角色时，改为由你从本轮尚未进行过通常回合的存活角色中选择。结束时：你可以令一名角色立即进行一个额外回合。',
@@ -20700,12 +20700,12 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
       B('没有武器时攻击范围为 1；装备武器后按武器牌上的数字计算。', 'Without a weapon your attack range is 1; with one, it is the number on the weapon.'),
     ],
     fire_strike: [
-      B('属于基本牌，与【杀】【雷杀】共用每阶段一张的次数；凡是需要【杀】的地方都可以用它。', 'A Basic card. It shares the one-per-phase limit with Strike and Thunder Strike, and works anywhere a Strike is asked for.'),
+      B('属于基本牌，与【杀】【雷杀】共用每阶段一张的次数；凡是需要【杀】的地方都可以用它。', 'A basic card. It shares the one-per-phase limit with Strike and Thunder Strike, and works anywhere a Strike is asked for.'),
       B('火焰伤害是属性伤害：横置的角色受到后会传导（见【铁索连环】）。', 'Fire damage is elemental, so it conducts through chained characters (see Chain Shot).'),
       B('【亚麻胸甲】挡不住它，反而让受到的火焰伤害 +1。', 'Linothorax does not stop it; it makes the fire damage 1 higher instead.'),
     ],
     thunder_strike: [
-      B('属于基本牌，与【杀】【火杀】共用每阶段一张的次数；凡是需要【杀】的地方都可以用它。', 'A Basic card. It shares the one-per-phase limit with Strike and Fire Strike, and works anywhere a Strike is asked for.'),
+      B('属于基本牌，与【杀】【火杀】共用每阶段一张的次数；凡是需要【杀】的地方都可以用它。', 'A basic card. It shares the one-per-phase limit with Strike and Fire Strike, and works anywhere a Strike is asked for.'),
       B('雷电伤害是属性伤害：横置的角色受到后会传导（见【铁索连环】）。', 'Thunder damage is elemental, so it conducts through chained characters (see Chain Shot).'),
       B('【亚麻胸甲】只挡普通【杀】，挡不住它。', 'Linothorax stops only normal Strikes, not this one.'),
     ],
@@ -20836,7 +20836,7 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
       B('【恩威并施】判定为红桃时你翻面：正面朝上会翻到背面，背面朝上会翻回正面。', 'Suzerain: on a Heart you flip, face up to face down or face down back to face up.'),
     ],
     sappho: [
-      B('【抒情残篇】是转换技：发动①后下次是②，发动②后下次是①；不发动就不转换。', 'Fragments is a switch skill: after ① comes ②, after ② comes ①; if you decline, it does not switch.'),
+      B('【抒情残篇】是转换技：发动①后下次是②，发动②后下次是①；不发动就不转换。', 'Fragments is a Switching skill: after ① comes ②, after ② comes ①; if you decline, it does not switch.'),
       B('【念念不忘】按次数算，不论一次多少张；其失去军备区的牌也算。你没有牌时不用弃。', 'Longing counts occasions, not cards; their Arsenal cards count too. If you have no cards, you discard nothing.'),
     ],
     socrates: [
@@ -20995,13 +20995,13 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
       B('某种花色的牌不够 Y 张时，那一项不可用。', 'If you lack Y cards of a suit, that conversion is unavailable.'),
     ],
     michelangelo: [
-      B('每种花色只拿一张；第一次拿到的少于三张时才能再来一次。', 'You take at most one card per suit, and may try again only if you got fewer than three.'),
+      B('每种花色只拿一张；第一次拿到的少于四张时才能再来一次。', 'You take at most one card per suit, and may try again only if you got fewer than four.'),
     ],
     drake: [
       B('使用的是你手里真正的【杀】。', 'You use a real Strike from your hand.'),
     ],
     gustavus: [
-      B('「任意基本牌」包括【火杀】和【雷杀】。', '"Any Basic card" includes Fire Strike and Thunder Strike.'),
+      B('「任意基本牌」包括【火杀】和【雷杀】。', '"Any basic card" includes Fire Strike and Thunder Strike.'),
       B('【排枪齐射】两张牌同花色时只用掉一种花色；四种花色都用过后，本回合不能再发动。', 'Volley: two cards of the same suit use up only that suit; once all four suits are used, it cannot be used again this turn.'),
     ],
     newton: [
@@ -21064,11 +21064,11 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
       B('「火种」放在武将牌上，点武将牌旁的「火种」按钮可查看。', 'Embers sit on a hero card; tap the Embers button beside it to see them.'),
       B('「赐火」：先选一种火，再从随机给出的三个效果中选一个执行，然后获得对应的临时牌。三个效果来自三个不同的类别，类别按权重抽取。', 'Boon: choose a fire, then choose one of three random effects and gain the matching temporary card. The three effects come from three different categories, drawn by weight.'),
       B('「赐火」中的伤害，来源为进行「赐火」的角色；「你」指进行「赐火」的角色。', 'In a Boon, "you" means the character receiving it, and its damage comes from them.'),
-      B('随机进攻 / 防御技能从四个时代的武将、神将和魔将的技能中按标签抽取（不含执笔技、阵法技、威慑技）。', 'Random offensive / defensive skills are drawn by tag from the skills of all era heroes, gods and fiends (no Chancellor, Formation or Menace skills).'),
+      B('随机进攻 / 防御技能从四个时代的武将、神将和魔将的技能中按标签抽取（不含执笔技、阵法技、威慑技）。', 'Random offensive / defensive skills are drawn by tag from the skills of all era heroes, Ascendants and Fiends (no Chancellor, Formation or Menace skills).'),
     ],
     sunzi: [
       B('每轮开始时先执行上一篇的结束结算，再选新的一篇。对战记录栏里的牌匾显示本轮的战局规则，点它可以查看；右键孙武旁的「兵法」标记可以查看十三篇。', 'Each round starts with the end effect of the previous chapter, then the new chapter is chosen. The plaque in the Battle Record shows this round\'s rule (click to read it); right-click the Art of War token beside Sun Tzu to see all thirteen.'),
-      B('孙武阵亡时战局规则立即终止，不执行结束结算：各区域里的牌全部弃置，「虚牌」「预谋」「停战」「战敌」「火线」等全部消失。三英模式中撤退修整也会终止，回到战场后从下一轮开始再选。', 'If Sun Tzu dies, the rule stops at once with no end effect: cards in its zones are discarded and Decoys, Schemes, Truces, Foes and the Fire Line all vanish. In Colossus mode regrouping also stops it; he chooses again from the next round after returning.'),
+      B('孙武阵亡时战局规则立即终止，不执行结束结算：各区域里的牌全部弃置，「虚牌」「预谋」「停战」「战敌」「火线」等全部消失。三英模式中撤退修整也会终止，回到战场后从下一轮开始再选。', 'If Sun Tzu dies, the rule stops at once with no end effect: cards in its zones are discarded and Decoys, Schemes, Truces, Foes and the Fire Line all vanish. In All for One regrouping also stops it; he chooses again from the next round after returning.'),
     ],
     apollo: [
       B('伤害牌：【杀】【火杀】【雷杀】【决斗】【铁蹄压境】【万箭齐发】【火攻】；其余都是非伤害牌。', 'Damage cards: Strike, Fire Strike, Thunder Strike, Duel, Invasion, Arrowstorm and Greek Fire; all others are non-damage cards.'),
@@ -21551,7 +21551,7 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
       p(x('本游戏的所有美术资源均由 Claude 和 ChatGPT 生成。', 'All of the art in this game was created with Claude and ChatGPT.'))
       + p(x('游戏背景音乐来自腾讯以及广州大娱科技有限公司（《极略三国》开发商）。', 'The background music comes from Tencent and from Guangzhou Dayu Technology Co., Ltd., the studio behind Jilue Sanguo.'))
       + p(x('游戏玩法借鉴自桌游《三国杀》与《BANG!》。', 'The gameplay draws on the board games Sanguosha (Legends of the Three Kingdoms) and BANG!.'))
-      + p(x('游戏中的武将借用了历史人物的名字，但他们的技能、台词、立绘、身份与阵营均为游戏虚构，并非史实记述，也不代表对任何真实人物的评价。游戏中的故事与设定纯属虚构，如有雷同，纯属巧合。', 'The heroes borrow the names of historical figures, but their skills, lines, portraits, roles and alignments are invented for play. They are not a historical account, and nothing in the game is a judgement of any real person. The stories and settings are fiction; any resemblance is coincidental.'))
+      + p(x('游戏中的武将借用了历史人物的名字，但他们的技能、台词、立绘、身份与阵营均为游戏虚构，并非史实记述，也不代表对任何真实人物的评价。游戏中的故事与设定纯属虚构，如有雷同，纯属巧合。', 'The heroes borrow the names of historical figures, but their skills, lines, portraits, roles and alignments are invented for play. They are not a historical account, and nothing in the game is a judgment of any real person. The stories and settings are fiction; any resemblance is coincidental.'))
       + p(x('游戏中的武将配音与卡牌播报均由 ElevenLabs 平台生成，相关录音的权利归本作者所有。未经许可，不得下载、转载或另作他用。', 'The hero voices and card announcements were generated with ElevenLabs for this game. The recordings belong to the author and may not be downloaded, redistributed or reused without permission.'))
       + p(x('本游戏为非商业作品，仅供学习与交流。', 'This is a non-commercial project made for learning and sharing.')));
 
