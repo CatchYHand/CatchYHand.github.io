@@ -6140,7 +6140,7 @@
   };
 
   // ── 维克多·雨果 ──
-  H.hugo = Object.assign({ faction: 'revolution', hp: 3, gender: 'male', skills: ['candlesticks', 'guernsey'], name: ['雨果', 'Victor Hugo'], title: ['法兰西的良心', 'The Conscience of France'], rating: 7 }, NEWART('hugo'));
+  H.hugo = Object.assign({ faction: 'revolution', hp: 3, gender: 'male', skills: ['candlesticks', 'guernsey'], name: ['雨果', 'Victor Hugo'], title: ['法兰西的良心', 'The Conscience of France'], rating: 8 }, NEWART('hugo'));
   S.candlesticks = {
     name: ['银烛渡罪', 'CANDLESTICKS'], type: 'normal',
     desc: ['出牌阶段限一次，你可以摸三张牌，然后攻击范围内有你的其他角色依次可以对你使用一张【杀】。',
@@ -6161,17 +6161,28 @@
       return (me.hp >= 3 || n === 0 || (me.hp >= 2 && n <= 1)) ? [{ score: 2.2, ans: { action: 'skill', skill: inst.key, cardIds: [], targets: [] } }] : [];
     } },
   };
+  const nTypes = cs => new Set(cs.map(c => cType(c)).filter(Boolean)).size;   // 一手牌里有几种类别（基本 / 谋略 / 天兆 / 军备）
   S.guernsey = {
     name: ['孤岛藏锋', 'GUERNSEY'], type: 'normal',
-    desc: ['当你受到伤害后，你可以与伤害来源交换手牌。', 'After you take damage, you may swap hands with the source.'],
+    desc: ['当你受到伤害后，你可以与伤害来源交换手牌，然后对其造成 X 点伤害（X 为你与其手牌的类别数之差）。',
+      'After you take damage, you may swap hands with the source, then deal X damage to them (X = the difference between the number of card types in your hand and in theirs).'],
     triggers: { damaged: {
       can: (g, o, d) => d.to === o && !o.dead && d.from && d.from !== o && !d.from.dead && (o.hand.length || d.from.hand.length) && !g.q('handSealed', false, d.from, o) && !g.q('handSealed', false, o, d.from),
       *on(g, o, d) {
-        const t = d.from; const a = o.hand.slice(), b = t.hand.slice();
+        const t = d.from; const a = o.hand.slice(), b = t.hand.slice(); const x = Math.abs(nTypes(a) - nTypes(b));   // 按交换的那两手牌算类别数之差
         yield* g.moveCards([{ cards: a, to: 'hand', toPlayer: t, reason: 'swap' }, { cards: b, to: 'hand', toPlayer: o, reason: 'swap' }]);
         g.log('swapHands', { seat: o.seat, with: t.seat });
+        if (x > 0 && !o.dead && !t.dead) yield* g.damage({ from: o, to: t, amount: x });
       } } },
-    ai: { confirm: (g, me, req) => { if (req.skill !== 'guernsey') return undefined; const t = req.data && req.data.from != null ? g.p(req.data.from) : null; return !!t && hnV(g, t) > me.hand.length; } },
+    ai: { confirm: (g, me, req, A) => {
+      if (req.skill !== 'guernsey') return undefined; const t = req.data && req.data.from != null ? g.p(req.data.from) : null; if (!t) return false;
+      // 对方手里有几类牌看不到：按手牌数和牌堆里各类牌的比例估计
+      const n = hnV(g, t), gain = n - me.hand.length; const est = [85, 43, 7, 25].reduce((s, k) => s + 1 - Math.pow(1 - k / 160, n), 0); const x = Math.abs(est - nTypes(me.hand));
+      const r = A.rel(g, me, t);
+      if (r > 0.15) return gain >= 2 && x < 0.6 && t.hp > 2;   // 自己人：几乎不会受伤、又能换来更多牌才换
+      if (x >= t.hp - 0.3) return true;
+      return gain + 1.4 * x > 0.3;
+    } },
   };
 
   // ── 弗雷德里克·肖邦 ──
@@ -8488,7 +8499,7 @@
   const SEEK_AT = {
     turnStart: ['preach', 'redemption', 'slumber', 'telescope', 'enlighten', 'inferno', 'coronation', 'inevitable', 'eternity', 'cuckoo', 'ambition', 'lupa', 'apotheosis', 'tribute', 'roar', 'mandate', 'automata', 'uprising'],
     finish: ['pearl', 'telescope', 'favor', 'vendetta', 'overhang', 'aquila', 'automata', 'homeward'],   // 【魂归故里】：回合结束时（没有「魂」才发动）
-    damaged: ['divert', 'narrows', 'unchain', 'vengeance', 'calling', 'trade', 'exile', 'ravage', 'wrath', 'centralize', 'forbear', 'treason', 'purge', 'frenzy', 'pillage', 'mandate', 'unbeaten', 'guernsey'],   // 【百战百胜】受到伤害后令来源执行相同效果；【孤岛藏锋】受到伤害后与来源交换手牌
+    damaged: ['divert', 'narrows', 'unchain', 'vengeance', 'calling', 'trade', 'exile', 'ravage', 'wrath', 'centralize', 'forbear', 'treason', 'purge', 'frenzy', 'pillage', 'mandate', 'unbeaten', 'guernsey'],   // 【百战百胜】受到伤害后令来源执行相同效果；【孤岛藏锋】受到伤害后与来源交换手牌并造成伤害
     play: ['schiltron', 'reform', 'eppur', 'vici', 'allure', 'lever', 'lecture', 'proof', 'anoint', 'domesday', 'alliance', 'journal', 'codex', 'invert', 'scheme', 'fireship', 'volley', 'emancipate', 'address', 'lamp', 'laurel', 'coil', 'intrigue', 'marrow', 'beguile', 'dominion', 'slander', 'purge', 'charm',
       'elenchus', 'longing', 'suzerain', 'gambit', 'voyage', 'lucky', 'press', 'minutiae', 'lepanto', 'quixote', 'siege', 'delaware', 'candlesticks', 'revolutionary', 'destiny', 'heptachord'],   /* 【七弦神律】：出牌阶段限一次交换两个弦音；获得时体力上限变为 7，失去后保留 */   // 新武将：逐个对照描述，只收出牌阶段主动发动的技能（【抒情残篇】【宽仁厚德】【曲诉衷肠】【精密解剖】等出牌阶段内被动触发的不算）
   };
@@ -11415,6 +11426,7 @@ class SmartAgent {
       else if (k === 'unchain') v += 2;
       else if (k === 'divert' || k === 'ravage') v += 1.4;
       else if (k === 'vengeance') v += 1.2;
+      else if (k === 'guernsey') v += 1.8;
       else if (k === 'exile') v += 0.8;
     }
     return v;
@@ -13962,7 +13974,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     magnanimity: q => [`将所有手牌交给${q.w(q.d.player)}，令其回复 1 点体力`, `give ${q.w(q.d.player)} your hand; they heal 1`],
     unbeaten: q => [`令${q.w(q.d.from)}执行相同的效果，数值取其能执行的最大值`, `make ${q.w(q.d.from)} suffer the same, at its maximum`],
     judith: q => ['防止【达摩克利斯之剑】对你造成的伤害', 'prevent the Damocles damage'],
-    guernsey: q => [`与${q.w(q.d.from)}交换手牌`, `swap hands with ${q.w(q.d.from)}`],
+    guernsey: q => [`与${q.w(q.d.from)}交换手牌，然后对其造成 X 点伤害`, `swap hands with ${q.w(q.d.from)} and deal X damage to them`],
     doomsign: q => ['令随机其他角色对随机其他角色造成 1 点伤害，重复 X 次', 'random others damage random others, X times'],
     frenzy: q => ['获得其他角色的所有手牌，再随机分配给每个人', 'take every other hand, then deal cards back out'],
     seeker: q => ['摸一张牌，发现一个此时能发动的技能', 'draw 1 and discover a skill for this moment'],
@@ -20897,6 +20909,7 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
     ],
     hugo: [
       B('从你的下家开始依次询问，每人可以对你用一张【杀】，不计入其次数。', 'Starting from the next character, each may use one Strike on you; it does not count toward their limit.'),
+      B('【孤岛藏锋】类别指基本牌、谋略牌、天兆牌、军备牌，没有手牌时类别数为 0。类别数按交换前的手牌计算，与谁多谁少无关。', 'For Guernsey, the types are basic, Stratagem, Omen and Arsenal; an empty hand has 0. Types are counted before the swap, and it does not matter who has more.'),
     ],
     chopin: [
       B('「魂」正面朝上放在武将牌上，人人可见；没有花色的牌不受影响。【革命之火】对每名角色第一次失去 3 点体力，之后每次 1 点。', 'The "Soul" lies face up for all to see; cards with no suit are unaffected. Revolution costs each character 3 health the first time, then 1 each time.'),
