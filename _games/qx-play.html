@@ -7531,8 +7531,8 @@
   const parTs = (g, o, u) => { const m = o.marks.parley, used = m && m.t === (g.turnSeq || 0) ? m.s : []; return u.targets.filter(t => t !== o && !t.dead && !used.includes(t.seat) && !u.nullified.has(t)); };
   S.parley = {
     name: ['破财消灾', 'PARLEY'], type: 'normal',
-    desc: ['每回合对每名其他角色限一次，当你使用伤害牌指定其为目标后，你可以令其选择一项：1. 交给你两张手牌，然后此牌对其无效；2. 横置且不能响应此牌。',
-      'Once per turn for each other character, after you use a damage card and choose them as a target, you may have them choose one: 1. give you 2 cards from their hand, then the card has no effect on them; 2. become chained and cannot respond to the card.'],
+    desc: ['每回合对每名其他角色限一次，当你使用伤害牌指定其为目标后，你可以令其选择一项：1. 交给你所有手牌（至少两张），然后此牌对其无效；2. 横置且不能响应此牌。',
+      'Once per turn for each other character, after you use a damage card and choose them as a target, you may have them choose one: 1. give you every card in their hand (at least 2), then the card has no effect on them; 2. become chained and cannot respond to the card.'],
     triggers: { targetConfirmed: { optional: false, silent: true,
       can: (g, o, d) => { const u = d.use; return u.from === o && !o.dead && !u.opts.response && !u.data.aborted && bbDmgCard(u.card) && parTs(g, o, u).length > 0; },
       *on(g, o, d) {
@@ -7546,7 +7546,7 @@
           const pay = t.hand.length >= 2 && !g.q('handSealed', false, t, o);   // 手牌不足两张（或手牌交不出去）：不能选第一项
           const k = pay ? yield* g.chooseOption(t, ['parleyPay', 'parleyChain'], 'parley', { skill: 'parley', target: o.seat, card: u.card.name }) : 1;
           if (k === 0) {
-            const cs = yield* g.chooseOwnCards(t, 2, 2, 'h', 'parleyGive', null, { skill: 'parley', to: o.seat });
+            const cs = t.hand.slice();
             u.nullified.add(t); (u.data.permNull = u.data.permNull || new Set()).add(t);
             yield* g.gainCards(o, cs, 'parley', t);
             g.log('nullified', { seat: t.seat, card: u.card.name });
@@ -7561,10 +7561,8 @@
       targets: (g, me, req, A) => (req.reason === 'parleyTargets' ? req.options.filter(s => A.rel(g, me, g.p(s)) < 0.05) : undefined),
       option: (g, me, req) => {   // 交两张牌躲一次伤害，还是硬吃
         if (req.reason !== 'parley') return undefined;
-        const can = req.card === 'greekfire' ? false : me.hand.some(c => (E.family({ name: req.card }) === 'strike' || req.card === 'arrowstorm') ? c.name === 'parry' : E.family(c) === 'strike');   // 本来能响应的牌
-        const over = me.hand.length - Math.max(1, me.hp);
-        if (me.hp <= 1) return 0; if (me.hp === 2) return me.hand.length >= 3 || !can ? 0 : 1;
-        return over >= 2 ? 0 : 1; },
+        const n = me.hand.length; if (me.hp <= 1) return 0;   // 交出所有手牌：手牌越少越划算
+        if (me.hp === 2) return n <= 4 ? 0 : 1; if (me.hp === 3) return n <= 2 ? 0 : 1; return 1; },
     },
   };
   S.embargo = {
@@ -7593,11 +7591,11 @@
   const barHit = (g, o) => { const m = o.marks.barrage; return m && m.t === (g.turnSeq || 0) ? g.seatOrderFrom(g.current || o).filter(q => q !== o && !q.dead && m.s.includes(q.seat)) : []; };
   S.barrage = {
     name: ['炮火连天', 'BARRAGE'], type: 'locked', locked: true, fiend: true,
-    desc: ['锁定技，你不能被横置，且你每回合第一次造成的伤害改为火焰伤害。任意角色的回合结束时，所有于此回合内受到过你造成的属性伤害的其他角色：若未横置，其横置；若已横置，其减少 1 点体力上限，然后你回复 X 点体力（X 为你本回合造成的伤害值）。',
-      'Compulsory skill. You cannot become chained, and the first damage you deal each turn becomes fire damage. At the end of any character\'s turn, each other character you dealt elemental damage to this turn becomes chained; if they are already chained, they lose 1 max health instead, then you recover X health (X = the damage you dealt this turn).'],
+    desc: ['锁定技，你不能被横置，且你每回合第一次造成的伤害改为火焰伤害。任意角色的回合结束时，所有于此回合内受到过你造成的伤害的其他角色：若未横置，其横置；若已横置，其减少 1 点体力上限，然后你回复 X 点体力（X 为你本回合造成的伤害值）。',
+      'Compulsory skill. You cannot become chained, and the first damage you deal each turn becomes fire damage. At the end of any character\'s turn, each other character you dealt damage to this turn becomes chained; if they are already chained, they lose 1 max health instead, then you recover X health (X = the damage you dealt this turn).'],
     triggers: {
       damageCausing: { optional: false, can: (g, o, d) => d.from === o && !o.dead && !d.trueDmg && d.nature !== 'fire' && d.nature !== 'true' && !barSt(g, o).n, *on(g, o, d) { d.nature = 'fire'; } },
-      damageDone: { optional: false, silent: true, can: (g, o, d) => d.from === o && !!d.done, *on(g, o, d) { const m = barSt(g, o); m.n++; m.sum += d.amount; if (d.to !== o && (d.nature === 'fire' || d.nature === 'thunder') && !m.s.includes(d.to.seat)) m.s.push(d.to.seat); } },
+      damageDone: { optional: false, silent: true, can: (g, o, d) => d.from === o && !!d.done, *on(g, o, d) { const m = barSt(g, o); m.n++; m.sum += d.amount; if (d.to !== o && !m.s.includes(d.to.seat)) m.s.push(d.to.seat); } },
       turnEnd: { optional: false, can: (g, o) => !o.dead && barHit(g, o).length > 0,
         *on(g, o) {
           const ts = barHit(g, o); g.log('aim', { seat: o.seat, targets: ts.map(t => t.seat) }); const x = o.marks.barrage.sum || 0; o.marks.barrage.s = [];
@@ -7637,12 +7635,12 @@
     mods: { ignoreDistance: boardNow, strikeFreeAny: boardNow, strikeFreeVs: boardNow, grogLimit: (g, o, v, p) => (p === o && o.marks.boardNow ? 99 : v), grogFree: (g, o, v, p, card) => (p === o && o.marks.boardUse != null && card && card.id === o.marks.boardUse ? true : v) },
   };
   Object.assign(OPTION_TEXT, {
-    parleyPay: ['交给其两张手牌，然后此牌对你无效', 'Give Them 2 Cards From Your Hand, Then the Card Has No Effect on You'], parleyChain: ['你横置，且不能响应此牌', 'You Become Chained and Cannot Respond to the Card'],
+    parleyPay: ['将所有手牌交给其，然后此牌对你无效', 'Give Them Every Card in Your Hand, Then the Card Has No Effect on You'], parleyChain: ['你横置，且不能响应此牌', 'You Become Chained and Cannot Respond to the Card'],
     embargoRob: ['其随机获得你两张手牌，然后你重置', 'They Take 2 Random Cards From Your Hand, Then You Become Unchained'], embargoRobLow: ['其获得你所有手牌且你失去 1 点体力，然后你重置', 'They Take Your Whole Hand and You Lose 1 Health, Then You Become Unchained'],
     embargoDraw: ['其摸两张牌，然后你摸一张牌并横置', 'They Draw 2, Then You Draw 1 and Become Chained'], embargoFlip: ['其摸两张牌，然后你摸两张牌并翻面', 'They Draw 2, Then You Draw 2 and Flip Your Hero Card'] });
   Object.assign(PROMPT_TEXT, {
     parleyAsk: ['是否对{t}发动【破财消灾】？', 'Use Parley on {t}?'], parleyTargets: ['破财消灾：选择令哪些目标做出选择。', 'Parley: choose which targets must choose.'],
-    parley: ['破财消灾：{t}要你选择一项。', 'Parley: {t} makes you choose one.'], parleyGive: ['破财消灾：交给{t}两张手牌。', 'Parley: give {t} 2 cards from your hand.'],
+    parley: ['破财消灾：{t}要你选择一项。', 'Parley: {t} makes you choose one.'],
     embargo: ['海上封锁：选择一项。', 'Embargo: choose one.'], boardingUse: ['以劫养战：你可以立即使用一张基本牌或谋略牌。', 'Boarding: you may use a basic card or Stratagem now.'] });
   // ══ 三英模式：盟军阵法技（formation）与魔将威慑技（menace）══
   // 阵法技：对所有盟军角色生效；只有持有者存活且在场时才生效（撤退修整中的角色不触发技能、不提供修正）
@@ -17886,9 +17884,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       const box = this.$('.qx-modal .qx-fpkw'); if (!box) return; const grid = box.querySelector('.qx-fpkgrid');
       const z = parseFloat(getComputedStyle(box).zoom) || 1; const nv = this.$('.qx-nav'); const nb = nv ? Math.max(0, nv.getBoundingClientRect().bottom) : 0; const W = (innerWidth - 32) / z, H = (innerHeight - nb - 16) / z;   // 只用导航栏下面的空间，窗口不钻到导航栏底下
       box.style.marginTop = (nb / z) + 'px';
-      const u = this.ui, fd = !!(u && u.req && u.req.options && u.req.options.length && u.req.options.every(k => (E.HEROES[k] || {}).fiend === 1));   // 三英模式点魔将：一排 5 个，4 排正好放完
-      const cols = fd ? 5 : 10, gap = 10, rows = 4; let fw = Math.max(58, Math.min(118, Math.floor((W - 44 - 24 - gap * (cols - 1)) / cols)));
-      if (fd) fw = Math.max(58, Math.min(fw, Math.floor(((Math.min(H, 860) - 150) / rows - gap - 24) * 3 / 4)));
+      const cols = 10, gap = 10; const fw = Math.max(58, Math.min(118, Math.floor((W - 44 - 24 - gap * (cols - 1)) / cols)));   // 魔将 20 名：正好两排
       grid.style.gridTemplateColumns = `repeat(${cols},${fw}px)`;
       grid.style.setProperty('--fpw', fw + 'px'); grid.style.setProperty('--fpf', Math.max(11, Math.min(14, fw / 8)).toFixed(1) + 'px');
       box.style.maxWidth = W + 'px'; box.style.height = 'auto'; box.style.maxHeight = Math.min(H, 860) + 'px';   /* 窗口按武将数量变高：放得下就不留大片空白，放不下才在网格里滚动 */ grid.style.minHeight = '0'; grid.style.flex = '1 1 auto';
