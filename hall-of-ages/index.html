@@ -675,16 +675,16 @@
     skillList(p) {
       const out = [];
       const isa = this.isaOn(p);   // 宿命【冰封】：非锁定技和装备牌的技能无效
-      const odl = this.ordealOn && this.ordealOn(p);   // 【请君入瓮】：非锁定技无效（军备技能不受影响）
+      const odN = this.ordealN ? this.ordealN(p) : 0, odl = odN >= 3, odE = odN >= 2;   // 【请君入瓮】：非锁定技无效（≥3 枚「罪名」）；≥2 枚时军备技能无效
       for (const id of p.skills) if (SKILLS[id] && ((!(p.nullSkills && p.nullSkills[id]) && !((isa || odl) && !SKILLS[id].locked)) || SKILLS[id].perpetual)) out.push({ key: 's:' + id, id, def: SKILLS[id], src: 'hero' });
       if (p.bfRule && SKILLS['bf_' + p.bfRule]) out.push({ key: 'bf:' + p.bfRule, id: 'bf_' + p.bfRule, def: SKILLS['bf_' + p.bfRule], src: 'bf' });   // 孙武：当前生效的「兵法」战局规则（不是技能，不会被失去或无效）   // 被无效的技能暂时不生效
       if (p.wyrd) for (const w of p.wyrd) { const d = SKILLS['wy_' + w.rune]; if (d) out.push({ key: 'w:' + w.uid, id: 'wy_' + w.rune, def: d, src: 'wyrd', w }); }   // 宿命：不是技能（不会被失去或无效），但效果的时机和数值修正照常结算；叠加的每一个单独计算
       for (const slot of ['weapon', 'armor', 'plus', 'minus']) {
-        const c = p.equips[slot]; if (!c || p.nullEquip || isa) continue;   // nullEquip：装备技能无效
+        const c = p.equips[slot]; if (!c || p.nullEquip || isa || odE) continue;   // nullEquip：装备技能无效
         const d = CARD_DEFS[c.name]; if (d && d.skill) out.push({ key: 'e:' + c.id, id: c.name, def: d.skill, src: 'equip', card: c, slot });
       }
       // 【锦龙锐甲】武将牌上的军备牌：视为拥有它们的技能（同名的只算一次；攻击范围不是技能）
-      if (p.piles && p.piles.armory && p.piles.armory.length && p.skills.includes('armory') && !(p.nullSkills && p.nullSkills.armory) && !p.nullEquip && !isa) {
+      if (p.piles && p.piles.armory && p.piles.armory.length && p.skills.includes('armory') && !(p.nullSkills && p.nullSkills.armory) && !p.nullEquip && !isa && !odE) {
         const seen = new Set(); for (const c of p.piles.armory) { if (seen.has(c.name)) continue; seen.add(c.name); const d = CARD_DEFS[c.name]; if (d && d.skill) out.push({ key: 'pe:' + c.id, id: c.name, def: d.skill, src: 'equip', card: c, slot: d.sub, pile: true }); }
       }
       return out;
@@ -727,6 +727,7 @@
     tmFree(card) { if (!card) return false; const r = card.virtual ? (card.subcards || []) : [card]; return r.length > 0 && r.every(c => c && (c.tmMark || c.wjFree) && c.loc && c.loc.zone === 'hand'); }   // 【化形易质】的牌、【安乐】的临时基本牌：无使用次数限制
     strikeLimit(p) { if (this.freeTurn(p)) return Infinity; return Math.max(0, this.q('strikeLimit', 1 + ((p.statAdj && p.statAdj.strike) || 0), p)); }   // statAdj：被技能永久改变的数值（如【唯朕独尊】）
     armorOf(p, use) { // 当前生效的护甲（被无视时返回 null）
+      if (this.ordealN && this.ordealN(p) >= 2) return null;   // 【请君入瓮】：军备技能无效
       const a = p.equips.armor || (p.piles && p.piles.armory && p.skills.includes('armory') && !(p.nullSkills && p.nullSkills.armory) && !p.nullEquip ? p.piles.armory.find(c => (CARD_DEFS[c.name] || {}).sub === 'armor') : null); if (!a) return null;
       if (use && use.data.ignoreArmor && use.data.ignoreArmor.has(p)) return null;
       return a;
@@ -1435,7 +1436,6 @@
         const name = typeof v.as === 'function' ? v.as(this, p, cs, ctx, ans) : v.as;
         if (!name) return null;
         const vc = virtualCard(name, cs, { viaSkill: inst.id });
-        if (cs.some(c => c.suit === 'heart') && this.ordealOn && this.ordealOn(p)) return null;   // 【请君入瓮】：不能使用或打出红桃牌（转化也不行）
         if (patterns && !matches(vc, patterns)) return null;
         return vc;
       }
@@ -3160,6 +3160,7 @@
   };
   OPTION_TEXT.lever0 = ['将你的体力值调整为你们体力值之和的一半（向上取整）', 'Your Health to Half the Total (Round Up)']; OPTION_TEXT.lever1 = ['将你的体力值调整为你们体力值之和的一半（向下取整）', 'Your Health to Half the Total (Round Down)'];
   OPTION_TEXT.lever2 = ['将其体力值调整为你们体力值之和的一半（向上取整）', 'Their Health to Half the Total (Round Up)']; OPTION_TEXT.lever3 = ['将其体力值调整为你们体力值之和的一半（向下取整）', 'Their Health to Half the Total (Round Down)'];
+  PROMPT_TEXT.scapegoatPick = ['栽赃陷害：先选择一名拥有「罪名」标记的角色，再选择获得此标记并受到其【杀】的角色。', 'Scapegoat: choose a character with a Guilt token, then the character who gains it and is hit by their {Strike}.'];
   PROMPT_TEXT.leverOpt = ['撬动乾坤：你们的体力值之和为 {n}，选择一项：', 'Lever: your combined health is {n}. Choose one:'];
   S.mirror = {
     name: ['聚光焚舟', 'MIRROR'], type: 'normal',
@@ -5523,7 +5524,7 @@
   };
   S.address = {
     name: ['兄弟阋墙', 'ADDRESS'], type: 'normal',
-    desc: ['出牌阶段限一次，你可以令两名角色拼点：没赢的角色（若点数相同则为双方），你各弃置其两张牌。', 'Once per Play phase, make two characters contest: you discard 2 cards from each character who did not win (both, on a tie).'],
+    desc: ['出牌阶段限一次，你可以令两名角色拼点：没赢的角色（若点数相同则为双方），你各弃置其两张牌；若赢的角色不为你，你摸两张牌。', 'Once per Play phase, make two characters contest: you discard 2 cards from each character who did not win (both, on a tie). If the winner is not you, draw 2.'],
     active: {
       cards: { min: 0, max: 0 }, targets: { min: 2, max: 2, filter: (g, p, t) => t.hand.length > 0 },
       can: (g, p) => !p.phaseState.address && g.alive.filter(t => t.hand.length > 0).length >= 2,
@@ -5540,9 +5541,10 @@
           const cs = yield* g.chooseCardsOf(p, loser, 'he', 2, 'addressDiscard', { skill: 'address', target: loser.seat });
           if (cs.length && !(yield* g.discardReplaced(loser, cs, p, 'address'))) { yield* g.moveCards({ cards: cs, to: 'discard', by: p.seat, reason: 'address' }); for (const c of cs) g.log('discardOf', { by: p.seat, seat: loser.seat, card: c.id }); yield* g.trigger('discarded', { player: loser, cards: cs, by: p, reason: 'address' }); }
         }
+        if (winner && winner !== p && !p.dead && !g.over) yield* g.draw(p, 2, 'address');   // 赢的角色不是你：摸两张（点数相同没有人赢，不摸）
       },
     },
-    ai: { play: (g, me, inst, A) => { const en = g.alive.filter(t => t !== me && hnV(g, t) > 0 && A.rel(g, me, t) < -0.15).sort((a, b) => b.cardCount - a.cardCount); if (!en.length) return []; const other = en[1] || g.alive.filter(t => t !== en[0] && t !== me && hnV(g, t) > 0 && A.rel(g, me, t) < 0.15).sort((a, b) => A.rel(g, me, a) - A.rel(g, me, b))[0]; if (!other) return [];   /* 另一方也不能是队友（拼输了要被弃两张） */ return [{ score: 2.4, ans: { action: 'skill', skill: inst.key, targets: [other.seat, en[0].seat] } }]; } },
+    ai: { play: (g, me, inst, A) => { const en = g.alive.filter(t => t !== me && hnV(g, t) > 0 && A.rel(g, me, t) < -0.15).sort((a, b) => b.cardCount - a.cardCount); if (!en.length) return []; const other = en[1] || g.alive.filter(t => t !== en[0] && t !== me && hnV(g, t) > 0 && A.rel(g, me, t) < 0.15).sort((a, b) => A.rel(g, me, a) - A.rel(g, me, b))[0]; if (!other) return [];   /* 另一方也不能是队友（拼输了要被弃两张） */ return [{ score: 3.4, ans: { action: 'skill', skill: inst.key, targets: [other.seat, en[0].seat] } }]; } },
   };
 
   // ── 玻利瓦尔 ──
@@ -7645,79 +7647,101 @@
     parley: ['破财消灾：{t}要你选择一项。', 'Parley: {t} makes you choose one.'],
     embargo: ['海上封锁：选择一项。', 'Embargo: choose one.'], boardingUse: ['以劫养战：你可以立即使用一张基本牌或谋略牌。', 'Boarding: you may use a basic card or Stratagem now.'] });
   // ── 来俊臣（魔将）──
-  H.laijunchen = { faction: 'fiend', hp: 7, gender: 'male', hidden: true, fiend: 1, fiendNext: 'laijunchen_fiend', skills: ['fabrication', 'scapegoat'], name: ['来俊臣', 'Lai Junchen'], title: ['武周酷吏', 'The Cruel Inquisitor'], rating: 9 };
+  H.laijunchen = { faction: 'fiend', hp: 8, gender: 'male', hidden: true, fiend: 1, fiendNext: 'laijunchen_fiend', skills: ['fabrication', 'scapegoat'], name: ['来俊臣', 'Lai Junchen'], title: ['武周酷吏', 'The Cruel Inquisitor'], rating: 9 };
   H.laijunchen_fiend = { faction: 'fiend', hp: 4, gender: 'male', hidden: true, fiend: 2, skills: ['fabrication', 'scapegoat', 'ordeal', 'impunity'], name: ['来俊臣', 'Lai Junchen'], title: ['罗刹狱主', 'The Demon Jailer'], rating: 9 };
-  // 「罪名」标记：全场最多一枚（marks.guilt = 1，marks.guiltBy = 最初给出它的角色）；阵亡 / 撤退、或场上没有【欲加之罪】【只手遮天】时移除（tokSweep）
-  const guiltOf = g => g.alive.find(q => q.marks && q.marks.guilt) || null; E.guiltOf = guiltOf;
+  // 「罪名」标记（marks.guilt = 数量，marks.guiltBy = 最近给出它的角色）：阵亡 / 撤退、或场上没有【欲加之罪】【只手遮天】时移除（tokSweep）
+  const guiltN = q => (q && !q.dead && q.marks && q.marks.guilt) || 0; E.guiltN = guiltN;
   const hasLive = (q, id) => q.skills.includes(id) && !(q.nullSkills && q.nullSkills[id]);
-  const guiltGive = (g, t, o) => { t.marks.guilt = 1; t.marks.guiltBy = o.seat; g.log('guiltGain', { seat: t.seat, by: o.seat }); };
-  const guiltMove = function* (g, a, b, o) { a.marks.guilt = 0; delete a.marks.guiltBy; b.marks.guilt = 1; b.marks.guiltBy = o.seat; g.log('guiltMove', { seat: b.seat, from: a.seat, by: o.seat }); yield* g.trigger('guiltMoved', { from: a, to: b }); };
-  // 拥有「罪名」的角色受【请君入瓮】影响：非锁定技无效（引擎 skillList）、不能使用或打出红桃牌
-  E.Game.prototype.ordealOn = function (p) { return !!(p && !p.dead && p.marks && p.marks.guilt) && this.players.some(q => q !== p && !q.dead && hasLive(q, 'ordeal')); };
+  const guiltAdd = (g, t, n, o) => { t.marks.guilt = guiltN(t) + n; t.marks.guiltBy = o.seat; g.log('guiltGain', { seat: t.seat, by: o.seat, n }); };
+  const guiltOff = (q, n) => { q.marks.guilt = Math.max(0, guiltN(q) - n); if (!q.marks.guilt) delete q.marks.guiltBy; };
+  const guiltMove = function* (g, a, b, n, o) { guiltOff(a, n); b.marks.guilt = guiltN(b) + n; b.marks.guiltBy = o.seat; g.log('guiltMove', { seat: b.seat, from: a.seat, by: o.seat, n }); yield* g.trigger('guiltMoved', { from: a, to: b }); };
+  // 【请君入瓮】：p 受影响的「罪名」数量（没有生效中的【请君入瓮】则为 0）；≥2 军备技能无效，≥3 非锁定技无效（引擎 skillList）
+  E.Game.prototype.ordealN = function (p) { const n = guiltN(p); return n && this.players.some(q => q !== p && !q.dead && hasLive(q, 'ordeal')) ? n : 0; };
+  E.Game.prototype.ordealOn = function (p) { return this.ordealN(p) >= 3; };
   S.fabrication = {
     name: ['欲加之罪', 'FABRICATION'], type: 'locked', locked: true,
-    desc: ['锁定技，任意角色的回合开始时，若场上没有「罪名」标记，你令一名其他角色获得 1 枚「罪名」标记。当拥有「罪名」标记的角色使用基本牌或谋略牌仅指定一名其他角色为目标后，将「罪名」标记移至该角色，且此牌不能被响应。拥有「罪名」标记的角色的回合结束时，其失去 1 点体力。',
-      'Compulsory skill. At the start of any character\'s turn, if no one has the Guilt token, another character of your choice gains it. After the character with the Guilt token uses a basic card or Stratagem and chooses exactly one other character as its target, the token moves to that character and the card cannot be responded to. At the end of their turn, the character with the Guilt token loses 1 health.'],
+    desc: ['锁定技，其他角色的回合开始时，其获得 1 枚「罪名」标记。当拥有「罪名」标记的角色使用基本牌或谋略牌仅指定一名其他角色为目标后，将其 1 枚「罪名」标记移至目标角色；若目标角色不为你，此牌不能被响应。拥有「罪名」标记的角色的回合结束时，其失去 1 点体力。',
+      'Compulsory skill. At the start of another character\'s turn, they gain 1 Guilt token. After a character with a Guilt token uses a basic card or Stratagem and chooses exactly one other character as its target, move 1 Guilt token from them to the target; if you are not the target, the card cannot be responded to. At the end of their turn, a character with a Guilt token loses 1 health.'],
     triggers: {
-      turnStart: { optional: false, can: (g, o, d) => !o.dead && !guiltOf(g) && g.alive.some(q => q !== o),
-        *on(g, o) { const cs = g.alive.filter(q => q !== o); const r = cs.length > 1 ? yield* g.chooseTargets(o, cs, 1, 1, 'fabrication', { skill: 'fabrication' }) : cs; const t = (r && r[0]) || cs[0]; if (t && !t.dead && !guiltOf(g)) guiltGive(g, t, o); } },
-      targetConfirmed: { optional: false, first: true, can: (g, o, d) => { const u = d.use, a = u.from; return !!a && !a.dead && !!a.marks.guilt && !u.opts.response && !u.data.aborted && u.targets.length === 1 && u.targets[0] !== a && !u.targets[0].dead && ['basic', 'stratagem'].includes((E.CARD_DEFS[u.card.name] || {}).type); },
-        *on(g, o, d) { const u = d.use, t = u.targets[0]; u.data.unvetoable = true; u.noResponse.add(t); yield* guiltMove(g, u.from, t, o); } },
-      turnEnd: { optional: false, can: (g, o, d) => { const p = d.player; return !!p && !p.dead && !!p.marks.guilt && p.marks.guiltEnd !== (g.turnSeq || 0); },
+      turnStart: { optional: false, can: (g, o, d) => !o.dead && !!d.player && d.player !== o && !d.player.dead, *on(g, o, d) { guiltAdd(g, d.player, 1, o); } },
+      targetConfirmed: { optional: false, first: true, can: (g, o, d) => { const u = d.use, a = u.from; return !!a && guiltN(a) > 0 && !u.opts.response && !u.data.aborted && u.targets.length === 1 && u.targets[0] !== a && !u.targets[0].dead && ['basic', 'stratagem'].includes((E.CARD_DEFS[u.card.name] || {}).type); },
+        *on(g, o, d) { const u = d.use, t = u.targets[0]; if (t !== o) { u.data.unvetoable = true; u.noResponse.add(t); } yield* guiltMove(g, u.from, t, 1, o); } },
+      turnEnd: { optional: false, can: (g, o, d) => { const p = d.player; return !!p && guiltN(p) > 0 && p.marks.guiltEnd !== (g.turnSeq || 0); },
         *on(g, o, d) { const p = d.player; p.marks.guiltEnd = g.turnSeq || 0; yield* g.loseHp(p, 1, 'fabrication', o); } },
     },
-    ai: { targets: (g, me, req, A) => { const L = req.options.map(s => g.p(s)); const e = L.filter(q => A.rel(g, me, q) < 0.05); return [(e.length ? e : L).sort((a, b) => (a.hp - b.hp) || (g.distance(me, a) - g.distance(me, b)))[0].seat]; } },
   };
+  const scapeX = p => Math.max(1, p.maxHp - Math.max(0, p.hp));
   S.scapegoat = {
-    name: ['栽赃陷害', 'SCAPEGOAT'], type: 'locked', locked: true,
-    desc: ['锁定技，每回合限一次，当「罪名」标记移动后，你于当前使用的牌结算后回复 1 点体力并摸两张牌。', 'Compulsory skill. Once per turn, after the Guilt token moves, recover 1 health and draw 2 once the card being used has resolved.'],
-    triggers: { guiltMoved: { optional: false, silent: true, allowDying: true, can: (g, o) => !o.dead && o.marks.scapeT !== (g.turnSeq || 0),
-      *on(g, o) {
-        o.marks.scapeT = g.turnSeq || 0;
-        const run = function* () { if (o.dead || g.over || !hasLive(o, 'scapegoat')) return; g.log('skill', { seat: o.seat, skill: 'scapegoat' }); if (o.hp < o.maxHp) yield* g.recover(o, 1, o); if (!o.dead) yield* g.draw(o, 2, 'scapegoat'); };
-        if (g.useDepth > 0) { g.afterUse = g.afterUse || []; g.afterUse.push(run); } else yield* run();
-      } } },
+    name: ['栽赃陷害', 'SCAPEGOAT'], type: 'normal',
+    desc: ['出牌阶段限 X 次（X 为你已损失的体力值且至少为 1），你可以选择一名拥有「罪名」标记的角色和另一名其他角色，将前者的 1 枚「罪名」标记移至后者，视为前者对后者使用一张无距离限制的【杀】。每回合限一次，当「罪名」标记移动后，你摸两张牌。',
+      'X times per Play phase (X is the health you have lost, at least 1), you may choose a character with a Guilt token and then a different character other than yourself. Move 1 Guilt token from the first to the second, and the first is treated as using a {Strike} on the second with no distance limit. Once per turn, after a Guilt token moves, draw 2.'],
+    active: {
+      prompt: 'scapegoatPick',
+      cards: { min: 0, max: 0 }, targets: { min: 2, max: 2, filter: (g, p, t, sel) => (sel || []).length === 0 ? guiltN(t) > 0 && g.alive.some(q => q !== p && q !== t) : t !== p && t !== sel[0] },
+      can: (g, p) => (p.phaseState.scapegoat || 0) < scapeX(p) && g.alive.some(a => guiltN(a) > 0 && g.alive.some(b => b !== p && b !== a)),
+      valid: (g, p, cards, targets) => targets.length === 2 && targets[0] !== targets[1] && guiltN(targets[0]) > 0 && targets[1] !== p,
+      *use(g, p, cards, targets) {
+        p.phaseState.scapegoat = (p.phaseState.scapegoat || 0) + 1; const [a, b] = targets;
+        yield* guiltMove(g, a, b, 1, p);
+        const v = V('strike', [], { viaSkill: 'scapegoat' });
+        if (!a.dead && !b.dead && g.targetAllowed(a, b, v)) yield* g.useCard(a, v, [b], { noCount: true, ignoreDistance: true });
+      },
+    },
+    triggers: { guiltMoved: { optional: false, noCue: true, allowDying: true, can: (g, o) => !o.dead && o.marks.scapeT !== (g.turnSeq || 0), *on(g, o) { o.marks.scapeT = g.turnSeq || 0; yield* g.draw(o, 2, 'scapegoat'); } } },
+    ai: { play(g, me, inst, A) {
+      const out = [], ord = hasLive(me, 'ordeal'), H = g.alive.filter(q => guiltN(q) > 0), chain = hasLive(me, 'fabrication');
+      for (const b of g.alive) { if (b === me || A.rel(g, me, b) > -0.05) continue;
+        for (const a of H) { if (a === b) continue; const more = chain && guiltN(a) >= 2, foe = A.rel(g, me, a) < 0;
+          const dmg = 1 + (ord ? 1 : 0), kill = b.hp <= dmg; let s = 2.6 + (kill ? 2.5 : 0) + (ord ? 0.8 : 0) + (more ? 1.6 : b.hand.length ? 0.4 / b.hand.length : 1) + Math.max(0, 5 - b.hp) * 0.2;
+          if (a === me) s += guiltN(me) === 1 || more ? 1.5 : 0.8; else if (!foe) s += 0.3;   // 先把自己身上的「罪名」甩出去
+          out.push({ score: s, ans: { action: 'skill', skill: inst.key, targets: [a.seat, b.seat] } }); } }
+      return out;
+    } },
   };
   S.ordeal = {
     name: ['请君入瓮', 'ORDEAL'], type: 'locked', locked: true, fiend: true,
-    desc: ['锁定技，拥有「罪名」标记的其他角色的非锁定技无效，其不能使用或打出红桃牌，且受到的伤害 +1。', 'Compulsory skill. While another character has the Guilt token, their non-Compulsory skills have no effect, they cannot use or play Hearts, and damage they take is increased by 1.'],
-    mods: { forbid: (g, o, v, p, c) => v || !!(p && p !== o && p.marks && p.marks.guilt && c && c.suit === 'heart'), useAllowed: (g, o, v, p, c) => v && !(c && p !== o && p.marks && p.marks.guilt && c.suit === 'heart') },
-    triggers: { damageTaking: { optional: false, can: (g, o, d) => !!d.to && d.to !== o && !d.to.dead && !!d.to.marks.guilt && d.amount > 0, *on(g, o, d) { d.amount += 1; } } },
+    desc: ['锁定技，其他角色拥有至少 1 枚「罪名」标记时，其受到的伤害 +1；至少 2 枚时，其军备技能也无效；至少 3 枚时，其非锁定技也无效。',
+      'Compulsory skill. While another character has at least 1 Guilt token, damage they take is increased by 1. With at least 2, their Arsenal skills also have no effect. With at least 3, their non-Compulsory skills also have no effect.'],
+    triggers: { damageTaking: { optional: false, can: (g, o, d) => !!d.to && d.to !== o && guiltN(d.to) > 0 && d.amount > 0, *on(g, o, d) { d.amount += 1; } } },
   };
   S.impunity = {
     name: ['只手遮天', 'IMPUNITY'], type: 'locked', locked: true, fiend: true,
-    desc: ['锁定技，若你拥有「罪名」标记，你不能成为其他角色使用牌的目标。当你进入濒死状态时，若你没有「罪名」标记，你将体力回复至 1 点，随机获得所有其他角色的各一张牌，然后将「罪名」标记移至你；若你拥有「罪名」标记，你立即死亡。',
-      'Compulsory skill. While you have the Guilt token, you cannot be targeted by cards other characters use. When you enter the dying state: if you do not have the Guilt token, recover to 1 health, take 1 random card from each other character, then move the token to yourself; if you have it, you die at once.'],
-    mods: { canTarget: (g, o, v, user, t) => (v && t === o && user !== o && o.marks.guilt ? false : v) },
+    desc: ['锁定技，当你进入濒死状态时，若有其他角色拥有「罪名」标记，你选择其中一名角色，将体力回复至 1 点，随机获得其 X 张牌（X 为其拥有的「罪名」标记数），然后将其所有「罪名」标记移至你；否则你立即死亡。',
+      'Compulsory skill. When you enter the dying state: if any other character has a Guilt token, choose one of them, recover to 1 health, take X random cards from them (X is the number of Guilt tokens they have), then move all their Guilt tokens to yourself. Otherwise, you die at once.'],
     triggers: { enterDying: { optional: false, first: true, can: (g, o, d) => d.player === o && !o.dead && o.hp <= 0,
       *on(g, o, d) {
-        if (o.marks.guilt) { g.log('guiltDeath', { seat: o.seat }); yield* g.die(o, d.source || null, d); return; }
+        const cs0 = g.seatOrderFrom(o).filter(q => q !== o && guiltN(q) > 0);
+        if (!cs0.length) { g.log('guiltDeath', { seat: o.seat }); yield* g.die(o, d.source || null, d); return; }
+        const r = cs0.length > 1 ? yield* g.chooseTargets(o, cs0, 1, 1, 'impunity', { skill: 'impunity' }) : cs0; const q = (r && r[0]) || cs0[0], n = guiltN(q);
         yield* g.recover(o, 1 - o.hp, o);
-        for (const q of g.seatOrderFrom(o)) { if (o.dead || g.over) return; if (q === o || q.dead) continue; const cs = [...q.hand, ...q.equipList]; if (cs.length) yield* g.gainCards(o, [g.pick(cs)], 'impunity', q); }
-        if (o.dead || g.over || o.marks.guilt) return;
-        const h = guiltOf(g); if (h) yield* guiltMove(g, h, o, o); else guiltGive(g, o, o);
+        if (o.dead || g.over) return;
+        if (!q.dead && n) { const all = [...q.hand, ...q.equipList], got = []; while (got.length < n && all.length) { const c = g.pick(all); all.splice(all.indexOf(c), 1); got.push(c); } if (got.length) yield* g.gainCards(o, got, 'impunity', q); }
+        if (o.dead || g.over) return;
+        if (guiltN(q) > 0) yield* guiltMove(g, q, o, guiltN(q), o);
       } } },
+    ai: { targets: (g, me, req, A) => { const v = q => Math.min(guiltN(q), q.hand.length + q.equipList.length) * (A.rel(g, me, q) > 0 ? 0.3 : 1) + (q === g.current ? 0.6 : 0); return [req.options.map(s => g.p(s)).sort((a, b) => v(b) - v(a))[0].seat]; } },   // 能拿的牌越多越好；当前回合的人马上就会把「罪名」甩掉，优先用他
   };
-  PROMPT_TEXT.fabrication = ['欲加之罪：选择一名其他角色获得「罪名」标记。', 'Fabrication: choose who gains the Guilt token.'];
-  // AI 出牌评分：拥有「罪名」的人想把它推出去；来俊臣已隐身 / 快死时盟军的取舍（只用公开信息）
+  PROMPT_TEXT.impunity = ['只手遮天：选择一名拥有「罪名」标记的角色为你顶罪。', 'Impunity: choose a character with a Guilt token to take the blame.'];
+  // AI 出牌评分：拥有「罪名」的人想把它推出去；来俊臣能不能顶罪复活，看别人身上还有没有「罪名」（只用公开信息）
   E.guiltAdj = (g, me, cands, A) => {
-    const h = guiltOf(g); if (!h) return; const L = g.alive.find(q => hasLive(q, 'fabrication')); if (!L) return; const ord = hasLive(L, 'ordeal'), imp = hasLive(L, 'impunity');
-    const bst = t => ['basic', 'stratagem'].includes(t);
+    const L = g.alive.find(q => hasLive(q, 'fabrication')); if (!L || !g.alive.some(q => guiltN(q) > 0)) return; const ord = hasLive(L, 'ordeal'), imp = hasLive(L, 'impunity'), mine = guiltN(me);
+    const others = g.alive.reduce((n, q) => n + (q === L ? 0 : guiltN(q)), 0);
     for (const c of cands) {
       const a = c.ans; if (a.action !== 'card' || !a.targets || a.targets.length !== 1) continue; const t = g.p(a.targets[0]); if (!t || t === me) continue;
-      const card = g.cards[a.cardIds[0]], nm = a.asName || (card && card.name), ty = (E.CARD_DEFS[nm] || {}).type; if (!bst(ty)) continue;
-      const dmg = E.family({ name: nm }) === 'strike' || ['duel', 'greekfire'].includes(nm), foe = A.rel(g, me, t) < 0, x = 1 + (me.turnState.drunk ? 1 : 0);
-      if (me === h) {
-        let s = 1 + (me.hp <= 1 ? 4 : 0);
-        if (me === L) s = 2.2 + (me.hp <= 1 ? 5 : 0) + (dmg && ord ? 1 : 0);
-        else if (t === L) { s += dmg ? 0.8 : 0.2; if (imp && dmg && L.hp <= x) s += foe ? 20 : -20; else if (imp) { let n = 0; for (const q of g.seatOrderFrom(me).slice(1)) { if (q === L) break; if (A.rel(g, me, q) > 0) n++; } s -= 1.2 + 0.9 * n; if (L.hp <= 2) s += 0.8; } else s -= 0.9; }
-        c.score += s;
-      } else if (me === L && t === h && ord && dmg) c.score += 1.2;
-      else if (t === L && imp && dmg && L !== h && foe && L.hp <= x) c.score -= 4;
+      const card = g.cards[a.cardIds[0]], nm = a.asName || (card && card.name), ty = (E.CARD_DEFS[nm] || {}).type; if (!['basic', 'stratagem'].includes(ty)) continue;
+      const dmg = E.family({ name: nm }) === 'strike' || ['duel', 'greekfire'].includes(nm), foe = A.rel(g, me, t) < 0, x = 1 + (me.turnState.drunk ? 1 : 0); let s = 0;
+      if (mine) {
+        s = mine === 1 ? 1.2 + (me.hp <= 1 ? 4 : 0) : 0.6 + (me !== L && ord ? 0.4 : 0);   // 只剩一枚：推掉就不用失去体力
+        if (dmg && foe && t !== L) s += 0.6;   // 不能被响应
+        if (me !== L && t !== L && !foe) s -= 0.9 + (ord && dmg ? 1 : 0);
+      }
+      if (ord && dmg && t !== L && (mine || guiltN(t))) s += foe ? 1.2 : -1.2;
+      if (t === L && imp && dmg && L.hp <= x) { const left = others - (mine && me !== L ? 1 : 0); s += left <= 0 ? (foe ? 20 : -20) : (foe ? 0.3 : -6); }   // 所有人都洗清了：能直接处决
+      c.score += s;
     }
-    if (me === h && me !== L) for (const c of me.hand) {   // 没有更好的办法时，用拆 / 顺把「罪名」推给自己人
-      if (!['pilfer', 'sabotage'].includes(c.name) || !g.playable(me, c)) continue;
-      for (const t of g.targetCandidates(me, c, [])) { if (t === L || t === me || A.rel(g, me, t) <= 0) continue; if (cands.some(k => k.ans.cardIds && k.ans.cardIds[0] === c.id && k.ans.targets && k.ans.targets[0] === t.seat)) continue; cands.push({ score: me.hp <= 1 ? 3.5 : me.hp < t.hp ? 1 : 0.2, ans: { action: 'card', cardIds: [c.id], targets: [t.seat] } }); }
+    if (mine === 1 && me !== L && (me.hp <= 1 || (imp && L.hp <= 1 && A.rel(g, me, L) < 0 && others === 1))) for (const c of me.hand) {   // 命悬一线时，用拆 / 顺把「罪名」推给自己人
+      if (me.hp > 1 || !['pilfer', 'sabotage'].includes(c.name) || !g.playable(me, c)) continue;
+      for (const t of g.targetCandidates(me, c, [])) { if (t === L || t === me || A.rel(g, me, t) <= 0) continue; if (cands.some(k => k.ans.cardIds && k.ans.cardIds[0] === c.id && k.ans.targets && k.ans.targets[0] === t.seat)) continue; cands.push({ score: 3.5, ans: { action: 'card', cardIds: [c.id], targets: [t.seat] } }); }
     }
   };
   // ══ 三英模式：盟军阵法技（formation）与魔将威慑技（menace）══
@@ -8771,10 +8795,10 @@
   // 以后新增武将：在技能定义里写 seekAt: [...]，或补进这张表
   // 不收录：【时光回溯】（回合开始时记录、回合结束时才回溯，发现的技能在准备阶段结束时就失去了，回溯永远发生不了）
   const SEEK_AT = {
-    turnStart: ['fabrication', 'preach', 'redemption', 'slumber', 'telescope', 'enlighten', 'inferno', 'coronation', 'inevitable', 'eternity', 'cuckoo', 'ambition', 'lupa', 'apotheosis', 'tribute', 'roar', 'mandate', 'automata', 'uprising'],
+    turnStart: ['preach', 'redemption', 'slumber', 'telescope', 'enlighten', 'inferno', 'coronation', 'inevitable', 'eternity', 'cuckoo', 'ambition', 'lupa', 'apotheosis', 'tribute', 'roar', 'mandate', 'automata', 'uprising'],
     finish: ['pearl', 'telescope', 'favor', 'vendetta', 'overhang', 'aquila', 'automata', 'homeward'],   // 【魂归故里】：回合结束时（没有「魂」才发动）
     damaged: ['divert', 'narrows', 'unchain', 'vengeance', 'calling', 'trade', 'exile', 'ravage', 'wrath', 'centralize', 'forbear', 'treason', 'purge', 'frenzy', 'pillage', 'mandate', 'unbeaten', 'guernsey'],   // 【百战百胜】受到伤害后令来源执行相同效果；【孤岛藏锋】受到伤害后与来源交换手牌并造成伤害
-    play: ['schiltron', 'reform', 'eppur', 'vici', 'allure', 'lever', 'lecture', 'proof', 'anoint', 'domesday', 'alliance', 'journal', 'codex', 'invert', 'scheme', 'fireship', 'volley', 'emancipate', 'address', 'lamp', 'laurel', 'coil', 'intrigue', 'marrow', 'beguile', 'dominion', 'slander', 'purge', 'charm', 'fiat',
+    play: ['scapegoat', 'schiltron', 'reform', 'eppur', 'vici', 'allure', 'lever', 'lecture', 'proof', 'anoint', 'domesday', 'alliance', 'journal', 'codex', 'invert', 'scheme', 'fireship', 'volley', 'emancipate', 'address', 'lamp', 'laurel', 'coil', 'intrigue', 'marrow', 'beguile', 'dominion', 'slander', 'purge', 'charm', 'fiat',
       'elenchus', 'longing', 'suzerain', 'gambit', 'voyage', 'lucky', 'press', 'minutiae', 'lepanto', 'quixote', 'siege', 'delaware', 'candlesticks', 'revolutionary', 'destiny', 'heptachord', 'surprise'],   /* 【七弦神律】：出牌阶段限一次交换两个弦音；获得时体力上限变为 7，失去后保留 */   // 新武将：逐个对照描述，只收出牌阶段主动发动的技能（【抒情残篇】【宽仁厚德】【曲诉衷肠】【精密解剖】等出牌阶段内被动触发的不算）
   };
   const seekAt = (id, ev) => { const d = S[id]; return !!d && ((d.seekAt && d.seekAt.includes(ev)) || SEEK_AT[ev].includes(id)); };
@@ -9887,8 +9911,8 @@
   H.prometheus = { faction: 'god', god: true, seatArt: 'fiend/seat-prometheus.webp', hp: 3, gender: 'male', skills: ['firebrand', 'promethean'], name: ['普罗米修斯', 'Prometheus'], title: ['盗火者', 'The Firebringer'], rating: 10 };
   E.GOD_ORDER.push('prometheus');
   // 技能标签：「赐火」里「获得两个随机进攻 / 防御技能」的技能池
-  E.SK_OFF = new Set(["campaign", "gordian", "rubicon", "vici", "alps", "cannae", "comrades", "chariot", "allure", "elenchus", "hemlock", "ambush", "gambit", "calling", "triumph", "domesday", "knights", "voyage", "scheme", "soliloquy", "plunder", "fireship", "volley", "reform", "lepanto", "quixote", "kanun", "siege", "judith", "austerlitz", "square", "address", "radiate", "coil", "destiny", "evolve", "delaware", "redshirts", "revolutionary", "intrigue", "inferno", "ashes", "revel", "cruelty", "tyranny", "marrow", "doomsign", "beguile", "thrice", "pursuit", "wrath", "charge", "supremacy", "dominion", "nightshade", "vendetta", "heresy", "barren", "overhang", "slander", "rapine", "venom", "purge", "eradicate", "charm", "glamour", "encroach", "scutage", "fiat", "parley", "embargo", "barrage", "boarding", "fabrication", "ordeal", "surprise", "roar", "crescent", "majesty", "thunderbolt", "usurp"]);
-  E.SK_DEF = new Set(["divert", "zama", "narrows", "vengeance", "feud", "paladins", "valiant", "ransom", "undying", "retreat", "freedom", "bulwark", "lure", "unbeaten", "mystic", "mantle", "sophist", "gravity", "returnx", "lamp", "tend", "current", "neverlost", "teano", "ravage", "bloodmoon", "apotheosis", "abyss", "mandate", "graft", "ankh", "rewind", "allseeing", "scapegoat", "impunity"]);
+  E.SK_OFF = new Set(["campaign", "gordian", "rubicon", "vici", "alps", "cannae", "comrades", "chariot", "allure", "elenchus", "hemlock", "ambush", "gambit", "calling", "triumph", "domesday", "knights", "voyage", "scheme", "soliloquy", "plunder", "fireship", "volley", "reform", "lepanto", "quixote", "kanun", "siege", "judith", "austerlitz", "square", "address", "radiate", "coil", "destiny", "evolve", "delaware", "redshirts", "revolutionary", "intrigue", "inferno", "ashes", "revel", "cruelty", "tyranny", "marrow", "doomsign", "beguile", "thrice", "pursuit", "wrath", "charge", "supremacy", "dominion", "nightshade", "vendetta", "heresy", "barren", "overhang", "slander", "rapine", "venom", "purge", "eradicate", "charm", "glamour", "encroach", "scutage", "fiat", "parley", "embargo", "barrage", "boarding", "fabrication", "scapegoat", "ordeal", "surprise", "roar", "crescent", "majesty", "thunderbolt", "usurp"]);
+  E.SK_DEF = new Set(["divert", "zama", "narrows", "vengeance", "feud", "paladins", "valiant", "ransom", "undying", "retreat", "freedom", "bulwark", "lure", "unbeaten", "mystic", "mantle", "sophist", "gravity", "returnx", "lamp", "tend", "current", "neverlost", "teano", "ravage", "bloodmoon", "apotheosis", "abyss", "mandate", "graft", "ankh", "rewind", "allseeing", "impunity"]);
   const pmPool = (g, t, tag) => { const out = new Set(); for (const f of ['classical', 'medieval', 'renaissance', 'revolution', 'god', 'fiend']) for (const id of facSkills(f)) out.add(id); return [...out].filter(id => (!tag || tag.has(id)) && !t.skills.includes(id) && g.canGainSkill(t, id) && S[id] && !S[id].hidden && !S[id].formation && !S[id].menace); };
   const pmGainRand = function* (g, t, n, tag) { for (let i = 0; i < n && !t.dead; i++) { const p = pmPool(g, t, tag); if (!p.length) break; yield* g.gainSkillY(t, g.pick(p), 'promethean'); } };
   const pmOwnSk = t => t.skills.filter(id => { const d = S[id]; return d && !d.hidden && !d.formation && !d.menace && !d.perpetual; });
@@ -11194,9 +11218,9 @@ formlockedTag: ['阵法技', 'Formation skill'], formactiveTag: ['阵法技', 'F
         case 'pressBack': return ['', zh ? `印刷牌 ${C(e.card)} 回到${S(e.seat)}的手牌` : `The printed ${C(e.card)} returns to ${S(e.seat)}'s hand`];
         case 'tempVoid': return ['', zh ? `临时牌 ${C(e.card)} 被移出游戏` : `The temporary ${C(e.card)} is removed from the game`];
         case 'chainProof': return ['', zh ? `${S(e.seat)}不能被横置` : `${S(e.seat)} cannot be chained`];
-        case 'guiltGain': return ['', zh ? `${S(e.seat)}获得「罪名」标记` : `${S(e.seat)} gains the Guilt token`];
-        case 'guiltMove': return ['', zh ? `「罪名」标记从${S(e.from)}移至${S(e.seat)}` : `The Guilt token moves from ${S(e.from)} to ${S(e.seat)}`];
-        case 'guiltDeath': return ['hurt', zh ? `${S(e.seat)}拥有「罪名」标记，立即死亡` : `${S(e.seat)} has the Guilt token and dies at once`];
+        case 'guiltGain': return ['', zh ? `${S(e.seat)}获得 ${e.n || 1} 枚「罪名」标记` : `${S(e.seat)} gains ${e.n || 1} Guilt token${(e.n || 1) > 1 ? 's' : ''}`];
+        case 'guiltMove': return ['', zh ? `${S(e.from)}的 ${e.n || 1} 枚「罪名」标记移至${S(e.seat)}` : `${e.n || 1} Guilt token${(e.n || 1) > 1 ? 's move' : ' moves'} from ${S(e.from)} to ${S(e.seat)}`];
+        case 'guiltDeath': return ['hurt', zh ? `${S(e.seat)}无人顶罪，立即死亡` : `${S(e.seat)} has no one left to blame and dies at once`];
         case 'parleyMute': return ['', zh ? `${S(e.seat)}不能响应此【${N(e.card)}】` : `${S(e.seat)} cannot respond to this ${N(e.card)}`];
         case 'fiat': { const ty = { basic: ['基本牌', 'basic cards'], stratagem: ['谋略牌', 'Stratagems'], omen: ['天兆牌', 'Omens'], equip: ['军备牌', 'Arsenal cards'] }[e.cat] || ['', '']; return ['', zh ? `${S(e.seat)}选择了${ty[0]}：所有角色弃置其他类别的手牌` : `${S(e.seat)} chooses ${ty[1]}: every character discards all other cards in hand`]; }
         case 'tempMake': if (e.reason === 'fiat') return ['', zh ? `${S(e.seat)}获得 ${e.cards.length} 张临时牌` : `${S(e.seat)} gains ${e.cards.length} temporary card${e.cards.length > 1 ? 's' : ''}`];
@@ -14093,7 +14117,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       label: p => { const id = (p.skills || []).find(x => E.SKILLS[x] && E.SKILLS[x].switchSkill); return id ? [E.SKILLS[id].name[0], E.SKILLS[id].name[1].charAt(0) + E.SKILLS[id].name[1].slice(1).toLowerCase()] : ['转换技', 'Switching Skill']; },
       desc: p => { const id = (p.skills || []).find(x => E.SKILLS[x] && E.SKILLS[x].switchSkill); const n = id && p.skillState && p.skillState[id] ? 2 : 1; return [`当前效果：${n}`, `Current effect: ${n}`]; },
       from: p => p.seat, srcSkill: p => (p.skills || []).find(x => E.SKILLS[x] && E.SKILLS[x].switchSkill), plain: { ico: 'switch', grad: 'linear-gradient(315deg,#3c1068 0%,#7a3fc0 38%,#b98af0 70%,#f3e4ff 100%)' } },
-    guilt: { name: ['「罪名」标记', 'Guilt Token'], noNum: true, count: p => (p.marks && p.marks.guilt) || 0, from: p => p.marks && p.marks.guiltBy, srcSkill: (p, s) => { const g = window.qxTable && window.qxTable.g, o = g && g.p(s); return o && !o.skills.includes('fabrication') ? 'impunity' : 'fabrication'; }, icon: () => (window.QX_FIEND_ART && window.QX_FIEND_ART.tok && window.QX_FIEND_ART.tok.guilt) || '' },
+    guilt: { name: ['「罪名」标记', 'Guilt Token'], count: p => (p.marks && p.marks.guilt) || 0, from: p => p.marks && p.marks.guiltBy, srcSkill: (p, s) => { const g = window.qxTable && window.qxTable.g, o = g && g.p(s); return o && !o.skills.includes('fabrication') ? 'impunity' : 'fabrication'; }, icon: () => (window.QX_FIEND_ART && window.QX_FIEND_ART.tok && window.QX_FIEND_ART.tok.guilt) || '' },
     dao: { name: ['道法标记', 'Doctrine Token'], count: p => (p.marks && p.marks.dao) || 0, from: p => { const b = p.marks && p.marks.daoBy; return b ? Object.keys(b).filter(k => b[k] > 0).map(Number) : p.marks && p.marks.daoFrom; }, srcSkill: (p, s) => { const k = p.marks && p.marks.daoSk; return (k && typeof k === 'object' ? k[s] : k) || 'preach'; }, icon: () => (window.QX_FIEND_ART && window.QX_FIEND_ART.tok && window.QX_FIEND_ART.tok.dao) || '' },
   };
   // 游戏暂停（打开规则书、新开一局的确认 / 选对局窗口等）：所有等待都停在这里，回到牌桌后再继续
@@ -21331,7 +21355,7 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
     lincoln: [
       B('跳过判定阶段不是技能发动，不需要选择，也不会被询问。', 'Skipping the Judge phase is automatic; you are never asked.'),
       B('移到你天兆区里的牌永远不会对你判定。', 'Omens moved to you are never checked against you.'),
-      B('点数相同时双方都算没赢，各弃置两张。', 'On a tie neither wins, and both lose two cards.'),
+      B('点数相同时没有角色赢：双方各弃置两张，你不摸牌。', 'On a tie no one wins: both lose two cards, and you do not draw.'),
     ],
     nightingale: [
       B('替换武将后，体力上限仍为 3，体力不变。', 'After the hero is replaced, max health stays 3 and health is unchanged.'),
@@ -21476,8 +21500,9 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
       B('【以劫养战】在获得牌的当下就能发动，会先于正在结算的效果。', 'Boarding: use it the moment you take the cards, before the current effect continues.'),
     ],
     laijunchen: [
-      B('天兆牌和军备牌不会转移「罪名」标记。', 'Omens and Arsenal cards do not move the Guilt token.'),
-      B('拥有「罪名」标记的角色阵亡或撤退时，标记移除。', 'If the character with the Guilt token falls or regroups, the token is removed.'),
+      B('天兆牌和军备牌不会转移「罪名」标记。', 'Omens and Arsenal cards do not move Guilt tokens.'),
+      B('【栽赃陷害】视为使用的【杀】也会触发【欲加之罪】。', 'The {Strike} from Scapegoat also triggers Fabrication.'),
+      B('拥有「罪名」标记的角色阵亡或撤退时，其标记移除。', 'If a character with Guilt tokens falls or regroups, their tokens are removed.'),
     ],
     john: [
       B('【竭泽而渔】使用【闪】【无懈可击】等响应牌也算「使用牌」。', 'Scutage: using a card in response, such as Parry or Veto, also counts.'),
@@ -22007,7 +22032,7 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
       + sub(x('负面效果', 'Negative Effects'), p(x('以下八种统称负面效果：受到伤害、失去体力、减少体力上限、弃置牌（包括弃牌阶段和发动技能的代价）、横置、翻至背面、失去技能、技能无效。【雷霆之怒】【难逃一死】等技能会用到这个说法。', 'These eight are called negative effects: taking damage, losing health, losing max health, discarding cards (including in the Discard phase and as a skill\'s cost), being chained, being turned face down, losing skills, and having skills nullified. Skills such as Wrath and Inevitable refer to them.')))
       + sub(x('技能标记', 'Skill Markers'), skmBlock())
       + sub(x('标记', 'Tokens'), p(x('有些技能会在武将牌旁放上圆形标记，所有人都能看到；鼠标悬停或右键可以查看它的说明和来源。', 'Some skills place round tokens beside a hero card for everyone to see. Hover over one, or right-click it, to read what it does and where it came from.'))
-        + `<div class="qx-rb3toks">${tok(TK.dao, x('道法标记', 'Doctrine token'), x('来自【蛊心布教】：每有 1 枚，手牌上限 −1。', 'From Preach: each one lowers the hand limit by 1.'))}${tok([TK.fate1, TK.fate2, TK.fate3], x('难逃一死', 'Inevitable'), x('显示【难逃一死】当前生效的是哪一项效果：从左到右依次是效果一（伤害后令其弃牌并翻面）、效果二（他人非锁定技与军备技能无效）、效果三（防止非属性的负面效果）。', 'Shows which effect of Inevitable is active. Left to right: effect 1 (after dealing damage, they discard 1 card and flip), effect 2 (others\' non-Compulsory and Arsenal skills have no effect), effect 3 (non-elemental negative effects are prevented).'))}${tok(TK.nin, x('「忍」标记', 'Endurance token'), x('来自【隐忍待时】：每有 1 枚，手牌上限便 +1。【杜鹃齐鸣】会弃置所有「忍」标记。', 'From Forbear: each one raises your hand limit by 1. Cuckoo discards all Endurance tokens.'))}${tok(TK.guilt, x('「罪名」标记', 'Guilt token'), x('来自【欲加之罪】：全场只有 1 枚，使用基本牌或谋略牌仅指定一名其他角色为目标后会移过去。', 'From Fabrication: there is only one. It moves when its holder targets exactly one other character with a basic card or Stratagem.'))}${tok(TK.blood, x('血滴', 'Blood drop'), x('来自【火刑血宴】：牌面左上角有血滴的牌，是本回合以此法获得的牌。', 'From Pyre: a card with a drop of blood in its corner was gained that way this turn.'))}</div>`)
+        + `<div class="qx-rb3toks">${tok(TK.dao, x('道法标记', 'Doctrine token'), x('来自【蛊心布教】：每有 1 枚，手牌上限 −1。', 'From Preach: each one lowers the hand limit by 1.'))}${tok([TK.fate1, TK.fate2, TK.fate3], x('难逃一死', 'Inevitable'), x('显示【难逃一死】当前生效的是哪一项效果：从左到右依次是效果一（伤害后令其弃牌并翻面）、效果二（他人非锁定技与军备技能无效）、效果三（防止非属性的负面效果）。', 'Shows which effect of Inevitable is active. Left to right: effect 1 (after dealing damage, they discard 1 card and flip), effect 2 (others\' non-Compulsory and Arsenal skills have no effect), effect 3 (non-elemental negative effects are prevented).'))}${tok(TK.nin, x('「忍」标记', 'Endurance token'), x('来自【隐忍待时】：每有 1 枚，手牌上限便 +1。【杜鹃齐鸣】会弃置所有「忍」标记。', 'From Forbear: each one raises your hand limit by 1. Cuckoo discards all Endurance tokens.'))}${tok(TK.guilt, x('「罪名」标记', 'Guilt token'), x('来自【欲加之罪】：使用基本牌或谋略牌仅指定一名其他角色为目标后，会移过去 1 枚。', 'From Fabrication: 1 moves when its holder targets exactly one other character with a basic card or Stratagem.'))}${tok(TK.blood, x('血滴', 'Blood drop'), x('来自【火刑血宴】：牌面左上角有血滴的牌，是本回合以此法获得的牌。', 'From Pyre: a card with a drop of blood in its corner was gained that way this turn.'))}</div>`)
       + sub(x('神将相关名词', 'Ascendant Terms'), p(x('神将也可能作为盟军出现（选将时换将有几率换出）。', 'Ascendants can join as Allies too (a hero swap may roll one).')) + godTermsTable(true))
       + sub(x('借来的技能', 'Borrowed Skills'), p(x('【兼收并蓄】每回合开始前借来的三个技能，放在技能栏左边单独的一栏，按钮和牌匾沿用它们原本时代（或魔将）的样式，直到下个回合开始前换成新的三个。借来的魔将技能不再算变身技。', 'The three skills Assimilate borrows before each turn sit in their own column to the left of the skill bar, in the style of their own era (or of the Fiends), until they are swapped for three new ones before the next turn. A borrowed Fiend skill no longer counts as a Transform skill.')))
       + sub(x('武将牌上的牌', 'Cards on a Hero'), p(x('【妄尊加冕】的「冠」放在武将牌上，不属于手牌，所有人都能点开查看。角色阵亡或撤退时，这些牌一起弃置。', 'Coronation\'s "Crowns" sit on the hero card. They are not in hand, and anyone can open them to look. They are discarded when the character falls or regroups.')))
