@@ -7612,8 +7612,8 @@
   const boardNow = (g, o, v, p) => (p === o && o.marks.boardNow ? true : v);
   S.boarding = {
     name: ['以劫养战', 'BOARDING'], type: 'normal', fiend: true,
-    desc: ['当你获得其他角色的牌后，你可以立即使用手牌中的一张出牌阶段可以使用的基本牌或谋略牌，此牌无距离和次数限制，且不能被响应。',
-      'After you take cards from another character, you may immediately use a basic card or Stratagem from your hand that can be used in the Play phase, with no distance or usage limit. It cannot be responded to.'],
+    desc: ['当你获得其他角色的牌后，你可以立即使用手牌中的一张出牌阶段可以使用的基本牌或谋略牌，此牌无距离和次数限制。',
+      'After you take cards from another character, you may immediately use a basic card or Stratagem from your hand that can be used in the Play phase, with no distance or usage limit.'],
     triggers: { afterMove: { optional: false, silent: true,
       can: (g, o, d) => !o.dead && !o.dying && !g.over && !o.marks.boardNow && d.moves.some(m => m.to === 'hand' && m.toSeat === o.seat && m.from && m.from.seat != null && m.from.seat !== o.seat && ['hand', 'equip', 'judge'].includes(m.from.zone)) && o.hand.some(c => E.boardOk(g, o, c)),
       *on(g, o) {
@@ -7631,7 +7631,7 @@
         g.log('skill', { seat: o.seat, skill: 'boarding', targets: ts.filter(t => t !== o).map(t => t.seat) });
         const was = o.marks.boardUse; o.marks.boardUse = c.id; try { yield* g.useCard(o, c, ts, { noCount: true, ignoreDistance: true, viaReason: 'boarding' }); } finally { o.marks.boardUse = was; }
       } },
-      targetConfirmed: { optional: false, silent: true, noCue: true, first: true, can: (g, o, d) => d.use.from === o && o.marks.boardUse != null && d.use.card.id === o.marks.boardUse, *on(g, o, d) { d.use.data.unvetoable = true; for (const t of d.use.targets) d.use.noResponse.add(t); } } },   // 不能被响应
+    },
     mods: { ignoreDistance: boardNow, strikeFreeAny: boardNow, strikeFreeVs: boardNow, grogLimit: (g, o, v, p) => (p === o && o.marks.boardNow ? 99 : v), grogFree: (g, o, v, p, card) => (p === o && o.marks.boardUse != null && card && card.id === o.marks.boardUse ? true : v) },
   };
   Object.assign(OPTION_TEXT, {
