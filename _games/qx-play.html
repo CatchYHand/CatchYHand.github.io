@@ -6652,7 +6652,7 @@
   const DMG_STRAT = ['duel', 'invasion', 'arrowstorm', 'greekfire'];
   S.pursuit = {
     name: ['夺魂追命', 'PURSUIT'], type: 'normal', fiend: true,
-    desc: ['当你使用【杀】或可以造成伤害的谋略牌指定目标后，你可以令此牌不能被响应且造成的伤害 +1，若如此做，你下次受到的伤害 +1（可以累加，受到伤害后清零）。', 'After you use a {Strike} or a Stratagem that can deal damage and choose its targets, you may make it impossible to respond to and have it deal 1 extra damage. If you do, the next damage you take is increased by 1 (this stacks and is cleared after you take damage).'],
+    desc: ['当你使用伤害牌指定目标后，你可以令此牌不能被响应且造成的伤害 +1，若如此做，你下次受到的伤害 +1（可以累加，受到伤害后清零）。', 'After you use a damage card and choose its targets, you may make it impossible to respond to and have it deal 1 extra damage. If you do, the next damage you take is increased by 1 (this stacks and is cleared after you take damage).'],
     triggers: {
       targetConfirmed: {
         optional: false, silent: true,
@@ -9158,7 +9158,7 @@
     g.log('tempMake', { seat: p.seat, cards: cs.map(c => c.id), reason });
     yield* g.gainCards(p, cs, reason);
   };
-  // 能造成伤害的牌：任意【杀】、【决斗】、【火攻】、【铁蹄压境】、【万箭齐发】
+  // 伤害牌：任意【杀】、【决斗】、【火攻】、【铁蹄压境】、【万箭齐发】
   const DMG_CARDS = new Set(['duel', 'greekfire', 'invasion', 'arrowstorm']);
   const canHurt = c => !!c && (E.family(c) === 'strike' || DMG_CARDS.has(c.name));
   const cTypeO = c => (E.CARD_DEFS[c.name] || {}).type;
@@ -9193,7 +9193,7 @@
       g.log('wyrdGuard', { seat: p.seat, kind, left: 2 * n - m.n });
       return true;
     } });
-  W('jera', '轮年', 'Harvest', '当你使用一张能造成伤害的牌后，你从牌堆中随机获得一张不能造成伤害的牌；当你使用一张不能造成伤害的牌后，你从牌堆中随机获得一张能造成伤害的牌。', 'After you use a card that can deal damage, gain a random card from the deck that cannot. After you use a card that cannot deal damage, gain a random card from the deck that can.', { triggers: {
+  W('jera', '轮年', 'Harvest', '当你使用一张伤害牌后，你从牌堆中随机获得一张非伤害牌；当你使用一张非伤害牌后，你从牌堆中随机获得一张伤害牌。', 'After you use a damage card, gain a random non-damage card from the deck. After you use a non-damage card, gain a random damage card from the deck.', { triggers: {
     cardUsed: tOn((g, o, d) => d.use.from === o && !o.dead && !!d.use.card, function* (g, o, d, inst) {
       const want = !canHurt(d.use.card);
       const pool = g.deck.filter(c => canHurt(c) === want); if (!pool.length) return;
@@ -9261,7 +9261,7 @@
     const c = g.pick(cs); wfx(g, o, inst); g.log('uruzUse', { seat: o.seat, card: c.id });
     yield* g.useCard(o, c, [o], { noCount: true, ignoreDistance: true, viaReason: 'uruz', uruz: true, forced: true });
   };
-  W('uruz', '野牛', 'Aurochs', '当你使用或打出一张牌后，若此牌不是因此效果而使用的，你随机对自己使用手牌中一张能造成伤害的牌。', 'After you use or play a card that was not used through this effect, use a random card from your hand that can deal damage on yourself.', { triggers: {
+  W('uruz', '野牛', 'Aurochs', '当你使用或打出一张牌后，若此牌不是因此效果而使用的，你随机对自己使用手牌中一张伤害牌。', 'After you use or play a card that was not used through this effect, use a random damage card from your hand on yourself.', { triggers: {
     cardUsed: tOn((g, o, d) => d.use.from === o && !o.dead && !(d.use.opts && d.use.opts.uruz) && o.hand.some(canHurt), function* (g, o, d, inst) { yield* laterQ(g, () => uruzGo(g, o, inst)); }),
     cardPlayed: tOn((g, o, d) => (d.player === o || d.from === o) && !o.dead && o.hand.some(canHurt), function* (g, o, d, inst) { yield* laterQ(g, () => uruzGo(g, o, inst)); }),
   } });
