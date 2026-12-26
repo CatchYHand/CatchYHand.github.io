@@ -130,7 +130,7 @@
 })();
 </script>
 </div>
-<script src="qx-play-assets.js?v=3de1602674"></script><div id="qx-host"></div>
+<script src="qx-play-assets.js?v=e37fb95ca8"></script><div id="qx-host"></div>
 <script>
 /* 群星议会 — 游戏牌资料（由 qunxing-cards/cards.json 生成，名字、效果、攻击范围、坐骑距离以此为准） */
 (function (root, factory) {
@@ -8987,7 +8987,7 @@
     ai: {
       confirm: (g, me, req, A) => {
         if (req.reason !== 'rewindAsk') return undefined; const w = req.rewind; const t = g.p(req.target); const r = A.rel(g, me, t);
-        const v = (w.rec.hp - w.now.hp) * 2 + (w.rec.maxHp - w.now.maxHp) * 2.2 + (w.hnV(g, rec) + Object.keys(w.rec.equips).length * 1.5 - w.hnV(g, now) - Object.keys(w.now.equips).length * 1.5) * 0.7 - (w.rec.judge.length - w.now.judge.length) * 1.5 + (w.rec.skills.length - w.now.skills.length) * 1.5;
+        const v = (w.rec.hp - w.now.hp) * 2 + (w.rec.maxHp - w.now.maxHp) * 2.2 + ((t !== me && g.q('handHidden', false, t) ? 0 : w.rec.hand.length - w.now.hand.length) + (Object.keys(w.rec.equips).length - Object.keys(w.now.equips).length) * 1.5) * 0.7 - (w.rec.judge.length - w.now.judge.length) * 1.5 + (w.rec.skills.length - w.now.skills.length) * 1.5;
         return r * v > 0.6;
       },
       targets: (g, me, req, A) => { if (req.reason !== 'rewindRecord') return undefined; const cur = g.current; return [(cur && !cur.dead ? cur : me).seat]; },
