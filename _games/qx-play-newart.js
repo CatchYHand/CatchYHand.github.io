@@ -6,7 +6,7 @@ window.QX_NEW_ART.vfx = {"ship": "qxi/703da9f88bc11f.webp", "wake": "qxi/f654b75
 // 文艺复兴新武将：苏莱曼【明法审令】四花色、维萨里【精密解剖】三选项图标
 window.QX_NEW_ART.opt = {"suit_spade": "qxi/bc1510e89a6b1a.webp", "suit_heart": "qxi/9f59880caf05a3.webp", "suit_club": "qxi/6c3cf0bdbd2546.webp", "suit_diamond": "qxi/7553d6742d8b4a.webp", "dissectSha": "qxi/dd13d962a02ea9.webp", "dissectDraw": "qxi/3f802cad9b5271.webp", "dissectHp": "qxi/0f720aed5510b0.webp"};
 // 文艺复兴新武将：限定技横幅（古腾堡【活字印刷】、塞万提斯【骑士幻梦】）
-window.QX_NEW_ART.splash = {"press": "qxi/b6a596ec0843a5.webp", "quixote": "qxi/256acaa68b2154.webp"};
+window.QX_NEW_ART.splash = {"testament": "qxi/59d6370c7e00ff.webp", "press": "qxi/b6a596ec0843a5.webp", "quixote": "qxi/256acaa68b2154.webp"};
 // 革新新武将：艾达【分析引擎】两个选项图标
 Object.assign(window.QX_NEW_ART.opt, {"engineUp": "qxi/1d8b258f200609.webp", "engineDown": "qxi/122d623ad20b62.webp"});
 
