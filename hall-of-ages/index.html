@@ -7647,7 +7647,7 @@
     parley: ['破财消灾：{t}要你选择一项。', 'Parley: {t} makes you choose one.'],
     embargo: ['海上封锁：选择一项。', 'Embargo: choose one.'], boardingUse: ['以劫养战：你可以立即使用一张基本牌或谋略牌。', 'Boarding: you may use a basic card or Stratagem now.'] });
   // ── 来俊臣（魔将）──
-  H.laijunchen = { faction: 'fiend', hp: 8, gender: 'male', hidden: true, fiend: 1, fiendNext: 'laijunchen_fiend', skills: ['fabrication', 'scapegoat'], name: ['来俊臣', 'Lai Junchen'], title: ['武周酷吏', 'The Cruel Inquisitor'], rating: 9 };
+  H.laijunchen = { faction: 'fiend', hp: 7, gender: 'male', hidden: true, fiend: 1, fiendNext: 'laijunchen_fiend', skills: ['fabrication', 'scapegoat'], name: ['来俊臣', 'Lai Junchen'], title: ['武周酷吏', 'The Cruel Inquisitor'], rating: 9 };
   H.laijunchen_fiend = { faction: 'fiend', hp: 4, gender: 'male', hidden: true, fiend: 2, skills: ['fabrication', 'scapegoat', 'ordeal', 'impunity'], name: ['来俊臣', 'Lai Junchen'], title: ['罗刹狱主', 'The Demon Jailer'], rating: 9 };
   // 「罪名」标记（marks.guilt = 数量，marks.guiltBy = 最近给出它的角色）：阵亡 / 撤退、或场上没有【欲加之罪】【只手遮天】时移除（tokSweep）
   const guiltN = q => (q && !q.dead && q.marks && q.marks.guilt) || 0; E.guiltN = guiltN;
@@ -7660,11 +7660,11 @@
   E.Game.prototype.ordealOn = function (p) { return this.ordealN(p) >= 3; };
   S.fabrication = {
     name: ['欲加之罪', 'FABRICATION'], type: 'locked', locked: true,
-    desc: ['锁定技，其他角色的回合开始时，其获得 1 枚「罪名」标记。当拥有「罪名」标记的角色使用基本牌或谋略牌仅指定一名其他角色为目标后，将其 1 枚「罪名」标记移至目标角色；若目标角色不为你，此牌不能被响应。拥有「罪名」标记的角色的回合结束时，其失去 1 点体力。',
-      'Compulsory skill. At the start of another character\'s turn, they gain 1 Guilt token. After a character with a Guilt token uses a basic card or Stratagem and chooses exactly one other character as its target, move 1 Guilt token from them to the target; if you are not the target, the card cannot be responded to. At the end of their turn, a character with a Guilt token loses 1 health.'],
+    desc: ['锁定技，其他角色的回合开始时，其获得 1 枚「罪名」标记。当拥有「罪名」标记的角色使用非虚拟的基本牌或谋略牌仅指定一名其他角色为目标后，将其 1 枚「罪名」标记移至目标角色；若目标角色不为你，此牌不能被响应。拥有「罪名」标记的角色的回合结束时，其失去 1 点体力。',
+      'Compulsory skill. At the start of another character\'s turn, they gain 1 Guilt token. After a character with a Guilt token uses a non-virtual basic card or Stratagem and chooses exactly one other character as its target, move 1 Guilt token from them to the target; if you are not the target, the card cannot be responded to. At the end of their turn, a character with a Guilt token loses 1 health.'],
     triggers: {
       turnStart: { optional: false, can: (g, o, d) => !o.dead && !!d.player && d.player !== o && !d.player.dead, *on(g, o, d) { guiltAdd(g, d.player, 1, o); } },
-      targetConfirmed: { optional: false, first: true, can: (g, o, d) => { const u = d.use, a = u.from; return !!a && guiltN(a) > 0 && !u.opts.response && !u.data.aborted && u.targets.length === 1 && u.targets[0] !== a && !u.targets[0].dead && ['basic', 'stratagem'].includes((E.CARD_DEFS[u.card.name] || {}).type); },
+      targetConfirmed: { optional: false, first: true, can: (g, o, d) => { const u = d.use, a = u.from; return !!a && guiltN(a) > 0 && !(u.card.virtual && !(u.card.subcards || []).length) && !u.opts.response && !u.data.aborted && u.targets.length === 1 && u.targets[0] !== a && !u.targets[0].dead && ['basic', 'stratagem'].includes((E.CARD_DEFS[u.card.name] || {}).type); },
         *on(g, o, d) { const u = d.use, t = u.targets[0]; if (t !== o) { u.data.unvetoable = true; u.noResponse.add(t); } yield* guiltMove(g, u.from, t, 1, o); } },
       turnEnd: { optional: false, can: (g, o, d) => { const p = d.player; return !!p && guiltN(p) > 0 && p.marks.guiltEnd !== (g.turnSeq || 0); },
         *on(g, o, d) { const p = d.player; p.marks.guiltEnd = g.turnSeq || 0; yield* g.loseHp(p, 1, 'fabrication', o); } },
@@ -7689,20 +7689,24 @@
     },
     triggers: { guiltMoved: { optional: false, noCue: true, allowDying: true, can: (g, o) => !o.dead && o.marks.scapeT !== (g.turnSeq || 0), *on(g, o) { o.marks.scapeT = g.turnSeq || 0; yield* g.draw(o, 2, 'scapegoat'); } } },
     ai: { play(g, me, inst, A) {
-      const out = [], ord = hasLive(me, 'ordeal'), H = g.alive.filter(q => guiltN(q) > 0), chain = hasLive(me, 'fabrication');
+      const out = [], ord = hasLive(me, 'ordeal'), H = g.alive.filter(q => guiltN(q) > 0);
       for (const b of g.alive) { if (b === me || A.rel(g, me, b) > -0.05) continue;
-        for (const a of H) { if (a === b) continue; const more = chain && guiltN(a) >= 2, foe = A.rel(g, me, a) < 0;
-          const dmg = 1 + (ord ? 1 : 0), kill = b.hp <= dmg; let s = 2.6 + (kill ? 2.5 : 0) + (ord ? 0.8 : 0) + (more ? 1.6 : b.hand.length ? 0.4 / b.hand.length : 1) + Math.max(0, 5 - b.hp) * 0.2;
-          if (a === me) s += guiltN(me) === 1 || more ? 1.5 : 0.8; else if (!foe) s += 0.3;   // 先把自己身上的「罪名」甩出去
+        for (const a of H) { if (a === b) continue; const foe = A.rel(g, me, a) < 0;
+          const dmg = 1 + (ord ? 1 : 0), kill = b.hp <= dmg; let s = 2.6 + (kill ? 2.5 : 0) + (ord ? 0.8 : 0) + (b.hand.length ? 0.4 / b.hand.length : 1) + Math.max(0, 5 - b.hp) * 0.2;
+          if (a === me) s += guiltN(me) === 1 ? 1.5 : 0.8; else if (!foe) s += 0.3;   // 先把自己身上的「罪名」甩出去
           out.push({ score: s, ans: { action: 'skill', skill: inst.key, targets: [a.seat, b.seat] } }); } }
       return out;
     } },
   };
   S.ordeal = {
     name: ['请君入瓮', 'ORDEAL'], type: 'locked', locked: true, fiend: true,
-    desc: ['锁定技，其他角色拥有至少 1 枚「罪名」标记时，其受到的伤害 +1；至少 2 枚时，其军备技能也无效；至少 3 枚时，其非锁定技也无效。',
-      'Compulsory skill. While another character has at least 1 Guilt token, damage they take is increased by 1. With at least 2, their Arsenal skills also have no effect. With at least 3, their non-Compulsory skills also have no effect.'],
-    triggers: { damageTaking: { optional: false, can: (g, o, d) => !!d.to && d.to !== o && guiltN(d.to) > 0 && d.amount > 0, *on(g, o, d) { d.amount += 1; } } },
+    desc: ['锁定技，其他角色拥有至少 1 枚「罪名」标记时，其受到的伤害 +1；至少 2 枚时，其军备技能也无效；至少 3 枚时，其非锁定技也无效。当一名拥有「罪名」标记的其他角色死亡时，其将所有「罪名」标记随机分配给任意名其他角色。',
+      'Compulsory skill. While another character has at least 1 Guilt token, damage they take is increased by 1. With at least 2, their Arsenal skills also have no effect. With at least 3, their non-Compulsory skills also have no effect. When another character with a Guilt token dies, all their Guilt tokens are randomly distributed among any number of other characters.'],
+    triggers: { damageTaking: { optional: false, can: (g, o, d) => !!d.to && d.to !== o && guiltN(d.to) > 0 && d.amount > 0, *on(g, o, d) { d.amount += 1; } },
+      death: { optional: false, can: (g, o, d) => !o.dead && !!d.player && d.player !== o && ((d.player.marks && d.player.marks.guilt) || 0) > 0 && g.alive.some(q => q !== d.player),
+        *on(g, o, d) { const p = d.player, n = p.marks.guilt, by = new Map(), L = g.alive.filter(q => q !== p); for (let i = 0; i < n; i++) { const t = g.pick(L); by.set(t, (by.get(t) || 0) + 1); }   // 每一枚各自随机给一名其他角色（包括来俊臣）
+          for (const t of g.seatOrderFrom(p, true)) if (by.has(t) && !t.dead) { p.marks.guilt -= by.get(t); if (!p.marks.guilt) delete p.marks.guiltBy; t.marks.guilt = guiltN(t) + by.get(t); t.marks.guiltBy = o.seat; g.log('guiltMove', { seat: t.seat, from: p.seat, by: o.seat, n: by.get(t) }); }
+          yield* g.trigger('guiltMoved', { from: p }); } } },
   };
   S.impunity = {
     name: ['只手遮天', 'IMPUNITY'], type: 'locked', locked: true, fiend: true,
@@ -9240,7 +9244,7 @@
       for (const s0 of E.lkArr(m.rwBy)) { const by = P[s0]; if (t.dead || !by || !by.marks.rw || by.marks.rw.seat !== t.seat) { E.lkOff(t, 'rwBy', s0); if (m.rwBy == null) delete m.rwTurn; if (!t.dead) g.log('tokGone', { seat: t.seat, by: s0, tok: 'rw' }); } }
       // 【难逃一死】的无效记录：技能都已正常恢复就删掉记录
       // 「罪名」：持有者阵亡 / 撤退，或场上没有人拥有【欲加之罪】【只手遮天】
-      if (m.guilt && (t.dead || !P.some(q => !gone(g, q, ['fabrication', 'impunity'])))) { m.guilt = 0; delete m.guiltBy; if (!t.dead) g.log('tokGone', { seat: t.seat, tok: 'guilt' }); }
+      if (m.guilt && ((t.dead && t._dd !== false) || !P.some(q => !gone(g, q, ['fabrication', 'impunity'])))) { m.guilt = 0; delete m.guiltBy; if (!t.dead) g.log('tokGone', { seat: t.seat, tok: 'guilt' }); }
       if (m.fateNull) { const L = E.lkArr(m.fateNull).filter(e => e.ids.some(id => t.nullSkills && t.nullSkills[id]) || (e.equip && t.nullEquip)); if (L.length) m.fateNull = L; else delete m.fateNull; }
     }
   };
@@ -21501,8 +21505,8 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
     ],
     laijunchen: [
       B('天兆牌和军备牌不会转移「罪名」标记。', 'Omens and Arsenal cards do not move Guilt tokens.'),
-      B('【栽赃陷害】视为使用的【杀】也会触发【欲加之罪】。', 'The {Strike} from Scapegoat also triggers Fabrication.'),
-      B('拥有「罪名」标记的角色阵亡或撤退时，其标记移除。', 'If a character with Guilt tokens falls or regroups, their tokens are removed.'),
+      B('虚拟牌不转移「罪名」标记，例如【栽赃陷害】视为使用的【杀】；转化的牌照常转移。', 'Virtual cards do not move Guilt tokens, such as the {Strike} from Scapegoat; converted cards still do.'),
+      B('魔化前，拥有「罪名」标记的角色阵亡或撤退时，其标记移除；魔化后，这些标记会逐枚随机分配给其他角色，包括来俊臣。', 'Before he transforms, tokens on a character who falls or regroups are removed. After that, each one goes to a random other character, Lai Junchen included.'),
     ],
     john: [
       B('【竭泽而渔】使用【闪】【无懈可击】等响应牌也算「使用牌」。', 'Scutage: using a card in response, such as Parry or Veto, also counts.'),
@@ -21842,6 +21846,7 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
         B(['复原', '背面朝上的翻至正面朝上，并且横置的重置。'], ['Restore', 'A face-down character turns face up, and a chained character is unchained.']),
         B(['视为使用', '不需要真正的牌，直接按某张牌结算一次（例如「视为使用一张【杀】」）。这样的【杀】一般不计入次数。'], ['Treated as using', 'Resolve as if a card were used, without any real card ("treated as using a Strike"). Such a Strike usually does not count toward your limit.']),
         B(['当……使用 / 打出（转化）', '把手里的某张牌当作另一张牌使用或打出，例如「将黑色牌当【闪】使用」。转化后的牌名按新牌算，花色、点数按原来的牌算。'], ['Use / play as (convert)', 'Use or play one card as another, as in "use a black card as a Parry". It takes the new name but keeps the original suit and rank.']),
+        B(['虚拟牌', '没有对应卡牌、直接「视为使用」的牌。转化的牌有对应的卡牌，不是虚拟牌。'], ['Virtual card', 'A card treated as used with no real card behind it. A converted card has a real card behind it, so it is not virtual.']),
         B(['实体牌', '以其本身被使用或打出的真实卡牌。转化的牌和视为使用的牌都不是实体牌。'], ['Physical card', 'A real card used or played as itself. Converted cards and cards treated as used are not physical cards.']),
         B(['获得 / 交给', '「获得」是把牌拿进自己手里；「交给」是把自己的牌给别人。手牌被别人选取时背面朝上，随机抽取。'], ['Gain / give', 'To gain a card is to take it into your hand; to give is to hand your card to someone else. When someone picks from your hand, they pick face down at random.']),
         B(['已损失的体力值', '体力上限减去当前体力值。'], ['Lost health', 'Your max health minus your current health.']),
