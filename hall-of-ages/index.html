@@ -1248,7 +1248,7 @@
         if (d.from && !d.from.dead) yield* this.trigger('damageCausing', d); // 造成伤害时
         if (d.prevented || d.amount <= 0) { this.log('damagePrevented', { to: to.seat }); return d; }
       }
-      if (!d.trueDmg) yield* this.trigger('damageTrue', d);   // 即将受到伤害（无论有没有来源）：可能被改为真实伤害（如【红颜祸水】）
+      if (!d.trueDmg) yield* this.trigger('damageTrue', d);   // 即将受到伤害（无论有没有来源）：可能被改为无来源伤害（如【红颜祸水】）
       if (d.nature === 'normal' && d.from && d.from !== to && this.negBlocked(to, 'damage', d.from)) { d.prevented = true; this.log('damagePrevented', { to: to.seat }); return d; }   // 属性伤害不能被这样防止
       d.baseAmount = d.amount; // 传导伤害以此为准（来源一侧的加减已计入，受伤者一侧不计）
       yield* this.trigger('damageTaking', d); // 受到伤害时
@@ -1273,7 +1273,7 @@
       return d;
     }
 
-    // 真实伤害（如【红颜祸水】）：受伤角色因此伤害进入的「受到伤害时 / 受到伤害后 / 进入濒死状态时 / 处于濒死状态时 / 死亡时」，其技能都不发动
+    // 真实伤害（如【化形易质】）：受伤角色因此伤害进入的「受到伤害时 / 受到伤害后 / 进入濒死状态时 / 处于濒死状态时 / 死亡时」，其技能都不发动
     trueVictim(event, data) {
       if (!data) return null;
       if ((event === 'damageTaking' || event === 'damaged') && data.trueDmg) return data.to;
@@ -7475,7 +7475,7 @@
   S.encroach = {
     name: ['乘隙夺权', 'ENCROACH'], type: 'locked', locked: true,
     desc: ['锁定技，其他角色的回合开始时和回合结束时，你视为对其使用一张无距离限制的【探囊取物】。若你于此回合内获得过其红桃牌，此回合结束后你进行一个额外回合。',
-      'Compulsory skill. At the start and end of another character\'s turn, you are treated as using a {Pilfer} on them with no distance limit. If you took any of their Hearts this turn, take an extra turn after this turn ends.'],
+      'Compulsory skill. At the start and end of another character\'s turn, you are treated as using a {Pilfer} on them with no distance limit. If you gained any of their Hearts this turn, take an extra turn after this turn ends.'],
     triggers: {
       turnStart: encT, turnEnd: encT,
       // 只记录：本回合从当前回合角色那里（手牌、军备区、天兆区）获得过红桃牌，不论用什么方式
@@ -22237,7 +22237,7 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
       ]));
 
     C('terms', x('名词解释', 'Terms'),
-      sub(x('真实伤害', 'True Damage'), p(x('伤害类型的一种（如【红颜祸水】造成的伤害）。真实伤害不会触发受伤角色因此伤害进入的以下时机的技能：受到伤害时、受到伤害后、进入濒死状态时、处于濒死状态时、阵亡时。真实伤害不是属性伤害，横置的角色受到后不会传导。', 'A damage type (dealt by Glamour, for example). True damage does not trigger any skill of the damaged character at these timings caused by it: when taking damage, after taking damage, on entering the dying state, while dying, and on falling. True damage is not elemental, so it does not conduct through chained characters.')))
+      sub(x('真实伤害', 'True Damage'), p(x('伤害类型的一种（如【化形易质】造成的伤害）。真实伤害不会触发受伤角色因此伤害进入的以下时机的技能：受到伤害时、受到伤害后、进入濒死状态时、处于濒死状态时、阵亡时。真实伤害不是属性伤害，横置的角色受到后不会传导。', 'A damage type (dealt by Transmute, for example). True damage does not trigger any skill of the damaged character at these timings caused by it: when taking damage, after taking damage, on entering the dying state, while dying, and on falling. True damage is not elemental, so it does not conduct through chained characters.')))
       + sub(x('负面效果', 'Negative Effects'), p(x('以下八种统称负面效果：受到伤害、失去体力、减少体力上限、弃置牌（包括弃牌阶段和发动技能的代价）、横置、翻至背面、失去技能、技能无效。【雷霆之怒】【难逃一死】等技能会用到这个说法。', 'These eight are called negative effects: taking damage, losing health, losing max health, discarding cards (including in the Discard phase and as a skill\'s cost), being chained, being turned face down, losing skills, and having skills nullified. Skills such as Wrath and Inevitable refer to them.')))
       + sub(x('技能标记', 'Skill Markers'), skmBlock())
       + sub(x('标记', 'Tokens'), p(x('有些技能会在武将牌旁放上圆形标记，所有人都能看到；鼠标悬停或右键可以查看它的说明和来源。', 'Some skills place round tokens beside a hero card for everyone to see. Hover over one, or right-click it, to read what it does and where it came from.'))
