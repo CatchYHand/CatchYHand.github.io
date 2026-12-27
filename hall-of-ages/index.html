@@ -6395,10 +6395,10 @@
       },
     } },
   };
-  E.marrowX = (g, p) => Math.max(1, Math.floor(g.alive.filter(q => q !== p).length / 2));   // 【吸髓炼魄】的 X：存活的其他角色数的一半，向下取整且至少为 1
+  E.marrowX = (g, p) => Math.max(1, Math.floor(g.alive.length / 2));   // 【吸髓炼魄】的 X：存活的角色数（包括自己）的一半，向下取整且至少为 1
   S.marrow = {
     name: ['吸髓炼魄', 'MARROW'], type: 'normal', fiend: true,
-    desc: ['出牌阶段限 X 次（X 为存活的其他角色数的一半，向下取整且至少为 1），且对每名角色限一次，你可以选择一名角色并选择一项：1. 其失去 1 点体力，加 1 点体力上限，然后你随机获得其一张红色牌；2. 其回复 1 点体力，减 1 点体力上限，然后你随机获得其一张黑色牌。', 'Up to X times per Play phase (X is half the number of other living characters, rounded down, at least 1), once per character: you may choose a character and one option: 1. they lose 1 health and gain 1 max health, then you take a random red card of theirs; 2. they recover 1 health and lose 1 max health, then you take a random black card of theirs.'],
+    desc: ['出牌阶段限 X 次（X 为存活的角色数的一半，向下取整且至少为 1），且对每名角色限一次，你可以选择一名角色并选择一项：1. 其失去 1 点体力，加 1 点体力上限，然后你随机获得其一张红色牌；2. 其回复 1 点体力，减 1 点体力上限，然后你随机获得其一张黑色牌。', 'Up to X times per Play phase (X is half the number of living characters, rounded down, at least 1), once per character: you may choose a character and one option: 1. they lose 1 health and gain 1 max health, then you take a random red card of theirs; 2. they recover 1 health and lose 1 max health, then you take a random black card of theirs.'],
     active: {
       cards: { min: 0, max: 0 }, targets: { min: 1, max: 1, filter: (g, p, t) => !(p.phaseState.marrowDone || []).includes(t.seat) },   // 对每名角色限一次
       can: (g, p) => (p.phaseState.marrowDone || []).length < E.marrowX(g, p) && g.alive.some(t => !(p.phaseState.marrowDone || []).includes(t.seat)),   // 出牌阶段限 X 次
@@ -6416,8 +6416,16 @@
       },
     },
     ai: {
-      play(g, me, inst, A) { let bt = null, bv = 0; for (const t of g.alive) { if (t === me || (me.phaseState.marrowDone || []).includes(t.seat)) continue; const r = A.rel(g, me, t); if (r > -0.15) continue; const v = -r * (1.5 + Math.min(2, hnV(g, t) + t.equipList.length) * 0.3); if (v > bv) { bv = v; bt = t; } } return bt ? [{ score: bv + 0.6, ans: { action: 'skill', skill: inst.key, targets: [bt.seat] } }] : []; },
-      option: (g, me, req) => { const t = g.p(req.target); return t && t.hp >= t.maxHp ? 1 : 0; },   // 对满体力的目标选第二项（回不了血，只减上限）
+      // 每个目标的两项各自估值：扣体力 / 扣上限 / 拿牌，能让其他角色体力上限全部相同时再加上【终焉之兆】的价值（只用公开信息）
+      val(g, me, t, k, A) {
+        const doom = g.hasSkill(me, 'doomsign'), O = g.alive.filter(q => q !== me); let v;
+        const eq = O.length > 1 && new Set(O.map(q => q.maxHp + (q === t ? (k === 0 ? 1 : -1) : 0))).size === 1; const hurt = O.reduce((a, q) => a - A.rel(g, me, q), 0) / Math.max(1, O.length);
+        if (t === me) { if (!doom || !eq) return -1; v = k === 0 ? -2 : (me.hp < me.maxHp ? 0.6 : -2); if (me.maxHp <= 2) v = -2; }
+        else { const r = -A.rel(g, me, t); if (r < 0.15 && r > -0.15) return -1; v = k === 0 ? 1.2 + (t.hp <= 1 ? 2 : 0) - 0.3 : t.hp >= t.maxHp ? 1.5 + (t.maxHp <= 1 ? 2 : 0) : -0.4; v = v * r + (r > 0 ? Math.min(2, hnV(g, t) + t.equipList.length) * 0.3 : 0); }
+        return v + (doom && eq ? 0.8 * O.length * hurt : 0);
+      },
+      play(g, me, inst, A) { let bt = null, bv = 0.2; for (const t of g.alive) { if ((me.phaseState.marrowDone || []).includes(t.seat)) continue; const v = Math.max(this.val(g, me, t, 0, A), this.val(g, me, t, 1, A)); if (v > bv) { bv = v; bt = t; } } return bt ? [{ score: bv + 0.9, ans: { action: 'skill', skill: inst.key, targets: [bt.seat] } }] : []; },
+      option: (g, me, req, A) => { const t = g.p(req.target); if (!t) return 0; const ai = S.marrow.ai; if (E.MR_OLD || !A) return t.hp >= t.maxHp ? 1 : 0; return ai.val(g, me, t, 1, A) > ai.val(g, me, t, 0, A) ? 1 : 0; },
     },
   };
   S.doomsign = {
