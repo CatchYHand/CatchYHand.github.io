@@ -6447,8 +6447,11 @@
   const basicOrStrat = (card) => { const t = (E.CARD_DEFS[card.name] || {}).type; return t === 'basic' || t === 'stratagem' || E.family(card) === 'strike'; };
   S.havoc = {
     name: ['倾国祸世', 'HAVOC'], type: 'locked', locked: true,
-    desc: ['当其他角色使用基本牌或谋略牌指定目标时，你令随机一名不是此牌目标的角色也成为此牌的目标。', 'When another character uses a basic card or a Stratagem and chooses targets, a random character who is not a target of that card also becomes a target of it.'],
-    triggers: { targeting: {
+    desc: ['锁定技，当其他角色使用基本牌或谋略牌指定目标时，你令随机一名不是此牌目标的角色也成为此牌的目标。当此牌对其他角色造成伤害时，此伤害 +2。', 'Compulsory skill. When another character uses a basic card or a Stratagem and chooses targets, a random character who is not a target of that card also becomes a target of it. When that card deals damage to another character, that damage is increased by 2.'],
+    triggers: {
+      damageCausing: { optional: false, silent: true, noCue: true,   // 别人用的这张牌打到你以外的角色：+2（你自己不加）
+        can: (g, o, d) => { const u = d.use; return !o.dead && !!u && !!u.from && u.from !== o && d.to !== o && !u.opts.response && d.card === u.card && basicOrStrat(u.card) && !(E.CARD_DEFS[u.card.name] || {}).orderedTargets; }, *on(g, o, d) { d.amount += E.HAVOC_N != null ? E.HAVOC_N : 2; } },
+      targeting: {
       // 随机目标就是随机：不看距离、不看这张牌能否指定此角色（使用者自己也可能被选中），只排除【驱虎吞狼】这种目标有先后之分的牌
       can: (g, o, d) => { const u = d.use; if (o.dead || !u.from || u.from === o || u.opts.response || u.data.aborted || !basicOrStrat(u.card) || (E.CARD_DEFS[u.card.name] || {}).orderedTargets) return false; return g.alive.some(t => !u.targets.includes(t)); },
       *on(g, o, d) {
@@ -7326,7 +7329,7 @@
     },
     triggers: {   // 被驱使使用的牌造成伤害：伤害 +1，你摸一张牌
       damageCausing: { optional: false, silent: true, noCue: true, can: (g, o, d) => !!(d.use && d.use.opts && d.use.opts.charmBy === o.seat && d.card === d.use.card) && !o.dead, *on(g, o, d) { d.amount += 1; } },
-      damageDone: { optional: false, silent: true, noCue: true, can: (g, o, d) => !!(d.use && d.use.opts && d.use.opts.charmBy === o.seat && d.card === d.use.card) && !o.dead, *on(g, o) { yield* g.draw(o, 1, 'charmBonus'); } },   // 只在交牌发动时算发动；之后每张牌的加伤和摸牌不再弹技能特效
+      damaged: { optional: false, silent: true, noCue: true, can: (g, o, d) => !!(d.use && d.use.opts && d.use.opts.charmBy === o.seat && d.card === d.use.card) && !o.dead, *on(g, o) { yield* g.draw(o, 1, 'charmBonus'); } },   // 只在交牌发动时算发动；之后每张牌的加伤和摸牌不再弹技能特效
     },
     ai: { play(g, me, inst, A) {
       if (me.phaseState.charm || !me.hand.length) return [];
@@ -7345,19 +7348,19 @@
   const liveSkills = t => t.skills.filter(id => { const s = E.SKILLS[id]; return s && !s.formation && !s.menace && !(t.nullSkills && t.nullSkills[id]); });
   S.glamour = {
     name: ['红颜祸水', 'GLAMOUR'], type: 'locked', locked: true, fiend: true,
-    desc: ['锁定技，当其他角色使用基本牌或谋略牌指定你为目标时，你令其也成为此牌的目标。当其他角色受到伤害时，你将此伤害改为真实伤害，并令其随机一个未被无效的技能无效，直到其下个回合结束。', 'Compulsory skill. When another character uses a basic or Stratagem card that targets you, they also become a target of it. When another character takes damage, it becomes true damage, and one of their random non-nullified skills is nullified until the end of their next turn.'],
+    desc: ['锁定技，当其他角色使用基本牌或谋略牌指定你为目标时，你令其也成为此牌的目标。当其他角色受到伤害时，你将此伤害改为无来源伤害，并令其随机一个未被无效的非锁定技无效，直到其下个回合结束。', 'Compulsory skill. When another character uses a basic or Stratagem card that targets you, they also become a target of it. When another character takes damage, that damage loses its source, and one of their random non-nullified non-Compulsory skills is nullified until the end of their next turn.'],
     triggers: {
       targeting: {
         optional: false,
         can: (g, o, d) => { const u = d.use; if (o.dead || !u.from || u.from === o || u.from.dead || u.opts.response || u.data.aborted || !basicOrStrat(u.card) || (E.CARD_DEFS[u.card.name] || {}).orderedTargets) return false; return u.targets.includes(o) && !u.targets.includes(u.from) && !(u.data.glamour || []).includes(u.from); },
         *on(g, o, d) { const u = d.use; (u.data.glamour = u.data.glamour || []).push(u.from); u.targets.push(u.from); g.log('aim', { seat: u.from.seat, targets: [u.from.seat] }); },
       },
-      damageTrue: {   // 其他角色即将受到任何伤害（有没有来源都算）：改为真实伤害，并令其一个未被无效的技能无效
-        optional: false,
-        can: (g, o, d) => !o.dead && !!d.to && d.to !== o && !d.to.dead && !d.trueDmg,
+      damageTaking: {   // 其他角色受到任何伤害时：改为无来源伤害，并令其一个未被无效的非锁定技无效（先于其他「受到伤害时」的技能）
+        optional: false, first: true,
+        can: (g, o, d) => !o.dead && !!d.to && d.to !== o && !d.to.dead && d.amount > 0,
         *on(g, o, d) {
-          d.nature = 'true'; d.trueDmg = true;
-          const ids = liveSkills(d.to);
+          d.from = null; d.noSrc = true;
+          const ids = liveSkills(d.to).filter(id => !E.SKILLS[id].locked);
           if (ids.length) yield* g.nullifySkills(d.to, [g.pick(ids)], g.current === d.to ? 'ownTurnEndNext' : 'ownTurnEnd', o);   // 直到其下个回合结束
         },
       },
@@ -7365,7 +7368,7 @@
   };
   S.frenzy = {
     name: ['秽乱宫闱', 'FRENZY'], type: 'normal', fiend: true,
-    desc: ['当你受到伤害后，你可以获得所有其他角色的手牌，然后随机将 X 张手牌分配给每名其他角色（X 为该角色未被无效的技能数，阵法技不计入）。', 'After you take damage, you may take every card in every other character\'s hand, then give each other character X random cards from your hand (X = the number of their skills that are not nullified, not counting Formation skills).'],
+    desc: ['当你受到伤害后，你可以获得所有其他角色的手牌，然后将随机 X 张手牌随机分配给其他角色（X 为你手牌数的一半，向下取整）。', 'After you take damage, you may take every card in every other character\'s hand, then randomly distribute X random cards from your hand among the other characters (X is half the number of cards in your hand, rounded down).'],
     triggers: { damaged: {
       can: (g, o, d) => d.to === o && !o.dead && g.alive.some(t => t !== o && t.hand.length > 0),
       *on(g, o) {
@@ -7375,12 +7378,9 @@
         yield* g.moveCards(take);   // 一次性收走所有人的手牌
         g.log('gain', { seat: o.seat, n: n0, from: null, reason: 'frenzy' });
         if (o.dead) return;
-        const pool = g.shuffle(o.hand.slice()); const moves = [];
-        for (const t of g.seatOrderFrom(g.nextAlive(o))) {   // 每名其他角色各 X 张（X 为其未被无效的技能数），牌不够时分完为止
-          if (t === o || t.dead || !pool.length) continue;
-          const x = liveSkills(t).length; if (!x) continue;
-          moves.push({ cards: pool.splice(0, x), to: 'hand', toPlayer: t, reason: 'frenzy', by: o.seat });
-        }
+        const L = others.filter(t => !t.dead); if (!L.length) return;
+        const by = new Map(); for (const c of g.shuffle(o.hand.slice()).slice(0, Math.floor(o.hand.length / 2))) { const t = g.pick(L); by.set(t, (by.get(t) || []).concat(c)); }   // 每张牌各自随机给一名其他角色
+        const moves = g.seatOrderFrom(g.nextAlive(o)).filter(t => by.has(t)).map(t => ({ cards: by.get(t), to: 'hand', toPlayer: t, reason: 'frenzy', by: o.seat }));
         if (!moves.length) return;
         yield* g.moveCards(moves);   // 一次性分出去（动画同时播放）
         for (const m of moves) g.log('gain', { seat: m.toPlayer.seat, n: m.cards.length, from: o.seat, reason: 'frenzy' });
@@ -7746,6 +7746,17 @@
     if (mine === 1 && me !== L && (me.hp <= 1 || (imp && L.hp <= 1 && A.rel(g, me, L) < 0 && others === 1))) for (const c of me.hand) {   // 命悬一线时，用拆 / 顺把「罪名」推给自己人
       if (me.hp > 1 || !['pilfer', 'sabotage'].includes(c.name) || !g.playable(me, c)) continue;
       for (const t of g.targetCandidates(me, c, [])) { if (t === L || t === me || A.rel(g, me, t) <= 0) continue; if (cands.some(k => k.ans.cardIds && k.ans.cardIds[0] === c.id && k.ans.targets && k.ans.targets[0] === t.seat)) continue; cands.push({ score: 3.5, ans: { action: 'card', cardIds: [c.id], targets: [t.seat] } }); }
+    }
+  };
+  // AI 出牌评分：玛塔·哈里在场时，别人的伤害牌会随机带上一名不是目标的角色，且伤害 +2（只用公开信息）
+  E.havocAdj = (g, me, cands, A) => {
+    const M = g.alive.find(q => q !== me && hasLive(q, 'havoc')); if (!M) return; const N = E.HAVOC_N != null ? E.HAVOC_N : 2;
+    const hurt = (q, n) => { const r = q === me ? 1.15 : A.rel(g, me, q); return r * (1 - (q === me ? A.pParry(g, me, {}) : 0.35)) * (Math.min(n, q.hp) * 0.45 + (n >= q.hp ? 1.3 : 0)); };   // >0：打到自己人，扣分
+    for (const c of cands) {
+      const a = c.ans; if (a.action !== 'card' || !a.targets || !a.targets.length) continue; const card = g.cards[(a.cardIds || [])[0]], nm = a.asName || (card && card.name); if (!nm) continue;
+      if (!(E.family({ name: nm }) === 'strike' || ['duel', 'greekfire'].includes(nm))) continue; const ts = a.targets.map(x => g.p(x)); const pool = g.alive.filter(q => !ts.includes(q)); if (!pool.length) continue;
+      let cost = 0; for (const q of pool) cost += (q === M ? -0.65 * 0.6 : hurt(q, 1 + N)) / pool.length; for (const t of ts) if (t !== M) cost += hurt(t, 1 + N) - hurt(t, 1);
+      c.score -= cost * (E.HAVOC_W != null ? E.HAVOC_W : 0.5)   /* 0.5：会顾及队友，但不至于不敢出牌 */;
     }
   };
   // ══ 三英模式：盟军阵法技（formation）与魔将威慑技（menace）══
@@ -11956,6 +11967,7 @@ class SmartAgent {
       }
     }
     if (E.guiltAdj) E.guiltAdj(g, me, cands, this);   // 「罪名」标记
+    if (E.havocAdj) E.havocAdj(g, me, cands, this);   // 【倾国祸世】
     cands.sort((a, b) => b.score - a.score);
     if (req && req.board) { const use = cands.find(c => c.ans.action === 'card' && !c.ans.skill && c.ans.cardIds && c.ans.cardIds.length === 1 && g.cards[c.ans.cardIds[0]] && E.boardOk(g, me, g.cards[c.ans.cardIds[0]])); return use && use.score >= 0 ? use.ans : { action: 'end' }; }   // 【以劫养战】
     if (req && req.forceUse) { const use = cands.find(c => c.ans.action === 'card'); return use && use.score >= 0 ? use.ans : { action: 'end' }; }   // 必须立即使用一张牌（如天马行空）：只看用牌，不值得就放弃
@@ -14298,7 +14310,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     judith: q => ['防止【达摩克利斯之剑】对你造成的伤害', 'prevent the Damocles damage'],
     guernsey: q => [`与${q.w(q.d.from)}交换手牌，然后对其造成 X 点伤害`, `swap hands with ${q.w(q.d.from)} and deal X damage to them`],
     doomsign: q => ['令随机其他角色对随机其他角色造成 1 点伤害，重复 X 次', 'random others damage random others, X times'],
-    frenzy: q => ['获得其他角色的所有手牌，再随机分配给每个人', 'take every other hand, then deal cards back out'],
+    frenzy: q => ['获得其他角色的所有手牌，再将一半手牌随机分给他们', 'take every other hand, then deal half of yours back out'],
     seeker: q => ['摸一张牌，发现一个此时能发动的技能', 'draw 1 and discover a skill for this moment'],
     truename: q => ['令一名其他角色摸十张牌，进行一个由你操控的额外回合', 'a character draws 10 and takes an extra turn you control'],
     uprising: q => q.d.ev === 'damageCausing' ? [`弃置${q.w(q.d.from)}的 1 枚「抗争」标记，令此伤害 +1`, `spend 1 of ${q.w(q.d.from)}'s Resistance for +1 damage`]
@@ -21462,6 +21474,7 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
     ],
     matahari: [
       B('【倾国祸世】的新目标完全随机，不看距离，也可能是使用者自己。', 'Havoc\'s extra target is fully random, ignores distance, and may be the user.'),
+      B('【倾国祸世】的伤害 +2：原目标、新目标和使用者自己都算，只有玛塔·哈里不加。', 'Havoc\'s +2 applies to original targets, the extra target and the user, but never to Mata Hari.'),
       B('【七纱魔舞】额外结算时，目标需要再次响应。', 'When Veils makes a card resolve again, the target must respond again.'),
     ],
     rasputin: [
@@ -21493,7 +21506,7 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
       B('【斩草除根】：在你的回合内，手牌比你少的其他角色体力降到 0 时直接死亡，不能求药。', 'Eradicate: during your turn, another character with fewer cards than you dies at 0 health without a chance to be saved.'),
     ],
     messalina: [
-      B('【红颜祸水】：其他角色受到的所有伤害（有没有来源都算）都会变成真实伤害，并令其一个技能无效。', 'Glamour: every damage another character takes, with or without a source, becomes true damage and nullifies one of their skills.'),
+      B('无来源伤害：要找伤害来源的技能不能发动，也没有击杀者。', 'Damage with no source: skills that need its source cannot be used, and no one counts as the killer.'),
     ],
     pizarro: [
       B('【巧取豪夺】从其他角色的手牌和军备区里随机拿，拿到谁、各拿几张都是随机的。', 'Pillage takes at random from other characters\' hands and arsenal areas; whose cards and how many from each are random.'),
