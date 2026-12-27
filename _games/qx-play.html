@@ -7058,6 +7058,15 @@
   H.tokugawa = { faction: 'fiend', hp: 7, gender: 'male', hidden: true, fiend: 1, fiendNext: 'tokugawa_fiend', skills: ['assimilate', 'forbear'], name: ['德川家康', 'Tokugawa Ieyasu'], title: ['三河之狸', 'The Tanuki of Mikawa'], rating: 9 };
   H.tokugawa_fiend = { faction: 'fiend', hp: 4, gender: 'male', hidden: true, fiend: 2, skills: ['assimilate', 'forbear', 'cuckoo', 'overhang'], name: ['德川家康', 'Tokugawa Ieyasu'], title: ['征夷大将军', 'The Shogun'], rating: 9 };
   // 【兼收并蓄】借来的技能：记在 skillState.assim（{ ids, fac }，魔化时也不清空），下个回合开始前换一批
+  // 配套技能：离开了产生标记 / 牌的那个技能就毫无作用（【罪有应得】甚至是有害的）。随机获得技能时，配套不在场就不会抽到；玩家自己挑选、偷取的不受限制
+  // self = 自己须有其中之一（或已经有对应的标记 / 牌）；any = 场上有人拥有其中之一即可。以后新增武将时一并补上
+  const SK_NEED = {
+    scorch: { self: ['offering', 'reaping'] }, deathless: { self: ['offering', 'reaping'] },
+    scapegoat: { any: ['fabrication'] }, ordeal: { any: ['fabrication'] }, impunity: { any: ['fabrication'] },
+    promethean: { any: ['firebrand'] }, roar: { self: ['abyss'] }, cuckoo: { self: ['forbear'] }, undaunted: { self: ['gambit'] }, revolutionary: { self: ['homeward'] },
+  };
+  const skUseful = (g, p, id, plus) => { const n = SK_NEED[id]; if (!n) return true; if (n.self) return n.self.some(x => p.skills.includes(x) || (plus && plus.includes(x))); return n.any.some(x => (plus && plus.includes(x)) || g.alive.some(q => q.skills.includes(x))); };
+  E.SK_NEED = SK_NEED; E.skUseful = skUseful;
   const ASSIM_BAN = new Set([]);   // 【刀轮战车】改版后坐骑加成和获得坐骑随时生效，可以借
   const heroSkillPool = (fac) => { const out = []; for (const k of Object.keys(H)) { const h = H[k]; if (h.hidden || h.faction !== fac) continue; for (const id of h.skills) if (S[id] && !S[id].hidden && S[id].type !== 'lord' && !ASSIM_BAN.has(id)) out.push(id); } return out; };
   const fiendSkillPool = (self) => { const by = {}; for (const k of Object.keys(H)) { const h = H[k]; if (h.fiend !== 1 || h.pending || k === self || k.replace(/_fiend$/, '') === self) continue; const all = new Set(h.skills.concat((H[h.fiendNext] || {}).skills || [])); by[k] = [...all].filter(id => S[id] && !S[id].hidden && !S[id].menace && id !== 'dread'); } return by; };
@@ -7066,10 +7075,10 @@
     if (old.length) { o.skills = o.skills.filter(id => !old.includes(id)); g.log('skillsLost', { seat: o.seat, skills: old, until: null, assim: true }); }
     const picks = [], fac = {}; const has = id => o.skills.includes(id) || picks.includes(id);
     if (o.skills.includes('assimilate2')) {   // 【杜鹃齐鸣】之后：三名不同的其他魔将，各一个技能（完全体的所有技能里随机）
-      const by = fiendSkillPool((o.hero || '').replace(/_fiend$/, '')); const ks = g.shuffle(Object.keys(by).filter(k => by[k].some(id => (!has(id) && g.canGainSkill(o, id)))));
-      for (const k of ks) { if (picks.length >= 3) break; const c = by[k].filter(id => (!has(id) && g.canGainSkill(o, id))); if (!c.length) continue; const id = g.pick(c); picks.push(id); fac[id] = 'fiend'; }
+      const by = fiendSkillPool((o.hero || '').replace(/_fiend$/, '')); const ks = g.shuffle(Object.keys(by).filter(k => by[k].some(id => (!has(id) && g.canGainSkill(o, id) && skUseful(g, o, id, picks)))));
+      for (const k of ks) { if (picks.length >= 3) break; const c = by[k].filter(id => (!has(id) && g.canGainSkill(o, id) && skUseful(g, o, id, picks))); if (!c.length) continue; const id = g.pick(c); picks.push(id); fac[id] = 'fiend'; }
     } else {
-      for (const f of ['classical', 'medieval', 'renaissance']) { const c = heroSkillPool(f).filter(id => (!has(id) && g.canGainSkill(o, id))); if (!c.length) continue; const id = g.pick(c); picks.push(id); fac[id] = f; }
+      for (const f of ['classical', 'medieval', 'renaissance']) { const c = heroSkillPool(f).filter(id => (!has(id) && g.canGainSkill(o, id) && skUseful(g, o, id, picks))); if (!c.length) continue; const id = g.pick(c); picks.push(id); fac[id] = f; }
     }
     if (st) o.skillState.assimPrev = st;   // 界面：换技能那一拍之前，旧的借来技能仍显示在借来技能那一栏
     o.skillState.assim = { ids: picks, fac };
@@ -8752,7 +8761,7 @@
       case 'damocles': yield* g.judge(t, 'damocles', function* (c) { if (c.suit === 'spade' && c.rank >= 2 && c.rank <= 9 && !t.dead) yield* g.damage({ from: null, to: t, amount: 3, nature: 'thunder' }); }); return;
       case 'hand1': stat('hand'); return; case 'strike1': stat('strike'); return; case 'draw1': stat('draw'); return;
       case 'loseSk': { const ids = t.skills.filter(s => S[s] && !S[s].hidden); if (ids.length) yield* g.loseSkills(t, [ids[Math.floor(g.rand() * ids.length)]], null, o === t ? null : o); return; }
-      case 'skCl': case 'skMe': case 'skRe': case 'skRv': case 'skGod': case 'skFiend': { const pool = facSkills(FAC_SK[key]).filter(s => !t.skills.includes(s) && g.canGainSkill(t, s)); if (pool.length) yield* g.gainSkillY(t, pool[Math.floor(g.rand() * pool.length)]); return; }
+      case 'skCl': case 'skMe': case 'skRe': case 'skRv': case 'skGod': case 'skFiend': { const pool = facSkills(FAC_SK[key]).filter(s => !t.skills.includes(s) && g.canGainSkill(t, s) && skUseful(g, t, s)); if (pool.length) yield* g.gainSkillY(t, pool[Math.floor(g.rand() * pool.length)]); return; }
       case 'vInv': yield* vUse(g, t, 'invasion', id, autoTargets(g, t, 'invasion')); return;
       case 'vResp': yield* vUse(g, t, 'respite', id, autoTargets(g, t, 'respite')); return;
       case 'vFeast': yield* vUse(g, t, 'feast', id, autoTargets(g, t, 'feast')); return;
@@ -9525,7 +9534,7 @@
     // 魔将没有可选的「同时代武将」（魔将武将牌都不在普通选将池里）：改为从不在场的其他魔将（完全体）的技能里随机
     const ok = (k, h) => o.faction === 'fiend' ? (h.fiend === 2 && H[base(k)] && !H[base(k)].pending) : !(h.hidden || h.pending);
     for (const k of Object.keys(H)) { const h = H[k]; if (!h || !ok(k, h) || h.faction !== o.faction || inPlay.has(base(k))) continue;
-      for (const id of (h.skills || [])) { const d = S[id]; if (!d || d.hidden || d.mech || d.derivedFrom || d.formation || d.menace || d.perpetual || d.type === 'lord' || owned.has(id) || !g.canGainSkill(o, id)) continue; out.add(id); } }
+      for (const id of (h.skills || [])) { const d = S[id]; if (!d || d.hidden || d.mech || d.derivedFrom || d.formation || d.menace || d.perpetual || d.type === 'lord' || owned.has(id) || !g.canGainSkill(o, id) || !skUseful(g, o, id)) continue; out.add(id); } }
     return [...out];
   };
   W('ansuz', '神谕', 'Oracle', '你的判定阶段、出牌阶段和弃牌阶段开始时，你随机获得一个与你同时代且武将不在场的技能。', 'At the start of your Judge, Play and Discard phases, gain a random skill of your era whose hero is not in play.', { triggers: {
@@ -9947,7 +9956,7 @@
     return [kind, kind];
   };
   E.ntTxt = ntTxt;
-  const ntGainPool = (g, t) => { const out = new Set(); for (const f of ['classical', 'medieval', 'renaissance', 'revolution', 'god', 'fiend']) for (const id of facSkills(f)) out.add(id);   /* 四个时代、神将、魔将的技能；互斥的技能由 canGainSkill 排除 */ return [...out].filter(id => !t.skills.includes(id) && g.canGainSkill(t, id) && S[id] && !S[id].hidden); };
+  const ntGainPool = (g, t) => { const out = new Set(); for (const f of ['classical', 'medieval', 'renaissance', 'revolution', 'god', 'fiend']) for (const id of facSkills(f)) out.add(id);   /* 四个时代、神将、魔将的技能；互斥的技能由 canGainSkill 排除 */ return [...out].filter(id => !t.skills.includes(id) && g.canGainSkill(t, id) && skUseful(g, t, id) && S[id] && !S[id].hidden); };
   const ntOwnSk = t => t.skills.filter(id => S[id] && !S[id].hidden);
   // 随机一项结果；涉及技能的先定下是哪个技能（窗口里要写出来）
   const ntRoll = (g, t) => {
@@ -10100,9 +10109,9 @@
   H.prometheus = { faction: 'god', god: true, seatArt: 'fiend/seat-prometheus.webp', hp: 3, gender: 'male', skills: ['firebrand', 'promethean'], name: ['普罗米修斯', 'Prometheus'], title: ['盗火者', 'The Firebringer'], rating: 10 };
   E.GOD_ORDER.push('prometheus');
   // 技能标签：「赐火」里「获得两个随机进攻 / 防御技能」的技能池
-  E.SK_OFF = new Set(["forfeiture", "prowl", "scorch", "offering", "campaign", "gordian", "rubicon", "vici", "alps", "cannae", "comrades", "chariot", "allure", "elenchus", "hemlock", "ambush", "gambit", "calling", "triumph", "domesday", "knights", "voyage", "scheme", "soliloquy", "plunder", "fireship", "volley", "reform", "lepanto", "quixote", "kanun", "siege", "judith", "austerlitz", "square", "address", "radiate", "coil", "destiny", "evolve", "delaware", "redshirts", "revolutionary", "intrigue", "inferno", "ashes", "revel", "cruelty", "tyranny", "marrow", "doomsign", "beguile", "thrice", "pursuit", "wrath", "charge", "supremacy", "dominion", "nightshade", "vendetta", "heresy", "barren", "overhang", "slander", "rapine", "venom", "purge", "eradicate", "charm", "glamour", "encroach", "scutage", "fiat", "parley", "embargo", "barrage", "boarding", "fabrication", "scapegoat", "ordeal", "surprise", "roar", "crescent", "majesty", "thunderbolt", "usurp"]);
+  E.SK_OFF = new Set(["havoc", "forfeiture", "prowl", "scorch", "offering", "campaign", "gordian", "rubicon", "vici", "alps", "cannae", "comrades", "chariot", "allure", "elenchus", "hemlock", "ambush", "gambit", "calling", "triumph", "domesday", "knights", "voyage", "scheme", "soliloquy", "plunder", "fireship", "volley", "reform", "lepanto", "quixote", "kanun", "siege", "judith", "austerlitz", "square", "address", "radiate", "coil", "destiny", "evolve", "delaware", "redshirts", "revolutionary", "intrigue", "inferno", "ashes", "revel", "cruelty", "tyranny", "marrow", "doomsign", "beguile", "thrice", "pursuit", "wrath", "charge", "supremacy", "dominion", "nightshade", "vendetta", "heresy", "barren", "overhang", "slander", "rapine", "venom", "purge", "eradicate", "charm", "glamour", "encroach", "scutage", "fiat", "parley", "embargo", "barrage", "boarding", "fabrication", "scapegoat", "ordeal", "surprise", "roar", "crescent", "majesty", "thunderbolt", "usurp"]);
   E.SK_DEF = new Set(["reprisal", "testament", "deathless", "reaping", "divert", "zama", "narrows", "vengeance", "feud", "paladins", "valiant", "ransom", "undying", "retreat", "freedom", "bulwark", "lure", "unbeaten", "mystic", "mantle", "sophist", "gravity", "returnx", "lamp", "tend", "current", "neverlost", "teano", "ravage", "bloodmoon", "apotheosis", "abyss", "mandate", "graft", "ankh", "rewind", "allseeing", "impunity"]);
-  const pmPool = (g, t, tag) => { const out = new Set(); for (const f of ['classical', 'medieval', 'renaissance', 'revolution', 'god', 'fiend']) for (const id of facSkills(f)) out.add(id); return [...out].filter(id => (!tag || tag.has(id)) && !t.skills.includes(id) && g.canGainSkill(t, id) && S[id] && !S[id].hidden && !S[id].formation && !S[id].menace); };
+  const pmPool = (g, t, tag) => { const out = new Set(); for (const f of ['classical', 'medieval', 'renaissance', 'revolution', 'god', 'fiend']) for (const id of facSkills(f)) out.add(id); return [...out].filter(id => (!tag || tag.has(id)) && !t.skills.includes(id) && g.canGainSkill(t, id) && skUseful(g, t, id) && S[id] && !S[id].hidden && !S[id].formation && !S[id].menace); };
   const pmGainRand = function* (g, t, n, tag) { for (let i = 0; i < n && !t.dead; i++) { const p = pmPool(g, t, tag); if (!p.length) break; yield* g.gainSkillY(t, g.pick(p), 'promethean'); } };
   const pmOwnSk = t => t.skills.filter(id => { const d = S[id]; return d && !d.hidden && !d.formation && !d.menace && !d.perpetual; });
   const emb = t => (t && t.piles && t.piles.ember) || [];
