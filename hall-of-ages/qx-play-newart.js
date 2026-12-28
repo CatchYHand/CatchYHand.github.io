@@ -29,3 +29,4 @@ window.QX_NEW_ART.tok.seed = "qxi/bf6768328a088e.webp";
 /* 亚瑟王：两个蓄力技的标记 */
 window.QX_NEW_ART.tok.ch_roundtable = "qxi/2eea6aa0781d11.webp";
 window.QX_NEW_ART.tok.ch_sovereign = "qxi/b67811e2a1dd69.webp";
+window.QX_NEW_ART.fxArthur = {"table":"qxi/13d09f84245476.webp","sword":"qxi/e0fa70d51dfbd8.webp","stone":"qxi/4b4a57dde1b0b4.webp","plb":"qxi/ed5a47e91161ec.webp","plg":"qxi/331ec3c01384e6.webp","pll":"qxi/7296b2246234d7.webp"};
