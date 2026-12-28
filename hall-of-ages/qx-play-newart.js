@@ -25,3 +25,7 @@ window.QX_NEW_ART.opt = Object.assign(window.QX_NEW_ART.opt || {}, {"vengeanceAr
 /* 珀耳塞福涅：「榴籽」标记、【冥果之契】两个选项图标 */
 window.QX_NEW_ART.opt = Object.assign(window.QX_NEW_ART.opt || {}, {"seedWinter": "qxi/1935fd59094be0.webp", "seedSpring": "qxi/978e59c22f4a2b.webp"});
 window.QX_NEW_ART.tok.seed = "qxi/bf6768328a088e.webp";
+
+/* 亚瑟王：两个蓄力技的标记 */
+window.QX_NEW_ART.tok.ch_roundtable = "qxi/2eea6aa0781d11.webp";
+window.QX_NEW_ART.tok.ch_sovereign = "qxi/b67811e2a1dd69.webp";
