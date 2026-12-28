@@ -130,7 +130,7 @@
 })();
 </script>
 </div>
-<script src="qx-play-assets.js?v=a016afbd64"></script><div id="qx-host"></div>
+<script src="qx-play-assets.js?v=0995bf9f5b"></script><div id="qx-host"></div>
 <script>
 /* 群星议会 — 游戏牌资料（由 qunxing-cards/cards.json 生成，名字、效果、攻击范围、坐骑距离以此为准） */
 (function (root, factory) {
@@ -637,7 +637,7 @@
       // 可选技能的「发动」记录先挂起：确认发动后若在第一个选择里点了取消，就当作没发动；一旦真正产生效果（任何其他记录）就先把它记上
       const oc = this._optCtx; if (oc) { if (oc.pending && type !== 'skill') { const pe = oc.pending; oc.pending = null; this.logs.push(pe); if (this.onLog) this.onLog(pe, this); this.chargeTick(pe); } if (type !== 'skill') oc.first = false; }
       const e = Object.assign({ type }, data || {}); this.logs.push(e); if (this.onLog) this.onLog(e, this);
-      if (type === 'skill') this.chargeTick(e);
+      if (type === 'use' || type === 'turn' || type === 'phase') this._chU = (this._chU || 0) + 1; else if (type === 'skill' || type === 'voCue') this.chargeTick(e);
       if (this._resist) this.resistSweep();
       if (this.tokSweep && !this._tokSw) { this._tokSw = true; try { this.tokSweep(); } finally { this._tokSw = false; } }   // 技能带来的标记随技能而存在（见 04-heroes 末尾）
     }
@@ -646,7 +646,9 @@
     chargeFull(p, id) { return this.chargeOf(p, id) >= SKILLS[id].charge[1]; }
     chargeSet(p, id, v) { const c = SKILLS[id].charge, o = this.chargeOf(p, id), n = Math.max(0, Math.min(c[1], v)); (p.marks.charge = p.marks.charge || {})[id] = n; if (n !== o) this.log('charge', { seat: p.seat, skill: id, n, from: o, max: c[1] }); }
     chargeTick(e) {
-      const d = SKILLS[e.skill]; if (!d || d.type === 'wyrd' || e.seat == null) return;
+      const d = SKILLS[e.skill]; if (!d || d.type === 'wyrd' || d.hidden || e.seat == null) return;
+      // 只有播报、没有「发动」记录的（转化牌、自动生效的锁定技）也算发动；同一次用牌里同一个技能接连播报的只算一次
+      { const L = this._chLast = this._chLast || {}, k = e.seat + ':' + e.skill, u = this._chU || 0, near = L[k] != null && u - L[k] <= 1; L[k] = u; if (e.type === 'voCue' && near) return; }
       for (const p of this.players) { if (p.dead) continue; for (const id of p.skills) { const s = SKILLS[id]; if (s && s.charge && s.chargeOn && !(p.nullSkills && p.nullSkills[id]) && !this.chargeFull(p, id) && s.chargeOn(this, p, e)) this.chargeSet(p, id, this.chargeOf(p, id) + 1); } }
     }
     // 「抗争」标记：场上没有存活角色拥有【揭竿而起】时全部清除；之后即使又有人获得这个技能，标记也不会回来
@@ -5716,7 +5718,7 @@
       },
     },
     viewAs: {
-      patterns: LAUREL_ALL, count: (g, p) => p.hand.length, zones: 'h', choices: LAUREL_ALL,
+      patterns: LAUREL_ALL, count: (g, p) => p.hand.length, allHand: true, zones: 'h', choices: LAUREL_ALL,   // allHand：必须用全部手牌，界面点技能就自动全选
       can: (g, p, ctx) => !!ctx && ctx.mode === 'use' && p.hand.length > 0 && laurelLeft(g, p),   // 只在需要「使用」牌时（打出不算）
       filter: () => true,
       as: (g, p, cs, ctx, ans) => {
@@ -11562,7 +11564,7 @@ formlockedTag: ['阵法技', 'Formation skill'], formactiveTag: ['阵法技', 'F
     const skillName = n => E.SKILLS[n] ? E.SKILLS[n].name[L] : (NAME[n] ? NAME[n][L] : n);
     const skillDesc = n => E.SKILLS[n] ? UB(E.SKILLS[n].desc[L]).replace(/^(锁定技|主公技|执笔技|限定技|觉醒技)[，,、]\s*/, '').replace(/^(Compulsory|Lord|Chancellor|Limited|Awakening) skill\.\s*/, '') : '';
     // 对局里的技能描述：蓄力进度按现在的数值显示，【王权天授】写出现在加了多少伤害
-    const skillDescOf = (n, p, g) => { let s = skillDesc(n); const d = E.SKILLS[n]; if (!d || !p) return s; if (d.charge && g) s = s.replace(/([（(])\d+\/(\d+)([）)])/, (m, a, b, c) => a + g.chargeOf(p, n) + '/' + b + c); const k = n === 'kingship' && p.marks && p.marks.kingDmg; if (k) s += L ? ` Now: +${k}.` : `目前 +${k}。`; return s; };
+    const skillDescOf = (n, p, g) => { let s = skillDesc(n); const d = E.SKILLS[n]; if (!d || !p) return s; if (d.charge && g) s = s.replace(/([（(])\d+\/(\d+)([）)])/, (m, a, b, c) => a + g.chargeOf(p, n) + '/' + b + c); const k = n === 'kingship' && p.marks && p.marks.kingDmg; if (k) s = L ? s.replace(/\.$/, ` (now +${k}).`) : s.replace(/。$/, `（目前 +${k}）。`); return s; };
     const heroName = k => E.HEROES[k] ? E.HEROES[k].name[L] : (k || '');
     const heroTitle = k => E.HEROES[k] ? E.HEROES[k].title[L] : '';
     const faction = f => { if (f === 'fiend') return ['魔将', 'Fiend'][L]; const q = QH(); return q && q.FACTIONS[f] ? q.FACTIONS[f].name[L] : (f || ''); };
@@ -12795,6 +12797,7 @@ return { RandomAgent, SmartAgent, defaultAnswer, rel, tracker };
   // ── 点击：只改「已选」，再统一重算
   function clickCard(t, c) {
     const u = t.ui;
+    if (u.skill && u.sel.length) { const inst = t.g.skillList(t.g.p(t.me)).find(s => s.key === u.skill); if (inst && inst.def.viewAs && inst.def.viewAs.allHand) return false; }   // 已自动选中全部手牌：不能取消其中一张
     // 已选一张牌、再点另一张：若武将牌上的军备能把这两张一起转化（如萨里沙长矛：两张手牌当【杀】），直接切换成转化
     if (!u.skill && u.sel.length === 1 && !u.sel.includes(c) && t.viewAsList) {
       const me = t.g.p(t.me), first = u.sel[0];
@@ -13779,7 +13782,6 @@ if (!window.__qxImgFix) { window.__qxImgFix = 1;
 #qx i.qx-tg{font-style:normal;color:#fff!important;text-shadow:0 1px 1px rgba(0,0,0,.5)}
 #qx i.qx-tg-locked{background:#b04a0c!important}#qx i.qx-tg-fiend,#qx i.qx-tg-fiendlocked,#qx i.qx-tg-fiendactive,#qx i.qx-tg-fiendawaken,#qx i.qx-tg-fiendlimited{background:linear-gradient(180deg,#9b4de0,#5a1f9a)!important;color:#fbf2ff!important;border:0;box-shadow:inset 0 0 0 1px #d6b0ff}
 #qx i.qx-tg-limited{background:#a3141c!important}
-#qx .qx-gainhint{padding-top:78px;width:100%;text-align:center;font:600 13px/1.5 "Noto Serif SC",Georgia,serif;letter-spacing:.12em;color:rgba(222,196,130,.38);pointer-events:none}
 #qx i.qx-tg-switch{background:#6b3f9a!important}
 #qx i.qx-tg-charge{background:linear-gradient(180deg,#aebd3f,#7d8d22)!important;text-shadow:0 1px 2px rgba(0,0,0,.7)!important}   /* 蓄力技：浅黄绿 */
 #qx i.qx-tg-awaken{background:#1c3a8a!important}
@@ -15334,7 +15336,9 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       if (el.dataset.skill) {
         const [key, asn] = el.dataset.skill.split('|'); const asName = asn || null;
         if (u.skill === key && (u.asName || null) === asName) { u.skill = null; u.asName = null; } else { u.skill = key; u.asName = asName; }
-        u.active = null; u.sel = []; u.targets = []; this.render(); return;
+        u.active = null; u.sel = []; u.targets = [];
+        if (u.skill) { const inst = g.skillList(g.p(this.me)).find(s => s.key === key); if (inst && inst.def.viewAs && inst.def.viewAs.allHand) { u.sel = g.p(this.me).hand.slice(); if (k === 'play' && !u.asName && this.asChoices(u.skill)) { this.openAsChoice(); return; } } }   // 必须用全部手牌的转化技（【双冠加身】）：自动全选，不用一张张点
+        this.render(); return;
       }
       if (el.dataset.ord) { const id = +el.dataset.ord; u.order = u.order || []; const i = u.order.indexOf(id); if (i >= 0) u.order.splice(i, 1); else u.order.push(id); this.openChoiceModal(); return; }
       if (el.dataset.refresh != null) { const i = +el.dataset.refresh; const rq = this.ui && this.ui.req; if (rq && rq.kind === 'chooseHero' && this.$('.qx-modal .qx-hpk')) { const old = rq.options[i]; if (this.heroSel === old) this.heroSel = null; this._hpkFx = { i, old, t0: Date.now() }; if (this.hideHeroHover) this.hideHeroHover(); this.showModal(this.heroPickHTML(rq)); } this.answer({ refresh: i }); return; }
@@ -16345,8 +16349,8 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       const snake = `<svg class="qx-sksvg" viewBox="0 0 170 36" aria-hidden="true">${snLay(7, .07, 'qx-skglo')}${snLay(2.6, .16, 'qx-skcor')}</svg>`;
       const skBtn = (s, d, label, lit, on, attrs, tip, done, flash) => {
         const kind = d.type === 'charge' ? 'charge' : d.type === 'locked' ? 'locked' : d.type === 'limited' ? 'limited' : d.type === 'awaken' ? 'awaken' : 'active';
-        const tagN = attrs ? 'button' : 'span';
-        return `<${tagN} class="qx-skf qx-skf-${s.ofac || this.skFac(d, fac)}${lit ? ' qx-sklit' : ''}${on ? ' qx-on' : ''}${done ? ' qx-skdone' : ''}${flash ? ' qx-skflash' : ''}" ${attrs || ''} data-tip="${tip}"><i class="qx-skic qx-skic-${kind}"></i><span class="qx-skn"><span class="qx-sktx">${esc(label)}<i class="qx-skbl"></i></span></span>${on ? snake : ''}</${tagN}>`;
+        const tagN = attrs ? 'button' : 'span'; const ch = d.charge && this.chLook ? this.chLook(me, s.id, lit) : null;   // 蓄力技：没蓄满时按钮变暗，底下是液体进度条
+        return `<${tagN} class="qx-skf qx-skf-${s.ofac || this.skFac(d, fac)}${lit ? ' qx-sklit' : ''}${on ? ' qx-on' : ''}${done ? ' qx-skdone' : ''}${flash ? ' qx-skflash' : ''}${ch != null ? ' qx-chg' : ''}" ${attrs || ''}${d.charge ? ` data-chsk="${s.id}"` : ''} data-tip="${tip}">${ch != null ? `<i class="qx-chliq"><i class="qx-chliqin" style="--chp:${ch}px"></i></i>` : ''}<i class="qx-skic qx-skic-${kind}"></i><span class="qx-skn"><span class="qx-sktx">${esc(label)}<i class="qx-skbl"></i></span></span>${on ? snake : ''}</${tagN}>`;
       };
       for (const s of skills) if (asmIds.includes(s.id)) s.ofac = this.asmFac(me, s.id); else if (gainOn && isGained(s) && !s.def.mech && !s.def.derivedFrom) s.ofac = this.skHome(s.id) || undefined;   // 借来的技能：按钮用它原本时代（或魔将）的样式
       const skOne = s => {
@@ -16375,7 +16379,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       morph(dash, `${this.ctrlFx ? this.ctrlFx('dashPre', me) : ''}${phase}
         <div class="qx-deq">${slots}</div>${this.dashExtra ? this.dashExtra(me) : ''}
         <div class="qx-dhand" style="width:${n ? Math.round(cw + step * (n - 1)) : 0}px">${handHTML}</div>
-        <div class="qx-dsep qx-dsep1"></div><div class="qx-dsep qx-dsep2"></div>${asmHTML || gainOn ? `<div class="qx-dsep qx-dsep3"></div><div class="qx-dsk qx-dsk2"${skills.filter(col2).length > 5 ? ' data-scroll="1"' : ''}>${asmHTML || `<div class="qx-gainhint">${esc(this.lang === 'zh' ? '获得的技能' : 'Gained Skills')}</div>`}</div>` : ''}
+        <div class="qx-dsep qx-dsep1"></div><div class="qx-dsep qx-dsep2"></div>${asmHTML || gainOn ? `<div class="qx-dsep qx-dsep3"></div><div class="qx-dsk qx-dsk2"${skills.filter(col2).length > 5 ? ' data-scroll="1"' : ''}>${asmHTML}</div>` : ''}
         ${(() => { const nm = skills.filter(s => !col2(s)).length; return `<div class="qx-dsk"${nm > 5 ? ' data-scroll="1"' : ''}>${skHTML}</div>`; })()}
         <div class="qx-dpor${this.isDeadShown(me) ? ' qx-sdead' : ''}${this.dSt(me, 'dying') ? ' qx-sdying' : ''}${this.dSt(me, 'faceDown') && !this.isDeadShown(me) ? ' qx-sflip' : ''}${meSel}${mePicked}${dimMe}" data-seat="${me.seat}">
           ${this.seatCardHTML(me, 160, false)}
@@ -21561,7 +21565,10 @@ Object.assign(window.QX_OPT_ART,{"parleyPay": "qxi/c3df85d0fb9ba1.webp","reprisa
   (P.stepHoldFns = P.stepHoldFns || []).push(function (logs, mult) { this._chHold = null; if (!mult) return; for (const l of logs) if (l.type === 'charge') { const h = this._chHold = this._chHold || {}, k = l.seat + ':' + l.skill; if (h[k] == null) h[k] = l.from; } });
   const obeat = P.godBeat; P.godBeat = function (l, beats, mult) {
     const ty = l.type; const draw = () => { this.renderTable(); this.renderMe(); };
-    if (ty === 'charge') { beats.push(() => { if (this._chHold) this._chHold[l.seat + ':' + l.skill] = l.n; draw(); }); return true; }
+    if (ty === 'charge') { beats.push(async () => {
+      const mine = l.seat === this.me && l.n > l.from, full = mine && l.n >= l.max; if (full && mult) (this._chPend = this._chPend || new Set()).add(l.skill);
+      if (this._chHold) this._chHold[l.seat + ':' + l.skill] = l.n; draw(); if (mine && mult) await this.chargeFx(l.skill, full, mult);
+    }); return true; }
     if (ty === 'skillsLost' && l.quiet) { beats.push(() => { if (this.skHold) drop(this.skHold[l.seat], l.skills); }); return true; }
     if (ty === 'rtPool') { beats.push(async () => { draw(); if (mult) await this.skPills(l.pool, art('roundtable'), 'in', mult); }); return true; }
     if (ty === 'rtDeal') { beats.push(async () => { if (mult) await this.skPills([...l.picks.map(id => [id, l.seat]), ...flat(l.deal)], art('roundtable'), 'out', mult); if (this.skHold) { put(this.skHold[l.seat], l.picks); for (const [s, ids] of l.deal) put(this.skHold[s], ids); } draw(); }); return true; }
@@ -21570,7 +21577,43 @@ Object.assign(window.QX_OPT_ART,{"parleyPay": "qxi/c3df85d0fb9ba1.webp","reprisa
     if (ty === 'kingDmg') { beats.push(() => { }); return true; }
     return obeat ? obeat.call(this, l, beats, mult) : false;
   };
+  // 蓄力技按钮：没蓄满（或刚蓄满、还没翻过来）时返回液体进度条的宽度，否则返回 null（正常样式）
+  P.chLook = function (p, id, lit) {
+    const g = this.g, mx = E.SKILLS[id].charge[1], h = this._chHold && this._chHold[p.seat + ':' + id], n = h != null ? h : g.chargeOf(p, id); const pend = this._chPend && this._chPend.has(id);
+    if ((n >= mx && !pend) || (lit && !pend)) return null; return n <= 0 ? 0 : n >= mx ? 184 : Math.round(14 + 142 * n / mx);
+  };
+  const chBtn = (t, id) => t.root.querySelector(`.qx-dash [data-chsk="${id}"]`);
+  // 蓄力一次：液体往右涨、小闪电闪一下、短音效；蓄满：液体涨到右端 → 按钮上下翻转、翻过来就是正常样式 → 一道光从左扫到右 + 蓄满音效
+  P.chargeFx = async function (id, full, mult) {
+    const now = Date.now(), k = Math.max(.6, Math.min(1.1, mult)); if (this.evSfx && now - (this._chSfx || 0) > 90) { this._chSfx = now; this.evSfx('ev_charge'); }
+    const b = chBtn(this, id), ic = b && b.querySelector('.qx-skic'); if (ic && ic.animate) ic.animate([{ transform: 'scale(1)', filter: 'none' }, { transform: 'scale(1.5)', filter: 'brightness(2.4) drop-shadow(0 0 5px #fff6a0) drop-shadow(0 0 9px #ffe13c)', offset: .28 }, { transform: 'scale(1)', filter: 'none' }], { duration: 460 * k, easing: 'ease-out' });
+    if (!full) { await sleep(90 * k); return; }
+    const done = () => { if (this._chPend) this._chPend.delete(id); this.renderMe(); };
+    if (!b || !b.animate) { done(); return; }
+    await sleep(430 * k);
+    const b1 = chBtn(this, id) || b; await b1.animate([{ transform: 'perspective(420px) rotateX(0)' }, { transform: 'perspective(420px) rotateX(90deg)' }], { duration: 170 * k, easing: 'ease-in', fill: 'forwards' }).finished.catch(() => { });
+    b1.getAnimations().forEach(a => a.cancel()); done(); const b2 = chBtn(this, id); if (!b2) return;
+    b2.animate([{ transform: 'perspective(420px) rotateX(-90deg)' }, { transform: 'perspective(420px) rotateX(14deg)', offset: .72 }, { transform: 'perspective(420px) rotateX(0)' }], { duration: 270 * k, easing: 'ease-out' });
+    if (this.evSfx) this.evSfx('ev_chargefull'); await sleep(210 * k); const fx = this.$('.qx-fx'), b3 = chBtn(this, id); if (!fx || !b3) return; const r = this.rel(b3); if (!r || !r.w) return;
+    const s = document.createElement('i'); s.className = 'qx-chshine ' + [...b3.classList].filter(c => /^qx-skf-/.test(c)).join(' '); s.style.cssText = `left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px`; s.innerHTML = '<i></i>'; fx.appendChild(s);
+    s.firstChild.animate([{ transform: 'translateX(-70%) skewX(-22deg)' }, { transform: 'translateX(330%) skewX(-22deg)' }], { duration: 560 * k, easing: 'cubic-bezier(.35,.1,.4,1)', fill: 'both' }).finished.catch(() => { }).then(() => s.remove());
+    await sleep(240 * k);
+  };
+  const WAVE = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='36' viewBox='0 0 14 36'%3E%3Cpath d='M1 -1H8C11.5 4.5 11.5 4.5 8 9S4.5 13.5 8 18 11.5 22.5 8 27 4.5 31.5 8 37H1Z'/%3E%3C/svg%3E\")";
   const css = `
+@property --chp{syntax:'<length>';inherits:false;initial-value:0px}
+@property --chw{syntax:'<length>';inherits:false;initial-value:0px}
+#qx .qx-skf.qx-chg{filter:none;transition:none;cursor:default}
+#qx .qx-skf.qx-chg::before{filter:brightness(.36) saturate(.45)}
+#qx .qx-skf.qx-chg .qx-skn{color:#fff6d8;text-shadow:0 0 2px #000,0 1px 3px #000,0 0 5px rgba(0,0,0,.8)}
+#qx .qx-skf.qx-chg .qx-skic{background:#fff0b4}
+#qx .qx-chliq{position:absolute;inset:0;pointer-events:none;-webkit-mask:var(--skimg) 0 0/100% 100% no-repeat;mask:var(--skimg) 0 0/100% 100% no-repeat}
+#qx .qx-chliqin{position:absolute;inset:0;--chp:0px;transition:--chp .42s cubic-bezier(.3,1.25,.5,1);background:linear-gradient(180deg,rgba(226,238,120,.8) 0,rgba(150,172,38,.8) 16%,rgba(112,134,22,.82) 62%,rgba(66,82,8,.88) 100%),var(--skimg) 0 0/100% 100% no-repeat;
+  -webkit-mask:linear-gradient(#000 0 0) 0 0/max(0px,calc(var(--chp) - 10px)) 100% no-repeat,${WAVE} calc(var(--chp) - 13px) var(--chw)/14px 36px repeat-y;mask:linear-gradient(#000 0 0) 0 0/max(0px,calc(var(--chp) - 10px)) 100% no-repeat,${WAVE} calc(var(--chp) - 13px) var(--chw)/14px 36px repeat-y;animation:qxchwave 1.7s linear infinite}
+@keyframes qxchwave{from{--chw:0px}to{--chw:36px}}
+#qx .qx-chshine{position:absolute;pointer-events:none;overflow:hidden;background:none;z-index:61;-webkit-mask:var(--skimg) 0 0/100% 100% no-repeat;mask:var(--skimg) 0 0/100% 100% no-repeat}
+#qx .qx-chshine>i{position:absolute;top:-20%;bottom:-20%;left:0;width:34%;background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,250,215,.95) 45%,#fff 55%,rgba(255,255,255,0));filter:blur(1px)}
+#qx .qx-rbchm{width:58px;height:58px;object-fit:contain}
 #qx .qx-rtc{position:absolute;width:150px;height:150px;z-index:57;pointer-events:none;filter:drop-shadow(0 0 22px rgba(255,214,120,.85))}
 #qx .qx-rtpill{position:absolute;left:0;top:0;z-index:59;pointer-events:none;white-space:nowrap;padding:5px 13px;border-radius:14px;font:700 15px/1.2 "Noto Serif SC",Cinzel,Georgia,serif;color:#4a2a10;background:linear-gradient(180deg,#fff6dc,#ead6a4);border:1.5px solid #c9962f;box-shadow:0 2px 8px rgba(0,0,0,.6),0 0 12px rgba(255,214,120,.55)}
 #qx .qx-skmk[class*="qx-tok-ch_"] .qx-tokn{font-size:86px;letter-spacing:-.04em;right:-30px}
@@ -22148,7 +22191,7 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
     // 技能标记（限定技 / 觉醒技 / 转换技）：和普通「标记」不同，是技能本身的状态，金色外壳
     const skmBlock = () => { const H = window.QX_SKM_HTML; if (!H) return ''; const one = (html, name, d) => `<div class="qx-rb3tok"><span class="qx-rbskm">${html}</span><div><b>${esc(name)}</b><span>${esc(d)}</span></div></div>`;
       return p(x('技能标记是金色外壳的圆形徽章，显示限定技、觉醒技、转换技、蓄力技本身的状态；只要拥有这个技能就会显示，失去技能就消失。它和下面的「标记」不同：标记是技能放上去、可以增减的东西。', 'Skill markers are gold-rimmed round badges that show the state of a Limited, Awakening, Switching or Charging skill itself. They appear while the character has that skill and vanish when it is lost. They differ from the tokens below, which are things skills place and that can be gained or spent.'))
-        + `<div class="qx-rb3toks">${one(H('switch', false, 1) + H('switch', false, 2), x('转换技标记', 'Switching marker'), x('紫色。数字是当前处于第 1 项（左）还是第 2 项（右），每发动一次就切换。', 'Purple. The number shows whether it is on effect 1 (left) or effect 2 (right); it switches each time the skill is used.'))}${one(H('limited') + H('limited', true), x('限定技标记', 'Limited marker'), x('红色。没发动时亮着（左），发动后变暗（右）。', 'Red. Lit until the skill is used (left), then dimmed (right).'))}${one(H('awaken') + H('awaken', true), x('觉醒技标记', 'Awakening marker'), x('蓝色。没觉醒时亮着（左），觉醒后变暗（右）。', 'Blue. Lit until the skill awakens (left), then dimmed (right).'))}${gtok(((window.QX_NEW_ART || {}).tok || {}).ch_sovereign, x('蓄力技标记', 'Charging marker'), x('每个蓄力技一枚，数字是当前的蓄力进度；蓄满时发光。', 'One for each Charging skill. The numbers show its current Charge, and it glows when full.'))}</div>`
+        + `<div class="qx-rb3toks">${one(H('switch', false, 1) + H('switch', false, 2), x('转换技标记', 'Switching marker'), x('紫色。数字是当前处于第 1 项（左）还是第 2 项（右），每发动一次就切换。', 'Purple. The number shows whether it is on effect 1 (left) or effect 2 (right); it switches each time the skill is used.'))}${one(H('limited') + H('limited', true), x('限定技标记', 'Limited marker'), x('红色。没发动时亮着（左），发动后变暗（右）。', 'Red. Lit until the skill is used (left), then dimmed (right).'))}${one(H('awaken') + H('awaken', true), x('觉醒技标记', 'Awakening marker'), x('蓝色。没觉醒时亮着（左），觉醒后变暗（右）。', 'Blue. Lit until the skill awakens (left), then dimmed (right).'))}${one(['roundtable', 'sovereign'].map(k => `<img class="qx-rbchm" src="${((window.QX_NEW_ART || {}).tok || {})['ch_' + k] || ''}" alt="">`).join(''), x('蓄力技标记', 'Charging marker'), x('每个蓄力技各有一枚，数字是当前的蓄力进度，蓄满时发光。左为【圆桌盟誓】，右为【天命所归】。', 'Each Charging skill has its own. The numbers show its current Charge, and it glows when full. Left: Roundtable. Right: Sovereign.'))}</div>`
         + p(x('排列顺序：自己的标记从右往左依次是转换技、蓄力技、限定技、觉醒技的技能标记，然后是技能给的标记；同一种挨在一起，新出现的排在同类的最后。', 'Order: from right to left, your switching, charging, limited and awakening markers come first, then the tokens skills give you. Markers of the same kind stay together, and a new one joins the end of its group.'));
     };
     const gtok = (src, name, d) => `<div class="qx-rb3tok">${src ? `<img src="${src}" alt="">` : '<i></i>'}<div><b>${esc(name)}</b><span>${esc(d)}</span></div></div>`;
@@ -23980,7 +24023,7 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
     return a;
   };
   // 音效预载：开局前把所有音效下载并解码进 AudioContext，之后播放没有延迟
-  const SFX_FILES = ['controlback_slow', 'controlback_normal', 'controlback_fast', 'control_slow', 'control_normal', 'control_fast', 'rewind_slow', 'rewind_normal', 'rewind_fast', 'card_grog', 'heal', 'hurt', 'damocles', 'greekfire_hit', 'cheer', 'ev_limited', 'ev_press', 'ev_pressvoid', 'ev_voyage', 'ev_fiendshift', 'ev_pdflip', 'ev_flip', 'ev_heartbeat', 'ev_roar', 'ev_taiji', 'ev_knell', 'ev_gong', 'ev_chain', 'equip_weapon', 'equip_armor', 'equip_plus', 'equip_minus', 'ev_duel', 'wyrd_fx_diamond', 'wyrd_fx_heart', 'wyrd_fx_club', 'wyrd_fx_spade', 'wyrd_gain_diamond', 'wyrd_gain_heart', 'wyrd_gain_club', 'wyrd_gain_spade'];   // 宿命的触发 / 获得音效也预先解码：和动画同时响，手机上也不会因为现加载而被拦下
+  const SFX_FILES = ['ev_charge', 'ev_chargefull', 'controlback_slow', 'controlback_normal', 'controlback_fast', 'control_slow', 'control_normal', 'control_fast', 'rewind_slow', 'rewind_normal', 'rewind_fast', 'card_grog', 'heal', 'hurt', 'damocles', 'greekfire_hit', 'cheer', 'ev_limited', 'ev_press', 'ev_pressvoid', 'ev_voyage', 'ev_fiendshift', 'ev_pdflip', 'ev_flip', 'ev_heartbeat', 'ev_roar', 'ev_taiji', 'ev_knell', 'ev_gong', 'ev_chain', 'equip_weapon', 'equip_armor', 'equip_plus', 'equip_minus', 'ev_duel', 'wyrd_fx_diamond', 'wyrd_fx_heart', 'wyrd_fx_club', 'wyrd_fx_spade', 'wyrd_gain_diamond', 'wyrd_gain_heart', 'wyrd_gain_club', 'wyrd_gain_spade'];   // 宿命的触发 / 获得音效也预先解码：和动画同时响，手机上也不会因为现加载而被拦下
   P.sfxList = function () { return SFX_FILES.map(n => 'sfx/' + n + '.mp3'); };
   P.sfxPreload = function () { if (this._voDq && this._voDq.size && this.sfx && this.sfx.ctx) { const q = [...this._voDq]; this._voDq.clear(); for (const r of q) this.voDecode(r); } if (!this._voWarmCards) { this._voWarmCards = 1; const fs = []; for (const g of ['m', 'f']) { for (const c of CARDS) fs.push(`narrator_${g}_${c}.mp3`); fs.push(`narrator_${g}_recast.mp3`); } this.voWarm(fs); } if (this._sfxB) return; const c = this.sfx && this.sfx.ensure && this.sfx.ensure(); if (!c) return; this._sfxB = {}; this._sfxSrc = new Set();
     const dec = f => fetch(this.asset(f)).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(ab => new Promise((ok, no) => c.decodeAudioData(ab, ok, no))).then(buf => { this._sfxB[f] = buf; }).catch(() => {});
