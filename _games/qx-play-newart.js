@@ -21,3 +21,7 @@ window.QX_NEW_ART.large = Object.assign(window.QX_NEW_ART.large || {}, {"sabotag
 
 /* 【血债血偿】选项图标：弃置军备区 / 受到 1 点伤害 */
 window.QX_NEW_ART.opt = Object.assign(window.QX_NEW_ART.opt || {}, {"vengeanceArsenal": "qxi/666ad9be1ed7f3.webp", "vengeanceHit": "qxi/212a62d8cf5715.webp"});
+
+/* 珀耳塞福涅：「榴籽」标记、【冥果之契】两个选项图标 */
+window.QX_NEW_ART.opt = Object.assign(window.QX_NEW_ART.opt || {}, {"seedWinter": "qxi/1935fd59094be0.webp", "seedSpring": "qxi/978e59c22f4a2b.webp"});
+window.QX_NEW_ART.tok.seed = "qxi/bf6768328a088e.webp";
