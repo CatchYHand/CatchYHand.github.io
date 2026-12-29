@@ -11365,8 +11365,8 @@
   const bestCharge = (g, me, A, ts) => { const F = foes(g, me, A); let b = null; for (const t of ts) for (const k of NEG_KINDS) { if (hasSin(t, k)) continue; const r = A.rel(g, me, t); const sh = F.filter(q => q !== t && hasSin(q, k)).length; const v = (r < 0 ? 1 : -1) * SIN_W[k] * (1 + sh * .7) + (r < 0 ? sinsOf(t).length * .3 : 0) + (k === 'discard' && t.cardCount < 2 ? -1 : 0); if (!b || v > b.v) b = { t, k, v }; } return b; };
   S.talion = {
     name: ['以眼还眼', 'TALION'], type: 'normal',
-    desc: ['当你令一名其他角色受到负面效果后，或一名其他角色令你受到负面效果后，若该角色有对应的「罪」标记，你可以令任意名有此「罪」标记且不为此牌目标的其他角色也受到此效果。每有一名角色因此受到此效果，你选择一项：1. 回复 1 点体力；2. 摸一张牌。',
-      'After you make another character suffer a negative effect, or another character makes you suffer one, if that character has the corresponding Crime token, you may make any number of other characters who have that Crime token and are not targets of this card suffer the same effect. For each character who suffers it this way, choose one: 1. recover 1 health; 2. draw 1.'],
+    desc: ['当你令一名其他角色受到负面效果后，或一名其他角色令你受到负面效果后，若该角色有对应的「罪」标记，你可以令任意名有同种「罪」标记的其他角色也受到相同的负面效果；若此负面效果由牌造成，则不能选择该牌的目标。每有一名角色以此法受到负面效果，你选择一项：1. 回复 1 点体力；2. 摸一张牌。',
+      'After you make another character suffer a negative effect, or another character makes you suffer one, if that character has the corresponding Crime token, you may make any number of other characters with the same Crime token suffer the same negative effect. If a card caused it, you cannot choose that card\'s targets. For each character who suffers a negative effect this way, choose one: 1. recover 1 health; 2. draw 1.'],
     triggers: { negDone: { optional: false, silent: true, noCue: true, can: (g, o, d) => !g._talBusy && (d.by === o ? d.player !== o && !d.conducted && hasSin(d.player, d.kind) : d.player === o && !!d.by && !d.by.dead && hasSin(d.by, d.kind)) && talCands(g, o, d).length > 0,   // 别人令他受到时：先按【铁律如山】得「罪」，再轮到这里；动手的人自己也可以被选
       *on(g, o, d) {
         const cs = talCands(g, o, d); const ts = yield* g.chooseTargets(o, cs, 0, cs.length, 'talionTargets', { skill: 'talion', target: d.player.seat, sinKind: d.kind, n: d.n, optional: true }); if (!ts || !ts.length) return;
@@ -22412,10 +22412,10 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
       B('随机进攻 / 防御技能从四个时代的武将、神将和魔将的技能中按标签抽取（不含执笔技、阵法技、威慑技）。', 'Random offensive / defensive skills are drawn by tag from the skills of all era heroes, Ascendants and Fiends (no Chancellor, Formation or Menace skills).'),
     ],
     hammurabi: [
-      B('发动技能时付出的代价、自己令自己受到的效果，以及没有来源的效果，都不会获得「罪」标记。', 'Costs paid for a skill, effects a character inflicts on themselves, and effects with no source never give a Crime token.'),
-      B('没有生效的效果（被防止，或目标已经横置、翻面）不算受到负面效果。【以眼还眼】造成的效果不会再次触发【以眼还眼】。', 'An effect that does nothing (it is prevented, or the target is already chained or face down) does not count as suffering it. Effects caused by Talion do not trigger Talion again.'),
-      B('其他角色令你受到负面效果时，先获得「罪」标记，再结算【以眼还眼】；该角色也可以被选择。', 'When another character makes you suffer a negative effect, they gain the Crime token first, then Talion resolves; you may choose them too.'),
-      B('【数罪并罚】依次执行：技能无效、失去技能、受到伤害、失去体力、减少体力上限、弃置牌、横置、翻面。涉及的技能和牌均随机，技能无效持续到其下个回合结束。', 'Judgment resolves in this order: skill nullified, skill lost, damage, health loss, max health loss, discard, chained, flipped. The skills and cards are random, and the nullified skill stays nullified until the end of their next turn.'),
+      B('「罪」标记共八种：技能无效、失去技能、受到伤害、失去体力、减少体力上限、弃置牌、横置、翻面。', 'There are eight Crime tokens: skill nullified, skill lost, damage, health loss, max health loss, discard, chained, flipped.'),
+      B('代价、自己令自己受到的效果，以及没有来源或没有生效的效果，都不会获得「罪」标记。', 'Costs, self-inflicted effects, and effects that have no source or do nothing never give a Crime token.'),
+      B('其他角色令你受到负面效果时，先获得「罪」标记，再结算【以眼还眼】。【以眼还眼】不会连锁触发。', 'When another character makes you suffer a negative effect, they gain the Crime token first, then Talion resolves. Talion never triggers itself.'),
+      B('【数罪并罚】按上述顺序执行，技能和牌均随机，技能无效持续到其下个回合结束。', 'Judgment resolves in the order listed above. Skills and cards are random; the nullified skill returns after their next turn.'),
     ],
     arthur: [
       B('【王权天授】按次数算：同时获得或失去多个技能，算变化一次。', 'Kingship counts each change once: gaining or losing several skills at the same time is one change.'),
