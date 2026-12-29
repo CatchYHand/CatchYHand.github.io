@@ -55,15 +55,15 @@
     fx.appendChild(el); setTimeout(() => el.remove(), 1400);
   };
   P.colAllyCards = async function (allies, tok) {
-    const fx = this.$('.qx-fx'); const gap = 36, n = allies.length, tw = n * W0 + (n - 1) * gap; const x0 = this.bw() / 2 - tw / 2, cy = 250 - H0 / 2;
-    const els = allies.map((p, i) => { const x = x0 + i * (W0 + gap); const el = mkCard(fx, this.idSrc(p.role, true), x, cy); el._x = x; return el; });
-    await Promise.all(els.map((el, i) => el.animate([{ opacity: 0, transform: `translate(${el._x}px,${cy + 40}px) scale(.7)` }, { opacity: 1, transform: `translate(${el._x}px,${cy}px) scale(1)` }], { duration: 460, delay: i * 120, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'both' }).finished));
+    const fx = this.$('.qx-fx'); const n = allies.length, K = this.pt ? .8 : 1, gap = this.pt ? 14 : 36, cw = W0 * K, tw = n * cw + (n - 1) * gap; const x0 = this.bw() / 2 - tw / 2 - (W0 - cw) / 2, cy = 250 - H0 / 2;   // 手机竖屏：三张牌缩到八成，刚好并排放得下
+    const els = allies.map((p, i) => { const x = x0 + i * (cw + gap); const el = mkCard(fx, this.idSrc(p.role, true), x, cy); el._x = x; return el; });
+    await Promise.all(els.map((el, i) => el.animate([{ opacity: 0, transform: `translate(${el._x}px,${cy + 40}px) scale(${.7 * K})` }, { opacity: 1, transform: `translate(${el._x}px,${cy}px) scale(${K})` }], { duration: 460, delay: i * 120, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'both' }).finished));
     await sleep(1100); if (tok !== this.token) { els.forEach(e => e.remove()); return; }
     await Promise.all(allies.map(async (p, i) => {
       const el = els[i]; const pe = this.porEl(p.seat); const mine = p.seat === this.me;
       const bd = mine && pe && pe.querySelector('.qx-sbadge'); const tr = bd ? this.rel(bd) : pe ? this.rel(pe) : { x: el._x, y: cy, w: W0, h: H0 };
       const s1 = mine && bd ? tr.w / W0 : tr.w / W0 * .7; const tx = tr.x + tr.w / 2 - W0 / 2, ty = tr.y + tr.h / 2 - H0 / 2;
-      await el.animate([{ transform: `translate(${el._x}px,${cy}px) scale(1)`, opacity: 1 }, { transform: `translate(${tx}px,${ty}px) scale(${s1})`, opacity: 1, offset: .82 }, { transform: `translate(${tx}px,${ty}px) scale(${s1 * .85})`, opacity: 0 }], { duration: 820, delay: i * 90, easing: 'cubic-bezier(.4,.1,.3,1)', fill: 'both' }).finished;
+      await el.animate([{ transform: `translate(${el._x}px,${cy}px) scale(${K})`, opacity: 1 }, { transform: `translate(${tx}px,${ty}px) scale(${s1})`, opacity: 1, offset: .82 }, { transform: `translate(${tx}px,${ty}px) scale(${s1 * .85})`, opacity: 0 }], { duration: 820, delay: i * 90, easing: 'cubic-bezier(.4,.1,.3,1)', fill: 'both' }).finished;
       el.remove(); if (this.badgeOn) this.badgeOn.add(p.seat); if (this.introHold) { this.introHold.delete(p.seat); this.render(); }
       const b = this.porEl(p.seat) && this.porEl(p.seat).querySelector('.qx-sbadge'); if (b) b.animate([{ transform: 'scale(1.7)', filter: 'brightness(2)' }, { transform: 'none', filter: 'none' }], { duration: 500 });
     }));
