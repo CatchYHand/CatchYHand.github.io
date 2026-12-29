@@ -10896,7 +10896,7 @@
   }
   E.spFind = spFind; E.spExt = spExt;
   S.deception = {
-    name: ['兵者诡道', 'DECEPTION'], type: 'perpetual', tagType: 'perpetual', locked: true, perpetual: true,
+    name: ['兵者诡道', 'DECEPTION'], type: 'perpetual', tagType: 'perpetual', perp2: 'active', locked: true, perpetual: true,
     desc: ['每轮开始时，你选择一篇尚未启用过的「兵法」，令其成为本轮的战局规则；十三篇均启用过后，重置启用记录。你于摸牌阶段额外摸 X 张牌，出牌阶段使用【杀】的次数上限 +X，手牌上限 +X（X 为你启用「兵法」的次数，至多为 13）。',
       'At the start of each round, you choose an Art of War chapter you have not enabled yet; it becomes the battle rule for this round; after all thirteen have been enabled, the record resets. You draw X more cards in your Draw phase, and your {Strike} limit in the Play phase and your hand limit are increased by X (X = the number of chapters you have enabled, at most 13).'],
     mods: {
@@ -11564,7 +11564,7 @@
     c_generic: ['选择 {t} 的一张牌。', "Choose one of {t}'s cards."],
     pick_feast: ['联军盛宴：选择一张牌获得。', 'Feast: choose 1 card to take.'],
     askSkill: ['是否发动【{k}】？', 'Use {k}?'],
-    hpkRole: ['你的身份：', 'Your role: '], hpkGoal: ['游戏目标：', 'Goal: '], hpkSovPicked: ['执笔者已选', 'The Chancellor Chose'], hpkFiendPicked: ['魔将已选', 'The Fiend Chose'], tokFrom: ['来源：{s}', 'Source: {s}'], pile_heart: ['心', 'Heart'], pile_crown: ['冠', 'Crown'], pile_armory: ['锦龙锐甲', 'Armory'], pile_bfRampart: ['壁垒', 'Rampart'], perpetualTag: ['持恒技', 'Perpetual skill'], pile_soul: ['魂', 'Soul'], pile_ember: ['火种', 'Embers'], pileTitle: ['{s}的「{k}」', '{s}\'s {k}'], hpkRe: ['换一个', 'Swap'], hpkReDone: ['已换过', 'Swapped'],
+    hpkRole: ['你的身份：', 'Your role: '], hpkGoal: ['游戏目标：', 'Goal: '], hpkSovPicked: ['执笔者已选', 'The Chancellor Chose'], hpkFiendPicked: ['魔将已选', 'The Fiend Chose'], tokFrom: ['来源：{s}', 'Source: {s}'], pile_heart: ['心', 'Heart'], pile_crown: ['冠', 'Crown'], pile_armory: ['锦龙锐甲', 'Armory'], pile_bfRampart: ['壁垒', 'Rampart'], perpetualTag: ['持恒技', 'Perpetual skill'], perplockedTag: ['持恒技', 'Perpetual skill'], perpactiveTag: ['持恒技', 'Perpetual skill'], pile_soul: ['魂', 'Soul'], pile_ember: ['火种', 'Embers'], pileTitle: ['{s}的「{k}」', '{s}\'s {k}'], hpkRe: ['换一个', 'Swap'], hpkReDone: ['已换过', 'Swapped'],
     goal_chancellor: ['消灭所有焚卷人和伏笔者', 'Eliminate every Insurgent and the Schemer'],
     goal_fiend: ['击溃全部三名盟军', 'Rout all three allies at once'], goal_vanguard: ['与盟军一起击败魔将', 'Defeat the Fiend with your allies'], goal_mainstay: ['与盟军一起击败魔将', 'Defeat the Fiend with your allies'], goal_general: ['与盟军一起击败魔将', 'Defeat the Fiend with your allies'],
     winc_fiend: ['三名盟军同时处于撤退重整时你获胜；你在魔化后倒下则失败。', 'You win when all three allies are retreating at the same time; you lose if you fall after transforming.'], winc_vanguard: ['魔将魔化后倒下时盟军获胜；三名盟军同时撤退则失败。', 'The allies win when the Fiend falls after transforming, and lose if all three are retreating at once.'], winc_mainstay: ['魔将魔化后倒下时盟军获胜；三名盟军同时撤退则失败。', 'The allies win when the Fiend falls after transforming, and lose if all three are retreating at once.'], winc_general: ['魔将魔化后倒下时盟军获胜；三名盟军同时撤退则失败。', 'The allies win when the Fiend falls after transforming, and lose if all three are retreating at once.'],
@@ -16059,11 +16059,11 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
     seatW() { if (this.pt) return this.ptLay().w; return this.g && this.g.n > 5 ? 162 : 168; }
     // 技能标签：锁定技 / 限定技 / 觉醒技 / 主公技，其余一律标「主动技」
     skTagKey(d) { if (d.formation) return d.locked ? 'formlocked' : 'formactive'; if (d.menace) return d.locked ? 'menlocked' : 'menactive';   /* 三英模式开局选的技能：类别标签 + 锁定技 / 主动技 */
-      if (d.fiend && !(this.g && !this.g.colossus)) return d.type === 'awaken' ? 'fiendawaken' : d.type === 'limited' ? 'fiendlimited' : d.locked ? 'fiendlocked' : 'fiendactive'; /* 变身技再加一个标签：锁定技 / 主动技 */ const k = d.tagType || d.type; return ['locked', 'limited', 'awaken', 'lord', 'switch', 'charge', 'perpetual'].includes(k) ? k : 'active'; }
+      if (d.fiend && !(this.g && !this.g.colossus)) return d.type === 'awaken' ? 'fiendawaken' : d.type === 'limited' ? 'fiendlimited' : d.locked ? 'fiendlocked' : 'fiendactive'; /* 变身技再加一个标签：锁定技 / 主动技 */ const k = d.tagType || d.type; if (k === 'perpetual') return d.perp2 === 'locked' ? 'perplocked' : 'perpactive';   /* 持恒技只说明限制，后面再加一个标签：锁定技 / 主动技 */ return ['locked', 'limited', 'awaken', 'lord', 'switch', 'charge', 'perpetual'].includes(k) ? k : 'active'; }
     skTagText(d) { return this.T.t(this.skTagKey(d) + 'Tag'); }
     // 变身技的第二个标签（锁定技 / 主动技）：真实元素，不用 ::after，免得盖住技能描述
     skFac(d, fac) { return d && d.mech ? 'mech' : d && d.formation ? 'formation' : d && d.menace ? 'menace' : d && d.derivedFrom && fac === 'god' ? 'godx' : fac; }   // 神将的衍生技：玉色牌匾   // 阵法技 / 威慑技用专属的牌匾和按钮
-    skTag2(k, cls) { if (!['fiendlocked', 'fiendactive', 'fiendawaken', 'fiendlimited', 'formlocked', 'formactive', 'menlocked', 'menactive'].includes(k)) return ''; const k2 = /locked$/.test(k) ? 'locked' : /awaken$/.test(k) ? 'awaken' : /limited$/.test(k) ? 'limited' : 'active'; return `<i class="${cls}qx-tg-${k2} qx-tg2"><span class="qx-tgt">${esc(this.T.t(k2 + 'Tag'))}</span></i>`; }
+    skTag2(k, cls) { if (!['perplocked', 'perpactive', 'fiendlocked', 'fiendactive', 'fiendawaken', 'fiendlimited', 'formlocked', 'formactive', 'menlocked', 'menactive'].includes(k)) return ''; const k2 = /locked$/.test(k) ? 'locked' : /awaken$/.test(k) ? 'awaken' : /limited$/.test(k) ? 'limited' : 'active'; return `<i class="${cls}qx-tg-${k2} qx-tg2"><span class="qx-tgt">${esc(this.T.t(k2 + 'Tag'))}</span></i>`; }
     factionCfg(f) { return FACTIONS[f] || { strip: 'rgba(120,100,70,.4)', text: '#f2e6c8', emblem: null }; }
     seatArtSrc(key) { const h = E.HEROES[key] || {}; return h.seatArt ? this.asset(h.seatArt) : this.asset(`seatgen/art/${key}.webp`); }
     roleVisible(p) {
@@ -21470,7 +21470,7 @@ Object.assign(window.QX_OPT_ART,{"parleyPay": "qxi/c3df85d0fb9ba1.webp","reprisa
   const orn = P.render; P.render = function () { bindSz(this); return orn.apply(this, arguments); };
 
   const css = `
-#qx i.qx-tg-perpetual{background:linear-gradient(180deg,#e8679f,#a8265f)!important;color:#fff4fa!important}
+#qx i.qx-tg-perpetual,#qx i.qx-tg-perplocked,#qx i.qx-tg-perpactive{background:linear-gradient(180deg,#e8679f,#a8265f)!important;color:#fff4fa!important}
 #qx .qx-card .qx-mkcol>i.qx-szseal{display:flex!important;align-items:center;justify-content:center;font:700 15cqw/1 "Ma Shan Zheng","Noto Serif SC",serif;font-style:normal;color:#fff2e6;background:linear-gradient(145deg,#d8392b,#8e1410)!important;border-radius:3cqw!important;box-shadow:inset 0 0 0 1.2cqw rgba(255,214,190,.55),0 1px 3px rgba(0,0,0,.8)!important;margin-bottom:1.5cqw;transform:rotate(-6deg)}
 #qx.qx-l-en .qx-card .qx-mkcol>i.qx-szseal{font:900 13cqw/1 Georgia,serif}
 #qx .qx-card .qx-mkcol>i.qx-szplot{background:linear-gradient(145deg,#3d6fd0,#1c2f78)!important;box-shadow:inset 0 0 0 1.2cqw rgba(200,220,255,.55),0 1px 3px rgba(0,0,0,.8)!important}
@@ -22907,7 +22907,7 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
         <tr><td><i class="qx-tg qx-tg-awaken"><span class="qx-tgt">${esc(t('awakenTag'))}</span></i></td><td>${x('条件满足时自动发动，通常会让武将获得新技能或失去旧技能；每局只发动一次。座位上的技能标记显示它是否已经觉醒。', 'Triggers by itself once its condition is met, usually gaining or losing skills; it happens only once per game. A marker at your seat shows whether it has awakened.')}</td></tr>
         <tr><td><i class="qx-tg qx-tg-switch"><span class="qx-tgt">${esc(t('switchTag'))}</span></i></td><td>${x('有①②两种效果。游戏开始时处于效果①；每发动一次就转换到另一种效果，下次发动时再转换回来。座位上的技能标记显示当前处于哪一项。', 'Has two effects, ① and ②. It starts the game on ①; each use switches it to the other effect, and the next use switches it back. A marker at your seat shows which one is current.')}</td></tr>
         <tr><td><i class="qx-tg qx-tg-charge"><span class="qx-tgt">${esc(t('chargeTag'))}</span></i></td><td>${x('达成技能写明的条件就会蓄力，蓄满后才能发动，发动后清零。技能开头写有「蓄力进度（0/6）」：前面的数字是当前的蓄力值，会随战况实时变化；后面的数字是蓄满所需的值，蓄满后不再增加。座位上的技能标记显示当前的蓄力进度。', 'Builds up Charge by meeting the condition it states. It can be used only at full Charge, and using it resets the Charge to 0. In "Charge (0/6)" at the start of a skill, the first number is the current Charge and changes as the game goes on; the second is full Charge, and it cannot go above that. A marker at your seat shows the current Charge.')}</td></tr>
-        <tr><td><i class="qx-tg qx-tg-perpetual"><span class="qx-tgt">${esc(t('perpetualTag'))}</span></i></td><td>${x('不能被获得、偷取、失去或无效。具有全场唯一性：同一个持恒技在场上有且只能有一名角色拥有。', 'Cannot be gained, stolen, lost or nullified. It is unique: only one character in play can ever have a given Perpetual skill.')}</td></tr>
+        <tr><td><i class="qx-tg qx-tg-perpetual"><span class="qx-tgt">${esc(t('perpetualTag'))}</span></i></td><td>${x('不能被获得、偷取、失去或无效。具有全场唯一性：同一个持恒技在场上有且只能有一名角色拥有。后面的标签写明它是主动技还是锁定技。', 'Cannot be gained, stolen, lost or nullified. It is unique: only one character in play can ever have a given Perpetual skill. The tag after it shows whether it is Active or Compulsory.')}</td></tr>
         <tr><td><i class="qx-tg qx-tg-lord"><span class="qx-tgt">${esc(t('lordTag'))}</span></i></td><td>${x('只有身为执笔者时才拥有，按执笔者武将所属的时代决定是哪一个。', 'Only the Chancellor has one, decided by the era of the Chancellor\'s hero.')}</td></tr></table>`)
       + sub(x('术语', 'Terms'), termGrid(TERMS_ALL.filter(r => TERM_ANIM[r[0][0]])) + `<table class="qx-rbtab qx-rbterm">${TERMS_ALL.filter(r => !TERM_ANIM[r[0][0]]).map(r => `<tr><td><b>${esc(r[L][0])}</b></td><td>${esc(r[L][1])}</td></tr>`).join('')}</table>`)
       + sub(x('技能标记', 'Skill Markers'), skmBlock())
