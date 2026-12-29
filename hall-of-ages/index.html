@@ -5222,7 +5222,7 @@
         const t = d.to;
         g.log('skill', { seat: o.seat, skill: 'quixote', targets: [t.seat], quiet: true });
         if (!t.dead && t.maxHp !== o.maxHp) yield* g.changeMaxHp(t, o.maxHp - t.maxHp, 'quixote', o);
-        if (!t.dead) { const n = o.hand.length; if (t.hand.length > n) yield* g.askDiscard(t, t.hand.length - n, t.hand.length - n, 'h', 'quixoteDiscard', null, { sinBy: o, skill: 'quixote', n: t.hand.length - n, forcedBy: o }); else if (t.hand.length < n) yield* g.draw(t, n - t.hand.length, 'quixote'); }
+        if (!t.dead) { const n = o.hand.length; if (t.hand.length > n) yield* g.askDiscard(t, t.hand.length - n, t.hand.length - n, 'h', 'quixoteDiscard', null, { sinBy: o, user: o.seat, skill: 'quixote', n: t.hand.length - n, forcedBy: o }); else if (t.hand.length < n) yield* g.draw(t, n - t.hand.length, 'quixote'); }
         if (o.dead || d.use.data.qxDone) return; d.use.data.qxDone = true;
         if (o.maxHp !== 4) yield* g.changeMaxHp(o, 4 - o.maxHp, 'quixote', o);
         if (!o.dead) yield* g.recover(o, 3, o);
@@ -5397,7 +5397,7 @@
     minutiaeIn: ['纤毫毕现：是否弃置一张手牌，视为使用【{c}】？', 'Minutiae: discard 1 card and be treated as using {c}?'],
     minutiaeOut: ['纤毫毕现：是否摸一张牌，视为使用【{c}】？', 'Minutiae: draw 1 and be treated as using {c}?'],
     quixoteNum: ['骑士幻梦：减少多少点体力上限（摸等量的牌）？', 'Quixote: how much max health will you give up (drawing that many cards)?'],
-    quixoteDiscard: ['骑士幻梦：你的手牌数须调整至与塞万提斯相同，弃置 {n} 张手牌。', "Quixote: your hand must match Cervantes's; discard {n} cards."],
+    quixoteDiscard: ['骑士幻梦：弃置 {n} 张手牌，使手牌数与{u}相同。', "Quixote: discard {n} cards to match {u}'s hand."],
     kanunOpt: ['明法审令：为{t}的出牌阶段选择一种花色（此阶段内其这种花色的牌进入弃牌堆，你对其造成 1 点伤害）：', "Kanun: choose a suit for {t}'s Play phase (if any of their cards of that suit go to the discard pile this phase, you deal 1 damage to them):"],
     siegeTake: ['兵临城下：获得{t}的一张手牌。', "Siege: take 1 card from {t}'s hand."],
     siegeWin: ['兵临城下：拼点赢了，获得{t}的一张牌。', "Siege: you won the contest. Take one of {t}'s cards."],
@@ -5983,19 +5983,25 @@
       cardUsed: { optional: false, silent: true, can: (g, o, d) => Array.isArray(d.use.data.railroadHeal), *on(g, o, d) { const ts = d.use.data.railroadHeal; d.use.data.railroadHeal = null; for (const t of ts) if (!t.dead) yield* g.recover(t, 1, o); } },
     },
     ai: {
-      confirm: (g, me, req, A) => {   // 拿牌本身有利；只要还剩一项对局面无害的选项就发动
-        const u = A.lastUse(g); if (!u) return false; const ts = u.targets.map(s2 => g.p(s2)); const used = me.skillState.railroad || [false, false, false, false];
-        const friendHit = ts.some(t => t === me || A.rel(g, me, t) > 0.3), enemyHit = ts.some(t => A.threat(g, me, t) > 0.3);
-        const good = friendHit ? [1, 3, me.hp > 1 && !ts.includes(me) ? 2 : -1] : enemyHit ? [0] : [1, 3];
-        return good.some(i => i >= 0 && !used[i]) || (!friendHit && !enemyHit);
-      },
-      option: (g, me, req, A) => {
-        const u = A.lastUse(g); const ts = u ? u.targets.map(s => g.p(s)) : []; const friendHit = ts.some(t => A.rel(g, me, t) > 0.3); const enemyHit = ts.some(t => A.threat(g, me, t) > 0.3);
-        const pref = friendHit ? ['rr1', 'rr2', 'rr3', 'rr0'] : enemyHit ? ['rr0', 'rr3', 'rr1', 'rr2'] : ['rr1', 'rr3', 'rr0', 'rr2'];
-        for (const o of pref) { const i = req.options.indexOf(o); if (i >= 0 && !(o === 'rr2' && me.hp <= 1)) return i; }
-        return 0;
-      },
+      confirm: (g, me, req, A) => { const v = rrEval(g, me, A); if (!v) return false; const b = Math.max(...v.opt); return b > (v.foe ? -0.9 : -0.3) && v.steal + b > 0.3; },
+      option: (g, me, req, A) => { const v = rrEval(g, me, A); if (!v) return 0; let bi = 0, bv = -1e9; req.options.forEach((o, i) => { const x = v.all[+o.slice(2)]; if (x > bv) { bv = x; bi = i; } }); return bi; },
     },
+  };
+  // 【暗度陈仓】的取舍：拿这张牌划不划算（看使用者是敌是友）＋ 四项里现在能选的最好一项值多少（看目标是敌是友、这张【杀】打不打得中、有多疼）。只用公开信息和自己的手牌
+  const rrEval = (g, me, A) => {
+    const u = A.lastUse(g); if (!u) return null; const src = g.p(u.seat), ts = u.targets.map(s => g.p(s)).filter(t => t && !t.dead); if (!src || !ts.length) return null;
+    const card = Object.assign({ name: u.card }, (u.ids || []).length ? { color: g.card(u.ids[0]).color, suit: g.card(u.ids[0]).suit, rank: g.card(u.ids[0]).rank } : {}); const wp = src.equips.weapon && src.equips.weapon.name, rs = A.rel(g, me, src);
+    // 目标身份看不出来时，按「谁在打他」猜：队友在打的多半是敌人，敌人在打的多半是队友
+    const rt = t => { const r = t === me ? 1 : A.rel(g, me, t); return Math.abs(r) >= .15 ? r : Math.abs(rs) >= .15 ? -rs * .4 : r; };
+    const hit = t => { const ar = wp === 'excalibur' ? null : t.equips.armor && t.equips.armor.name; if ((ar === 'testudo' && card.color === 'black') || (ar === 'linothorax' && card.name === 'strike' && wp !== 'arquebus') || A.immune(g, src, t, card, ts.length)) return { p: 0, v: 0 };
+      let d = 1; try { d = A.effDmg(g, src, t, card, 1 + (ar === 'linothorax' && card.name === 'fire_strike' ? 1 : 0)); } catch (e) {} if (d <= 0) return { p: 0, v: 0 }; if (ar === 'nemean') d = 1;
+      const p = A.noDodge(g, src, t, card) ? 1 : t === me ? (me.hand.some(c => c.name === 'parry') ? .1 : 1) : 1 - A.pParry(g, t, { ignore: wp === 'excalibur' }); return { p, v: t.hp <= d ? 5 : (t.hp - d === 1 ? 2.6 : 1.9) * d }; };
+    const L = ts.map(t => { const h = hit(t); return { r: rt(t), p: h.p, v: h.v, dying: t.hp <= 1 && h.v > 0, hurt: t.hp < t.maxHp }; }), sum = f => L.reduce((a, x) => a + f(x), 0), m = hit(me);
+    const all = [sum(x => -x.r * (1 - x.p) * x.v) - .2, sum(x => x.r * x.p * x.v) - .35, sum(x => x.r * x.p * x.v) - m.p * m.v - (m.p > 0 && m.p < .5 ? .8 : 0), sum(x => x.r * 1.7 * (x.dying ? 1 - x.p : x.hurt ? 1 : x.p)) - .1];
+    const used = me.skillState.railroad || [], opt = all.filter((_, i) => !used[i] && !(i === 2 && ts.length === 1 && ts[0] === me));
+    // 拿队友的牌基本不赚；自己没有手牌时【万无一失】正护着自己，拿了牌反而会变成目标
+    const steal = (rs < -.15 ? 1.2 - rs * .6 : rs < .15 ? .9 : 1.1 - rs * 1.9) - (!me.hand.length && g.hasSkill(me, 'neverlost') ? (me.hp <= 1 ? 1.5 : me.hp === 2 ? .8 : .3) : 0);
+    return opt.length ? { steal, all, opt, foe: rs < -.15 } : null;
   };
   S.neverlost = {
     name: ['万无一失', 'NEVERLOST'], type: 'locked', locked: true,
@@ -6306,7 +6312,7 @@
     teanoAsk: ['是否发动【功成弗居】？（弃置{t}的一张牌，然后弃置你的一张牌；颜色相同则【{c}】对你无效）', "Use Teano? (Discard one of {t}'s cards, then one of yours; if the colors match, {c} has no effect on you.)"],
     teanoDiscard: ['功成弗居：弃置{t}的一张牌。', "Teano: discard one of {t}'s cards."],
     teanoSelf: ['功成弗居：弃置你的一张牌（与刚才那张颜色相同则此牌对你无效）。', 'Teano: discard one of your cards (if it matches the color, the card has no effect on you).'],
-    candlesticks: ['银烛渡罪：可以对雨果使用一张【杀】。', 'Candlesticks: you may use a {Strike} on Victor Hugo.'],
+    candlesticks: ['银烛渡罪：可以对{t}使用一张【杀】。', 'Candlesticks: you may use a {Strike} on {t}.'],
     homewardPick: ['魂归故里：将一张手牌置于武将牌上，称为「魂」。', 'Homeward: put 1 card from your hand on your hero card as your "Soul".'],
   });
 
@@ -9124,7 +9130,7 @@
       },
     },
   };
-  PROMPT_TEXT.truenameTarget = ['窃名御神：选择一名其他角色，其摸十张牌，然后进行一个由你操控的额外回合。', 'Truename: choose another character. They draw 10, then take an extra turn controlled by you.'];
+  PROMPT_TEXT.truenameTarget = ['窃名御神：选择一名角色摸十张牌，并操控其额外回合。', 'Truename: choose who draws 10 and takes a turn you control.'];
   S.ankh = {
     name: ['神息还生', 'ANKH'], type: 'locked', locked: true,
     desc: ['锁定技，你的体力上限始终为 1，对你体力上限的变更均无效。当你进入濒死状态时，你随机使用【药】或【酒】，直到你脱离濒死状态：优先使用你手牌中的，其次是其他角色手牌中的，最后是牌堆中的。',
@@ -9180,9 +9186,9 @@
       },
     },
   };
-  PROMPT_TEXT.thunderboltTarget = ['霹雳天罚：选择【雷杀】的目标（无距离限制）。', 'Thunderbolt: choose the target of the Thunder Strike (no distance limit).'];
-  PROMPT_TEXT.thunderboltAgainTarget = ['霹雳天罚：再选择一次【雷杀】的目标（无距离限制）。', 'Thunderbolt: choose the target of the second Thunder Strike (no distance limit).'];
-  PROMPT_TEXT.thunderboltAgain = ['【雷杀】没有造成伤害，是否再发动一次【霹雳天罚】？', 'The Thunder Strike dealt no damage. Use Thunderbolt once more?'];
+  PROMPT_TEXT.thunderboltTarget = ['霹雳天罚：选择【雷杀】的目标（无距离限制）。', 'Thunderbolt: choose a target (any distance).'];
+  PROMPT_TEXT.thunderboltAgainTarget = ['霹雳天罚：选择第二张【雷杀】的目标（无距离限制）。', 'Thunderbolt: choose a target again (any distance).'];
+  PROMPT_TEXT.thunderboltAgain = ['霹雳天罚：未造成伤害，是否再发动一次？', 'Thunderbolt: no damage dealt. Use it again?'];
   // 神王攫权：每项对每名其他角色整局限一次
   const usurpable = t => t.skills.filter(id => { const d = S[id]; return d && !d.hidden && !d.formation && !d.menace && !d.perpetual && !(E.FORMATIONS || []).includes(id) && !(E.MENACES || []).includes(id); });
   const usurpOpts = (g, o, t) => {
@@ -9725,7 +9731,7 @@
       },
     },
   };
-  PROMPT_TEXT.allseeingRetouch = ['卢恩启示：失去 1 点体力，以临时牌代替{t}的天意牌（{c}）？', "Runecasting: lose 1 health to replace {t}'s Fate card ({c}) with a temporary card?"];
+  PROMPT_TEXT.allseeingRetouch = ['卢恩启示：是否失去 1 点体力，代替{t}的天意牌（{c}）？', 'Runecasting: lose 1 health to replace {t}\'s Fate card ({c})?'];
 
   // ── 诸神黄昏 ──
   // 宿命效果的价值（给自己 / 队友为正、给敌人为负），AI 用
@@ -9771,7 +9777,7 @@
     },
   };
   PROMPT_TEXT.doomPick = ['诸神黄昏：选择一个宿命效果。', 'Ragnarok: choose a Wyrd effect.'];
-  PROMPT_TEXT.doomGive = ['诸神黄昏：选择至少一名角色获得「{w}」。', 'Ragnarok: choose one or more characters to receive "{w}".'];
+  PROMPT_TEXT.doomGive = ['诸神黄昏：选择任意名角色获得「{w}」。', 'Ragnarok: choose who receives "{w}".'];
   // ── 阿波罗：七弦神律 ──
   // 七个「弦音」随机对应第 1~7 点体力；用手牌后按颜色和点数在 1~7 之间循环改体力；体力值改变后触发当前弦音的「正弦」（增加）或「逆弦」（减少）
   // 每触发两次弱音，第三次改为强音（正弦、逆弦分开计数）；「Sol」随机触发的两次效果不计数
@@ -10156,8 +10162,8 @@
   };
   Object.assign(OPTION_TEXT, { nightsRe: ['点灯重抽', 'Roll Again'], nightsOk: ['确认', 'Confirm'], nightsCancel: ['取消', 'Cancel'],
     'ph:prepare': ['准备阶段', 'Prepare Phase'], 'ph:judge': ['判定阶段', 'Judge Phase'], 'ph:draw': ['摸牌阶段', 'Draw Phase'], 'ph:play': ['出牌阶段', 'Play Phase'], 'ph:discard': ['弃牌阶段', 'Discard Phase'], 'ph:finish': ['结束阶段', 'Finish Phase'] });
-  PROMPT_TEXT.nightsAsk = ['天方夜谭：是否改写{t}即将受到的效果「{k}」？', 'Nights: rewrite "{k}", which {t} is about to receive?'];
-  PROMPT_TEXT.cliffTarget = ['悬而未决：你可以选择一名角色，令其永久失去其回合的一个阶段。', 'Cliffhanger: you may choose a character to permanently lose a phase of their turn.'];
+  PROMPT_TEXT.nightsAsk = ['天方夜谭：是否改写{t}即将受到的「{k}」？', 'Nights: rewrite "{k}" for {t}?'];
+  PROMPT_TEXT.cliffTarget = ['悬而未决：可以令一名角色永久失去一个阶段。', 'Cliffhanger: you may have a character permanently lose a phase.'];
   PROMPT_TEXT.cliffPhase = ['悬而未决：选择{t}永久失去的阶段。', 'Cliffhanger: choose the phase {t} loses forever.'];
   // ── 普罗米修斯：窃取神辉 / 薪火启世；「火种」「赐火」（战火 / 炉火 / 野火）──
   H.prometheus = { faction: 'god', god: true, seatArt: 'fiend/seat-prometheus.webp', hp: 3, gender: 'male', skills: ['firebrand', 'promethean'], name: ['普罗米修斯', 'Prometheus'], title: ['盗火者', 'The Firebringer'], rating: 10 };
@@ -10457,12 +10463,12 @@
   };
   Object.assign(OPTION_TEXT, { 'bf:war': ['战火', 'Warfire'], 'bf:hearth': ['炉火', 'Hearthfire'], 'bf:wild': ['野火', 'Wildfire'], skDone: ['完成', 'Done'] });
   for (const id of Object.keys(BOON_ITEM)) OPTION_TEXT['bi:' + id] = BOON_ITEM[id].txt;
-  PROMPT_TEXT.fbTarget = ['窃取神辉：你可以将{c}置于一名角色的武将牌上，称为「火种」。', 'Firebrand: you may place {c} on a character\'s hero card as an Ember.'];
+  PROMPT_TEXT.fbTarget = ['窃取神辉：可以将{c}置于一名角色的武将牌上作为「火种」。', 'Firebrand: you may put {c} on a character\'s hero card as an Ember.'];
   PROMPT_TEXT.fbNull = ['窃取神辉：是否令此牌无效？', 'Firebrand: make this card have no effect?'];
-  PROMPT_TEXT.fbUse = ['窃取神辉：是否视为对{t}依次使用其武将牌上的所有「火种」？', 'Firebrand: use all Embers on {t}\'s hero card on them?'];
+  PROMPT_TEXT.fbUse = ['窃取神辉：是否对{t}依次使用其武将牌上的所有「火种」？', 'Firebrand: use all of {t}\'s Embers on them?'];
   PROMPT_TEXT.fbVictim = ['窃取神辉：选择【驱虎吞狼】中被【杀】的角色。', 'Firebrand: choose who the {Cat\'s Paw} {Strike} is aimed at.'];
-  PROMPT_TEXT.pmAsk = ['薪火启世：是否将{t}的一张「火种」置于牌堆顶，令其进行一次「赐火」？', 'Promethean: put one of {t}\'s Embers on top of the deck and grant them a Boon?'];
-  PROMPT_TEXT.pmEmber = ['薪火启世：选择{t}的一张「火种」置于牌堆顶。', 'Promethean: choose one of {t}\'s Embers to put on top of the deck.'];
+  PROMPT_TEXT.pmAsk = ['薪火启世：是否将{t}的一张「火种」置于牌堆顶，令其「赐火」？', 'Promethean: put one of {t}\'s Embers on the deck to grant a Boon?'];
+  PROMPT_TEXT.pmEmber = ['薪火启世：选择{t}的一张「火种」置于牌堆顶。', 'Promethean: choose which of {t}\'s Embers goes on the deck.'];
   PROMPT_TEXT.boonFire = ['赐火：选择一种火。', 'Boon: choose a fire.'];
   PROMPT_TEXT.boonPick = ['赐火：选择一个效果。', 'Boon: choose an effect.'];
   PROMPT_TEXT.boonT = ['赐火：{k}', 'Boon: {k}'];
@@ -10511,8 +10517,8 @@
       'While this rule lasts, the first physical Stratagem each character uses each turn goes In Transit after its targets are chosen, with no response or effect yet; before the next normal turn begins, each is treated as used again by its user on its targets, in order; the card stays In Transit. Cards used this way have no effect on you. At the end: you are treated as using every card In Transit, in order, on all other characters; then they are discarded.'],
     terrain: ['此战局规则生效时，你可以重新排列所有存活的角色的战场位置。生效期间，距离和相邻关系按新的战场位置计算，回合顺序不变。结束时：恢复原来的战场位置；本局剩余时间内，你与其他角色的距离 −3，其他角色与你的距离 +3。',
       'When this rule begins, you may rearrange the battlefield positions of all living characters. While it lasts, distance and adjacency use the new positions; turn order does not change. At the end: the old positions return; for the rest of the game your distance to other characters is reduced by 3 and their distance to you is increased by 3.'],
-    deathground: ['此战局规则生效期间，一名角色首次使用伤害牌仅指定一名其他角色为目标后，该目标成为其「战敌」。有「战敌」的角色使用仅指定一名非孙武的其他角色为目标的伤害牌时，额外指定其「战敌」为目标且无视距离和目标数限制，并于此牌结算后摸两张牌。你不能成为任何角色的「战敌」。「战敌」阵亡后取消记录。结束时：取消所有「战敌」，你加 X 点体力上限并回复 X 点体力（X 为期间阵亡的角色数）。',
-      "While this rule lasts, the first time a character uses a damage card on a single other character, that target becomes their Foe. When a character with a Foe uses a damage card on a single other character other than Sun Tzu, their Foe is added as a target regardless of distance and target limits, and they draw 2 after the card resolves. You can never be anyone's Foe. A Foe who falls is cleared. At the end: all Foes are cleared; you gain X max health and recover X health (X = the number of characters who fell while this rule lasted)."],
+    deathground: ['此战局规则生效期间，一名角色首次使用伤害牌仅指定一名其他角色为目标后，该目标成为其「战敌」。有「战敌」的角色使用仅指定一名除你以外的其他角色为目标的伤害牌时，额外指定其「战敌」为目标且无视距离和目标数限制，并于此牌结算后摸两张牌。你不能成为任何角色的「战敌」。「战敌」阵亡后取消记录。结束时：取消所有「战敌」，你加 X 点体力上限并回复 X 点体力（X 为期间阵亡的角色数）。',
+      "While this rule lasts, the first time a character uses a damage card on a single other character, that target becomes their Foe. When a character with a Foe uses a damage card on a single other character other than you, their Foe is added as a target regardless of distance and target limits, and they draw 2 after the card resolves. You can never be anyone's Foe. A Foe who falls is cleared. At the end: all Foes are cleared; you gain X max health and recover X health (X = the number of characters who fell while this rule lasted)."],
     firestorm: ['此战局规则生效期间，所有伤害均改为火焰伤害，直至有角色受到伤害为止。首次有角色受到火焰伤害后，在其位置建立一条「火线」，由你选择顺时针或逆时针为其传播方向。此后每个通常回合开始前，「火线」移动到该方向上下一名尚未经过的存活的角色，对其造成 2 点无来源的火焰伤害；「火线」经过你时，你改为回复 2 点体力。结束时：移除「火线」，你可以对一名角色造成 2 点火焰伤害。',
       'While this rule lasts, all damage becomes fire damage until a character takes damage. The first time a character takes fire damage, a Fire Line starts at their position and you choose whether it moves clockwise or counterclockwise. Before each later normal turn it moves to the next living character in that direction it has not passed, dealing 2 sourceless fire damage; when it reaches you, you recover 2 health instead. At the end: the Fire Line is removed and you may deal 2 fire damage to a character.'],
     espionage: ['此战局规则生效时，所有角色各秘密选择一名有手牌的其他角色，观看其所有手牌，称为「侦察」。生效期间，所有其他角色的手牌和身份对你可见；被「侦察」过的角色对你使用的除【药】和【酒】以外的牌对你无效。结束时：你的手牌上限永久 +X（X 为存活的角色数）；已经看到的身份仍然可见。',
@@ -11097,17 +11103,17 @@
   });
   Object.assign(PROMPT_TEXT, {
     bfPick: ['兵者诡道：选择本轮的「兵法」。', 'Deception: choose this round\'s chapter.'],
-    bfPlot: ['庙算多胜：秘密选择一张出牌阶段可以使用的非军备手牌并指定目标（「预谋」）。', 'Calculations: secretly pick a non-Arsenal card to use in your Play phase and its targets (your Scheme).'],
-    bfParleyStart: ['不战屈兵：你可以选择至多两名其他角色，与其各进行一次「议和」。', 'Subjugation: you may choose up to two other characters to hold a Parley with.'],
-    bfParleyAsk: ['不战屈兵：你可以选择一名角色进行「议和」。', 'Subjugation: you may choose a character to hold a Parley with.'],
-    bfParley: ['不战屈兵：是否同意与{t}「议和」？均同意则停战并各摸三张牌，否则各弃一张牌。', 'Subjugation: agree to a Truce with {t}? Both agree: Truce and each draws 3; otherwise each discards 1.'],
-    bfRampartPut: ['先立不败：将两张手牌背面朝上置于武将牌上（「壁垒」）。', 'Invincibility: put 2 cards from hand face down as your Rampart.'],
+    bfPlot: ['庙算多胜：秘密选择一张非军备手牌和目标作为「预谋」。', 'Calculations: secretly choose a non-Arsenal card and its targets.'],
+    bfParleyStart: ['不战屈兵：可以与至多两名其他角色「议和」。', 'Subjugation: you may Parley with up to 2 characters.'],
+    bfParleyAsk: ['不战屈兵：可以与一名角色「议和」。', 'Subjugation: you may Parley with a character.'],
+    bfParley: ['不战屈兵：是否同意与{t}议和？均同意则停战并各摸三张牌，否则各弃一张牌。', 'Subjugation: agree to a Truce with {t}? Both agree: draw 3 each; if not, discard 1 each.'],
+    bfRampartPut: ['先立不败：将两张手牌背面朝上置于武将牌上作为「壁垒」。', 'Invincibility: put 2 cards face down as your Rampart.'],
     bfManeuver: ['奇正相生：选择摸两张牌，或弃置两张牌。', 'Maneuver: draw 2 cards or discard 2 cards.'],
     bfNext: ['争夺先机：选择下一个进行通常回合的角色。', 'Initiative: choose who takes the next normal turn.'],
     bfExtra: ['争夺先机：你可以令一名角色立即进行一个额外回合。', 'Initiative: you may give a character an extra turn right away.'],
-    bfOrderAsk: ['君命不受：是否重新排列{t}本回合的阶段顺序？', 'Autonomy: rearrange {t}\'s phases this turn?'],
+    bfOrderAsk: ['君命不受：是否重排{t}本回合的阶段？', 'Autonomy: rearrange {t}\'s phases this turn?'],
     bfOrder: ['君命不受：依次选择{t}本回合的阶段顺序。', 'Autonomy: choose {t}\'s phases in order.'],
-    bfLoseTarget: ['君命不受：你可以令一名角色永久失去其出牌阶段。', 'Autonomy: you may make a character permanently lose their Play phase.'],
+    bfLoseTarget: ['君命不受：可以令一名角色永久失去出牌阶段。', 'Autonomy: you may have a character permanently lose their Play phase.'],
     bfParleyDiscS: ['「议和」未达成（{t}同意，你拒绝）：弃置一张牌。', 'No Truce ({t} agreed, you refused): discard a card.'],
     bfParleyDiscR: ['「议和」未达成（{t}拒绝了）：弃置一张牌。', 'No Truce ({t} refused): discard a card.'],
     bfLosePhase: ['君命不受：选择{t}永久失去的阶段。', 'Autonomy: choose a phase {t} loses for good.'],
@@ -11115,7 +11121,7 @@
     bfFireDir: ['因风纵火：选择「火线」的传播方向。', 'Firestorm: choose which way the Fire Line spreads.'],
     bfFireHit: ['因风纵火：你可以对一名角色造成 2 点火焰伤害。', 'Firestorm: you may deal 2 fire damage to a character.'],
     bfScout: ['五间俱起：秘密选择一名角色，观看其所有手牌。', 'Espionage: secretly choose a character and look at their hand.'],
-    bfForage: ['因粮于敌：你可以从「粮道区」获得至多 {n} 张牌代替摸牌。', 'Forage: you may take up to {n} cards from the Supply Line instead of drawing.'],
+    bfForage: ['因粮于敌：可以改为从「粮道区」获得至多 {n} 张牌。', 'Forage: you may take up to {n} from the Supply Line instead.'],
     spDmg: ['攻其无备：是否对{t}造成 {x} 点伤害？', 'Surprise: deal {x} damage to {t}?'],
   });
   // ── 珀耳塞福涅：枯荣更替 / 冥果之契 / 绝处逢春；「榴籽」（记在牌上：card.seed = 放下它的角色的座位）──
@@ -11182,9 +11188,9 @@
   };
   OPTION_TEXT.seedWinter = ['令{t}失去 {n} 点体力', '{t} loses {n} health'];
   OPTION_TEXT.seedSpring = ['令{t}回复 {n} 点体力', '{t} recovers {n} health'];
-  PROMPT_TEXT.covenant = ['冥果之契：{t}获得了 {n} 张「榴籽」，选择一项。', 'Covenant: {t} gained {n} Seeds. Choose one.'];
-  PROMPT_TEXT.equinoxAsk = ['枯荣更替：是否交换牌堆（{x} 张）与弃牌堆（{n} 张）？', 'Equinox: swap the deck ({x}) and the discard pile ({n})?'];
-  PROMPT_TEXT.equinoxTarget = ['枯荣更替：选择一名角色，令其摸两张牌。', 'Equinox: choose a character to draw 2.'];
+  PROMPT_TEXT.covenant = ['冥果之契：{t}获得 {n} 张「榴籽」，令其失去或回复 {n} 点体力。', 'Covenant: {t} gained {n} Seeds. Lose or recover {n} health?'];
+  PROMPT_TEXT.equinoxAsk = ['枯荣更替：是否交换牌堆（{x}）与弃牌堆（{n}），并令一名角色摸两张牌？', 'Equinox: swap the deck ({x}) and discard pile ({n}), then a character draws 2?'];
+  PROMPT_TEXT.equinoxTarget = ['枯荣更替：选择一名角色摸两张牌。', 'Equinox: choose who draws 2.'];
   // 对手的 AI：她残血、又没有「榴籽」可救（或本回合已经救过）时，稍微更愿意打她；其他时候照常出牌，不会因为她而停手
   const _repAdj = E.repAdj; E.repAdj = (g, me, cands, A) => {
     _repAdj(g, me, cands, A); const V = g.alive.find(q => q !== me && q.hp <= 2 && g.hasSkill(q, 'rebirth')); if (!V || A.rel(g, me, V) >= 0) return;
@@ -11369,11 +11375,11 @@
       'After you make another character suffer a negative effect, or another character makes you suffer one, if that character has the corresponding Crime token, you may make any number of other characters with the same Crime token suffer the same negative effect. If a card caused it, you cannot choose that card\'s targets. For each character who suffers a negative effect this way, choose one: 1. recover 1 health; 2. draw 1.'],
     triggers: { negDone: { optional: false, silent: true, noCue: true, can: (g, o, d) => !g._talBusy && (d.by === o ? d.player !== o && !d.conducted && hasSin(d.player, d.kind) : d.player === o && !!d.by && !d.by.dead && hasSin(d.by, d.kind)) && talCands(g, o, d).length > 0,   // 别人令他受到时：先按【铁律如山】得「罪」，再轮到这里；动手的人自己也可以被选
       *on(g, o, d) {
-        const cs = talCands(g, o, d); const ts = yield* g.chooseTargets(o, cs, 0, cs.length, 'talionTargets', { skill: 'talion', target: d.player.seat, sinKind: d.kind, n: d.n, optional: true }); if (!ts || !ts.length) return;
+        const cs = talCands(g, o, d); const ts = yield* g.chooseTargets(o, cs, 0, cs.length, 'talionTargets', { skill: 'talion', target: d.player.seat, sinKind: d.kind, n: d.n, k: talTxt(d.kind, d.n || 1), optional: true }); if (!ts || !ts.length) return;
         g.log('skill', { seat: o.seat, skill: 'talion', targets: ts.map(t => t.seat) }); g.log('talionFx', { seat: o.seat, src: d.player.seat, targets: ts.map(t => t.seat), kind: d.kind }); let k = 0; g._talBusy = true;
         try { for (const t of ts) { if (g.over || o.dead) break; if (!t.dead && (yield* sinHit(g, o, t, d.kind, d.n, d.until, 'talion'))) k++; } } finally { g._talBusy = false; }
         if (!k || o.dead || g.over) return; const r = Math.max(0, Math.min(k, o.maxHp - o.hp)); let h = 0;
-        if (r > 0) { const op = []; for (let i = r; i >= 0; i--) op.push('talR' + i + 'D' + (k - i)); h = r - (yield* g.chooseOption(o, op, 'talionGain', { skill: 'talion' })); }
+        if (r > 0) { const op = []; for (let i = r; i >= 0; i--) op.push('talR' + i + 'D' + (k - i)); h = r - (yield* g.chooseOption(o, op, 'talionGain', { skill: 'talion', n: k })); }
         if (h > 0) yield* g.recover(o, h, o); if (!o.dead && !g.over && k - h > 0) yield* g.draw(o, k - h, 'talion');
       } } },
     ai: {
@@ -11381,6 +11387,8 @@
       option: (g, me, req) => { if (req.reason !== 'talionGain') return undefined; const need = me.hp <= 2 ? Math.min(me.maxHp, 3) - me.hp : 0; const i = req.options.findIndex(x => +/^talR(\d+)/.exec(x)[1] <= Math.max(need, me.hand.length > 7 ? 9 : 0)); return i < 0 ? 0 : i; },
     },
   };
+  // 提示里直接写明会受到什么效果
+  const talTxt = (k, n) => ({ damage: [`受到 ${n} 点伤害`, `take ${n} damage`], loseHp: [`失去 ${n} 点体力`, `lose ${n} health`], maxHp: [`减 ${n} 点体力上限`, `lose ${n} max health`], discard: [`弃置 ${n} 张牌`, `discard ${n}`], chain: ['横置', 'become chained'], flip: ['翻至背面', 'turn face down'], loseSkill: [`失去 ${n} 个技能`, `lose ${n} skill${n > 1 ? 's' : ''}`], nullify: [`${n} 个技能无效`, `have ${n} skill${n > 1 ? 's' : ''} nullified`] })[k];
   const talCands = (g, o, d) => { const u = d.use && d.use.targets ? d.use.targets : []; return g.orderBySeat(g.alive.filter(t => t !== o && t !== d.player && hasSin(t, d.kind) && !u.includes(t))); };
   S.sentence = {
     name: ['数罪并罚', 'JUDGMENT'], type: 'active',
@@ -11400,11 +11408,11 @@
   };
   for (let i = 0; i <= 8; i++) for (let j = 0; j <= 8; j++) OPTION_TEXT['talR' + i + 'D' + j] = [[i ? `回复 ${i} 点体力` : '', j ? `摸${['', '一', '两', '三', '四', '五', '六', '七', '八'][j]}张牌` : ''].filter(Boolean).join('并'), [i ? `Recover ${i} health` : '', j ? `${i ? 'draw' : 'Draw'} ${j}` : ''].filter(Boolean).join(' and ')];
   Object.assign(OPTION_TEXT, { sin_damage: ['受到伤害', 'Taking damage'], sin_loseHp: ['失去体力', 'Losing health'], sin_maxHp: ['减少体力上限', 'Losing max health'], sin_discard: ['弃置牌', 'Discarding cards'], sin_chain: ['横置', 'Being chained'], sin_flip: ['翻面', 'Being flipped'], sin_loseSkill: ['失去技能', 'Losing a skill'], sin_nullify: ['技能无效', 'Having a skill nullified'] });
-  PROMPT_TEXT.indictTarget = ['铁律如山：选择一名其他角色，令其获得一种「罪」标记。', 'Indict: choose another character to gain a Crime token.'];
-  PROMPT_TEXT.indictKind = ['铁律如山：选择令{t}获得的「罪」标记。', 'Indict: choose the Crime token {t} gains.'];
-  PROMPT_TEXT.talionTargets = ['以眼还眼：选择任意名有同种「罪」标记的角色，令其也受到此效果。', 'Talion: choose any characters with the same Crime token to suffer the same effect.'];
-  PROMPT_TEXT.talionGain = ['以眼还眼：选择你的收益。', 'Talion: choose what you gain.'];
-  PROMPT_TEXT.roundtablePick = ['圆桌盟誓：选择并获得两个技能。', 'Roundtable: choose 2 skills to gain.'];
+  PROMPT_TEXT.indictTarget = ['铁律如山：选择一名其他角色获得「罪」标记。', 'Indict: choose who gains a Crime token.'];
+  PROMPT_TEXT.indictKind = ['铁律如山：选择{t}获得哪种「罪」标记。', 'Indict: choose which Crime token {t} gains.'];
+  PROMPT_TEXT.talionTargets = ['以眼还眼：选择任意名同罪的角色，令其也{k}。', 'Talion: choose any who share this Crime to also {k}.'];
+  PROMPT_TEXT.talionGain = ['以眼还眼：波及 {n} 人，选择回复体力或摸牌。', 'Talion: {n} hit. Recover health or draw.'];
+  PROMPT_TEXT.roundtablePick = ['圆桌盟誓：选择两个技能获得，其余随机分给其他角色。', 'Roundtable: take 2 skills; the rest are dealt out at random.'];
   return { FACTIONS, OPTION_TEXT, PROMPT_TEXT, adjacent };
 });
 
@@ -11688,7 +11696,7 @@ formlockedTag: ['阵法技', 'Formation skill'], formactiveTag: ['阵法技', 'F
     const factionColor = f => { if (f === 'fiend') return '#6a2aa8'; const q = QH(); return q && q.FACTIONS[f] ? q.FACTIONS[f].color : '#555'; };
     const fill = (str, vars) => { if (vars) for (const k in vars) str = str.split('{' + k + '}').join(vars[k]); return str; };
     const option = (key, vars) => { if (typeof key === 'string' && key.startsWith('sk:')) return skillName(key.slice(3)); const q = QH(); const e = q && q.OPTION_TEXT[key]; return e ? UB(fill(e[L], vars)) : (key === 'discardHand' ? t('discardOpt') : key === 'letDraw' ? t('letDraw') : cardName(key)); };
-    const prompt = (key, vars) => { const q = QH(); const e = q && q.PROMPT_TEXT[key]; return e ? UB(fill(e[L], vars)).replace(/\b1 (card|character|token)s\b/g, (m, w) => '1 ' + w) : null; };   // 英文：1 张牌用单数
+    const prompt = (key, vars) => { const q = QH(); const e = q && q.PROMPT_TEXT[key]; return e ? UB(fill(e[L], vars)).replace(/\b1 (card|character|token|Seed)s\b/g, (m, w) => '1 ' + w) : null; };   // 英文：1 张牌用单数
     const role = r => ROLE[r] ? ROLE[r][L] : '?';
     const seat = (g, s, viewer) => s == null ? (L ? 'no source' : '无来源') : (s === viewer ? t('you') : t('seat', { n: s + 1 }));
     const cardLabel = (c) => c ? cardName(c.name) + ' ' + SUIT[c.suit] + RANK(c.rank) : '?';
@@ -11924,7 +11932,7 @@ formlockedTag: ['阵法技', 'Formation skill'], formactiveTag: ['阵法技', 'F
         case 'bfSwapHp': return ['', zh ? `${S(e.seat)}的体力值与已损失的体力值互换（${e.from} → ${e.to}）` : `${S(e.seat)}'s health and lost health swap (${e.from} → ${e.to})`];
         case 'bfDecoy': return ['', zh ? `3 张「虚牌」混入了${S(e.seat)}的手牌` : `3 Decoys are mixed into ${S(e.seat)}'s hand`];
         case 'fakeHit': return ['', zh ? `${e.by != null ? S(e.by) + '选中的' : ''}是「虚牌」：移出游戏，什么都没有${e.by != null ? '获得或弃置' : '发生'}` : `${e.by != null ? S(e.by) + ' picked a ' : 'A '}Decoy: it is removed and nothing happens`];
-        case 'fakeNoDmg': return ['', e.sun ? (zh ? `孙武的「虚牌」不能对他自己造成伤害` : `Sun Tzu's Decoy cannot damage him`) : (zh ? `这是「虚牌」，没有造成伤害` : `It was a Decoy: no damage`)];
+        case 'fakeNoDmg': return ['', e.sun ? (zh ? `${S(e.to)}使用的「虚牌」不能对自己造成伤害` : (e.to === viewer ? `Your own Decoy cannot damage you` : `${S(e.to)}'s own Decoy cannot damage them`)) : (zh ? `这是「虚牌」，没有造成伤害` : `It was a Decoy: no damage`)];
         case 'fakeResp': return ['', zh ? `${S(e.seat)}打出的是「虚牌」，没有效果` : `${S(e.seat)} responded with a Decoy: it has no effect`];
         case 'fakeClear': return ['', zh ? `所有「虚牌」（${e.n} 张）移出游戏` : `All Decoys (${e.n}) are removed from the game`];
         case 'bfNext': return ['', zh ? `${S(e.seat)}指定${S(e.target)}进行下一个通常回合` : `${S(e.seat)} sends ${S(e.target)} to take the next normal turn`];
@@ -14859,6 +14867,9 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
   const NAT_TITLE = {"fire_small_zh":"qxi/aaf78c0efcb109.webp","thunder_small_zh":"qxi/977e92f8c26cfe.webp","fire_small_en":"qxi/4700c9fd1c5d99.webp","thunder_small_en":"qxi/5a6d46e0bfb617.webp","fire_large_zh":"qxi/d6ae383355f7ce.webp","thunder_large_zh":"qxi/ed696062101b11.webp","fire_large_en":"qxi/fc16f03ca0f958.webp","thunder_large_en":"qxi/fc89c96d7c0a19.webp"};
   // 询问「是否发动」时跟在后面的一句：告诉玩家发动后会发生什么。q：{ me, n, t }（n 为当时就能算出来的数）
   const CONFIRM_HINT = {
+    rebirth: q => { const s = q.g.deck.filter(c => c.seed != null).length; return [`获得牌堆中的 ${s} 张「榴籽」，然后交换牌堆与弃牌堆并洗牌`, `gain the ${s} Seed${s === 1 ? '' : 's'} in the deck, then swap the piles`]; },
+    scorch: q => ['弃置所有「心」，对所有其他角色各造成等量伤害', 'discard all Hearts to deal that much damage to everyone else'],
+    allseeing: q => ['进行天意判定，若为红色，此牌对你无效；然后获得天意牌', 'invoke Fate; if red, the card has no effect on you. Gain the Fate card'],
     longing: q => ['选择一名其他角色，令其加 1 点体力上限并回复 1 点体力', 'give another character +1 max health and 1 health'],
     clemency: q => ['令此牌任意名目标各摸一张牌', 'let any of its targets draw 1 each'],
     ambush: q => [`防止对${q.w(q.d.to)}的伤害，令其从两项中选一项`, `prevent the damage to ${q.w(q.d.to)} and make them choose`],
@@ -16492,7 +16503,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       const skBtn = (s, d, label, lit, on, attrs, tip, done, flash) => {
         const kind = d.type === 'charge' ? 'charge' : d.type === 'locked' ? 'locked' : d.type === 'limited' ? 'limited' : d.type === 'awaken' ? 'awaken' : 'active';
         const tagN = attrs ? 'button' : 'span'; const ch = d.charge && this.chLook ? this.chLook(me, s.id, lit) : null;   // 蓄力技：没蓄满时按钮变暗，底下是液体进度条
-        return `<${tagN} class="qx-skf qx-skf-${s.ofac || this.skFac(d, fac)}${lit ? ' qx-sklit' : ''}${on ? ' qx-on' : ''}${done ? ' qx-skdone' : ''}${flash ? ' qx-skflash' : ''}${ch != null ? ' qx-chg' : ''}" ${attrs || ''}${d.charge ? ` data-chsk="${s.id}"` : ''} data-skid="${s.id}" data-tip="${tip}">${ch != null ? `<i class="qx-chliq"><i class="qx-chliqin" style="--chp:${ch}px"></i></i>` : ''}<i class="qx-skic qx-skic-${kind}"></i><span class="qx-skn"><span class="qx-sktx">${esc(label)}<i class="qx-skbl"></i></span></span>${on ? snake : ''}</${tagN}>`;
+        return `<${tagN} data-mk="skb:${s.id}|${tagN}|${esc(label)}" class="qx-skf qx-skf-${s.ofac || this.skFac(d, fac)}${lit ? ' qx-sklit' : ''}${on ? ' qx-on' : ''}${done ? ' qx-skdone' : ''}${flash ? ' qx-skflash' : ''}${ch != null ? ' qx-chg' : ''}" ${attrs || ''}${d.charge ? ` data-chsk="${s.id}"` : ''} data-skid="${s.id}" data-tip="${tip}">${ch != null ? `<i class="qx-chliq"><i class="qx-chliqin" style="--chp:${ch}px"></i></i>` : ''}<i class="qx-skic qx-skic-${kind}"></i><span class="qx-skn"><span class="qx-sktx">${esc(label)}<i class="qx-skbl"></i></span></span>${on ? snake : ''}</${tagN}>`;
       };
       for (const s of skills) if (asmIds.includes(s.id)) s.ofac = this.asmFac(me, s.id); else if (gainOn && isGained(s) && !s.def.mech && !s.def.derivedFrom) s.ofac = this.skHome(s.id) || undefined;   // 借来的技能：按钮用它原本时代（或魔将）的样式
       const skOne = s => {
@@ -21051,7 +21062,7 @@ Object.assign(window.QX_OPT_ART,{"parleyPay": "qxi/c3df85d0fb9ba1.webp","reprisa
     const spySeen = (g, p) => { const T = tbl(); if (!ruleOn(g, 'espionage') || !T) return false; const me = g.p(T.me); if (me && me.marks && me.marks.bfSeen && me.marks.bfSeen[p.seat] && (stOf(g).scouted || new Set()).has(p.seat)) return true;
       const i0 = g.logs.map(l => l.type).lastIndexOf('bfStart'); for (let i = g.logs.length - 1; i > i0; i--) { const l = g.logs[i]; if (l.type === 'bfSpyNull' && l.from === p.seat) return true; } return false; };
     TK.szSpy = { name: ['被侦察', 'Scouted'], noNum: true, count: p => spySeen(gNow(), p) ? 1 : 0,
-      desc: p => [`其使用的牌（【药】【酒】除外）对孙武无效`, `Their cards (except Remedy and Grog) have no effect on Sun Tzu`],
+      desc: p => { const w = tbl().who(gNow().bfCur.seat); return [`其使用的牌（【药】【酒】除外）对${w}无效`, `Their cards (except Remedy and Grog) have no effect on ${w}`]; },
       from: p => gNow().bfCur.seat, srcSkill: 'bf_espionage', icon: () => AR().tk_spy || '' };
     TK.szNoPlay = { name: ['失去出牌阶段', 'No Play Phase'], noNum: true, count: p => (p.marks && p.marks.bfLostPlay != null && (p.marks.lostPhases || []).includes('play')) ? 1 : 0,
       desc: p => ['此角色永久失去出牌阶段', 'This character has permanently lost their Play phase'], from: p => p.marks.bfLostPlay, srcSkill: 'bf_autonomy', icon: () => AR().tk_noplay || '' };
