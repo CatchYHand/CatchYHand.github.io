@@ -11365,9 +11365,9 @@
   const bestCharge = (g, me, A, ts) => { const F = foes(g, me, A); let b = null; for (const t of ts) for (const k of NEG_KINDS) { if (hasSin(t, k)) continue; const r = A.rel(g, me, t); const sh = F.filter(q => q !== t && hasSin(q, k)).length; const v = (r < 0 ? 1 : -1) * SIN_W[k] * (1 + sh * .7) + (r < 0 ? sinsOf(t).length * .3 : 0) + (k === 'discard' && t.cardCount < 2 ? -1 : 0); if (!b || v > b.v) b = { t, k, v }; } return b; };
   S.talion = {
     name: ['以眼还眼', 'TALION'], type: 'normal',
-    desc: ['当你令一名角色受到负面效果后，若其有对应的「罪」标记，你可以令任意名有此「罪」标记且不为此牌目标的其他角色也受到此效果。每有一名角色因此受到此效果，你选择一项：1. 回复 1 点体力；2. 摸一张牌。',
-      'After you make a character suffer a negative effect, if they have the corresponding Crime token, you may make any number of other characters who have that Crime token and are not targets of this card suffer the same effect. For each character who suffers it this way, choose one: 1. recover 1 health; 2. draw 1.'],
-    triggers: { negDone: { optional: false, silent: true, noCue: true, can: (g, o, d) => d.by === o && !g._talBusy && !d.conducted && hasSin(d.player, d.kind) && talCands(g, o, d).length > 0,
+    desc: ['当你令一名其他角色受到负面效果后，或一名其他角色令你受到负面效果后，若该角色有对应的「罪」标记，你可以令任意名有此「罪」标记且不为此牌目标的其他角色也受到此效果。每有一名角色因此受到此效果，你选择一项：1. 回复 1 点体力；2. 摸一张牌。',
+      'After you make another character suffer a negative effect, or another character makes you suffer one, if that character has the corresponding Crime token, you may make any number of other characters who have that Crime token and are not targets of this card suffer the same effect. For each character who suffers it this way, choose one: 1. recover 1 health; 2. draw 1.'],
+    triggers: { negDone: { optional: false, silent: true, noCue: true, can: (g, o, d) => !g._talBusy && (d.by === o ? d.player !== o && !d.conducted && hasSin(d.player, d.kind) : d.player === o && !!d.by && !d.by.dead && hasSin(d.by, d.kind)) && talCands(g, o, d).length > 0,   // 别人令他受到时：先按【铁律如山】得「罪」，再轮到这里；动手的人自己也可以被选
       *on(g, o, d) {
         const cs = talCands(g, o, d); const ts = yield* g.chooseTargets(o, cs, 0, cs.length, 'talionTargets', { skill: 'talion', target: d.player.seat, sinKind: d.kind, n: d.n, optional: true }); if (!ts || !ts.length) return;
         g.log('skill', { seat: o.seat, skill: 'talion', targets: ts.map(t => t.seat) }); g.log('talionFx', { seat: o.seat, src: d.player.seat, targets: ts.map(t => t.seat), kind: d.kind }); let k = 0; g._talBusy = true;
@@ -14788,7 +14788,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       { k: 'obj', o: '20% 80%', fr: F([0, { opacity: 0, transform: 'translate(-8%,8%) rotate(-6deg)', easing: 'cubic-bezier(.3,.7,.4,1)' }], [.16, { opacity: 1, transform: 'none' }], [.42, { opacity: 1, transform: 'none' }], [.46, { opacity: 1, transform: 'translate(-4%,4%) rotate(-2deg)', filter: 'brightness(1.3)' }], [.62, { opacity: 1, transform: 'translate(0,0)', filter: 'brightness(1)' }], [.82, { opacity: 1, transform: 'none' }], OUT(1)) },
       { k: 'smk', o: '58% 30%', fr: F([0, { opacity: 0, transform: 'translateY(4%) scale(.8)' }], [.16, { opacity: .9, transform: 'translateY(0) scale(1)' }], [.42, { opacity: .9, transform: 'translate(1%,-4%) scale(1.08)' }], [.7, { opacity: .5, transform: 'translate(3%,-10%) scale(1.2)' }], OUT(1, { transform: 'translate(4%,-14%) scale(1.3)' })) } ] },
   };
-  const PT_W = 540, PT_ME = 99, PT_MK = 1.42;   // 手机竖屏：牌桌固定 540 宽，自己的武将牌 99 宽，座位标记放大倍数
+  const PT_W = 540, PT_ME = 156, PT_HW = 362, PT_MK = 1.42;   // 手机竖屏：牌桌固定 540 宽，自己的武将牌 156 宽（右下角），手牌在它左边占 362，座位标记放大倍数
   const REC_W = 236;   // 对战记录栏宽度
   const VFX_EQ_MS = 2000;   // 军备特效统一 2 秒（基本牌不再播特效）
   const BOW = { t1: [414, 90], t2: [383, 1162], nock: [105, 559], W: 1254 };   // 长弓：两端弦扣、拉满时的搭箭点（原图坐标）
@@ -16271,7 +16271,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
         ${this.ctrlFx ? this.ctrlFx('seat', p, w, h) : ''}
         ${pkI >= 0 ? `<div class="qx-pkb" data-mk="pkb" style="top:${Math.round(h * 0.25)}px">${u.targets.length > 1 ? `<i>${pkI + 1}</i>` : ''}${esc(this.T.t('pickedTag'))}</div>` : ''}
         ${(() => { const t0 = !p.dead && this.thinkBars && this.thinkBars[p.seat]; return `<div class="qx-think${t0 ? ' qx-on' : ''}" data-mk="think" style="top:${h + 2}px;width:${w}px"><i${t0 ? ` style="animation-delay:-${Date.now() - t0}ms"` : ''}></i></div>`; })()}
-        <div class="qx-sfoot" data-mk="sfoot" style="top:${this.pt ? h - 13 : h + 6}px;width:${w}px">${this.phaseHTML(p)}</div>
+        <div class="qx-sfoot" data-mk="sfoot" style="top:${this.pt ? h - 13 : h + 6}px;width:${w}px">${this.phaseHTML(p)}</div>${this.pt ? this.ptNoHTML(p, w, h) : ''}
         <div class="qx-omks qx-omv qx-om-l" data-mk="omkv" style="left:${w + 4}px;top:0;bottom:auto;height:${h}px">${this.omensHTML(p)}</div>
       </div>`;
     }
@@ -16438,7 +16438,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       return this.handOrder.filter(id => cards.some(c => c.id === id)).map(id => cards.find(c => c.id === id));
     }
     lockedAs(p, c) { for (const inst of this.g.skillList(p)) { const v = inst.def && inst.def.viewAs; if (!v || !v.locked || E.vaCount(v, this.g, p) !== 1) continue; if (!this.g.cardsIn(p, v.zones || 'h').includes(c)) continue; if (v.filter && !v.filter(this.g, p, c, {})) continue; const nm = typeof v.as === 'function' ? v.as(this.g, p, [c], {}) : v.as; if (nm) return nm; } return null; }
-    handLayout(n) { if (this.pt) { const W = PT_W - 16, cw = 100; return { cw, step: n > 1 ? Math.min(cw + 4, (W - cw) / (n - 1)) : 0 }; } const W = 740 - 58 - 20 + Math.max(0, (this.LW || 1280) - 1280) - (this.dsk2On ? 186 : 0), cw = 100; const step = n > 1 ? Math.min(cw + 4, (W - cw) / (n - 1)) : 0; return { cw, step }; }   // 有【兼收并蓄】借来的技能时，手牌区让出一栏
+    handLayout(n) { if (this.pt) { const W = PT_HW, cw = 100; return { cw, step: n > 1 ? Math.min(cw + 4, (W - cw) / (n - 1)) : 0 }; } const W = 740 - 58 - 20 + Math.max(0, (this.LW || 1280) - 1280) - (this.dsk2On ? 186 : 0), cw = 100; const step = n > 1 ? Math.min(cw + 4, (W - cw) / (n - 1)) : 0; return { cw, step }; }   // 有【兼收并蓄】借来的技能时，手牌区让出一栏
     // 技能栏可滚动时：在这一栏左侧的空隙里画一条细指示条（不压住任何按钮）
     dskBars() {
       const dash = this.$('.qx-dash'); if (!dash) return; dash.querySelectorAll('.qx-dskbar').forEach(e => e.remove());
@@ -16473,7 +16473,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
         // 锁定的转化（如演化：闪视为酒）：这张牌在你手里时，牌面下方一直标着「当作酒」
         const la = this.lockedAs(me, c); let ch = this.cardHTML(c, cls, { mini: 1 }); if (/qx-pendisc/.test(cls)) ch = ch.replace(/<\/div>$/, `<div class="qx-pendtag">${this.lang === 'zh' ? '待弃' : 'DISCARD'}</div></div>`); if (la) ch = ch.replace(/<\/div>$/, `<div class="qx-astag qx-hastag">${esc(t('asCard', { c: T.cardName(la) }))}</div></div>`);
         if (rpx.includes(c)) { ch = ch.replace(/<\/div>$/, `<div class="qx-astag qx-hastag qx-szrptag">${esc(this.lang === 'zh' ? '壁垒' : 'Rampart')}</div></div>`); return `<div class="qx-hslot qx-szrps" data-hid="${c.id}" style="left:${Math.round(i * step)}px;z-index:${i + 1}">${ch}</div>`; }
-        return `<div class="qx-hslot" data-hid="${c.id}" style="left:${Math.round(i * step)}px;z-index:${i + 1}">${ch}</div>`;
+        return `<div class="qx-hslot" data-hid="${c.id}"${this.pt ? ` data-nm="${esc(T.cardName(c.name))}"` : ''} style="${this.pt ? `--nl:${T.cardName(c.name).length};` : ''}left:${Math.round(i * step)}px;z-index:${i + 1}">${ch}</div>`;
       }).join('');
       const acts = u && u.req.kind === 'play' && !u.req.forceUse ? this.activeButtons() : [];
       const vas = u ? this.viewAsList() : [];
@@ -22414,6 +22414,7 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
     hammurabi: [
       B('发动技能时付出的代价、自己令自己受到的效果，以及没有来源的效果，都不会获得「罪」标记。', 'Costs paid for a skill, effects a character inflicts on themselves, and effects with no source never give a Crime token.'),
       B('没有生效的效果（被防止，或目标已经横置、翻面）不算受到负面效果。【以眼还眼】造成的效果不会再次触发【以眼还眼】。', 'An effect that does nothing (it is prevented, or the target is already chained or face down) does not count as suffering it. Effects caused by Talion do not trigger Talion again.'),
+      B('其他角色令你受到负面效果时，先获得「罪」标记，再结算【以眼还眼】；该角色也可以被选择。', 'When another character makes you suffer a negative effect, they gain the Crime token first, then Talion resolves; you may choose them too.'),
       B('【数罪并罚】依次执行：技能无效、失去技能、受到伤害、失去体力、减少体力上限、弃置牌、横置、翻面。涉及的技能和牌均随机，技能无效持续到其下个回合结束。', 'Judgment resolves in this order: skill nullified, skill lost, damage, health loss, max health loss, discard, chained, flipped. The skills and cards are random, and the nullified skill stays nullified until the end of their next turn.'),
     ],
     arthur: [
@@ -24585,7 +24586,7 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
 </script>
 <script>/* ───────── 手机竖屏布局 ─────────
    只在「窄屏 + 竖着拿」时生效（根节点带 qx-pt），电脑、平板和横屏完全不受影响。
-   牌桌用固定 540 宽的竖版画布：对手沿上方和两侧排成 U 形，中间出牌，下面是自己的装备 / 技能 / 武将牌，最底下整行手牌。 */
+   牌桌用固定 540 宽的竖版画布：对手沿上方和两侧排成 U 形，中间出牌；右下角是自己的武将牌（装备直接叠在牌上），左边一行技能、一行手牌。 */
 (() => {
   const QX = window.QXUI; if (!QX || !QX.Table) return;
   // 旧版 Safari / Chrome：被 zoom 缩放的元素里量出来的位置没有把缩放算进去，这里统一成新标准，各浏览器量到的都一样
@@ -24594,7 +24595,7 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
     window.QX_ZLEG = true; const EP = Element.prototype, g0 = EP.getBoundingClientRect; const zf = el => { let z = 1; for (let e = el; e && e.nodeType === 1; e = e.parentElement) { const v = parseFloat(getComputedStyle(e).zoom); if (v && v !== 1) z *= v; } return z; };
     EP.getBoundingClientRect = function () { const r = g0.call(this), z = zf(this); return z === 1 ? r : new DOMRect(r.x * z, r.y * z, r.width * z, r.height * z); };
   } catch (e) {} })();
-  const P = QX.Table.prototype, PW = 540, ROWH = 132, HANDH = 156, HEAD = 32, FOOT = 8, PROMPT = 96;
+  const P = QX.Table.prototype, PW = 540, MEW = 156, MEH = 208, HANDH = 156, HEAD = 32, SKH = 38, SKG = 6, FOOT = 8, PROMPT = 96;
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   P.ptWant = function () { return innerWidth < 700 && innerHeight > innerWidth * 1.05; };
 
@@ -24616,20 +24617,28 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
     const ln = this.$('.qx-lines'); if (ln) { ln.setAttribute('width', PW); ln.setAttribute('height', LH); ln.setAttribute('viewBox', `0 0 ${PW} ${LH}`); }
     wrap.style.height = Math.ceil(LH * s) + 'px'; this.ptVars(); return true;
   };
-  P.ptDashTop = function () { return this.LH - (HEAD + ROWH + 10 + HANDH + FOOT); };
+  P.ptDashTop = function () { return this.LH - (HEAD + (this._ptRows || 1) * (SKH + SKG) + HANDH + FOOT); };
+  // 技能多于三个（或有「获得的技能」那一组）时，技能占两行。同一局里只增不减，牌桌不会来回跳
+  P.ptRowsSync = function () {
+    const g = this.g, me = g && g.p(this.me); if (!this.pt || !me) return; const S = window.QXEngine.SKILLS, ids = new Set(me.skills.filter(id => S[id] && !S[id].hidden && S[id].type !== 'wyrd'));
+    const st = (window.QXEngine.HEROES[me.hero] || {}).skills || [], two = ids.size > 3 || me.skills.some(id => S[id] && S[id].mech) || (this.asmIds && this.asmIds(me).length > 0) || (me.skills.some(id => S[id] && S[id].gainCol) && [...ids].some(id => !st.includes(id))); const key = this.token + '|' + this.me;
+    let r = two ? 2 : 1; if (this._ptRK === key) r = Math.max(r, this._ptRows || 1); this._ptRK = key; if (r === (this._ptRows || 1)) return; this._ptRows = r; this._ptL = null; this.ptFit();
+  };
+  const rt0 = P.renderTable; P.renderTable = function () { if (this.pt) this.ptRowsSync(); return rt0.apply(this, arguments); };
+  const rm0 = P.renderMe; P.renderMe = function () { if (this.pt) { this.ptRowsSync(); const s = this.$('.qx-stage'); if (s) s.classList.toggle('qx-ptr2', this._ptRows === 2); } return rm0.apply(this, arguments); };
   P.ptVars = function () { const st = this.$('.qx-stage'); if (!st || !this.pt) return; const L = this.ptLay(); st.style.setProperty('--pt-ctr', L.ctr + 'px'); st.style.setProperty('--pt-prompt', (this.ptDashTop() - PROMPT) + 'px'); st.style.setProperty('--pt-sw', L.w + 'px'); };
 
   // ── 座位：在几种排法里选武将牌最大的那种 ──
   // 每名对手占「武将牌 + 右侧标记列」；k=1 是下家（右侧最下面），逆时针往上、往左
   P.ptLay = function (n0) {
     const n = n0 || (this.g ? this.g.n : 8), key = n + '|' + this.LH; if (this._ptL && this._ptL.key === key) return this._ptL;
-    const m = n - 1, MK = 32, L = 5, T = 8, foot = 16, A = this.ptDashTop() - PROMPT - T, C = { 1: [[1, 0]], 2: [[2, 0]], 3: [[1, 1]], 4: [[2, 1]], 5: [[3, 1]], 6: [[4, 1], [2, 2]], 7: [[3, 2], [5, 1]] }[m] || [[Math.max(1, m - 2), 1]];
+    const m = n - 1, MK = 34, L = 5, T = 8, foot = 21, A = this.ptDashTop() - PROMPT - T, C = { 1: [[1, 0]], 2: [[2, 0]], 3: [[1, 1]], 4: [[2, 1]], 5: [[3, 1]], 6: [[4, 1], [2, 2]], 7: [[3, 2], [5, 1]] }[m] || [[Math.max(1, m - 2), 1]];
     let best = null;
     for (const [t, sd] of C) { const rows = 1 + sd, minCtr = sd === 0 ? 216 : 0;
       let w = (A - minCtr) / rows; w = (w - foot) * 1086 / 1448;
-      w = Math.min(w, (PW - 2 * L + 2) / Math.max(t, 1) - MK, sd ? 138 : 170, n <= 2 ? 170 : 138); w = Math.floor(w); if (!best || w > best.w + 1) best = { t, sd, w }; }
+      w = Math.min(w, (PW - 2 * L + 2) / Math.max(t, 1) - MK, sd ? 132 : 170); w = Math.floor(w); if (!best || w > best.w + 1) best = { t, sd, w }; }
     const { t, sd, w } = best, h = Math.round(w * 1448 / 1086), pit = h + foot, span = PW - 2 * L - w - MK, X = f => Math.round(L + f * span);
-    const spare = Math.max(0, A - pit * (1 + sd) - (sd ? 0 : 216)), gap = sd ? Math.min(44, spare / (sd + 1)) : 0;
+    const spare = Math.max(0, A - pit * (1 + sd) - (sd ? 0 : 216)), gap = sd ? Math.min(64, spare / (sd + 1)) : 0;
     const xy = [null], rowY = i => Math.round(T + i * (pit + gap));
     const FX = { 1: [.5], 2: [.78, .22], 3: [1, .5, 0], 4: [1, .6667, .3333, 0], 5: [1, .75, .5, .25, 0] }[t] || [.5];
     for (let i = sd; i >= 1; i--) xy.push([X(1), rowY(i)]);
@@ -24642,7 +24651,13 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
     const ctr = Math.round(wide ? lastSide + 42 + (free - 42 - cardH) / 2 : Math.max(z0 + 40, Math.min(z1 - cardH, z0 + 40 + (z1 - z0 - 40 - cardH) / 2)));
     return (this._ptL = { key, w, h, xy, zw: wide ? PW - 40 : zw, ctr, t, sd });
   };
-  P.ptMkW = function () { const me = this.g && this.g.p(this.me); const om = me ? this.dOmens(me).length : 0; return PW - 128 - 10 - om * 32; };
+  P.ptMkW = function () { const me = this.g && this.g.p(this.me); const om = me ? this.dOmens(me).length : 0; return PW - MEW - 16 - 124 - om * 32; };
+
+  // ── 对手武将牌下面写座次 ──
+  P.ptNoHTML = function (p, w, h) {
+    const g = this.g; if (!this.pt || !g || !g.players.every(q => q.hero)) return ''; const sn = this.seatNum(p), rn = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'][sn] || String(sn);
+    return `<div class="qx-ptno" data-mk="ptno" style="top:${h + 4}px;width:${w}px">${this.lang === 'zh' ? rn + '号位' : 'Seat ' + rn}</div>`;
+  };
 
   // ── 名字竖条加宽加大：小武将牌上也看得清 ──
   const name0 = P.nameHTML;
@@ -24684,7 +24699,7 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
   const spread0 = P.handSpread;
   P.handSpread = function () {
     if (!this.pt) return spread0.call(this); const h = this.$('.qx-dash .qx-dhand'); if (!h) return; const els = [...h.children], n = els.length, { cw, step } = this.handLayout(n), tight = n > 1 && step < cw - 4;
-    h.classList.toggle('qx-spread', tight); const u = this.ui, s = u && u.sel && u.sel.length ? u.sel[u.sel.length - 1] : null; const i = s ? els.findIndex(e => +e.dataset.hid === s.id) : -1; const room = tight && i >= 0 ? cw - step + 6 : 0;
+    h.classList.toggle('qx-spread', tight); h.classList.toggle('qx-ptvn', tight && step < 84); h.style.setProperty('--pt-st', step.toFixed(1) + 'px'); const u = this.ui, s = u && u.sel && u.sel.length ? u.sel[u.sel.length - 1] : null; const i = s ? els.findIndex(e => +e.dataset.hid === s.id) : -1; const room = tight && i >= 0 ? cw - step + 6 : 0;
     const l = i > 0 && i < n - 1 ? room / 2 : i > 0 ? room : 0, r = room - l;
     els.forEach((el, j) => { el.classList.toggle('qx-hov', j === i && tight); const d = !room ? 0 : j === i ? (i === n - 1 ? 0 : i === 0 ? 0 : 0) : j < i ? -l * j / i : r * (1 - (j - i - 1) / Math.max(1, n - 1 - i)); el.style.translate = d ? `${d.toFixed(1)}px 0` : ''; });
   };
@@ -24850,8 +24865,7 @@ html.qx-ptdoc,html.qx-ptdoc body{margin:0!important;padding:0!important;overflow
 #qx.qx-pt .qx-shc.qx-shcmy b,#qx.qx-pt .qx-shc.qx-shcmy.qx-shcmyme b{font-size:120px}
 #qx.qx-pt .qx-sno{display:none}
 #qx.qx-pt .qx-sc .qx-sbadge{left:790px;top:16px;width:276px;height:276px}
-#qx.qx-pt .qx-srail{transform:scale(1.3);transform-origin:100% 100%}
-#qx.qx-pt .qx-hptxt b,#qx.qx-pt .qx-hptxt span{font-size:84px}#qx.qx-pt .qx-hptxt i{font-size:60px}
+#qx.qx-pt .qx-hptxt b,#qx.qx-pt .qx-hptxt span{font-size:102px;letter-spacing:-3px}#qx.qx-pt .qx-hptxt i{font-size:60px}
 #qx.qx-pt .qx-sbar{left:226px;width:692px;font-size:128px;gap:8px;padding:0 10px 0 8px}
 #qx.qx-pt .qx-sbr{display:none}#qx.qx-pt .qx-sbi.qx-sbval{font-size:116px}#qx.qx-pt .qx-sbi svg{width:104px;height:104px}
 #qx.qx-pt .qx-skmks.qx-skmo{transform:scale(1.42);transform-origin:0 0;left:1108px;top:8px}
@@ -24877,23 +24891,38 @@ html.qx-ptdoc,html.qx-ptdoc body{margin:0!important;padding:0!important;overflow
 /* 自己 */
 #qx.qx-pt .qx-dash{top:var(--pt-dash);width:${PW}px;height:calc(var(--pt-lh) - var(--pt-dash))}
 #qx.qx-pt .qx-dash>.qx-phase{left:8px;top:4px;width:120px;height:26px}#qx.qx-pt .qx-dash>.qx-phase .qx-phl.qx-phtag{height:25px;line-height:25px;font-size:19px}#qx.qx-pt.qx-l-en .qx-dash>.qx-phase .qx-phl.qx-phtag{font-size:14px}
-#qx.qx-pt .qx-myomks{left:128px;top:calc(var(--pt-dash) + 3px);margin:0;gap:3px}#qx.qx-pt .qx-myomks .qx-omk{width:28px;height:28px}
-#qx.qx-pt .qx-mymks{left:auto;right:8px;top:calc(var(--pt-dash) + 2px);margin:0;width:400px;height:30px}
-#qx.qx-pt .qx-deq{left:8px;top:${HEAD}px;width:158px;gap:4px}#qx.qx-pt .qx-egv{height:30px}
-#qx.qx-pt .qx-deq .qx-egv>.qx-ebar{padding:0 5px 0 4px;left:2px;right:9px;top:2px;bottom:2px;gap:3px;font-size:15px}
-#qx.qx-pt .qx-deq .qx-ebar .qx-eart{width:46px;background-size:86px 129px;background-position:-16px -62px}
-#qx.qx-pt .qx-deq .qx-ebar .qx-eic,#qx.qx-pt .qx-deq .qx-ebar .qx-eic.qx-eval{width:21px;height:21px;font-size:12px}
+#qx.qx-pt .qx-myomks{left:118px;top:calc(var(--pt-dash) + 2px);margin:0;gap:3px}#qx.qx-pt .qx-myomks .qx-omk{width:28px;height:28px}
+#qx.qx-pt .qx-mymks{left:auto;right:${MEW + 16}px;top:calc(var(--pt-dash) + 1px);margin:0;width:260px;height:30px}
+/* 自己的武将牌：右下角，占满整个手牌区的高度 */
+#qx.qx-pt .qx-dpor{left:auto;right:8px;top:auto;bottom:${FOOT}px;width:${MEW}px;height:${MEH}px;margin:0}
+#qx.qx-pt .qx-think.qx-dthink{width:${MEW}px;left:0}
+/* 装备：直接叠在自己的武将牌下半部分，没装备的格子不占地方 */
+#qx.qx-pt .qx-deq{left:auto;right:${8 + 26}px;top:auto;bottom:${FOOT + 5}px;width:${MEW - 32 - 26}px;gap:2px;z-index:6;justify-content:flex-end;min-height:24px;pointer-events:none}
+#qx.qx-pt .qx-egv{height:25px;background:none;box-shadow:none;border-radius:4px;clip-path:none}#qx.qx-pt .qx-egv:empty{display:none}#qx.qx-pt .qx-egv::before,#qx.qx-pt .qx-egv::after{display:none}
+#qx.qx-pt .qx-deq .qx-egv>.qx-ebar{pointer-events:auto;left:0;right:0;top:0;bottom:0;padding:0 3px 0 2px;gap:2px;font-size:14px;border-radius:4px;overflow:visible}
+#qx.qx-pt .qx-deq .qx-ebar .qx-eart{display:none}
+#qx.qx-pt .qx-deq .qx-ebar .qx-eic,#qx.qx-pt .qx-deq .qx-ebar .qx-eic.qx-eval{width:17px;height:17px;font-size:11px;padding-top:0}#qx.qx-pt .qx-deq .qx-ebar .qx-eic svg{width:12px;height:12px}
+#qx.qx-pt .qx-deq .qx-ebar .qx-ename{flex:1;min-width:0}#qx.qx-pt .qx-deq .qx-ebar .qx-ers{font-size:11px;letter-spacing:-.5px}
+#qx.qx-pt .qx-deq .qx-egv>.qx-ebar.qx-eqon,#qx.qx-pt .qx-deq .qx-egv>.qx-ebar.qx-eqcan{transform:none}
+#qx.qx-pt .qx-dash:has(.qx-dpor.qx-sel) .qx-deq .qx-ebar:not(.qx-sel):not(.qx-picked):not(.qx-eqcan):not(.qx-eqon){pointer-events:none}
 #qx.qx-pt .qx-dsep{display:none}
-#qx.qx-pt .qx-dsk,#qx.qx-pt .qx-dsk[data-scroll]{left:176px;top:${HEAD}px;width:246px;height:${ROWH}px;margin:0;display:flex;flex-flow:column wrap;align-content:center;justify-content:center;gap:8px 6px;overflow:visible;-webkit-mask-image:none;mask-image:none}
-#qx.qx-pt .qx-dsk .qx-skf{width:178px;height:38px}
-#qx.qx-pt .qx-dsk:has(>:nth-child(4)) .qx-skf,#qx.qx-pt .qx-dash:has(.qx-dsk2) .qx-dsk .qx-skf{width:120px;height:32px;--skcap:14px}
-#qx.qx-pt .qx-dsk:has(>:nth-child(7)){justify-content:flex-start;align-content:flex-start;overflow-y:auto;flex-flow:row wrap}
-#qx.qx-pt .qx-dash:has(.qx-dsk2) .qx-dsk{left:302px;width:120px;flex-flow:column nowrap;justify-content:flex-start;overflow-y:auto;scrollbar-width:none;gap:5px}
-#qx.qx-pt .qx-dash:has(.qx-dsk2) .qx-dsk.qx-dsk2{left:176px}
+/* 技能：手牌上面一行，靠着武将牌往左排；多于三个时两行 */
+#qx.qx-pt .qx-dsk,#qx.qx-pt .qx-dsk[data-scroll]{left:6px;top:${HEAD}px;width:${PW - MEW - 22}px;height:${SKH}px;margin:0;display:flex;flex-flow:row wrap;align-content:flex-start;justify-content:flex-end;gap:${SKG}px;overflow:visible;-webkit-mask-image:none;mask-image:none;scrollbar-width:none}
+#qx.qx-pt .qx-dsk .qx-skf{width:calc((100% - ${SKG * 2}px) / 3);height:${SKH}px;--skcap:9px}#qx.qx-pt .qx-dsk .qx-skic{display:none}#qx.qx-pt .qx-dsk .qx-skn{left:0;right:0;letter-spacing:0;font-size:17px}#qx.qx-pt .qx-dsk .qx-sktx{padding:0}#qx.qx-pt.qx-l-en .qx-dsk .qx-skn{font-size:12px;letter-spacing:-.1px}
+#qx.qx-pt .qx-dsk:not(:has(>:nth-child(3))) .qx-skf{width:156px;--skcap:18px}
+#qx.qx-pt .qx-ptr2 .qx-dsk{height:${SKH * 2 + SKG}px}
+#qx.qx-pt .qx-ptr2 .qx-dash:has(.qx-dsk2) .qx-dsk{height:${SKH}px;top:${HEAD + SKH + SKG}px}#qx.qx-pt .qx-ptr2 .qx-dash:has(.qx-dsk2) .qx-dsk.qx-dsk2{top:${HEAD}px}
+#qx.qx-pt .qx-dash:has(.qx-dsk2) .qx-dsk:has(>:nth-child(4)),#qx.qx-pt .qx-stage:not(.qx-ptr2) .qx-dsk:has(>:nth-child(4)){flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;overflow-y:hidden}
+#qx.qx-pt .qx-dsk:has(>:nth-child(7)){overflow-y:auto}
 #qx.qx-pt .qx-dskbar{display:none}
-#qx.qx-pt .qx-dpor{left:auto;right:8px;top:${HEAD}px;width:99px;height:${ROWH}px;margin:0}
-#qx.qx-pt .qx-think.qx-dthink{width:99px;left:0}
-#qx.qx-pt .qx-dhand{left:0;right:0;margin:0 auto;top:${HEAD + ROWH + 10}px}
+#qx.qx-pt .qx-lyib{left:6px!important;top:-46px}
+/* 手牌：在武将牌左边；叠得密时，露出来的那一条上竖着写牌名 */
+#qx.qx-pt .qx-dhand{left:6px;right:auto;margin:0;top:auto;bottom:${FOOT}px}
+#qx.qx-pt .qx-dhand.qx-ptvn .qx-hslot:not(.qx-hov):not(:last-child)::after{content:attr(data-nm);position:absolute;left:4px;top:26px;bottom:7px;width:min(22px,calc(var(--pt-st) - 3px));z-index:3;pointer-events:none;box-sizing:border-box;padding-top:5px;writing-mode:vertical-rl;text-orientation:upright;display:flex;align-items:center;justify-content:flex-start;white-space:nowrap;border-radius:3px;background:linear-gradient(90deg,#f6e7c4,#e6cf9d);box-shadow:inset 0 0 0 1px #9a7436,0 1px 2px rgba(0,0,0,.6);color:#24170a;font:900 min(17px,calc(var(--pt-st) - 4px),calc(108px / var(--nl,4)))/1 'Noto Serif SC','Songti SC',serif}
+#qx.qx-pt .qx-dhand.qx-ptvn .qx-hslot:not(.qx-hov):not(:last-child)::before{content:'';position:absolute;left:20px;top:22px;height:26px;width:calc(var(--pt-st) - 20px);z-index:2;pointer-events:none;background:linear-gradient(#f3e3bd,#e8d3a4)}#qx.qx-pt .qx-dhand.qx-ptvn .qx-hslot:not(:last-child):has(.qx-dim)::before{filter:brightness(.55)}#qx.qx-pt .qx-dhand.qx-ptvn .qx-hslot:has(.qx-picked)::before{transform:translateY(-22px)}
+#qx.qx-pt .qx-ptno{position:absolute;left:0;height:17px;font:700 13px/17px 'Noto Serif SC',Georgia,serif;color:#e9d8ae;text-align:center;white-space:nowrap;text-shadow:0 1px 2px #000,0 0 4px #000;pointer-events:none}#qx.qx-pt .qx-sdead .qx-ptno{opacity:.45}#qx .qx-ptno:empty{display:none}#qx.qx-pt .qx-st:has(.qx-sfoot .qx-phl) .qx-ptno{text-align:right}
+#qx.qx-pt.qx-l-en .qx-dhand.qx-ptvn .qx-hslot:not(.qx-hov):not(:last-child)::after{text-orientation:mixed;font:700 12px/1 Cinzel,Georgia,serif}
+#qx.qx-pt .qx-dhand.qx-ptvn .qx-hslot:not(:last-child):has(.qx-dim)::after{filter:brightness(.55)}#qx.qx-pt .qx-dhand.qx-ptvn .qx-hslot:has(.qx-picked)::after{transform:translateY(-22px)}
 #qx.qx-pt .qx-hslot .qx-pic.qx-picked{transform:translateY(-22px)}
 /* 弹窗 */
 #qx.qx-pt .qx-modal .qx-box.qx-ptbox{min-height:0;box-sizing:border-box;overflow-y:auto;overflow-x:hidden;padding-left:12px;padding-right:12px;-webkit-overflow-scrolling:touch;max-width:none}
