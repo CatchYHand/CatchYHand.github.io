@@ -687,9 +687,8 @@
     skillList(p) {
       const out = [];
       const isa = this.isaOn(p);   // 宿命【冰封】：非锁定技和装备牌的技能无效
-      const fin = this.current === p && !!this.durerOf('finality', p);   // 【万象归寂】：其他角色的非锁定技于其回合内无效
       const odN = this.ordealN ? this.ordealN(p) : 0, odl = odN >= 3, odE = odN >= 2;   // 【请君入瓮】：非锁定技无效（≥3 枚「罪名」）；≥2 枚时军备技能无效
-      for (const id of p.skills) if (SKILLS[id] && ((!(p.nullSkills && p.nullSkills[id]) && !((isa || odl || fin) && !SKILLS[id].locked)) || SKILLS[id].perpetual)) out.push({ key: 's:' + id, id, def: SKILLS[id], src: 'hero' });
+      for (const id of p.skills) if (SKILLS[id] && ((!(p.nullSkills && p.nullSkills[id]) && !((isa || odl) && !SKILLS[id].locked)) || SKILLS[id].perpetual)) out.push({ key: 's:' + id, id, def: SKILLS[id], src: 'hero' });
       if (p.bfRule && SKILLS['bf_' + p.bfRule]) out.push({ key: 'bf:' + p.bfRule, id: 'bf_' + p.bfRule, def: SKILLS['bf_' + p.bfRule], src: 'bf' });   // 孙武：当前生效的「兵法」战局规则（不是技能，不会被失去或无效）   // 被无效的技能暂时不生效
       if (p.wyrd) for (const w of p.wyrd) { const d = SKILLS['wy_' + w.rune]; if (d) out.push({ key: 'w:' + w.uid, id: 'wy_' + w.rune, def: d, src: 'wyrd', w }); }   // 宿命：不是技能（不会被失去或无效），但效果的时机和数值修正照常结算；叠加的每一个单独计算
       for (const slot of ['weapon', 'armor', 'plus', 'minus']) {
@@ -938,7 +937,6 @@
     }
     *draw(p, n, reason) {
       if (n <= 0 || p.dead) return [];
-      const fmO = this.inPlay && this.durerOf('famine', p); if (fmO) { this.cue(fmO, 'famine', 'draw'); n = Math.floor(n / 2); if (n <= 0) { this.log('famineNo', { seat: p.seat }); return []; } }
       if (n >= 2) { const by = this.tributeTo(p, 'draw'); if (by) p = by; }
       if (this.q('noDraw', false, p)) return [];
       if (this.inPlay && this.q('noGain', false, p)) { this.log('gainBlocked', { seat: p.seat }); return []; }   // 【困厄】：自己回合内无法获得牌（摸牌也算）
@@ -1306,6 +1304,7 @@
       d.hpOld = to.hp; to.hp -= d.amount; d.done = true; this.hpChanges++;
       if (d.use && d.to !== d.use.from) d.use.data.dealt = (d.use.data.dealt || 0) + d.amount;   // 「此牌造成伤害」只算对别人的伤害（如【万有引力】让使用者自己也成为目标时，打到自己不算）
       this.log('damage', { from: d.from ? d.from.seat : null, to: to.seat, n: d.amount, nature: d.nature, hp: to.hp, card: d.card ? d.card.name : null, omen: d.card && d.card.omenAs ? d.card.omenAs : undefined });
+      if (d.from) d.from.marks.dealtSeq = this.turnSeq || 0;   // 本回合造成过伤害（【斗米千金】）
       this.fiendCheck(to);
       if (to.hp <= 0) yield* this.dying(to, { damage: d, source: d.from });
       if (d.from) yield* this.trigger('damageDone', d);  // 造成伤害后
@@ -1331,7 +1330,9 @@
       return null;
     }
     // ── 濒死与死亡 ──
-    *dying(p, info) {
+    // 整个濒死状态（求药、脱离或阵亡）都结算完之后，才到「濒死状态结算后」
+    *dying(p, info) { if ((yield* this.dying0(p, info)) && !this.over) yield* this.trigger('dyingSettled', { player: p }); }
+    *dying0(p, info) {
       if (p.dead || p.hp > 0 || p.dying) return;
       { const sk = this.q('skipDying', null, p); if (sk) { this.log('skill', { seat: sk.seat, skill: sk.skill, targets: [p.seat] }); yield* this.die(p, info ? info.source : null, info); return; } }   // 跳过濒死状态（如【斩草除根】）：不进入濒死，直接阵亡 / 撤退修整
       p.dying = true; p._trueDying = !!(info && info.damage && info.damage.trueDmg); this.log('dying', { seat: p.seat });
@@ -1339,6 +1340,7 @@
       yield* this.trigger('enterDying', data);
       if (!p.dead && p.hp <= 0 && !data.noSave) {
         for (const q of this.seatOrderFrom(this.current || p)) {
+          if (q !== p && this.remedyBan(q, { name: 'remedy' })) continue;   // 【万象归寂】：不必问他
           while (!p.dead && p.hp <= 0 && !q.dead) {
             const pats = q === p ? ['remedy', 'grog'] : ['remedy'];
             const r = yield* this.askRespond(q, { pattern: pats, mode: 'use', reason: 'save', target: p.seat, useTargets: [p], effect: true });
@@ -1349,8 +1351,8 @@
         }
       }
       p.dying = false; p._trueDying = false; this.log('dyingEnd', { seat: p.seat });   // 界面：濒死特效（「救我……」）随之撤掉
-      if (p.dead) return;
-      if (p.hp <= 0) { p._dyingQ = null; yield* this.die(p, info ? info.source : null, info); return; }
+      if (p.dead) return true;
+      if (p.hp <= 0) { p._dyingQ = null; yield* this.die(p, info ? info.source : null, info); return true; }
       yield* this.trigger('leaveDying', { player: p, savedBy: data.savedBy || null });
       // 脱离濒死后，再依次检查濒死期间被搁置的技能是否仍满足条件
       const q = p._dyingQ || []; p._dyingQ = null;
@@ -1372,6 +1374,7 @@
         yield* this.srcRun(p, t.on(this, p, it.data, s));
         if (cue) this.cueCheck(cue, it.data, p, s.id, it.event);
       }
+      return true;
     }
     *die(p, killer, info) {
       if (p.dead) return; p._dd = false;   // _dd：「死亡时」的技能结算完之后才算失去技能带来的效果（标记清理用）
@@ -1461,7 +1464,7 @@
         return pool.length >= need;
       });
     }
-    remedyBan(p, c) { return c && c.name === 'remedy' && !!this.durerOf('finality', p) && !this.players.some(q => q.dying); }
+    remedyBan(p, c) { return !!c && c.name === 'remedy' && !!this.durerOf('finality', p) && this.players.some(q => q.dying); }   // 【万象归寂】：其他角色不能对处于濒死状态的角色使用【药】
     forbidden(p, c) { return this.remedyBan(p, c) || this.q('forbid', false, p, c); }
     canProduce(p, patterns, ctx) {
       if (p.hand.some(c => matches(c, patterns) && !this.forbidden(p, c))) return true;
@@ -1499,7 +1502,6 @@
     // req: { pattern, mode:'use'|'play', reason, useTargets?, effect?, source? }
     *askRespond(p, req) {
       if (!p || p.dead) return null;
-      { const uf = req.use && req.use.from; if (uf && uf !== p && uf.skills.includes('conquest') && req.use.card.color === 'black') return null; }   // 【俯首称臣】：其他角色不能响应其使用的黑色牌
       const pats = [].concat(req.pattern);
       const pre = { player: p, req: Object.assign({}, req, { pattern: pats }), result: null };
       yield* this.trigger('askResponse', pre);   // 如 雅典娜之盾 判定、号令/勤王
@@ -1545,8 +1547,7 @@
       const selfSingle = effect.veto ? effect.from : (effect.use && effect.use.from && effect.use.targets && effect.use.targets.length === 1 ? effect.use.from : null);
       // 参照无名杀：没有人能出无懈可击时不开无懈窗口，直接结算
       const mute = effect.use && effect.use.data && effect.use.data.noVetoBy;   // 不能响应这张牌的角色（如【破财消灾】）
-      const cqC = effect.use ? effect.use.card : effect.veto, cqP = effect.use ? effect.use.from : effect.veto ? effect.from : null, cq = cqP && cqP.skills.includes('conquest') && cqC && cqC.color === 'black' ? cqP : null;   // 【俯首称臣】
-      const canV = q => !(mute && mute.has(q)) && !(cq && q !== cq) && (this.canProduce(q, ['veto'], { reason: 'veto' }) || this.q('respondVia', false, q, ['veto']));   // respondVia：不靠手牌也能响应（如【天选之人】）
+      const canV = q => !(mute && mute.has(q)) && (this.canProduce(q, ['veto'], { reason: 'veto' }) || this.q('respondVia', false, q, ['veto']));   // respondVia：不靠手牌也能响应（如【天选之人】）
       const can = this.seatOrderFrom(this.current || this.players[0]).filter(q => q !== selfSingle && !q.dead && canV(q));
       if (!can.length) return false;
       this.log('vetoWindow', { of: this.describeEffect(effect), skip: selfSingle ? selfSingle.seat : null, who: can.map(q => q.seat) });
@@ -11420,6 +11421,10 @@
   };
   for (let i = 0; i <= 8; i++) for (let j = 0; j <= 8; j++) OPTION_TEXT['talR' + i + 'D' + j] = [[i ? `回复 ${i} 点体力` : '', j ? `摸${['', '一', '两', '三', '四', '五', '六', '七', '八'][j]}张牌` : ''].filter(Boolean).join('并'), [i ? `Recover ${i} health` : '', j ? `${i ? 'draw' : 'Draw'} ${j}` : ''].filter(Boolean).join(' and ')];
   Object.assign(OPTION_TEXT, { sin_damage: ['受到伤害', 'Taking damage'], sin_loseHp: ['失去体力', 'Losing health'], sin_maxHp: ['减少体力上限', 'Losing max health'], sin_discard: ['弃置牌', 'Discarding cards'], sin_chain: ['横置', 'Being chained'], sin_flip: ['翻面', 'Being flipped'], sin_loseSkill: ['失去技能', 'Losing a skill'], sin_nullify: ['技能无效', 'Having a skill nullified'] });
+  PROMPT_TEXT.kneel = ['俯首称臣：弃置两张牌，否则不能响应。', 'Conquest: discard 2, or you cannot respond.'];
+  PROMPT_TEXT.warTarget = ['血流成河：选择{t}使用【杀】的目标。', 'War: choose who {t} must Strike.'];
+  PROMPT_TEXT.warStrike = ['血流成河：对{t}使用【杀】，或弃置两张牌。', 'War: Strike {t}, or discard 2.'];
+  PROMPT_TEXT.finalTargets = ['万象归寂：选择至多两名其他角色。', 'Finality: choose up to 2 characters.'];
   PROMPT_TEXT.indictTarget = ['铁律如山：选择一名其他角色获得「罪」标记。', 'Indict: choose who gains a Crime token.'];
   PROMPT_TEXT.indictKind = ['铁律如山：选择{t}获得哪种「罪」标记。', 'Indict: choose which Crime token {t} gains.'];
   PROMPT_TEXT.talionTargets = ['以眼还眼：选择任意名同罪的角色，令其也{k}。', 'Talion: choose any who share this Crime to also {k}.'];
@@ -11430,50 +11435,77 @@
   // 任务进度：marks.durer = { conquest, war, famine, finality }，四个任务同时进行；g.durerSeat：谁有骑士（引擎里的 durerOf 用）
   H.durer = { faction: 'god', god: true, seatArt: 'fiend/seat-durer.webp', hp: 4, gender: 'male', skills: ['woodcut', 'unfinished'], name: ['丢勒', 'Dürer'], title: ['启示的雕刻者', 'The Engraver of Revelation'], rating: 10 };
   E.GOD_ORDER.push('durer');
-  const HM4 = E.HORSEMEN = ['conquest', 'war', 'famine', 'finality'], DN = E.DURER_NEED = { conquest: 4, war: 4, famine: 4, finality: 4 };
+  const HM4 = E.HORSEMEN = ['conquest', 'war', 'famine', 'finality'], DN = E.DURER_NEED = { conquest: 16, war: 8, famine: 12, finality: 4 };
   const dq = o => o.marks.durer = o.marks.durer || { conquest: 0, war: 0, famine: 0, finality: 0 };
   const riteIn = E.riteIn = (g, o) => { if (o.marks.durer || !g.hasSkill(o, 'woodcut')) return; dq(o); g.log('skill', { seat: o.seat, skill: 'woodcut' }); g.log('rites', { seat: o.seat }); };
   const ridersOf = E.ridersOf = o => HM4.filter(k => o.skills.includes(k)).length;
-  const dStep = function* (g, o, k) {
+  const dStep = function* (g, o, k, d) {
     if (o.dead || g.over || !o.marks.durer || o.skills.includes(k) || !g.hasSkill(o, 'woodcut')) return; const m = dq(o); m[k]++; g.log('durerStep', { seat: o.seat, k, n: m[k], need: DN[k] }); if (m[k] < DN[k]) return;
-    g.log('skill', { seat: o.seat, skill: 'woodcut' }); g.durerSeat = o.seat; g.log('rider', { seat: o.seat, k }); g.gainSkill(o, k); yield* g.draw(o, 4, 'woodcut');
+    g.log('skill', { seat: o.seat, skill: 'woodcut' }); g.durerSeat = o.seat; o._riderEv = d; g.log('rider', { seat: o.seat, k }); g.gainSkill(o, k); yield* g.draw(o, 4, 'woodcut');
   };
-  // 获得或弃置其他角色区域里的牌（一次移动多张只算一次）
-  const dTook = (g, o, d) => (d.moves || []).some(m => m.from && ['hand', 'equip', 'judge', 'pile'].includes(m.from.zone) && m.from.seat != null && m.from.seat !== o.seat && ((m.to === 'hand' && m.toSeat === o.seat) || (m.to === 'discard' && m.by === o.seat && !['use', 'play', 'settle', 'replaceEquip', 'death', 'recast'].includes(m.reason))));
+  const nu = (o, d) => o._riderEv !== d;   // 新获得的持恒技从下一个时机开始生效，不对召来它的这一次生效
+  // 任意角色弃置牌，或获得其他角色的牌（一次移动多张只算一次）
+  const NOTDISC = ['use', 'play', 'settle', 'replaceEquip', 'death', 'recast', 'fiendShift'];
+  const dTook = d => (d.moves || []).some(m => m.from && ['hand', 'equip', 'judge', 'pile'].includes(m.from.zone) && m.from.seat != null && ((m.to === 'hand' && m.toSeat != null && m.toSeat !== m.from.seat) || (m.to === 'discard' && !NOTDISC.includes(m.reason))));
+  const isAtk = c => !!c && c.name !== 'veto' && (E.family(c) === 'strike' || (E.CARD_DEFS[c.name] || {}).type === 'stratagem');
   const perp = (id, name, desc, x) => { S[id] = Object.assign({ name, type: 'perpetual', tagType: 'perpetual', perp2: 'locked', locked: true, perpetual: true, desc }, x || {}); };
-  perp('woodcut', ['木刻天启', 'WOODCUT'], ['游戏开始时，你获得征服、战争、饥荒、终末四个仪式。每名骑士限一次，当你完成一名骑士的仪式后，其现身，你获得其持恒技并摸四张牌。你的回合开始时，若四名骑士均已现身，你所在的阵营获胜。', 'When the game starts, gain the four rites: Conquest, War, Famine and Finality. Once per Horseman, after you complete that Horseman\'s rite, they appear: gain their Perpetual skill and draw 4. At the start of your turn, if all four Horsemen have appeared, your side wins.'], { triggers: {
+  perp('woodcut', ['木刻天启', 'WOODCUT'], ['游戏开始时，你获得征服、战争、饥荒、终末四个仪式。每名骑士限一次，当一个仪式完成后，对应的骑士现身，你获得其持恒技并摸四张牌。你的回合开始时，若四名骑士均已现身，你所在的阵营获胜。', 'When the game starts, gain the four rites: Conquest, War, Famine and Finality. Once per Horseman, after a rite is complete, its Horseman appears: gain their Perpetual skill and draw 4. At the start of your turn, if all four Horsemen have appeared, your side wins.'], { triggers: {
     turnStart: { optional: false, silent: true, noCue: true, first: true, can: (g, o, d) => d.player === o && ridersOf(o) === 4, *on(g, o) {
       g.log('skill', { seat: o.seat, skill: 'woodcut' }); g.log('apocalypse', { seat: o.seat }); const r = o.role, w = r === 'chancellor' || r === 'keeper' ? ['chancellor', 'keeper'] : E.ALLIES.includes(r) ? E.ALLIES.slice() : [r]; const go = new E.GameOver(w, 'apocalypse'); if (r === 'schemer') go.seats = [o.seat]; throw go; } },
     gameStart: { optional: false, silent: true, noCue: true, first: true, can: (g, o) => !o.marks.durer, *on(g, o) { riteIn(g, o); } },
-    // 整张牌结算完成后回看：全程没有任何人用【无懈可击】响应过，才累计一次（多目标、额外结算都只算一次）
-    cardUsed: { optional: false, silent: true, noCue: true, can: (g, o, d) => { const u = d.use; return u.from === o && !(u.opts && u.opts.response) && !u.data.aborted && !u.data.vetoResp && !o.skills.includes('conquest') && u.card.name !== 'veto' && (E.CARD_DEFS[u.card.name] || {}).type === 'stratagem' && u.targets.some(t => t !== o); }, *on(g, o) { yield* dStep(g, o, 'conquest'); } },
-    damageDone: { optional: false, silent: true, noCue: true, can: (g, o, d) => d.from === o && d.to !== o && !o.skills.includes('war'), *on(g, o) { yield* dStep(g, o, 'war'); } },
-    afterMove: { optional: false, silent: true, noCue: true, allowDying: true, can: (g, o, d) => !o.skills.includes('famine') && g.inPlay && dTook(g, o, d), *on(g, o) { yield* dStep(g, o, 'famine'); } },
-    enterDying: { optional: false, silent: true, noCue: true, allowDying: true, can: (g, o) => !o.skills.includes('finality'), *on(g, o) { yield* dStep(g, o, 'finality'); } },
+    // 四个仪式：全场任意角色都能推进
+    targetConfirmed: { optional: false, silent: true, noCue: true, allowDying: true, can: (g, o, d) => { const u = d.use; return !o.skills.includes('conquest') && isAtk(u.card) && !(u.opts && u.opts.response) && u.targets.some(t => t !== u.from); }, *on(g, o, d) { yield* dStep(g, o, 'conquest', d); } },
+    damaged: { optional: false, silent: true, noCue: true, allowDying: true, can: (g, o, d) => !o.skills.includes('war') && d.amount > 0, *on(g, o, d) { yield* dStep(g, o, 'war', d); } },
+    afterMove: { optional: false, silent: true, noCue: true, allowDying: true, can: (g, o, d) => !o.skills.includes('famine') && g.inPlay && dTook(d), *on(g, o, d) { yield* dStep(g, o, 'famine', d); } },
+    dyingSettled: { optional: false, silent: true, noCue: true, allowDying: true, can: (g, o) => !o.skills.includes('finality'), *on(g, o, d) { yield* dStep(g, o, 'finality', d); } },
   } });
   const unfN = (g, o) => { const u = o.marks.unfR; return u && u.r === g.round ? u.n : 0; };   // 本轮已发动几次（上限 X = 尚未现身的骑士数）
   perp('unfinished', ['未竟之作', 'UNFINISHED'], ['你的手牌上限与摸牌阶段的摸牌数始终为 4。每轮限 X 次，当你进入濒死状态时，若仍有骑士未现身，你将体力回复至 X 点并摸 X 张牌（X 为尚未现身的骑士数）。', 'Your hand limit and the number of cards you draw in your Draw phase are always 4. Up to X times per round, when you enter the dying state, if any Horseman has yet to appear, recover to X health and draw X (X = the number of Horsemen yet to appear).'], { fixDraw: true, triggers: {
     enterDying: { optional: false, first: true, can: (g, o, d) => d.player === o && !o.dead && o.hp <= 0 && ridersOf(o) < 4 && unfN(g, o) < 4 - ridersOf(o), *on(g, o) { const X = 4 - ridersOf(o), x = Math.min(o.maxHp, X); o.marks.unfR = { r: g.round, n: unfN(g, o) + 1 }; if (x > o.hp) yield* g.recover(o, x - o.hp, o); if (!o.dead && !g.over) yield* g.draw(o, X, 'unfinished'); } } } });
-  const dKind = c => (E.CARD_DEFS[c.name] || {}).type;
-  perp('conquest', ['俯首称臣', 'CONQUEST'], ['其他角色不能响应你使用的黑色牌，你使用的红色牌额外结算一次。', 'Other characters cannot respond to your black cards, and your red cards resolve one additional time.'], { derivedFrom: 'woodcut',
-    rider: ['白骑士·征服', 'White Horseman: Conquest'], riderK: 'conquest', rite: ['征服仪式', 'Conquest Rite'], riteDo: ['当你对其他角色使用的谋略牌未被任意角色使用的【无懈可击】响应并结算累计四次后，白骑士现身', 'After four Stratagems you use on other characters have resolved without anyone responding with a {Veto}, the White Horseman appears'], riderS: ['白骑士', 'White'],
-    triggers: { targetConfirmed: { optional: false, can: (g, o, d) => { const u = d.use, c = u.card, k = dKind(c); if (u.from !== o || u.opts.response || !u.targets.length || c.name === 'veto') return false; return c.color === 'red' ? k === 'basic' || k === 'stratagem' : c.color === 'black' && u.targets.some(t => t !== o) && (k === 'stratagem' || E.family(c) === 'strike'); },
-      *on(g, o, d) { if (d.use.card.color === 'red') d.use.data.extraResolve = (d.use.data.extraResolve || 0) + 1; } } } });
-  perp('war', ['血流成河', 'WAR'], ['你造成的属性伤害 +1，你造成的非属性伤害改为真实伤害。', 'Your elemental damage is increased by 1, and your non-elemental damage becomes true damage.'], { derivedFrom: 'woodcut',
-    rider: ['红骑士·战争', 'Red Horseman: War'], riderK: 'war', rite: ['战争仪式', 'War Rite'], riteDo: ['当你对其他角色造成伤害累计四次后，红骑士现身', 'After you have dealt damage to other characters four times, the Red Horseman appears'], riderS: ['红骑士', 'Red'],
-    triggers: { damageCausing: { optional: false, can: (g, o, d) => d.from === o && d.amount > 0 && !d.trueDmg, *on(g, o, d) { if (d.nature === 'fire' || d.nature === 'thunder') d.amount += 1; else d.trueDmg = true; } } } });
-  perp('famine', ['斗米千金', 'FAMINE'], ['其他角色的手牌上限 -1。其他角色每次摸牌时，摸牌的数量改为本次摸牌数量的一半（向下取整）。', 'Other characters\' hand limit is reduced by 1. Whenever another character draws cards, they draw half that many instead (rounded down).'], { derivedFrom: 'woodcut',
-    rider: ['黑骑士·饥荒', 'Black Horseman: Famine'], riderK: 'famine', rite: ['饥荒仪式', 'Famine Rite'], riteDo: ['当你获得或弃置其他角色的牌累计四次后，黑骑士现身', 'After you have gained or discarded other characters\' cards four times, the Black Horseman appears'], riderS: ['黑骑士', 'Black'],
-    mods: { handLimit: (g, o, v, p) => p === o ? v : Math.max(0, v - 1) } });
-  perp('finality', ['万象归寂', 'FINALITY'], ['其他角色的非锁定技于其回合内无效。其他角色只能于任意角色处于濒死状态时才能使用【药】。', 'Other characters\' non-Compulsory skills are nullified during their own turns. They can use a {Remedy} only while a character is in the dying state.'], { derivedFrom: 'woodcut',
-    rider: ['青骑士·终末', 'Pale Horseman: Finality'], riderK: 'finality', rite: ['终末仪式', 'Finality Rite'], riteDo: ['当任意角色进入濒死状态累计四次后，青骑士现身', 'After characters have entered the dying state four times, the Pale Horseman appears'], riderS: ['青骑士', 'Pale'],
-    triggers: { turnStart: { optional: false, first: true, can: (g, o, d) => d.player !== o && !d.player.dead && d.player.skills.some(id => S[id] && !S[id].locked && !S[id].hidden && !(d.player.nullSkills && d.player.nullSkills[id])), *on() {} } } });
+  const NOHARM = new Set(['feast', 'respite', 'windfall']);
+  perp('conquest', ['俯首称臣', 'CONQUEST'], ['当一名其他角色成为【杀】或谋略牌的目标后，其须弃置两张牌，否则不能响应此牌，且其防具于此牌结算期间无效。', 'After another character becomes the target of a {Strike} or Stratagem, they must discard 2, or they cannot respond to that card and their armor has no effect while it resolves.'], { derivedFrom: 'woodcut',
+    rider: ['白骑士·征服', 'White Horseman: Conquest'], riderK: 'conquest', rite: ['征服仪式', 'Conquest Rite'], riteDo: ['当任意角色使用【杀】或谋略牌指定其他角色为目标累计十六次后，白骑士现身', 'After characters have used {Strikes} or Stratagems on other characters sixteen times in all, the White Horseman appears'], riderS: ['白骑士', 'White'],
+    triggers: { becameTarget: { optional: false, silent: true, noCue: true, can: (g, o, d) => { const u = d.use; return d.target !== o && !d.target.dead && isAtk(u.card) && !(u.opts && u.opts.response) && !u.data.aborted; },
+      *on(g, o, d) {
+        const u = d.use, t = d.target, mute = () => { u.noResponse.add(t); (u.data.noVetoBy = u.data.noVetoBy || new Set()).add(t); (u.data.ignoreArmor = u.data.ignoreArmor || new Set()).add(t); };
+        if (t === u.from || NOHARM.has(u.card.name)) { mute(); return; }   // 对自己用的、有益的牌：不必弃牌，也就不询问
+        g.log('skill', { seat: o.seat, skill: 'conquest', targets: [t.seat] }); const cs = g.cardsIn(t, 'he'); let sel = null;
+        if (cs.length >= 2) { const a = yield* g.ask(t, { kind: 'chooseCards', options: cs.map(c => c.id), min: 2, max: 2, reason: 'kneel', skill: 'conquest', optional: true, discard: true, card: u.card.name, source: u.from ? u.from.seat : null }); sel = Array.isArray(a) ? [...new Set(a)].map(id => g.cards[id]).filter(c => c && cs.includes(c)) : null; }
+        if (sel && sel.length === 2) yield* g.discard(t, sel, 'conquest'); else { mute(); g.log('kneelNo', { seat: t.seat, card: u.card.name }); }
+      } } },
+    ai: { cards: (g, me, req, A) => {   // 弃两张换取响应：手里有能响应的牌，而且挨不起或牌多时才弃
+      if (req.reason !== 'kneel') return undefined; const f = req.card, src = g.p(req.source), need = /strike$/.test(f) || f === 'arrowstorm' ? 'parry' : f === 'invasion' || f === 'duel' ? 'strike' : null; if (!need) return [];
+      if (/strike$/.test(f) && src && src.equips.weapon && src.equips.weapon.name === 'excalibur' && me.hp > 1) return [];
+      const ok = me.hand.filter(c => E.family(c) === need || c.name === need); if (!ok.length) return []; const keep = ok[0], rest = req.options.map(id => g.card(id)).filter(c => c !== keep).sort((a, b) => A.keep(g, me, a) - A.keep(g, me, b)); if (rest.length < 2) return [];
+      const hit = 1 + (g.durerOf('war', me) ? 1 : 0), cost = A.keep(g, me, rest[0]) + A.keep(g, me, rest[1]); return me.hp <= hit || (hit > 1 && cost < 9) || cost < 5.5 ? [rest[0].id, rest[1].id] : []; } } });
+  perp('famine', ['斗米千金', 'FAMINE'], ['其他角色的回合结束时，若其于此回合内未造成伤害，其弃置两张牌，然后受到 1 点无来源的伤害。', 'At the end of another character\'s turn, if they dealt no damage this turn, they discard 2 and then take 1 damage with no source.'], { derivedFrom: 'woodcut',
+    rider: ['黑骑士·饥荒', 'Black Horseman: Famine'], riderK: 'famine', rite: ['饥荒仪式', 'Famine Rite'], riteDo: ['当任意角色弃置牌或获得其他角色的牌累计十二次后，黑骑士现身', 'After characters have discarded cards or gained other characters\' cards twelve times in all, the Black Horseman appears'], riderS: ['黑骑士', 'Black'],
+    triggers: { turnEnd: { optional: false, can: (g, o, d) => d.player !== o && !d.player.dead && d.player.marks.dealtSeq !== (g.turnSeq || 0), *on(g, o, d) { const p = d.player; yield* g.askDiscard(p, 2, 2, 'he', 'famine', null, { skill: 'famine' }); if (!p.dead && !g.over) yield* g.damage({ to: p, amount: 1 }); } } } });
+  perp('war', ['血流成河', 'WAR'], ['其他角色受到的伤害 +1。当一名其他角色受到伤害后，你指定另一名其他角色，前者须对后者使用一张无距离和次数限制的【杀】，否则其弃置两张牌。', 'Damage taken by other characters is increased by 1. After another character takes damage, name a different other character: the former must use a {Strike} on the latter, ignoring distance and the usual limit, or discard 2.'], { derivedFrom: 'woodcut',
+    rider: ['红骑士·战争', 'Red Horseman: War'], riderK: 'war', rite: ['战争仪式', 'War Rite'], riteDo: ['当任意角色受到伤害累计八次后，红骑士现身', 'After characters have taken damage eight times in all, the Red Horseman appears'], riderS: ['红骑士', 'Red'],
+    triggers: {
+      damageTaking: { optional: false, silent: true, can: (g, o, d) => d.to !== o && d.amount > 0 && !d.prevented, *on(g, o, d) { d.amount += 1; } },
+      damaged: { optional: false, can: (g, o, d) => nu(o, d) && d.to !== o && !d.to.dead && d.amount > 0, *on(g, o, d) {
+        const a = d.to, vs = g.alive.filter(v => v !== o && v !== a && g.targetAllowed(a, v, E.virtualCard('strike', []))); let u = null;
+        if (vs.length) { const [v0] = yield* g.chooseTargets(o, vs, 1, 1, 'warTarget', { skill: 'war', target: a.seat }); const v = v0 || vs[0]; g.log('warCall', { seat: o.seat, from: a.seat, to: v.seat }); u = yield* g.askUseStrike(a, [v], 'warStrike', { ignoreDistance: true }); }
+        if (!u && !a.dead && !g.over) yield* g.askDiscard(a, 2, 2, 'he', 'war', null, { skill: 'war' });
+      } } },
+    ai: { targets: (g, me, req, A) => { if (req.reason !== 'warTarget') return undefined; const v = req.options.map(s => g.p(s)).sort((x, y) => (A.rel(g, me, x) < 0 ? 0 : 1) - (A.rel(g, me, y) < 0 ? 0 : 1) || (A.rel(g, me, x) < 0 ? x.hp - y.hp : y.hp - x.hp)); return [v[0].seat]; } } });
+  perp('finality', ['万象归寂', 'FINALITY'], ['其他角色不能对处于濒死状态的角色使用【药】。当一名其他角色的濒死状态结算后，你可以令至多两名其他角色各弃置一张牌，然后你视为对这些角色各使用一张无距离限制的【杀】。', 'Other characters cannot use a {Remedy} on a character in the dying state. After another character\'s dying state has resolved, you may have up to two other characters discard 1 each; you are then treated as using a {Strike} on each of them, ignoring distance.'], { derivedFrom: 'woodcut',
+    rider: ['青骑士·终末', 'Pale Horseman: Finality'], riderK: 'finality', rite: ['终末仪式', 'Finality Rite'], riteDo: ['当任意角色的濒死状态结算后累计四次，青骑士现身', 'After dying states have resolved four times in all, the Pale Horseman appears'], riderS: ['青骑士', 'Pale'],
+    triggers: { dyingSettled: { optional: false, silent: true, noCue: true, can: (g, o, d) => nu(o, d) && d.player !== o && g.alive.some(t => t !== o), *on(g, o, d) {
+      const vs = g.alive.filter(t => t !== o); const ts = yield* g.chooseTargets(o, vs, 0, 2, 'finalTargets', { skill: 'finality', target: d.player.seat, optional: true }); if (!ts || !ts.length) return;
+      g.log('skill', { seat: o.seat, skill: 'finality', targets: ts.map(t => t.seat) }); const os = g.orderBySeat(ts.slice()); for (const t of os) if (!t.dead) yield* g.askDiscard(t, 1, 1, 'he', 'finality', null, { skill: 'finality' });
+      for (const t of os) { if (g.over || o.dead) break; const c = E.virtualCard('strike', [], { viaSkill: null }); if (!t.dead && g.targetAllowed(o, t, c)) yield* g.useCard(o, c, [t], { noCount: true, ignoreDistance: true, viaReason: 'finality' }); }
+    } } },
+    ai: { targets: (g, me, req, A) => { if (req.reason !== 'finalTargets') return undefined; return req.options.map(s => g.p(s)).filter(t => A.rel(g, me, t) < 0).sort((x, y) => x.hp - y.hp).slice(0, 2).map(t => t.seat); } } });
   // AI：对手在骑士快集齐时更愿意集火他；他自己还缺黑骑士时更愿意拆牌、偷牌
   const _repAdj2 = E.repAdj; E.repAdj = (g, me, cands, A) => {
     _repAdj2(g, me, cands, A); const D = g.alive.find(q => q.skills.includes('woodcut')); if (!D) return; const n = ridersOf(D), foe = D !== me && A.rel(g, me, D) < 0;
     for (const c of cands) { const a = c.ans || {}; if (a.action !== 'card') continue; const k = g.cards[(a.cardIds || [])[0]], nm = a.asName || (k && k.name) || ''; const dmg = /strike$/.test(nm) || ['duel', 'greekfire', 'invasion', 'arrowstorm'].includes(nm);
       if (foe && (a.targets || []).includes(D.seat) && (dmg || ['lotus', 'blockade', 'sabotage', 'pilfer'].includes(nm))) c.score += n >= 4 ? 5 : n === 3 ? 1.6 : n === 2 ? .5 : 0;
-      if (D === me && ['sabotage', 'pilfer'].includes(nm) && !me.skills.includes('famine')) c.score += .5; }
+      if (D === me && !me.skills.includes('conquest') && (dmg || ['sabotage', 'pilfer'].includes(nm))) c.score += .3;
+      if (D !== me && dmg && g.durerOf('famine', me) && me.marks.dealtSeq !== (g.turnSeq || 0) && (a.targets || []).some(s => A.rel(g, me, g.p(s)) < .35)) c.score += 1.8; }   // 【斗米千金】：本回合还没伤到人，更想动手
   };
   return { FACTIONS, OPTION_TEXT, PROMPT_TEXT, adjacent };
 });
@@ -11890,7 +11922,8 @@ formlockedTag: ['阵法技', 'Formation skill'], formactiveTag: ['阵法技', 'F
         case 'rites': return ['', zh ? `${S(e.seat)}获得了四个仪式` : `${S(e.seat)} gained the four rites`];
         case 'rider': { const d = E.SKILLS[e.k]; return ['skill', zh ? `${d.rider[0]}现身` : `The ${d.rider[1].replace(':', ',')}, appears`]; }
         case 'apocalypse': return ['end', zh ? `四名骑士均已现身，天启降临` : `All four Horsemen have appeared: the Apocalypse is here`];
-        case 'famineNo': return ['', zh ? `${S(e.seat)}受【斗米千金】影响，没有摸到牌` : `Because of Famine, ${S(e.seat)} draws nothing`];
+        case 'kneelNo': return ['', zh ? `${S(e.seat)}没有弃牌，不能响应此牌` : `${S(e.seat)} does not discard and cannot respond`];
+        case 'warCall': return ['', zh ? `${S(e.seat)}令${S(e.from)}对${S(e.to)}使用【杀】` : `${S(e.seat)} orders ${S(e.from)} to Strike ${S(e.to)}`];
         case 'sin': return ['', zh ? `${S(e.seat)}获得「罪」标记（${SINN[e.kind][0]}）` : `${S(e.seat)} gains a Crime token (${SINN[e.kind][1]})`];
         case 'sinBlock': return ['', zh ? `${S(e.seat)}防止了${S(e.by)}施加的负面效果（${SINN[e.kind][0]}）` : `${S(e.seat)} prevents a negative effect from ${S(e.by)} (${SINN[e.kind][1]})`];
         case 'negBlocked': return ['', zh ? `${S(e.seat)}防止了${S(e.by)}施加的负面效果` : `${S(e.seat)} prevents a negative effect from ${S(e.by)}`];
@@ -12651,6 +12684,7 @@ class SmartAgent {
     const opt = this.cheapest(g, me, { pattern: ['strike'], reason: req.reason });
     if (!opt) return null;
     const th = this.threat(g, me, T);
+    if (req.reason === 'warStrike') return rel(g, me, T) < .35 ? Object.assign({ target: T.seat }, opt.ans) : null;   // 【血流成河】：不出就要弃两张，不是自己人就打
     if (req.reason === 'catspaw') {
       const w = me.equips.weapon;
       if (th > 0 || (w && equipVal(w.name) > 3 && rel(g, me, T) < 0.5)) return Object.assign({ target: T.seat }, opt.ans);
@@ -16560,7 +16594,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       const seen = new Set();
       let skL = g.skillList(me); const skH = this.skHold && this.skHold[me.seat];
       if (me.nullSkills) for (const id of Object.keys(me.nullSkills)) if (me.skills.includes(id) && E.SKILLS[id] && !skL.some(x => x.id === id)) skL.push({ key: 's:' + id, id, def: E.SKILLS[id], src: 'hero', nulled: true });   // 被无效的技能：照样显示，但变灰
-      const isaNul = (g.isaOn && g.isaOn(me)) || (g.ordealOn && g.ordealOn(me)) || (g.durerOf && g.current === me && g.durerOf('finality', me)); if (isaNul) { for (const id of me.skills) if (E.SKILLS[id] && !skL.some(x => x.id === id)) skL.push({ key: 's:' + id, id, def: E.SKILLS[id], src: 'hero', nulled: true }); const oi = s => { const i = me.skills.indexOf(s.id); return s.src === 'equip' ? 1e4 : i < 0 ? 5e3 : i; }; skL = skL.map((s, k) => [s, k]).sort((x, y) => (oi(x[0]) - oi(y[0])) || (x[1] - y[1])).map(x => x[0]); }   // 宿命【冰封】：非锁定技无效，照样显示但变灰，留在原位
+      const isaNul = (g.isaOn && g.isaOn(me)) || (g.ordealOn && g.ordealOn(me)); if (isaNul) { for (const id of me.skills) if (E.SKILLS[id] && !skL.some(x => x.id === id)) skL.push({ key: 's:' + id, id, def: E.SKILLS[id], src: 'hero', nulled: true }); const oi = s => { const i = me.skills.indexOf(s.id); return s.src === 'equip' ? 1e4 : i < 0 ? 5e3 : i; }; skL = skL.map((s, k) => [s, k]).sort((x, y) => (oi(x[0]) - oi(y[0])) || (x[1] - y[1])).map(x => x[0]); }   // 宿命【冰封】：非锁定技无效，照样显示但变灰，留在原位
       if (me.nullSkills) { const oi = s => { const i = me.skills.indexOf(s.id); return s.src === 'equip' ? 1e4 : i < 0 ? 5e3 : i; }; skL = skL.map((s, k) => [s, k]).sort((x, y) => (oi(x[0]) - oi(y[0])) || (x[1] - y[1])).map(x => x[0]); }   // 被无效的技能留在原位，不重新排序
       if (skH) { skL = skL.filter(s => s.src === 'equip' || skH.includes(s.id)); for (const id of skH) if (!skL.some(s => s.id === id) && E.SKILLS[id]) skL.push({ key: id, id, def: E.SKILLS[id], src: 'hero' }); const ix = s => s.src === 'equip' ? 999 : skH.indexOf(s.id); skL.sort((a, b) => ix(a) - ix(b)); }   // 技能变动的动画（觉醒 / 获得 / 失去）播到之前，按钮保持原样
       const skills = skL.filter(s => { if (seen.has(s.key)) return false; seen.add(s.key); return s.src !== 'equip' && s.src !== 'wyrd' && s.def && (!s.def.hidden || acts.some(x => x.key === s.key) || vas.some(x => x.key === s.key)); });   // 他人赋予的隐藏技能（如号召）可用时也要有按钮
@@ -22155,19 +22189,20 @@ Object.assign(window.QX_OPT_ART,{"parleyPay": "qxi/c3df85d0fb9ba1.webp","reprisa
   const P = QX.Table.prototype, TK = QX.TOKENS, HM = E.HORSEMEN, S0 = E.SKILLS; const AR = () => (window.QX_NEW_ART || {}).dur || {};
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const COL = { conquest: '255,244,214', war: '255,96,70', famine: '214,160,84', finality: '120,232,206' };
-  // 一枚标记管四名骑士：和其他标记同一个外框，框里有一圈凹槽，四颗星把它分成四段（左上白、右上红、左下黑、右下青），每段四格是任务进度；现身后整段亮起
+  // 一枚标记管四名骑士：和其他标记同一个外框，框里有一圈凹槽，四颗星把它分成四段（左上白、右上红、左下黑、右下青），每段按比例亮起是仪式进度；现身后整段亮起
   const TC = { conquest: '#fff6dc', war: '#ff4b33', famine: '#a77bff', finality: '#4fe6c4' }, TS = {};
   const tokImg = window.QX_DUR_TOK = st => { const key = st.join(''); if (TS[key]) return TS[key]; const pt = a => { a *= Math.PI / 180; return (584 + 418 * Math.cos(a)).toFixed(1) + ' ' + (584 + 418 * Math.sin(a)).toFixed(1); }, arc = (a, b, c, w, o) => `<path d="M${pt(a)}A418 418 0 0 1 ${pt(b)}" stroke="${c}" stroke-width="${w}" fill="none"${o ? ` opacity="${o}"` : ''}/>`; let s = '';
-    st.forEach((n, i) => { const a = [180, 270, 90, 0][i], c = TC[HM[i]]; if (n >= 5) s += arc(a + 4, a + 86, c, 92) + arc(a + 4, a + 86, '#fff', 30, .4); else for (let k = 0; k < 4; k++) s += arc(a + 8 + k * 19.2, a + 24.4 + k * 19.2, k < n ? c : '#1a2442', 92); });
+    // 每段一条弧：按仪式进度的比例从起点亮到哪里就到哪里（0–1），亮处的尽头有一颗光点；2 = 已现身，整段亮起
+    st.forEach((n, i) => { const a = [180, 270, 90, 0][i], c = TC[HM[i]], a0 = a + 5, a1 = a + 85; if (n >= 2) { s += arc(a0, a1, c, 92) + arc(a0, a1, '#fff', 30, .4); return; } s += arc(a0, a1, '#1a2442', 92); if (n > 0) { const e = a0 + (a1 - a0) * n; s += arc(a0, e, c, 92, .82) + `<path d="M${pt(e - .1)}A418 418 0 0 1 ${pt(e + 3.5)}" stroke="#fff" stroke-width="92" fill="none"/>`; } });
     return TS[key] = 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1176 1176" width="294" height="294"><circle cx="584" cy="584" r="470" fill="#050912"/>${s}${TD ? `<image href="${TD}" width="1176" height="1176"/>` : ''}</svg>`); };
   // SVG 里只能用内嵌的图：先把外框读进来转成内嵌数据
   let TD = ''; const tdLoad = () => { const u = AR().tok; if (!u) return; const im = new Image(); im.onload = () => { try { const c = document.createElement('canvas'); c.width = c.height = 200; c.getContext('2d').drawImage(im, 0, 0, 200, 200); TD = c.toDataURL('image/png'); for (const k in TS) delete TS[k]; const T = window.qxTable; if (T && T.g && T.g.players.some(q => q.hero === 'durer') && T.renderTable) { T.renderTable(); T.renderMe(); } } catch (e) {} }; im.src = u; }; if (document.readyState === 'complete') tdLoad(); else window.addEventListener('load', tdLoad);
   // 动画播到哪一步，标记就显示到哪一步
-  const shown = p => { const t = window.qxTable, h = t && t._durHold && t._durHold[p.seat]; const m = (p.marks && p.marks.durer) || {}; const o = {}; for (const k of HM) { const on = p.skills.includes(k), v = h && h[k]; o[k] = v ? { on: false, n: Math.min(4, v.n) } : { on, n: Math.min(E.DURER_NEED[k], m[k] || 0) }; } return o; };
+  const shown = p => { const t = window.qxTable, h = t && t._durHold && t._durHold[p.seat]; const m = (p.marks && p.marks.durer) || {}; const o = {}; for (const k of HM) { const on = p.skills.includes(k), v = h && h[k]; o[k] = v ? { on: false, n: Math.min(E.DURER_NEED[k], v.n) } : { on, n: Math.min(E.DURER_NEED[k], m[k] || 0) }; } return o; };
   const live = p => !p.dead && !!p.skills && p.skills.includes('woodcut');
-  const lvl = p => { const s = shown(p); return HM.map(k => s[k].on ? 5 : s[k].n); };   // 0–4 = 任务进度，5 = 已现身
-  if (TK) TK.durRiders = { name: ['天启四骑士', 'The Four Horsemen'], first: true, noNum: true, count: p => lvl(p).reduce((a, b) => a + b, 1), show: live, full: p => lvl(p).every(v => v === 5), from: p => p.seat, srcSkill: 'woodcut', icon: p => tokImg(lvl(p)),
-    title: p => { const n = lvl(p).filter(v => v === 5).length; return [`已现身 ${n}/4`, `${n}/4 appeared`]; }, rows: (p, L) => `<span class="qx-durrows">${HM.map((k, i) => { const v = lvl(p)[i]; return `<em style="color:${TC[k]}">${esc(S0[k].rider[L])}</em><i>${v === 5 ? (L ? 'Appeared' : '已现身') : `${L ? 'Rite' : '仪式'} ${v}/${E.DURER_NEED[k]}`}</i>`; }).join('')}</span>` };
+  const lvl = p => { const s = shown(p); return HM.map(k => s[k].on ? 2 : Math.min(1, s[k].n / E.DURER_NEED[k])); };   // 0–1 = 仪式进度的比例，2 = 已现身
+  if (TK) TK.durRiders = { name: ['天启四骑士', 'The Four Horsemen'], first: true, noNum: true, count: p => { const s = shown(p); return HM.reduce((a, k) => a + (s[k].on ? E.DURER_NEED[k] + 1 : s[k].n), 1); }, show: live, full: p => lvl(p).every(v => v === 2), from: p => p.seat, srcSkill: 'woodcut', icon: p => tokImg(lvl(p)),
+    title: p => { const n = lvl(p).filter(v => v === 2).length; return [`已现身 ${n}/4`, `${n}/4 appeared`]; }, rows: (p, L) => `<span class="qx-durrows">${HM.map((k, i) => { const v = shown(p)[k]; return `<em style="color:${TC[k]}">${esc(S0[k].rider[L])}</em><i>${v.on ? (L ? 'Appeared' : '已现身') : `${L ? 'Rite' : '仪式'} ${v.n}/${E.DURER_NEED[k]}`}</i>`; }).join('')}</span>` };
   // 立绘随在场的骑士改变：四位数字依次是白、红、黑、青（seat-durer-1010 = 白、黑在场）
   const osa = P.seatArtSrc; P.seatArtSrc = function (key) { const p = key === 'durer' && AR().por && this.g && this.g.players.find(q => q.hero === 'durer'); if (p) { const s = shown(p), m = HM.map(k => s[k].on ? 1 : 0).join(''); if (m !== '0000') return this.asset(`fiend/seat-durer-${m}.webp`); } return osa.call(this, key); };
   // 四名骑士的技能：牌匾和按钮各用自己的颜色（白骑士用金色，和神将的象牙白分开）
@@ -22185,8 +22220,13 @@ Object.assign(window.QX_OPT_ART,{"parleyPay": "qxi/c3df85d0fb9ba1.webp","reprisa
     return `<div class="qx-hvsk qx-durt"><div class="qx-hvskh">${this.ritePq(k)}</div><p>${esc(ub(zh ? `（剩余 ${n} 次）${d.riteDo[0]}。` : `(${n} left) ${d.riteDo[1]}.`))}</p><p><b>${zh ? '奖励：' : 'Reward: '}</b>${zh ? `【${esc(T.skillName(k))}】—— ` : `${esc(T.skillName(k))} — `}${esc(T.skillDesc(k))}</p></div>`; };
   P.riteList = function (me) { if (!live(me) || !(me.marks && me.marks.durer) || (this._riteHold && this._riteHold[me.seat])) return []; const s = shown(me); return HM.filter(k => !s[k].on || (this._riteKeep && this._riteKeep[me.seat] === k)); };
   P.riteCol = function (me) { return live(me) && (!me.marks.durer || this.riteList(me).length > 0 || !!(this._riteHold && this._riteHold[me.seat]) || HM.some(k => !me.skills.includes(k))); };
-  P.riteHTML = function (me) { const zh = this.lang === 'zh', L = zh ? 0 : 1, T = this.T, s = shown(me); return this.riteList(me).map(k => { const d = S0[k], n = s[k].on ? 4 : s[k].n, nd = E.DURER_NEED[k], tip = zh ? `[仪式]（剩余 ${nd - n} 次）${d.riteDo[0]}。奖励：【${T.skillName(k)}】—— ${T.skillDesc(k)}` : `[Rite] (${nd - n} left) ${d.riteDo[1]}. Reward: ${T.skillName(k)} — ${T.skillDesc(k)}`;
-    return `<span data-mk="rite:${k}" class="qx-rite qx-rite-${k}" data-rite="${k}" data-tip="${esc(T.ub ? T.ub(tip) : tip)}"><span class="qx-skn"><span class="qx-sktx">${esc(zh ? d.rite[0] : d.rite[1].toUpperCase())}<i class="qx-skbl"></i></span></span><i class="qx-ritep">${Array.from({ length: nd }, (_, i) => `<b${i < n ? ' class="on"' : ''}></b>`).join('')}</i></span>`; }).join(''); };
+  // 仪式进度：木版随进度从左到右一刀刀刻开，刻过的地方露出发光的木刻线，刻刀停在哪里就是进行到哪里。进度变化时从旧的位置刻到新的位置
+  P.ritePg = function (seat, k, v) { const M = this._ritePg = this._ritePg || {}, id = seat + k, g = this.g && this.g.seed, now = performance.now(); let o = M[id]; if (!o || o.g !== g || v < o.v) o = M[id] = { g, v, f: v, t: -9999 }; else if (v !== o.v) { o.f = o.v; o.v = v; o.t = now; }
+    const d = now - o.t, on = d < 900; return `--p:${v.toFixed(4)};--p0:${(on ? o.f : v).toFixed(4)};--pd:${on ? -Math.round(d) : -2000}ms`; };
+  const cutArt = c => { const W = 132, H = 30, N = 8; let s = ''; for (let i = 0; i < N; i++) { const y0 = (i + .5) * H / N, up = [], dn = []; for (let x = 0; x <= W; x += 3) { const y = y0 + Math.sin(x / 15 + i * .75) * 1.5 + Math.sin(x / 6.3 + i * 1.9) * .45, w = .34 + .52 * Math.pow(Math.sin(x / 10.5 + i * 1.35) * .5 + .5, 1.4); up.push(x + ' ' + (y - w).toFixed(2)); dn.unshift(x + ' ' + (y + w).toFixed(2)); } s += `<path d="M${up.concat(dn).join('L')}Z"/>`; }
+    return 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" width="396" height="90"><g fill="${c}">${s}</g></svg>`); };
+  P.riteHTML = function (me) { const zh = this.lang === 'zh', L = zh ? 0 : 1, T = this.T, s = shown(me); return this.riteList(me).map(k => { const d = S0[k], nd = E.DURER_NEED[k], n = s[k].on ? nd : s[k].n, pg = this.ritePg(me.seat, k, n / nd), tip = zh ? `[仪式]（剩余 ${nd - n} 次）${d.riteDo[0]}。奖励：【${T.skillName(k)}】—— ${T.skillDesc(k)}` : `[Rite] (${nd - n} left) ${d.riteDo[1]}. Reward: ${T.skillName(k)} — ${T.skillDesc(k)}`;
+    return `<span data-mk="rite:${k}" class="qx-rite qx-rite-${k}" data-rite="${k}" style="${pg}" data-tip="${esc(T.ub ? T.ub(tip) : tip)}"><span class="qx-skn"><span class="qx-sktx">${esc(zh ? d.rite[0] : d.rite[1].toUpperCase())}<i class="qx-skbl"></i></span></span><i class="qx-ritep"></i></span>`; }).join(''); };
   // 游戏开始：四块木版依次盖下来
   P.riteInFx = async function (mult) { const els = [...this.root.querySelectorAll('.qx-dash .qx-rite')]; if (!els.length || !mult) return; for (const e of els) e.style.opacity = 0; const m = K(mult); for (const e of els) { if (this.evSfx) this.evSfx('ev_carve'); e.style.opacity = ''; if (e.animate) e.animate([{ transform: 'scale(1.7) rotate(-3deg)', opacity: 0, filter: 'brightness(2.4)' }, { transform: 'scale(.95)', opacity: 1, filter: 'brightness(1.6)', offset: .55 }, { transform: 'scale(1)', opacity: 1, filter: 'brightness(1)' }], { duration: 460 * m, easing: 'cubic-bezier(.3,.7,.3,1)' }); await new Promise(r => setTimeout(r, 210 * m)); } await new Promise(r => setTimeout(r, 300 * m)); };
   // 仪式完成：木版裂开，光飞向右边，落成技能按钮
@@ -22349,7 +22389,7 @@ Object.assign(window.QX_OPT_ART,{"parleyPay": "qxi/c3df85d0fb9ba1.webp","reprisa
     if (ty === 'apocalypse') { beats.push(async () => { if (mult) await this.durApoc(mult, l.seat); }); return true; }
     return obeat ? obeat.apply(this, arguments) : false;
   };
-  const st = document.createElement('style'); st.textContent = HM.map(k => `#qx .qx-rite-${k}{background-image:url(${((AR().rite || {}).d || {})[k] || ''})}#qx.qx-pt .qx-rite-${k}{background-image:url(${((AR().rite || {}).m || {})[k] || ''})}#qx .qx-skf-rd${k}{--skimg:url(${(AR().btn || {})[k] || ''});--skcap:25px;--skc:#3b2a12}#qx .qx-skf.qx-skf-rd${k}{--skpl:25px;--skpr:25px;--skpy:0.9px}`).join('') + `
+  const st = document.createElement('style'); st.textContent = HM.map(k => `#qx .qx-rite-${k}{--cut:url("${cutArt({ conquest: '#ffdf8a', war: '#ff8a5e', famine: '#c79bff', finality: '#7ff2d6' }[k])}");background-image:url(${((AR().rite || {}).d || {})[k] || ''})}#qx.qx-pt .qx-rite-${k}{background-image:url(${((AR().rite || {}).m || {})[k] || ''})}#qx .qx-skf-rd${k}{--skimg:url(${(AR().btn || {})[k] || ''});--skcap:25px;--skc:#3b2a12}#qx .qx-skf.qx-skf-rd${k}{--skpl:25px;--skpr:25px;--skpy:0.9px}`).join('') + `
 #qx .qx-dur .qx-axveil{background:radial-gradient(ellipse 70% 80% at 50% 42%,rgba(24,17,10,.72),rgba(8,6,6,.82) 70%)}
 #qx .qx-durb{position:absolute;background:repeating-linear-gradient(94deg,rgba(255,214,150,.05) 0 2px,rgba(40,20,8,.12) 2px 5px,rgba(0,0,0,0) 5px 11px),linear-gradient(160deg,#7a4a22,#4c2a12 55%,#33190a);background-size:200% 100%;box-shadow:0 14px 34px rgba(0,0,0,.7),inset 0 0 0 1px rgba(255,214,150,.22),inset 0 0 50px rgba(0,0,0,.5)}
 #qx .qx-durr{position:absolute;max-width:none;object-fit:contain;will-change:transform,opacity,filter}
@@ -22360,10 +22400,13 @@ Object.assign(window.QX_OPT_ART,{"parleyPay": "qxi/c3df85d0fb9ba1.webp","reprisa
 #qx .qx-apcv{position:absolute;left:0;top:0;width:100%;height:100%}#qx .qx-apbd{position:absolute;inset:-6%;opacity:0;background:repeating-linear-gradient(92deg,rgba(255,206,130,.035) 0 2px,rgba(0,0,0,.10) 2px 6px,rgba(0,0,0,0) 6px 13px),radial-gradient(ellipse at 50% 32%,#6a4120,#3f2311 48%,#20110a)}#qx .qx-aptt{text-shadow:0 0 10px rgba(60,20,0,.9),0 0 34px rgba(255,170,60,1),0 5px 10px #000}#qx .qx-durwh{position:absolute;inset:0;opacity:0;background:radial-gradient(circle at 50% 50%,#fffdf2,#ffe7ac 60%,#f3b95a)}
 #qx .qx-durtt{position:absolute;white-space:nowrap;font:700 84px/1 'Noto Serif SC',Georgia,serif;letter-spacing:14px;color:#fff0c2;text-shadow:0 0 26px rgba(255,190,80,.95),0 4px 8px #000}#qx.qx-l-en .qx-durtt{font:700 62px/1 Cinzel,Georgia,serif;letter-spacing:6px}#qx.qx-l-en.qx-pt .qx-durtt{font-size:52px;letter-spacing:3px}
 #qx .qx-durt p b{color:#ffd77a}#qx .qx-durt p+p{margin-top:0}#qx .qx-ritepk{display:block;width:380px;box-sizing:border-box;padding:12px 16px 13px;white-space:normal;text-align:left}#qx .qx-ritepk .qx-hvsk,#qx .qx-ritepk .qx-hvskh{display:block;position:static}#qx .qx-ritepk p{display:block;position:static;white-space:normal;margin:4px 0 0;font-size:15px;line-height:1.55;color:#f3e6c4}#qx .qx-rbrite{margin-bottom:4px}
-#qx .qx-rite{position:relative;display:block;width:170px;height:36px;box-sizing:border-box;cursor:default;--skpy:.9px;--rc:#ffe2a0;background-size:100% 100%;filter:drop-shadow(0 2px 3px rgba(0,0,0,.55))}#qx .qx-rite-war{--rc:#ff7a5c}#qx .qx-rite-famine{--rc:#b48cff}#qx .qx-rite-finality{--rc:#74f0d2}
+#qx .qx-rite{position:relative;display:block;width:170px;height:36px;box-sizing:border-box;cursor:default;--skpy:.9px;--rc:#ffe2a0;background-size:100% 100%;filter:drop-shadow(0 2px 3px rgba(0,0,0,.55))}#qx .qx-rite-conquest{--rd:#7d5310}#qx .qx-rite-war{--rc:#ff7a5c;--rd:#8a1c10}#qx .qx-rite-famine{--rc:#b48cff;--rd:#4a2390}#qx .qx-rite-finality{--rc:#74f0d2;--rd:#0d5a4c}
 #qx .qx-rite .qx-skn{left:36px;right:22px;top:0;bottom:0;color:#ffeec8;text-shadow:0 1px 2px #000,0 0 5px #000}
 #qx .qx-hvpq.qx-ritepq{background-size:100% 27px;background-position:0 50%;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}#qx:not(.qx-l-en) .qx-hvpq.qx-ritepq>span{transform:translate(0,.09em)}#qx .qx-hvpq.qx-ritepq>span{color:#ffeec8;text-shadow:0 1px 2px #000,0 0 4px #000}
-#qx .qx-ritep{position:absolute;left:36px;right:22px;bottom:3.5px;display:flex;gap:5px;justify-content:center}#qx .qx-ritep b{width:4px;height:4px;transform:rotate(45deg);background:#160c06;box-shadow:0 0 0 1px rgba(255,226,170,.45)}#qx .qx-ritep b.on{background:var(--rc);box-shadow:0 0 0 1px #fff6dc,0 0 6px 1px var(--rc)}
+#qx .qx-ritep{--a:13px;--mx:-2.7px;position:absolute;left:20px;right:24px;top:3.5px;bottom:4px;overflow:hidden;pointer-events:none;-webkit-mask:radial-gradient(circle at var(--mx) 50%,transparent 16.6px,#000 17.8px);mask:radial-gradient(circle at var(--mx) 50%,transparent 16.6px,#000 17.8px)}#qx .qx-rite .qx-skn{z-index:1;text-shadow:0 1px 2px #000,0 0 3px #000,0 0 7px rgba(0,0,0,.9)}
+#qx .qx-ritep::before{content:'';position:absolute;inset:0;background:var(--cut) 0 0/100% 100% no-repeat,linear-gradient(90deg,color-mix(in srgb,var(--rd) 30%,transparent),color-mix(in srgb,var(--rd) 78%,transparent));clip-path:inset(0 calc((100% - var(--a))*(1 - var(--p))) 0 0);animation:qxcut .7s cubic-bezier(.3,.6,.3,1) var(--pd) both}
+#qx .qx-ritep::after{content:'';position:absolute;top:0;bottom:0;left:calc(var(--a) + (100% - var(--a))*var(--p));width:9px;margin-left:-8px;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--rc) 55%,transparent) 60%,#fffdf0 80%,#fffdf0 90%,transparent);-webkit-mask:linear-gradient(transparent,#000 35%,#000 65%,transparent);mask:linear-gradient(transparent,#000 35%,#000 65%,transparent);opacity:min(1,calc(var(--p)*99));animation:qxcute .7s cubic-bezier(.3,.6,.3,1) var(--pd) both}
+@keyframes qxcut{0%{clip-path:inset(0 calc((100% - var(--a))*(1 - var(--p0))) 0 0);filter:brightness(1.9)}60%{filter:brightness(1.9)}}@keyframes qxcute{0%{left:calc(var(--a) + (100% - var(--a))*var(--p0));width:22px;margin-left:-20px}70%{width:22px;margin-left:-20px}}
 #qx .qx-skmk.qx-tok-durRiders{margin:0 7px}#qx .qx-skmk.qx-tok-durRiders>i{transform:scale(1.36)}
 #qx .qx-durrows{display:grid!important;grid-template-columns:auto auto;gap:5px 26px;margin:7px 0 3px;font-size:14px;line-height:1.35}#qx .qx-durrows em{text-align:left;font-style:normal;font-weight:700;white-space:nowrap}#qx .qx-durrows i{font-style:normal;text-align:right;white-space:nowrap;color:#f3e6c4}`;
   document.head.appendChild(st);
@@ -22777,8 +22820,8 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
       B('【数罪并罚】按上述顺序执行，技能和牌均随机，技能无效持续到其下个回合结束。', 'Judgment resolves in the order listed above. Skills and cards are random; the nullified skill returns after their next turn.'),
     ],
     durer: [
-      B('四个仪式同时进行，一次结算可以推进多个仪式。新获得的持恒技从下一次触发时机开始生效。', 'All four rites run at the same time, and one event can advance several of them. A newly gained Perpetual skill applies from its next timing on.'),
-      B('同时获得或弃置多张牌算一次。一张谋略牌无论有几个目标、结算几次，都在全部结算完成后只算一次；期间任意角色（包括丢勒）使用过【无懈可击】则不算。', 'Gaining or discarding several cards at once counts once. A Stratagem counts once after it has fully resolved, however many targets or resolutions it has, and not at all if anyone used a {Veto} during it, Dürer included.'),
+      B('一次弃置多张牌、一张牌指定多个目标，都只推进一次。新获得的持恒技从下一个时机开始生效。', 'Discarding several cards at once, or one card with several targets, counts once. A newly gained Perpetual skill applies from its next timing on.'),
+      B('【俯首称臣】要弃足两张才算；其他弃牌不足时，有几张弃几张。【血流成河】没有可以指定的角色时，直接弃置两张牌。', 'Conquest needs the full 2 cards; other discards take as many as they can. If War has nobody to name, the damaged character simply discards 2.'),
     ],
     arthur: [
       B('【王权天授】按次数算：同时获得或失去多个技能，算变化一次。', 'Kingship counts each change once: gaining or losing several skills at the same time is one change.'),
@@ -22977,7 +23020,7 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
       [(window.QX_SUNZI_ART || {}).tk_fireline, x('火线', 'Fire Line'), x('来自【因风纵火】：「火线」现在所在的角色，悬停可看蔓延方向。', 'From Firestorm: where the Fire Line is now; hover to see which way it spreads.')],
       [(window.QX_SCH_ART || {}).lamp, x('「夜灯」标记', 'Lamp token'), x('来自山鲁佐德【天方夜谭】：每枚可以重新随机一次改写的结果；本轮结束时弃置。', 'From Scheherazade\'s Nights: each one rerolls a rewrite once; discarded at the end of the round.')],
       [(window.QX_SCH_ART || {}).book, x('「失章」标记', 'Lost Chapter token'), x('来自山鲁佐德【悬而未决】：此角色永久失去的阶段数，右键可看是哪些阶段。', 'From Scheherazade\'s Cliffhanger: how many phases this character has lost forever; right-click to see which.')],
-      [window.QX_DUR_TOK ? window.QX_DUR_TOK([5, 2, 1, 5]) : '', x('「天启四骑士」标记', 'Four Horsemen token'), x('来自丢勒【木刻天启】：四段依次是白（左上）、红（右上）、黑（左下）、青（右下），每段四格是仪式进度，现身后整段亮起。', 'From Dürer\'s Woodcut: white (top left), red (top right), black (bottom left), pale (bottom right). Each arc fills in 4 steps and lights up whole once that Horseman appears.')],
+      [window.QX_DUR_TOK ? window.QX_DUR_TOK([2, .6, .3, 2]) : '', x('「天启四骑士」标记', 'Four Horsemen token'), x('来自丢勒【木刻天启】：四段依次是白（左上）、红（右上）、黑（左下）、青（右下），每段亮起的长短是仪式进度，现身后整段亮起。', 'From Dürer\'s Woodcut: white (top left), red (top right), black (bottom left), pale (bottom right). Each arc fills as its rite progresses and lights up whole once that Horseman appears.')],
       [((window.QX_NEW_ART || {}).tok || {}).seed, x('「榴籽」标记', 'Seed'), x('来自珀耳塞福涅【冥果之契】：有「榴籽」标记的牌，牌面上有石榴的图案。', 'From Persephone\'s Covenant: a card marked as a Seed carries a pomegranate on its face.')],
     ].map(r => gtok(r[0], r[1], r[2])).join('')}${(() => { const H = (window.QX_NEW_ART || {}).ham; if (!H) return ''; const N = [['damage', '受到伤害', 'Taking damage'], ['loseHp', '失去体力', 'Losing health'], ['maxHp', '减少体力上限', 'Losing max health'], ['discard', '弃置牌', 'Discarding cards'], ['chain', '横置', 'Being chained'], ['flip', '翻面', 'Being flipped'], ['loseSkill', '失去技能', 'Losing a skill'], ['nullify', '技能无效', 'Skill nullified']]; return `<div class="qx-rb3tok qx-rbsins"><div><b>${esc(x('「罪」标记', 'Crime tokens'))}</b><span>${esc(x('来自汉谟拉比【铁律如山】：八种「罪」标记对应八种负面效果，刻的是楔形文字。', 'From Hammurabi\'s Indict: eight Crime tokens for the eight negative effects, each carved with a cuneiform sign.'))}</span><div class="qx-rbsing">${N.map(k => `<div class="qx-rbsin1"><img src="${H['sin_' + k[0]]}" alt=""><i>${esc(x(k[1], k[2]))}</i></div>`).join('')}</div></div></div>`; })()}</div>`;
     const NT = (window.QX_NEW_ART && window.QX_NEW_ART.tok) || {};
@@ -25279,7 +25322,7 @@ html.qx-ptdoc,html.qx-ptdoc body{margin:0!important;padding:0!important;overflow
 #qx.qx-pt .qx-dsk,#qx.qx-pt .qx-dsk[data-scroll]{left:6px;top:${HEAD}px;width:${PW - MEW - 22}px;height:${SKH}px;margin:0;display:flex;flex-flow:row wrap;align-content:flex-start;justify-content:flex-end;gap:${SKG}px;overflow:visible;-webkit-mask-image:none;mask-image:none;scrollbar-width:none}
 #qx.qx-pt .qx-dsk .qx-skf{width:calc((100% - ${SKG * 2}px) / 3);height:${SKH}px;--skcap:9px}#qx.qx-pt .qx-dsk .qx-skic{display:none}#qx.qx-pt .qx-dsk .qx-skn{left:0;right:0;letter-spacing:0;font-size:17px}#qx.qx-pt .qx-dsk .qx-sktx{padding:0}#qx.qx-pt.qx-l-en .qx-dsk .qx-skn{font-size:12px;letter-spacing:-.1px}
 #qx.qx-pt .qx-dsk:not(:has(>:nth-child(3))) .qx-skf{width:156px;--skcap:18px}
-#qx.qx-pt .qx-dsk .qx-rite{width:calc((100% - ${SKG * 2}px) / 3);height:${SKH}px;flex:none}#qx.qx-pt .qx-dsk .qx-rite .qx-skn{left:35px;right:4px}#qx.qx-pt.qx-l-en .qx-dsk .qx-rite .qx-skn{font-size:10.5px;letter-spacing:-.3px}#qx.qx-pt .qx-ritep{left:35px;right:4px;gap:5px;bottom:2.5px}
+#qx.qx-pt .qx-dsk .qx-rite{width:calc((100% - ${SKG * 2}px) / 3);height:${SKH}px;flex:none}#qx.qx-pt .qx-dsk .qx-rite .qx-skn{left:35px;right:4px}#qx.qx-pt.qx-l-en .qx-dsk .qx-rite .qx-skn{font-size:10.5px;letter-spacing:-.3px}#qx.qx-pt .qx-ritep{left:21px;right:4px;top:3px;bottom:3.5px;border-radius:0 15px 15px 0}
 #qx.qx-pt .qx-ptr2 .qx-dsk{height:${SKH * 2 + SKG}px}
 #qx.qx-pt .qx-ptr2 .qx-dash:has(.qx-dsk2) .qx-dsk{height:${SKH}px;top:${HEAD + SKH + SKG}px}#qx.qx-pt .qx-ptr2 .qx-dash:has(.qx-dsk2) .qx-dsk.qx-dsk2{top:${HEAD}px}
 #qx.qx-pt .qx-dash:has(.qx-dsk2) .qx-dsk:has(>:nth-child(4)),#qx.qx-pt .qx-stage:not(.qx-ptr2) .qx-dsk:has(>:nth-child(4)){flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;overflow-y:hidden}
