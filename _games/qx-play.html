@@ -1340,7 +1340,7 @@
     *dying0(p, info) {
       if (p.dead || p.hp > 0 || p.dying) return;
       { const sk = this.q('skipDying', null, p); if (sk) { this.log('skill', { seat: sk.seat, skill: sk.skill, targets: [p.seat] }); yield* this.die(p, info ? info.source : null, info); return; } }   // 跳过濒死状态（如【斩草除根】）：不进入濒死，直接阵亡 / 撤退修整
-      p.dying = true; p._trueDying = !!(info && info.damage && info.damage.trueDmg); this.log('dying', { seat: p.seat });
+      (this.dySt = this.dySt || []).push(p); p.dying = true; p._trueDying = !!(info && info.damage && info.damage.trueDmg); this.log('dying', { seat: p.seat });
       const data = Object.assign({ player: p }, info || {});
       yield* this.trigger('enterDying', data);
       if (!p.dead && p.hp <= 0 && !data.noSave) {
@@ -1355,7 +1355,7 @@
           if (p.dead || p.hp > 0) break;
         }
       }
-      p.dying = false; p._trueDying = false; this.log('dyingEnd', { seat: p.seat });   // 界面：濒死特效（「救我……」）随之撤掉
+      this.dySt = this.dySt.filter(q => q !== p); p.dying = false; p._trueDying = false; this.log('dyingEnd', { seat: p.seat });   // 界面：濒死特效（「救我……」）随之撤掉
       if (p.dead) return true;
       if (p.hp <= 0) { p._dyingQ = null; yield* this.die(p, info ? info.source : null, info); return true; }
       yield* this.trigger('leaveDying', { player: p, savedBy: data.savedBy || null });
@@ -1469,7 +1469,7 @@
         return pool.length >= need;
       });
     }
-    remedyBan(p, c) { return !!c && c.name === 'remedy' && !!this.durerOf('finality', p) && this.players.some(q => q.dying); }   // 【万象归寂】：其他角色不能对处于濒死状态的角色使用【药】
+    remedyBan(p, c) { if (!c || c.name !== 'remedy') return false; const o = this.durerOf('finality', p); if (!o) return false; const st = this.dySt || [], t = st[st.length - 1]; return !!t && t !== o; }   // 【万象归寂】：其他角色不能对处于濒死状态的角色使用【药】，丢勒自己濒死时除外（dySt：正在结算的濒死，最后一个是当前这一个）
     forbidden(p, c) { return this.remedyBan(p, c) || this.q('forbid', false, p, c); }
     canProduce(p, patterns, ctx) {
       if (p.hand.some(c => matches(c, patterns) && !this.forbidden(p, c))) return true;
@@ -2105,7 +2105,7 @@
     *regroupTick(p) {
       this.log('regroupTurn', { seat: p.seat });
       if (p.rallyPending) {   // 6 轮修整已满：这一轮回到战场，但这一轮不行动
-        p.rallyPending = false; p.dead = false; p.roleShown = true; if (p.dying) this.log('dyingEnd', { seat: p.seat }); p.dying = false; if (p.hp < 1) p.hp = 1;
+        p.rallyPending = false; p.dead = false; p.roleShown = true; if (p.dying) this.log('dyingEnd', { seat: p.seat }); p.dying = false; this.dySt = (this.dySt || []).filter(q => q !== p); if (p.hp < 1) p.hp = 1;
         this.log('rally', { seat: p.seat, hp: p.hp }); return;
       }
       // 修整的第一回合一定回复 1 点体力；之后可以选回复或摸牌。体力不能超过上限（【适者生存】等限制体力的技能也照算）
@@ -2231,6 +2231,7 @@
     }
     *fiendShift(p) {
       // 被中断的结算：清理处理区和各种进行中的状态
+      this.dySt = [];
       for (const q of this.players) { if (q.dying) this.log('dyingEnd', { seat: q.seat }); q.dying = false; q.turnState = {}; q.phaseState = {}; }
       this.useDepth = 0; this.cardDepth = 0; this.afterUse = []; this._optCtx = null; this._omenOut = null; this.phase = null; this.extraTurns = []; this.ctrl = null;
       const proc = this.processing.slice(); if (proc.length) yield* this.moveCards({ cards: proc, to: 'discard', reason: 'settle' });
@@ -11491,9 +11492,9 @@
         if (u || a.dead || g.over) return; const w = g.nextAlive(a), c = E.virtualCard('strike', []); if (!w || w === a || !g.targetAllowed(a, w, c)) return; g.log('warNext', { from: a.seat, to: w.seat }); yield* g.useCard(a, c, [w], { noCount: true, ignoreDistance: true, viaReason: 'war' });
       } } },
     ai: { targets: (g, me, req, A) => { if (req.reason !== 'warTarget') return undefined; const v = req.options.map(s => g.p(s)).sort((x, y) => (A.rel(g, me, x) < 0 ? 0 : 1) - (A.rel(g, me, y) < 0 ? 0 : 1) || (A.rel(g, me, x) < 0 ? x.hp - y.hp : y.hp - x.hp)); return [v[0].seat]; } } });
-  perp('finality', ['万象归寂', 'FINALITY'], ['其他角色不能对处于濒死状态的角色使用【药】。当一名其他角色的濒死状态结算后，你令随机另一名其他角色将体力值调整为 1。', 'Other characters cannot use a {Remedy} on a character in the dying state. After another character\'s dying state has resolved, set a random different other character\'s health to 1.'], { derivedFrom: 'woodcut',
+  perp('finality', ['万象归寂', 'FINALITY'], ['其他角色不能对除你以外的处于濒死状态的角色使用【药】。当一名角色的濒死状态结算后，你令随机另一名其他角色将体力值调整为 1。', 'Other characters cannot use a {Remedy} on any character in the dying state other than you. After any character\'s dying state has resolved, set a random different other character\'s health to 1.'], { derivedFrom: 'woodcut',
     rider: ['青骑士·终末', 'Pale Horseman: Finality'], riderK: 'finality', rite: ['终末仪式', 'Finality Rite'], riteDo: ['当任意角色的濒死状态结算后累计四次，青骑士现身', 'After dying states have resolved four times in all, the Pale Horseman appears'], riderS: ['青骑士', 'Pale'],
-    triggers: { dyingSettled: { optional: false, silent: true, noCue: true, can: (g, o, d) => nu(o, d) && d.player !== o && g.alive.some(t => t !== o && t !== d.player), *on(g, o, d) {
+    triggers: { dyingSettled: { optional: false, silent: true, noCue: true, can: (g, o, d) => nu(o, d) && g.alive.some(t => t !== o && t !== d.player), *on(g, o, d) {
       const t = g.pick(g.alive.filter(t => t !== o && t !== d.player)); g.log('skill', { seat: o.seat, skill: 'finality', targets: [t.seat] }); if (t.hp !== 1) yield* g.setHp(t, 1, 'finality');
     } } } });
   // AI：对手在骑士快集齐时更愿意集火他；他自己还缺黑骑士时更愿意拆牌、偷牌
