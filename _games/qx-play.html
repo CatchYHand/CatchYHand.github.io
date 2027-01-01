@@ -17093,7 +17093,10 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       const r = this.T.logLine(this.g, l, this.homeSeat(), s => this.who(s)); if (!r || !r[1]) return false;
       let txt = r[1].trim(); const own = this.who(C.seat); const zh = this.lang === 'zh';
       if (!zh && txt.startsWith(own + "'s ")) txt = (own === 'You' ? 'your ' : own + "'s ") + txt.slice(own.length + 3); else if (txt.startsWith(own) && !txt.slice(own.length).trim().startsWith('的')) txt = txt.slice(own.length).trim();   // 发动者自己做的事，省掉主语
+      if (ty === 'loseHp') txt = txt.replace(/\s*[（(][^（）()]*\d+[)）]$/, '');
+      if (ty === 'armorN' && l.why !== 'hit') { const w = l.seat === C.seat ? '' : this.who(l.seat), k = (l.d > 0 ? '+' : '−') + Math.abs(l.d); txt = zh ? `${w}护甲 ${k}` : `${w ? w + ' ' : ''}Plate ${k}`; }   // 播报只有一行：写短一点
       if (ty === 'maxHp') txt = txt.replace(/\s*[（(](现为|now) \d+[)）]$/, '');   // 播报只有一行：不写括号里的现值
+      if (!zh) txt = txt.replace(/\bYou's\b/g, 'your');
       const last = C.parts[C.parts.length - 1];
       // 同一人连续从几名角色处各获得牌：合并成一句
       const gainTxt = (seat, n, from) => { const who = seat === C.seat ? '' : this.who(seat); const fr = from.map(s => this.who(s)); return zh ? `${who}获得了${fr.join('、')}${fr.length > 1 ? '各' : '的'} ${n} 张牌` : `${who ? who + ' ' : ''}took ${n} card${n > 1 ? 's' : ''}${fr.length > 1 ? ' each' : ''} from ${fr.join(', ')}`; };
@@ -17117,7 +17120,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       const LH = 18, H = LH * 2; const cx = this.bw() / 2; const top = this.pt ? this.ctrY() - 40 : 266, bot = top + H;
       let L = cx - 380, R = cx + 380;
       for (const e of this.root.querySelectorAll('.qx-st .qx-por, .qx-st .qx-sfoot, .qx-st .qx-omv')) {
-        const r = this.rel(e); if (!r.w || r.y > bot || r.y + r.h < top) continue;
+        const r = this.rel(e); if (!r.w || r.y > bot || r.y + r.h - 4 < top) continue;   // 上排阶段栏的底边只探出 2 像素（空白），不算
         if (r.x + r.w <= cx) L = Math.max(L, r.x + r.w + 8); else if (r.x >= cx) R = Math.min(R, r.x - 8);
       }
       const half = Math.max(this.pt ? 84 : 120, Math.min(cx - L, R - cx, this.pt ? 262 : 999)); if (this.pt) box.classList.toggle('qx-ptnarrow', half < 125);
