@@ -983,9 +983,9 @@
     }
 
     // ── 获得技能 ──
-    canGainSkill(p, id) { const d0 = SKILLS[id]; if (d0 && d0.perpetual && !(d0.derivedFrom && p && p.skills.includes(d0.derivedFrom))) return false;   /* 持恒技：任何角色都不能获得；只有自己的来源技能带来的（丢勒的四名骑士）例外 */ return !p || !Game.SKILL_EXCL.some(pr => pr.includes(id) && pr.some(x => x !== id && p.skills.includes(x))); }   /* 互斥的技能（如【神息还生】与【七弦神律】都锁定体力上限）不能同时出现在一名角色的技能栏里 */
+    canGainSkill(p, id) { if (SKILLS[id] && SKILLS[id].perpetual && this.players.some(q => q !== p && q.skills.includes(id) && (!q.dead || q.retreat > 0 || q.rallyPending))) return false;   /* 持恒技：全场同名的只能有一个；有存活角色拥有时（三英模式里重整不算阵亡）其他人不能获得，拥有者阵亡后才可以 */ return !p || !Game.SKILL_EXCL.some(pr => pr.includes(id) && pr.some(x => x !== id && p.skills.includes(x))); }   /* 互斥的技能（如【神息还生】与【七弦神律】都锁定体力上限）不能同时出现在一名角色的技能栏里 */
     gainSkill(p, id, from) {
-      if (!p.skills.includes(id) && !p.dead && !(SKILLS[id] && SKILLS[id].perpetual) && this.tributeTo(p, 'skill')) {   // 【纳贡称臣】截走：只问一次，只弃置 1 枚「贡」
+      if (!p.skills.includes(id) && !p.dead && this.tributeTo(p, 'skill')) {   // 【纳贡称臣】截走：只问一次，只弃置 1 枚「贡」
         const by = this.players[p.marks.tributeBy]; if (!by) return; if (!this.canGainSkill(by, id)) { this.log('skillClash', { seat: by.seat, skill: id }); return; }
         if (!by.skills.includes(id)) { by.skills.push(id); this.log('skillGained', { seat: by.seat, skill: id }); } return; }
       if (!this.canGainSkill(p, id)) { if (!p.skills.includes(id)) this.log('skillClash', { seat: p.seat, skill: id }); return; }
@@ -4777,7 +4777,7 @@
         const t = d.player; const cs = [...t.hand, ...t.equipList, ...t.judgeZone];
         if (cs.length && (yield* g.confirm(o, 'tragedy', { reason: 'tragedyCards', target: t.seat }))) { cs.forEach(c => delete c.omenAs); yield* g.gainCards(o, cs, 'tragedy', t); }
         // 至多选一个技能（执笔技不能拿），可以不选
-        const pool = t.skills.filter(id => S[id] && E.losable(t, id) && S[id].type !== 'lord' && !S[id].formation && !S[id].menace && !o.skills.includes(id) && g.canGainSkill(o, id));   // 阵法技、威慑技不能被获得
+        const pool = t.skills.filter(id => S[id] && (E.losable(t, id) || S[id].perpetual) && S[id].type !== 'lord' && !S[id].formation && !S[id].menace && !o.skills.includes(id) && g.canGainSkill(o, id));   // 阵法技、威慑技不能被获得
         if (pool.length && !o.dead) {
           const i = yield* g.chooseOption(o, [...pool.map(id => 'sk:' + id), 'tragedyStop'], 'tragedySkill', { skill: 'tragedy', target: t.seat });
           if (i != null && i < pool.length) yield* g.gainSkillY(o, pool[i], t);
@@ -7135,7 +7135,7 @@
   const SK_NEED = {
     scorch: { self: ['offering', 'reaping'] }, deathless: { self: ['offering', 'reaping'] },
     scapegoat: { any: ['fabrication'] }, ordeal: { any: ['fabrication'] }, impunity: { any: ['fabrication'] },
-    talion: { any: ['indict'] }, sentence: { any: ['indict'] }, rebirth: { any: ['covenant'] }, promethean: { any: ['firebrand'] }, roar: { self: ['abyss'] }, immortal: { self: ['seeker'] }, cuckoo: { self: ['forbear'] }, undaunted: { self: ['gambit'] }, revolutionary: { self: ['homeward'] },
+    talion: { any: ['indict'] }, sentence: { any: ['indict'] }, rebirth: { any: ['covenant'] }, promethean: { any: ['firebrand'] }, roar: { self: ['abyss'] }, immortal: { self: ['seeker'] }, unfinished: { self: ['woodcut'] }, cuckoo: { self: ['forbear'] }, undaunted: { self: ['gambit'] }, revolutionary: { self: ['homeward'] },
   };
   const skUseful = (g, p, id, plus) => { const n = SK_NEED[id]; if (!n) return true; if (n.self) return n.self.some(x => p.skills.includes(x) || (plus && plus.includes(x))); return n.any.some(x => (plus && plus.includes(x)) || g.alive.some(q => q.skills.includes(x))); };
   E.SK_NEED = SK_NEED; E.skUseful = skUseful;
@@ -8822,7 +8822,7 @@
     return [];
   };
   const FAC_SK = { skCl: 'classical', skMe: 'medieval', skRe: 'renaissance', skRv: 'revolution', skGod: 'god', skFiend: 'fiend' };
-  const facSkills = fac => { const out = new Set(); if (fac === 'fiend') { const by = fiendSkillPool(''); for (const k of Object.keys(by)) for (const id of by[k]) if (!S[id].mech && !S[id].derivedFrom && !S[id].perpetual && S[id].type !== 'lord') out.add(id); return [...out]; }   /* 魔将武将牌都是隐藏的（不进选将池）：魔将技能从所有魔将的两个阶段里取（不含威慑技与魔将共有特性） */ for (const k of Object.keys(H)) { const h = H[k]; if (h.hidden || h.faction !== fac) continue; for (const id of (h.skills || [])) if (S[id] && !S[id].hidden && !S[id].mech && !S[id].derivedFrom && !S[id].perpetual && S[id].type !== 'lord') out.add(id); } return [...out]; };
+  const facSkills = fac => { const out = new Set(); if (fac === 'fiend') { const by = fiendSkillPool(''); for (const k of Object.keys(by)) for (const id of by[k]) if (!S[id].mech && !S[id].derivedFrom && S[id].type !== 'lord') out.add(id); return [...out]; }   /* 魔将武将牌都是隐藏的（不进选将池）：魔将技能从所有魔将的两个阶段里取（不含威慑技与魔将共有特性） */ for (const k of Object.keys(H)) { const h = H[k]; if (h.hidden || h.faction !== fac) continue; for (const id of (h.skills || [])) if (S[id] && !S[id].hidden && !S[id].mech && !S[id].derivedFrom && S[id].type !== 'lord') out.add(id); } return [...out]; };   // 持恒技也在池里：场上已有人拥有时由 canGainSkill 排除
   const randFrom = (g, src, f, n) => { const got = []; for (const pile of src) { const pool = pile.filter(c => f(c) && !got.includes(c)); while (got.length < n && pool.length) got.push(pool.splice(Math.floor(g.rand() * pool.length), 1)[0]); if (got.length >= n) break; } return got; };
   const vUse = function* (g, t, nm, id, targets, opts) { if (t.dead || g.over) return; const card = V(nm, [], { viaSkill: id }); const tg = targets.filter(x => !x.dead && g.targetAllowed(t, x, card)); if (!tg.length) return; yield* g.useCard(t, card, tg, Object.assign({ noCount: true, ignoreDistance: true }, opts || {})); };
   const autoTargets = (g, t, nm) => { const d = E.CARD_DEFS[nm] || {}; const sp = d.targets; if (sp === 'self') return [t]; if (sp === 'others') return g.alive.filter(x => x !== t); return g.alive.slice(); };
@@ -9614,7 +9614,7 @@
     // 魔将没有可选的「同时代武将」（魔将武将牌都不在普通选将池里）：改为从不在场的其他魔将（完全体）的技能里随机
     const ok = (k, h) => o.faction === 'fiend' ? (h.fiend === 2 && H[base(k)] && !H[base(k)].pending) : !(h.hidden || h.pending);
     for (const k of Object.keys(H)) { const h = H[k]; if (!h || !ok(k, h) || h.faction !== o.faction || inPlay.has(base(k))) continue;
-      for (const id of (h.skills || [])) { const d = S[id]; if (!d || d.hidden || d.mech || d.derivedFrom || d.formation || d.menace || d.perpetual || d.type === 'lord' || owned.has(id) || !g.canGainSkill(o, id) || !skUseful(g, o, id)) continue; out.add(id); } }
+      for (const id of (h.skills || [])) { const d = S[id]; if (!d || d.hidden || d.mech || d.derivedFrom || d.formation || d.menace || d.type === 'lord' || owned.has(id) || !g.canGainSkill(o, id) || !skUseful(g, o, id)) continue; out.add(id); } }
     return [...out];
   };
   W('ansuz', '神谕', 'Oracle', '你的判定阶段、出牌阶段和弃牌阶段开始时，你随机获得一个与你同时代且武将不在场的技能。', 'At the start of your Judge, Play and Discard phases, gain a random skill of your era whose hero is not in play.', { triggers: {
@@ -10190,7 +10190,7 @@
   E.GOD_ORDER.push('prometheus');
   // 技能标签：「赐火」里「获得两个随机进攻 / 防御技能」的技能池
   E.SK_OFF = new Set(["uprising", "preach", "pyre", "kingship", "indict", "talion", "sentence", "roundtable", "sovereign", "covenant", "havoc", "forfeiture", "prowl", "scorch", "offering", "campaign", "gordian", "rubicon", "vici", "alps", "cannae", "comrades", "chariot", "allure", "elenchus", "hemlock", "ambush", "gambit", "calling", "triumph", "domesday", "knights", "voyage", "scheme", "soliloquy", "plunder", "fireship", "volley", "reform", "lepanto", "quixote", "kanun", "siege", "judith", "austerlitz", "square", "address", "radiate", "coil", "destiny", "evolve", "delaware", "redshirts", "revolutionary", "intrigue", "inferno", "ashes", "revel", "cruelty", "tyranny", "marrow", "doomsign", "beguile", "thrice", "pursuit", "wrath", "charge", "supremacy", "dominion", "nightshade", "vendetta", "heresy", "barren", "overhang", "slander", "rapine", "venom", "purge", "eradicate", "charm", "glamour", "encroach", "scutage", "fiat", "parley", "embargo", "barrage", "boarding", "fabrication", "scapegoat", "ordeal", "surprise", "roar", "crescent", "majesty", "thunderbolt", "usurp"]);
-  E.SK_DEF = new Set(["homeward", "edict", "guernsey", "rebirth", "reprisal", "testament", "deathless", "reaping", "divert", "zama", "narrows", "vengeance", "feud", "paladins", "valiant", "ransom", "undying", "retreat", "freedom", "bulwark", "lure", "unbeaten", "mystic", "mantle", "sophist", "gravity", "returnx", "lamp", "tend", "current", "neverlost", "teano", "ravage", "bloodmoon", "apotheosis", "abyss", "mandate", "graft", "ankh", "rewind", "allseeing", "impunity"]);
+  E.SK_DEF = new Set(["unfinished", "homeward", "edict", "guernsey", "rebirth", "reprisal", "testament", "deathless", "reaping", "divert", "zama", "narrows", "vengeance", "feud", "paladins", "valiant", "ransom", "undying", "retreat", "freedom", "bulwark", "lure", "unbeaten", "mystic", "mantle", "sophist", "gravity", "returnx", "lamp", "tend", "current", "neverlost", "teano", "ravage", "bloodmoon", "apotheosis", "abyss", "mandate", "graft", "ankh", "rewind", "allseeing", "impunity"]);
   const pmPool = (g, t, tag) => { const out = new Set(); for (const f of ['classical', 'medieval', 'renaissance', 'revolution', 'god', 'fiend']) for (const id of facSkills(f)) out.add(id); return [...out].filter(id => (!tag || tag.has(id)) && !t.skills.includes(id) && g.canGainSkill(t, id) && skUseful(g, t, id) && S[id] && !S[id].hidden && !S[id].formation && !S[id].menace); };
   const pmGainRand = function* (g, t, n, tag) { for (let i = 0; i < n && !t.dead; i++) { const p = pmPool(g, t, tag); if (!p.length) break; yield* g.gainSkillY(t, g.pick(p), 'promethean'); } };
   const pmOwnSk = t => t.skills.filter(id => { const d = S[id]; return E.losable(t, id) && !d.formation && !d.menace; });
@@ -11458,7 +11458,7 @@
   const dTook = d => (d.moves || []).some(m => m.from && ['hand', 'equip', 'judge', 'pile'].includes(m.from.zone) && m.from.seat != null && ((m.to === 'hand' && m.toSeat != null && m.toSeat !== m.from.seat) || (m.to === 'discard' && !NOTDISC.includes(m.reason))));
   const isAtk = c => !!c && c.name !== 'veto' && (E.family(c) === 'strike' || (E.CARD_DEFS[c.name] || {}).type === 'stratagem');
   const perp = (id, name, desc, x) => { S[id] = Object.assign({ name, type: 'perpetual', tagType: 'perpetual', perp2: 'locked', locked: true, perpetual: true, desc }, x || {}); };
-  perp('woodcut', ['木刻天启', 'WOODCUT'], ['游戏开始时，你获得征服、战争、饥荒、终末四个仪式。每名骑士限一次，当一个仪式完成后，对应的骑士现身，你获得其持恒技并摸四张牌。你的回合开始时，若四名骑士均已现身，你所在的阵营获胜。', 'When the game starts, gain the four rites: Conquest, War, Famine and Finality. Once per Horseman, after a rite is complete, its Horseman appears: gain their Perpetual skill and draw 4. At the start of your turn, if all four Horsemen have appeared, your side wins.'], { triggers: {
+  perp('woodcut', ['木刻天启', 'WOODCUT'], ['游戏开始时，或当你获得此技能后，你获得征服、战争、饥荒、终末四个仪式。每名骑士限一次，当一个仪式完成后，对应的骑士现身，你获得其持恒技并摸四张牌。你的回合开始时，若四名骑士均已现身，你所在的阵营获胜。', 'When the game starts, or after you gain this skill, gain the four rites: Conquest, War, Famine and Finality. Once per Horseman, after a rite is complete, its Horseman appears: gain their Perpetual skill and draw 4. At the start of your turn, if all four Horsemen have appeared, your side wins.'], { onGain: (g, o) => riteIn(g, o), triggers: {
     turnStart: { optional: false, silent: true, noCue: true, first: true, can: (g, o, d) => d.player === o && ridersOf(o) === 4, *on(g, o) {
       g.log('skill', { seat: o.seat, skill: 'woodcut' }); g.log('apocalypse', { seat: o.seat }); const r = o.role, w = r === 'chancellor' || r === 'keeper' ? ['chancellor', 'keeper'] : E.ALLIES.includes(r) ? E.ALLIES.slice() : [r]; const go = new E.GameOver(w, 'apocalypse'); if (r === 'schemer') go.seats = [o.seat]; throw go; } },
     gameStart: { optional: false, silent: true, noCue: true, first: true, can: (g, o) => !o.marks.durer, *on(g, o) { riteIn(g, o); } },
@@ -14091,6 +14091,8 @@ if (!window.__qxImgFix) { window.__qxImgFix = 1;
 #qx .qx-dead{left:0;top:0;width:1086px;height:1448px;justify-content:center;gap:34px}
 #qx .qx-dead img{width:560px;border-radius:30px;pointer-events:auto}
 #qx .qx-dead .qx-dplq{width:700px}
+#qx .qx-dead:not(.qx-dretreat){justify-content:flex-end;padding-bottom:210px;box-sizing:border-box}#qx .qx-rolefly{position:absolute;height:auto;border-radius:6%/4.4%;box-shadow:0 10px 28px rgba(0,0,0,.8);will-change:transform,opacity;z-index:8}
+#qx .qx-sdead .qx-sbadge{z-index:8}
 /* 装备横插 */
 #qx .qx-slidein{animation:qxslidein .42s cubic-bezier(.2,.7,.2,1) both}
 @keyframes qxslidein{from{transform:translateX(-115%);opacity:0}to{transform:none;opacity:1}}
@@ -16184,7 +16186,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       const tip = real ? this.T.role(p.role) : role === 'unknown' ? this.T.t('markRole') : this.T.role(role) + ' · ' + this.T.t('markRole');
       // 身份牌还没发到这个座位之前，身份小圆标不显示（只占位置，开场动画要飞向它）；身份公开的执笔者一开始就显示
       const dealt = this.idDealt !== false || (this.badgeOn && this.badgeOn.has(p.seat)) || (!this.g.colossus && p.role === 'chancellor');
-      return `<img class="qx-sbadge${real ? '' : ' qx-bclick'}"${dealt ? '' : ' style="visibility:hidden"'} src="${this.asset('seat/badge-' + role + '.png')}" alt="${esc(tip)}" data-tip="${esc(tip)}"${real ? '' : ` data-badge="${p.seat}"`}${real && p.seat === this.me ? ` data-rolegoal="${p.role}"` : ''} draggable="false">`;   // 右键自己的身份小圆标：看胜利条件
+      return `<img class="qx-sbadge${real ? '' : ' qx-bclick'}"${dealt && !(this.badgeHold && this.badgeHold.has(p.seat)) ? '' : ' style="visibility:hidden"'} src="${this.asset('seat/badge-' + role + '.png')}" alt="${esc(tip)}" data-tip="${esc(tip)}"${real ? '' : ` data-badge="${p.seat}"`}${real && p.seat === this.me ? ` data-rolegoal="${p.role}"` : real && this.isDeadShown(p) && !this.regrouping(p) ? ` data-zoomid="${p.role}"` : ''} draggable="false">`;   // 右键自己的身份小圆标：看胜利条件
     }
     // 体力：从下往上排，扣体力先灭上面的星
     starsHTML(p, hpv, prevv) {
@@ -16268,7 +16270,7 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
         ${!this.g.players.every(q => q.hero) ? '' : (() => { const sn = this.seatNum(p); const rn = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'][sn] || String(sn); const wide = { VII: 104, VIII: 104 }[rn]; return `<div class="qx-sno"><svg viewBox="0 0 112 104"><text x="56" y="82" text-anchor="middle"${wide ? ` textLength="${wide}" lengthAdjust="spacingAndGlyphs"` : ''}>${esc(rn)}</text></svg></div>`; })()}${this.idDealt === false ? '' : this.mysticHidden(p) ? `<div class="qx-shc qx-shcmy" data-tip="${esc(t('handHidden'))}"><i class="qx-mymist"></i><b>?</b></div>` : (p.seat === this.me && !p.dead && this.g.q('handHidden', false, p)) ? `<div class="qx-shc qx-shcmy qx-shcmyme" data-tip="${esc(t('hand'))}"><i class="qx-mymist"></i><b>${this.dHandN(p)}</b></div>` : `<div class="qx-shc" data-tip="${esc(t('hand'))}">${this.dHandN(p)}</div>`}
         <div class="qx-srail" data-hp="${hpv}" data-max="${p.maxHp}">${(dead && !this.regrouping(p)) || !shown ? '' : this.starsHTML(p, hpv, hpv)}</div>
         ${bars}
-        ${dead && !this.regrouping(p) ? '' : this.badgeHTML(p)}
+        ${this.badgeHTML(p)}
         ${this.lordDeco(p)}
         ${shown && p.seat !== this.me ? this.skMarksHTML(p, side, w, h) : ''}
         ${!dead && shown ? this.pileBtnHTML(p) : ''}
@@ -18322,14 +18324,27 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       const sc = root.querySelector('.qx-sc');
       if (sc) {
         const rail = sc.querySelector('.qx-srail'); if (rail) rail.innerHTML = '';
-        const b = sc.querySelector('.qx-sbadge'); if (b && !this.regrouping(p)) b.remove();   /* 3 打 1 撤退修整：身份圆标保留 */
         sc.insertAdjacentHTML('beforeend', this.deadPlaque(p, true));
+        if (!this.regrouping(p) && this.badgeHTML(p)) return this.roleReveal(p, root, sc, mult);   /* 3 打 1 撤退修整：身份圆标保留，不翻牌 */
       }
       return sleep(Math.max(500, 1300 * mult));
     }
+    // 阵亡：身份牌在武将牌中间翻开，停一下，再缩进右上角的身份圆标（圆标保持本色，不挡立绘）
+    roleReveal(p, root, sc, mult) {
+      const put = vis => { const h = this.badgeHTML(p), o = sc.querySelector('.qx-sbadge'); if (o) o.outerHTML = h; else { const a = sc.querySelector('.qx-srail'); if (a) a.insertAdjacentHTML('afterend', h); } const b = sc.querySelector('.qx-sbadge'); if (b) b.style.visibility = vis ? '' : 'hidden'; return b; };
+      const fx = this.$('.qx-fx'), por = root.querySelector('.qx-por'); if (!mult || !fx || !por) { put(true); return sleep(300); }
+      (this.badgeHold = this.badgeHold || new Set()).add(p.seat); const b = put(false); if (!b) { this.badgeHold.delete(p.seat); return sleep(500); }
+      const A = this.rel(por), B = this.rel(b), w = A.w * .5, D = Math.max(1000, 2000 * mult), tok = this.token;
+      const c = document.createElement('img'); c.className = 'qx-rolefly'; c.src = this.idSrc(p.role, true); c.alt = ''; c.style.cssText = `left:${A.x + A.w / 2}px;top:${A.y + A.h * .4}px;width:${w}px`; fx.appendChild(c);
+      const dx = B.x + B.w / 2 - (A.x + A.w / 2), dy = B.y + B.h / 2 - (A.y + A.h * .4), k = B.w / w * .8, C = 'translate(-50%,-50%) ';
+      const an = c.animate([{ transform: C + 'perspective(900px) rotateY(90deg)', opacity: 0, easing: 'ease-out' }, { transform: C + 'perspective(900px) rotateY(0deg)', opacity: 1, offset: .24 }, { transform: C + 'perspective(900px) rotateY(0deg)', opacity: 1, offset: .7, easing: 'cubic-bezier(.5,0,.75,.4)' }, { transform: `translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px)) perspective(900px) rotateY(0deg) scale(${k})`, opacity: .9, offset: .97 }, { transform: `translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px)) perspective(900px) rotateY(0deg) scale(${k})`, opacity: 0 }], { duration: D, fill: 'both' });
+      return new Promise(res => { let over = false; const end = () => { if (over) return; over = true; c.remove(); this.badgeHold.delete(p.seat); res(); if (tok !== this.token) return;
+        const q = p.seat === this.me ? this.$('.qx-dpor .qx-sbadge') : this.$(`.qx-st[data-seat="${p.seat}"] .qx-sbadge`); if (q) { q.style.visibility = ''; q.animate([{ transform: 'scale(1.45)', filter: 'brightness(2)' }, { transform: 'none', filter: 'none' }], { duration: 380, easing: 'ease-out' }); } };
+        an.onfinish = end; an.oncancel = end; setTimeout(end, D + 400); });
+    }
     deadPlaque(p, anim) {
       if (this.g && this.g.colossus && (p.retreat || p.rallyPending)) return `<div class="qx-dead qx-dretreat${anim ? ' qx-dnew' : ''}"><div class="qx-dplq"><b>${esc(this.T.t('retreatA'))}</b></div><div class="qx-dretn">${esc(this.T.t(!p.retreat ? 'retreatB0' : p.retreat === 1 ? 'retreatB1' : 'retreatB', { n: p.retreat }))}</div></div>`;
-      return `<div class="qx-dead${anim ? ' qx-dnew' : ''}"><img src="${this.idSrc(p.role, true)}" alt="" onerror="qxImgRetry(this)" data-zoomid="${p.role}"><div class="qx-dplq"><b>${esc(this.T.t('dead'))}</b></div></div>`; }
+      return `<div class="qx-dead${anim ? ' qx-dnew' : ''}"><div class="qx-dplq"><b>${esc(this.T.t('dead'))}</b></div></div>`; }
     // AI 思考时间（毫秒）
     thinkMs(req, ans) {
       const mult = this.animMult(); if (!mult) return 0;
@@ -22831,7 +22846,7 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
       B('「火种」放在武将牌上，点武将牌旁的「火种」按钮可查看。', 'Embers sit on a hero card; tap the Embers button beside it to see them.'),
       B('「赐火」：先选一种火，再从随机给出的三个效果中选一个执行，然后获得对应的临时牌。三个效果来自三个不同的类别，类别按权重抽取。', 'Boon: choose a fire, then choose one of three random effects and gain the matching temporary card. The three effects come from three different categories, drawn by weight.'),
       B('「赐火」中的伤害，来源为进行「赐火」的角色；「你」指进行「赐火」的角色。', 'In a Boon, "you" means the character receiving it, and its damage comes from them.'),
-      B('随机进攻 / 防御技能从四个时代的武将、神将和魔将的技能中按标签抽取（不含执笔技、阵法技、威慑技和持恒技）。', 'Random offensive / defensive skills are drawn by tag from the skills of all era heroes, Ascendants and Fiends (no Chancellor, Formation, Menace or Perpetual skills).'),
+      B('随机进攻 / 防御技能从四个时代的武将、神将和魔将的技能中按标签抽取（不含执笔技、阵法技、威慑技）。', 'Random offensive / defensive skills are drawn by tag from the skills of all era heroes, Ascendants and Fiends (no Chancellor, Formation or Menace skills).'),
     ],
     hammurabi: [
       B('「罪」标记共八种：技能无效、失去技能、受到伤害、失去体力、减少体力上限、弃置牌、横置、翻面。', 'There are eight Crime tokens: skill nullified, skill lost, damage, health loss, max health loss, discard, chained, flipped.'),
@@ -23322,7 +23337,7 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
         <tr><td><i class="qx-tg qx-tg-awaken"><span class="qx-tgt">${esc(t('awakenTag'))}</span></i></td><td>${x('条件满足时自动发动，通常会让武将获得新技能或失去旧技能；每局只发动一次。座位上的技能标记显示它是否已经觉醒。', 'Triggers by itself once its condition is met, usually gaining or losing skills; it happens only once per game. A marker at your seat shows whether it has awakened.')}</td></tr>
         <tr><td><i class="qx-tg qx-tg-switch"><span class="qx-tgt">${esc(t('switchTag'))}</span></i></td><td>${x('有①②两种效果。游戏开始时处于效果①；每发动一次就转换到另一种效果，下次发动时再转换回来。座位上的技能标记显示当前处于哪一项。', 'Has two effects, ① and ②. It starts the game on ①; each use switches it to the other effect, and the next use switches it back. A marker at your seat shows which one is current.')}</td></tr>
         <tr><td><i class="qx-tg qx-tg-charge"><span class="qx-tgt">${esc(t('chargeTag'))}</span></i></td><td>${x('达成技能写明的条件就会蓄力，蓄满后才能发动，发动后清零。技能开头写有「蓄力进度（0/6）」：前面的数字是当前的蓄力值，会随战况实时变化；后面的数字是蓄满所需的值，蓄满后不再增加。座位上的技能标记显示当前的蓄力进度。', 'Builds up Charge by meeting the condition it states. It can be used only at full Charge, and using it resets the Charge to 0. In "Charge (0/6)" at the start of a skill, the first number is the current Charge and changes as the game goes on; the second is full Charge, and it cannot go above that. A marker at your seat shows the current Charge.')}</td></tr>
-        <tr><td><i class="qx-tg qx-tg-perpetual"><span class="qx-tgt">${esc(t('perpetualTag'))}</span></i></td><td>${x('不能被获得、偷取、失去或无效。具有全场唯一性：同一个持恒技在场上有且只能有一名角色拥有。后面的标签写明它是主动技还是锁定技。', 'Cannot be gained, stolen, lost or nullified. It is unique: only one character in play can ever have a given Perpetual skill. The tag after it shows whether it is Active or Compulsory.')}</td></tr>
+        <tr><td><i class="qx-tg qx-tg-perpetual"><span class="qx-tgt">${esc(t('perpetualTag'))}</span></i></td><td>${x('不能被偷取、失去或无效。具有全场唯一性：同名的持恒技全场同时只能有一个，已有存活的角色拥有时，其他角色不能获得；拥有者阵亡后才可以获得。后面的标签写明它是主动技还是锁定技。', 'Cannot be stolen, lost or nullified. It is unique: only one copy of a given Perpetual skill can be in play at a time. While a living character has it, no one else can gain it; once that character has fallen, others can. The tag after it shows whether it is Active or Compulsory.')}</td></tr>
         <tr><td><i class="qx-tg qx-tg-lord"><span class="qx-tgt">${esc(t('lordTag'))}</span></i></td><td>${x('只有身为执笔者时才拥有，按执笔者武将所属的时代决定是哪一个。', 'Only the Chancellor has one, decided by the era of the Chancellor\'s hero.')}</td></tr></table>`)
       + sub(x('术语', 'Terms'), termGrid(TERMS_ALL.filter(r => TERM_ANIM[r[0][0]])) + `<table class="qx-rbtab qx-rbterm">${TERMS_ALL.filter(r => !TERM_ANIM[r[0][0]]).map(r => `<tr><td><b>${esc(r[L][0])}</b></td><td>${esc(r[L][1])}</td></tr>`).join('')}</table>`)
       + sub(x('技能标记', 'Skill Markers'), skmBlock())
