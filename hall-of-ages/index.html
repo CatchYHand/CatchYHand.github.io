@@ -1305,6 +1305,10 @@
       yield* this.trigger('damageTaking', d); // 受到伤害时
       if (d.prevented || d.amount <= 0 || to.dead) { this.log('damagePrevented', { to: to.seat }); return d; }
       if (!d.trueDmg && (yield* this.negHook(to, 'damage', d.amount, d.from, d))) { d.prevented = true; return d; }   // 【晦明潜渊】
+      if (d.amount >= to.hp) {   // 受到致命伤害时（伤害值不小于当前体力值）：所有加减伤害都算完之后才判断
+        yield* this.trigger('damageFatal', d);
+        if (d.prevented || d.amount <= 0 || to.dead) { this.log('damagePrevented', { to: to.seat }); return d; }
+      }
       const chainedHit = to.chained && d.nature !== 'normal' && d.nature !== 'true';   // 真实伤害不传导
       if (chainedHit) { to.chained = false; this.log('chain', { seat: to.seat, on: false }); }
       d.hpOld = to.hp; to.hp -= d.amount; d.done = true; this.hpChanges++;
@@ -1328,7 +1332,7 @@
     // 真实伤害（如【化形易质】）：受伤角色因此伤害进入的「受到伤害时 / 受到伤害后 / 进入濒死状态时 / 处于濒死状态时 / 死亡时」，其技能都不发动
     trueVictim(event, data) {
       if (!data) return null;
-      if ((event === 'damageTaking' || event === 'damaged') && data.trueDmg) return data.to;
+      if ((event === 'damageTaking' || event === 'damageFatal' || event === 'damaged') && data.trueDmg) return data.to;
       if (event === 'enterDying' && data.damage && data.damage.trueDmg) return data.player;
       if (event === 'death' && data.info && data.info.damage && data.info.damage.trueDmg) return data.player;
       for (const p of this.players) if (p.dying && p._trueDying) return p;   // 处于濒死状态时
@@ -7898,8 +7902,8 @@
   };
   S.deathless = {
     name: ['日轮不灭', 'DEATHLESS'], type: 'locked', locked: true, fiend: true,
-    desc: ['锁定技，当你受到伤害时，若你有「心」，你弃置一张「心」并防止此伤害。', 'Compulsory skill. When you take damage, if you have a "Heart", discard 1 "Heart" and prevent that damage.'],
-    triggers: { damageTaking: { optional: false, can: (g, o, d) => d.to === o && !o.dead && !d.prevented && d.amount > 0 && heartsOf(o).length > 0,
+    desc: ['锁定技，当你受到致命伤害时，若你有「心」，你弃置一张「心」并防止此伤害。', 'Compulsory skill. When you take lethal damage, if you have a "Heart", discard 1 "Heart" and prevent that damage.'],
+    triggers: { damageFatal: { optional: false, can: (g, o, d) => d.to === o && !o.dead && !d.prevented && d.amount >= o.hp && d.amount > 0 && heartsOf(o).length > 0,
       *on(g, o, d) { const c = heartsOf(o)[0]; d.prevented = true; yield* g.moveCards({ cards: [c], to: 'discard', by: o.seat, reason: 'deathless' }); g.log('discardOf', { by: o.seat, seat: o.seat, card: c.id }); } } },
   };
   S.reaping = {
@@ -22973,6 +22977,7 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
       B('「心」用的是真正的红桃牌：手牌和军备区里的都可以。没有红桃牌的角色只能选第二项。', 'A "Heart" is a real card of the Heart suit, from hand or arsenal area. With none, only option 2 can be chosen.'),
       B('【血沃苍穹】的 X 只算手牌里的红桃牌，不算军备区。', 'X in Offering counts only Hearts in hand, not in the arsenal area.'),
       B('一阶段得到的「心」，变身后保留。', '"Hearts" gained in stage one stay after he transforms.'),
+      B('【日轮不灭】的致命伤害，指不小于他当前体力值的伤害。真实伤害不能被防止。', 'For Deathless, lethal damage is damage no less than his current health. True damage cannot be prevented.'),
     ],
     laijunchen: [
       B('天兆牌和军备牌不会转移「罪名」标记。', 'Omens and Arsenal cards do not move Guilt tokens.'),
