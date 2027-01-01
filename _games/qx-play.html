@@ -983,9 +983,9 @@
     }
 
     // ── 获得技能 ──
-    canGainSkill(p, id) { if (SKILLS[id] && SKILLS[id].perpetual && this.players.some(q => q !== p && q.skills.includes(id) && (!q.dead || q.retreat > 0 || q.rallyPending))) return false;   /* 持恒技：全场唯一；拥有者真正阵亡（三英模式里重整不算）之前不能被获得 */ return !p || !Game.SKILL_EXCL.some(pr => pr.includes(id) && pr.some(x => x !== id && p.skills.includes(x))); }   /* 互斥的技能（如【神息还生】与【七弦神律】都锁定体力上限）不能同时出现在一名角色的技能栏里 */
+    canGainSkill(p, id) { const d0 = SKILLS[id]; if (d0 && d0.perpetual && !(d0.derivedFrom && p && p.skills.includes(d0.derivedFrom))) return false;   /* 持恒技：任何角色都不能获得；只有自己的来源技能带来的（丢勒的四名骑士）例外 */ return !p || !Game.SKILL_EXCL.some(pr => pr.includes(id) && pr.some(x => x !== id && p.skills.includes(x))); }   /* 互斥的技能（如【神息还生】与【七弦神律】都锁定体力上限）不能同时出现在一名角色的技能栏里 */
     gainSkill(p, id, from) {
-      if (!p.skills.includes(id) && !p.dead && this.tributeTo(p, 'skill')) {   // 【纳贡称臣】截走：只问一次，只弃置 1 枚「贡」
+      if (!p.skills.includes(id) && !p.dead && !(SKILLS[id] && SKILLS[id].perpetual) && this.tributeTo(p, 'skill')) {   // 【纳贡称臣】截走：只问一次，只弃置 1 枚「贡」
         const by = this.players[p.marks.tributeBy]; if (!by) return; if (!this.canGainSkill(by, id)) { this.log('skillClash', { seat: by.seat, skill: id }); return; }
         if (!by.skills.includes(id)) { by.skills.push(id); this.log('skillGained', { seat: by.seat, skill: id }); } return; }
       if (!this.canGainSkill(p, id)) { if (!p.skills.includes(id)) this.log('skillClash', { seat: p.seat, skill: id }); return; }
@@ -4777,7 +4777,7 @@
         const t = d.player; const cs = [...t.hand, ...t.equipList, ...t.judgeZone];
         if (cs.length && (yield* g.confirm(o, 'tragedy', { reason: 'tragedyCards', target: t.seat }))) { cs.forEach(c => delete c.omenAs); yield* g.gainCards(o, cs, 'tragedy', t); }
         // 至多选一个技能（执笔技不能拿），可以不选
-        const pool = t.skills.filter(id => S[id] && S[id].type !== 'lord' && !S[id].hidden && !S[id].formation && !S[id].menace && !o.skills.includes(id) && g.canGainSkill(o, id));   // 阵法技、威慑技不能被获得
+        const pool = t.skills.filter(id => S[id] && E.losable(t, id) && S[id].type !== 'lord' && !S[id].formation && !S[id].menace && !o.skills.includes(id) && g.canGainSkill(o, id));   // 阵法技、威慑技不能被获得
         if (pool.length && !o.dead) {
           const i = yield* g.chooseOption(o, [...pool.map(id => 'sk:' + id), 'tragedyStop'], 'tragedySkill', { skill: 'tragedy', target: t.seat });
           if (i != null && i < pool.length) yield* g.gainSkillY(o, pool[i], t);
@@ -6633,7 +6633,7 @@
       return n >= 2 * foes.length + 2 || me.hand.length === 0;   // 一项都不满足：只为换牌
     } },
   };
-  const stealable = (q) => q.skills.filter(id => { const d = S[id]; return d && !d.hidden && !d.formation && !d.menace && !d.perpetual; });   // 只算武将技能：阵法技、威慑技不算，也偷不走
+  const stealable = (q) => q.skills.filter(id => { const d = S[id]; return E.losable(q, id) && !d.formation && !d.menace; });   // 只算武将技能：阵法技、威慑技不算，也偷不走
   S.beguile = {
     name: ['妖言惑众', 'BEGUILE'], type: 'normal', fiend: true,
     desc: ['出牌阶段限一次，你可以选择一名其他角色并选择一项：1. 弃置等同于其手牌数的牌，然后获得其所有手牌；2. 弃置等同于其除阵法技以外的武将技能数的牌，然后获得这些技能且其失去这些技能，直到其下个回合开始或其阵亡。', 'Once per Play phase, you may choose another character and one option: 1. discard as many cards as they have in hand, then gain their whole hand; 2. discard as many cards as they have hero skills other than Formation skills, then they lose those skills and you gain them until the start of their next turn or until they fall.'],
@@ -6780,8 +6780,8 @@
       maxHpChanged: { optional: false, silent: true, can: (g, o, d) => d.player === o && d.delta < 0 && wrathCan(g, o), *on(g, o, d) { yield* wrathGo(g, o, 'maxHp', -d.delta, function* (q) { yield* g.changeMaxHp(q, d.delta, 'wrath', o); }); } },
       discarded: { optional: false, silent: true, can: (g, o, d) => d.player === o && d.cards.length > 0 && wrathCan(g, o),   /* 任何弃置都算（弃牌阶段、发动技能的代价、被别人弃置） */ *on(g, o, d) { const n = d.cards.length; yield* wrathGo(g, o, 'discard', n, function* (q) { const k = Math.min(n, q.cardCount); if (!k) return; const cs = yield* g.chooseOwnCards(q, k, k, 'he', 'wrathDiscard', null, { n: k, discard: true }); yield* g.discard(q, cs, 'wrath', o); }); } },
       chainChanged: { optional: false, silent: true, can: (g, o, d) => d.player === o && d.on && wrathCan(g, o), *on(g, o) { yield* wrathGo(g, o, 'chain', 1, function* (q) { yield* g.setChained(q, true, o); }); } },
-      skillsLost: { optional: false, silent: true, can: (g, o, d) => d.player === o && d.ids.length > 0 && wrathCan(g, o), *on(g, o, d) { const n = d.ids.length, until = d.until || 'nextTurn'; yield* wrathGo(g, o, 'loseSkill', n, function* (q) { const own = q.skills.filter(id => S[id] && !S[id].hidden); const pick = []; while (pick.length < n && own.length) pick.push(own.splice(Math.floor(g.rand() * own.length), 1)[0]); yield* g.loseSkills(q, pick, until, o); }); } },
-      skillsNullified: { optional: false, silent: true, can: (g, o, d) => d.player === o && d.ids.length > 0 && wrathCan(g, o), *on(g, o, d) { const n = d.ids.length; yield* wrathGo(g, o, 'nullify', n, function* (q) { const own = q.skills.filter(id => S[id] && !S[id].hidden && !(q.nullSkills && q.nullSkills[id])); const pick = []; while (pick.length < n && own.length) pick.push(own.splice(Math.floor(g.rand() * own.length), 1)[0]); yield* g.nullifySkills(q, pick, d.until, o); }); } },
+      skillsLost: { optional: false, silent: true, can: (g, o, d) => d.player === o && d.ids.length > 0 && wrathCan(g, o), *on(g, o, d) { const n = d.ids.length, until = d.until || 'nextTurn'; yield* wrathGo(g, o, 'loseSkill', n, function* (q) { const own = q.skills.filter(id => E.losable(q, id)); const pick = []; while (pick.length < n && own.length) pick.push(own.splice(Math.floor(g.rand() * own.length), 1)[0]); yield* g.loseSkills(q, pick, until, o); }); } },
+      skillsNullified: { optional: false, silent: true, can: (g, o, d) => d.player === o && d.ids.length > 0 && wrathCan(g, o), *on(g, o, d) { const n = d.ids.length; yield* wrathGo(g, o, 'nullify', n, function* (q) { const own = q.skills.filter(id => S[id] && !S[id].hidden && !S[id].perpetual && !(q.nullSkills && q.nullSkills[id])); const pick = []; while (pick.length < n && own.length) pick.push(own.splice(Math.floor(g.rand() * own.length), 1)[0]); yield* g.nullifySkills(q, pick, d.until, o); }); } },
       flipChanged: { optional: false, silent: true, can: (g, o, d) => d.player === o && d.faceDown && wrathCan(g, o), *on(g, o) { yield* wrathGo(g, o, 'flip', 1, function* (q) { yield* g.setFaceDown(q, true, o); }); } },
     },
     // 对所有其他角色施加：议会模式里也会打到队友，按公开的敌友估计合计
@@ -7135,10 +7135,12 @@
   const SK_NEED = {
     scorch: { self: ['offering', 'reaping'] }, deathless: { self: ['offering', 'reaping'] },
     scapegoat: { any: ['fabrication'] }, ordeal: { any: ['fabrication'] }, impunity: { any: ['fabrication'] },
-    talion: { any: ['indict'] }, sentence: { any: ['indict'] }, rebirth: { any: ['covenant'] }, promethean: { any: ['firebrand'] }, roar: { self: ['abyss'] }, cuckoo: { self: ['forbear'] }, undaunted: { self: ['gambit'] }, revolutionary: { self: ['homeward'] },
+    talion: { any: ['indict'] }, sentence: { any: ['indict'] }, rebirth: { any: ['covenant'] }, promethean: { any: ['firebrand'] }, roar: { self: ['abyss'] }, immortal: { self: ['seeker'] }, cuckoo: { self: ['forbear'] }, undaunted: { self: ['gambit'] }, revolutionary: { self: ['homeward'] },
   };
   const skUseful = (g, p, id, plus) => { const n = SK_NEED[id]; if (!n) return true; if (n.self) return n.self.some(x => p.skills.includes(x) || (plus && plus.includes(x))); return n.any.some(x => (plus && plus.includes(x)) || g.alive.some(q => q.skills.includes(x))); };
   E.SK_NEED = SK_NEED; E.skUseful = skUseful;
+  // 能被失去 / 偷走的技能：持恒技不能失去；衍生技（阴阳）跟着来源技能走，单独拿走或失去都没有意义
+  E.losable = (t, id) => { const d = S[id]; return !!d && !d.hidden && !d.perpetual && !(d.derivedFrom && t.skills.includes(d.derivedFrom)); };
   const ASSIM_BAN = new Set([]);   // 【刀轮战车】改版后坐骑加成和获得坐骑随时生效，可以借
   const heroSkillPool = (fac) => { const out = []; for (const k of Object.keys(H)) { const h = H[k]; if (h.hidden || h.faction !== fac) continue; for (const id of h.skills) if (S[id] && !S[id].hidden && S[id].type !== 'lord' && !ASSIM_BAN.has(id)) out.push(id); } return out; };
   const fiendSkillPool = (self) => { const by = {}; for (const k of Object.keys(H)) { const h = H[k]; if (h.fiend !== 1 || h.pending || k === self || k.replace(/_fiend$/, '') === self) continue; const all = new Set(h.skills.concat((H[h.fiendNext] || {}).skills || [])); by[k] = [...all].filter(id => S[id] && !S[id].hidden && !S[id].menace && id !== 'dread'); } return by; };
@@ -8364,7 +8366,7 @@
     else if (kind === 'chain') yield* g.setChained(t, true, by);
     else if (kind === 'flip') yield* g.setFaceDown(t, true, by);
     else if (kind === 'loseSkill' || kind === 'nullify') {
-      const pool = realSkills(t).filter(id => kind === 'loseSkill' || !(t.nullSkills && t.nullSkills[id])); const ids = [];
+      const pool = realSkills(t).filter(id => kind === 'loseSkill' ? E.losable(t, id) : !S[id].perpetual && !(t.nullSkills && t.nullSkills[id])); const ids = [];
       while (ids.length < n && pool.length) ids.push(pool.splice(Math.floor(g.rand() * pool.length), 1)[0]);
       if (!ids.length) return;
       if (kind === 'loseSkill') yield* g.loseSkills(t, ids, null, by); else yield* g.nullifySkills(t, ids, reason === 'roar' ? 'forever' : 'turnEnd', by);   // 【九霄龙吟】扔出去的技能无效是永久的；赵云自己承受的只到本回合结束
@@ -8820,7 +8822,7 @@
     return [];
   };
   const FAC_SK = { skCl: 'classical', skMe: 'medieval', skRe: 'renaissance', skRv: 'revolution', skGod: 'god', skFiend: 'fiend' };
-  const facSkills = fac => { const out = new Set(); if (fac === 'fiend') { const by = fiendSkillPool(''); for (const k of Object.keys(by)) for (const id of by[k]) if (!S[id].mech && !S[id].derivedFrom && S[id].type !== 'lord') out.add(id); return [...out]; }   /* 魔将武将牌都是隐藏的（不进选将池）：魔将技能从所有魔将的两个阶段里取（不含威慑技与魔将共有特性） */ for (const k of Object.keys(H)) { const h = H[k]; if (h.hidden || h.faction !== fac) continue; for (const id of (h.skills || [])) if (S[id] && !S[id].hidden && !S[id].mech && !S[id].derivedFrom && S[id].type !== 'lord') out.add(id); } return [...out]; };
+  const facSkills = fac => { const out = new Set(); if (fac === 'fiend') { const by = fiendSkillPool(''); for (const k of Object.keys(by)) for (const id of by[k]) if (!S[id].mech && !S[id].derivedFrom && !S[id].perpetual && S[id].type !== 'lord') out.add(id); return [...out]; }   /* 魔将武将牌都是隐藏的（不进选将池）：魔将技能从所有魔将的两个阶段里取（不含威慑技与魔将共有特性） */ for (const k of Object.keys(H)) { const h = H[k]; if (h.hidden || h.faction !== fac) continue; for (const id of (h.skills || [])) if (S[id] && !S[id].hidden && !S[id].mech && !S[id].derivedFrom && !S[id].perpetual && S[id].type !== 'lord') out.add(id); } return [...out]; };
   const randFrom = (g, src, f, n) => { const got = []; for (const pile of src) { const pool = pile.filter(c => f(c) && !got.includes(c)); while (got.length < n && pool.length) got.push(pool.splice(Math.floor(g.rand() * pool.length), 1)[0]); if (got.length >= n) break; } return got; };
   const vUse = function* (g, t, nm, id, targets, opts) { if (t.dead || g.over) return; const card = V(nm, [], { viaSkill: id }); const tg = targets.filter(x => !x.dead && g.targetAllowed(t, x, card)); if (!tg.length) return; yield* g.useCard(t, card, tg, Object.assign({ noCount: true, ignoreDistance: true }, opts || {})); };
   const autoTargets = (g, t, nm) => { const d = E.CARD_DEFS[nm] || {}; const sp = d.targets; if (sp === 'self') return [t]; if (sp === 'others') return g.alive.filter(x => x !== t); return g.alive.slice(); };
@@ -8832,7 +8834,7 @@
       case 'flip': yield* g.setFaceDown(t, !t.faceDown, o); return;
       case 'damocles': yield* g.judge(t, 'damocles', function* (c) { if (c.suit === 'spade' && c.rank >= 2 && c.rank <= 9 && !t.dead) yield* g.damage({ from: null, to: t, amount: 3, nature: 'thunder' }); }); return;
       case 'hand1': stat('hand'); return; case 'strike1': stat('strike'); return; case 'draw1': stat('draw'); return;
-      case 'loseSk': { const ids = t.skills.filter(s => S[s] && !S[s].hidden); if (ids.length) yield* g.loseSkills(t, [ids[Math.floor(g.rand() * ids.length)]], null, o === t ? null : o); return; }
+      case 'loseSk': { const ids = t.skills.filter(s => E.losable(t, s)); if (ids.length) yield* g.loseSkills(t, [ids[Math.floor(g.rand() * ids.length)]], null, o === t ? null : o); return; }
       case 'skCl': case 'skMe': case 'skRe': case 'skRv': case 'skGod': case 'skFiend': { const pool = facSkills(FAC_SK[key]).filter(s => !t.skills.includes(s) && g.canGainSkill(t, s) && skUseful(g, t, s)); if (pool.length) yield* g.gainSkillY(t, pool[Math.floor(g.rand() * pool.length)]); return; }
       case 'vInv': yield* vUse(g, t, 'invasion', id, autoTargets(g, t, 'invasion')); return;
       case 'vResp': yield* vUse(g, t, 'respite', id, autoTargets(g, t, 'respite')); return;
@@ -9017,7 +9019,7 @@
           if (kind === 'damage') yield* g.damage({ from: by.dead ? null : by, to: t, amount: n, nature: (extra && extra.nature) || 'normal' });
           else if (kind === 'loseHp') yield* g.loseHp(t, n, 'graft', by);
           else if (kind === 'maxHp') yield* g.changeMaxHp(t, -n, 'graft', by);
-          else if (kind === 'loseSkill') { const pool = t.skills.filter(id2 => S[id2] && !S[id2].hidden); const ids = []; while (ids.length < n && pool.length) ids.push(pool.splice(Math.floor(g.rand() * pool.length), 1)[0]); if (ids.length) yield* g.loseSkills(t, ids, null, by); }
+          else if (kind === 'loseSkill') { const pool = t.skills.filter(id2 => E.losable(t, id2)); const ids = []; while (ids.length < n && pool.length) ids.push(pool.splice(Math.floor(g.rand() * pool.length), 1)[0]); if (ids.length) yield* g.loseSkills(t, ids, null, by); }
         }
         return true;
       }
@@ -9054,7 +9056,7 @@
         const a = d.active; if (!a) return false; const can = a.can ? a.can(g, o) : true; return !!can; }
       // 回合开始时 = 「回合开始时」或「准备阶段开始时」；结束阶段 = 「结束阶段开始时」或「回合结束时」（这些都还没错过）
       const tries = event === 'turnStart' ? [['turnStart', data], ['phaseStart', { player: o, phase: 'prepare' }]]
-        : event === 'finish' ? [['phaseStart', { player: o, phase: 'finish' }], ['turnEnd', { player: o }]] : [[event, data]];
+        : event === 'finish' ? [['phaseStart', { player: o, phase: 'finish' }], ['turnEnd', { player: o }]] : [[event, data], ...(event === 'damaged' && data && data.from && data.from !== o ? [['negDone', { player: o, kind: 'damage', n: data.amount, by: data.from, use: data.use }]] : [])];
       const was = o.skills.slice(); o.skills.push(id); let ok = false;
       try { for (const [ev, dd] of tries) { const t = d.triggers && d.triggers[ev]; if (t && t.can(g, o, dd, { key: 's:' + id, id, def: d, src: 'hero' })) { ok = true; break; } } } finally { o.skills = was; }
       return ok;
@@ -9065,10 +9067,10 @@
   // 以后新增武将：在技能定义里写 seekAt: [...]，或补进这张表
   // 不收录：【时光回溯】（回合开始时记录、回合结束时才回溯，发现的技能在准备阶段结束时就失去了，回溯永远发生不了）
   const SEEK_AT = {
-    turnStart: ['indict', 'equinox', 'scorch', 'preach', 'redemption', 'slumber', 'telescope', 'enlighten', 'inferno', 'coronation', 'inevitable', 'eternity', 'cuckoo', 'ambition', 'lupa', 'apotheosis', 'tribute', 'roar', 'mandate', 'automata', 'uprising'],
+    turnStart: ['firebrand', 'indict', 'equinox', 'scorch', 'preach', 'redemption', 'slumber', 'telescope', 'enlighten', 'inferno', 'coronation', 'inevitable', 'eternity', 'cuckoo', 'ambition', 'lupa', 'apotheosis', 'tribute', 'roar', 'mandate', 'automata', 'uprising'],
     finish: ['pearl', 'telescope', 'favor', 'vendetta', 'overhang', 'aquila', 'automata', 'homeward'],   // 【魂归故里】：回合结束时（没有「魂」才发动）
-    damaged: ['divert', 'narrows', 'unchain', 'vengeance', 'calling', 'trade', 'exile', 'ravage', 'wrath', 'centralize', 'forbear', 'treason', 'purge', 'frenzy', 'pillage', 'mandate', 'unbeaten', 'guernsey'],   // 【百战百胜】受到伤害后令来源执行相同效果；【孤岛藏锋】受到伤害后与来源交换手牌并造成伤害
-    play: ['sentence', 'prowl', 'scapegoat', 'schiltron', 'reform', 'eppur', 'vici', 'allure', 'lever', 'lecture', 'proof', 'anoint', 'domesday', 'alliance', 'journal', 'codex', 'invert', 'scheme', 'fireship', 'volley', 'emancipate', 'address', 'lamp', 'laurel', 'coil', 'intrigue', 'marrow', 'beguile', 'dominion', 'slander', 'purge', 'charm', 'fiat',
+    damaged: ['divert', 'narrows', 'unchain', 'vengeance', 'calling', 'trade', 'exile', 'ravage', 'wrath', 'centralize', 'forbear', 'treason', 'purge', 'frenzy', 'pillage', 'mandate', 'unbeaten', 'guernsey', 'talion'],   // 【以眼还眼】在受到伤害后紧接着询问；【百战百胜】受到伤害后令来源执行相同效果；【孤岛藏锋】受到伤害后与来源交换手牌并造成伤害
+    play: ['roundtable', 'evolve', 'sentence', 'prowl', 'scapegoat', 'schiltron', 'reform', 'eppur', 'vici', 'allure', 'lever', 'lecture', 'proof', 'anoint', 'domesday', 'alliance', 'journal', 'codex', 'invert', 'scheme', 'fireship', 'volley', 'emancipate', 'address', 'lamp', 'laurel', 'coil', 'intrigue', 'marrow', 'beguile', 'dominion', 'slander', 'purge', 'charm', 'fiat',
       'elenchus', 'longing', 'suzerain', 'gambit', 'voyage', 'lucky', 'press', 'minutiae', 'lepanto', 'quixote', 'siege', 'delaware', 'candlesticks', 'revolutionary', 'destiny', 'heptachord', 'surprise'],   /* 【七弦神律】：出牌阶段限一次交换两个弦音；获得时体力上限变为 7，失去后保留 */   // 新武将：逐个对照描述，只收出牌阶段主动发动的技能（【抒情残篇】【宽仁厚德】【曲诉衷肠】【精密解剖】等出牌阶段内被动触发的不算）
   };
   const seekAt = (id, ev) => { const d = S[id]; return !!d && ((d.seekAt && d.seekAt.includes(ev)) || SEEK_AT[ev].includes(id)); };
@@ -9208,7 +9210,7 @@
   PROMPT_TEXT.thunderboltAgainTarget = ['霹雳天罚：选择第二张【雷杀】的目标（无距离限制）。', 'Thunderbolt: choose a target again (any distance).'];
   PROMPT_TEXT.thunderboltAgain = ['霹雳天罚：未造成伤害，是否再发动一次？', 'Thunderbolt: no damage dealt. Use it again?'];
   // 神王攫权：每项对每名其他角色整局限一次
-  const usurpable = t => t.skills.filter(id => { const d = S[id]; return d && !d.hidden && !d.formation && !d.menace && !d.perpetual && !(E.FORMATIONS || []).includes(id) && !(E.MENACES || []).includes(id); });
+  const usurpable = t => t.skills.filter(id => { const d = S[id]; return E.losable(t, id) && !d.formation && !d.menace && !(E.FORMATIONS || []).includes(id) && !(E.MENACES || []).includes(id); });
   const usurpOpts = (g, o, t) => {
     const used = ((o.marks.usurp || {})[t.seat]) || [];
     const out = [];
@@ -9652,7 +9654,7 @@
       wfx(g, o, inst);
       for (let i = 0; i < d.amount; i++) {
         if (o.dead || g.over) break;
-        const pool = [...o.hand.map(c => ({ c })), ...o.equipList.map(c => ({ c })), ...o.skills.filter(id => S[id]).map(id => ({ id }))]; if (!pool.length) break;
+        const pool = [...o.hand.map(c => ({ c })), ...o.equipList.map(c => ({ c })), ...o.skills.filter(id => E.losable(o, id)).map(id => ({ id }))]; if (!pool.length) break;
         const x = g.pick(pool);
         if (x.c) { g.log('perthroCard', { seat: o.seat, card: x.c.id }); yield* g.moveCards({ cards: [x.c], to: 'discard', reason: 'perthro', by: o.seat }); }
         else yield* g.loseSkills(o, [x.id], null, o);
@@ -9839,7 +9841,7 @@
       }
     } else {
       switch (note) {
-        case 0: { if (!t || t.dead) return; if (strong) { if (t.skills.length) yield* g.loseSkills(t, [g.pick(t.skills)], null, o); } else yield* g.setFaceDown(t, !t.faceDown, o); return; }
+        case 0: { if (!t || t.dead) return; if (strong) { const ls = t.skills.filter(id => E.losable(t, id)); if (ls.length) yield* g.loseSkills(t, [g.pick(ls)], null, o); } else yield* g.setFaceDown(t, !t.faceDown, o); return; }
         case 1: {
           const cands = g.alive.filter(q => q !== o && (q.hand.length || q.equipList.length)); if (!cands.length) { g.log('lyreNone', { seat: o.seat }); return; }
           const q = g.pick(cands); const pool = [...q.hand, ...q.equipList]; const out = [];
@@ -10040,8 +10042,8 @@
   const ntRoll = (g, t) => {
     const k = NT_RES[Math.floor(g.rand() * NT_RES.length)]; const r = { kind: k, n: NT_NOVAL.includes(k) ? 0 : 1, pos: NT_POS.includes(k), ids: null };
     if (k === 'gainSkill') { const p = ntGainPool(g, t); r.ids = p.length ? [g.pick(p)] : []; }
-    else if (k === 'loseSkill') { const p = ntOwnSk(t); r.ids = p.length ? [g.pick(p)] : []; }
-    else if (k === 'nullify') { const p = ntOwnSk(t).filter(id => !(t.nullSkills && t.nullSkills[id])); r.ids = p.length ? [g.pick(p)] : []; }
+    else if (k === 'loseSkill') { const p = ntOwnSk(t).filter(id => E.losable(t, id)); r.ids = p.length ? [g.pick(p)] : []; }
+    else if (k === 'nullify') { const p = ntOwnSk(t).filter(id => !S[id].perpetual && !(t.nullSkills && t.nullSkills[id])); r.ids = p.length ? [g.pick(p)] : []; }
     r.txt = ntTxt(k, 1, r.ids, true); return r;
   };
   const ntSt = (g, o) => { const st = o.skillState.nights || (o.skillState.nights = { lamps: 0, round: -1, tk: -1, used: 0 }); if (st.round !== g.round) { st.round = g.round; st.lamps = 0; } if (st.tk !== g.turnSeq) { st.tk = g.turnSeq; st.used = 0; } return st; };
@@ -10187,11 +10189,11 @@
   H.prometheus = { faction: 'god', god: true, seatArt: 'fiend/seat-prometheus.webp', hp: 3, gender: 'male', skills: ['firebrand', 'promethean'], name: ['普罗米修斯', 'Prometheus'], title: ['盗火者', 'The Firebringer'], rating: 10 };
   E.GOD_ORDER.push('prometheus');
   // 技能标签：「赐火」里「获得两个随机进攻 / 防御技能」的技能池
-  E.SK_OFF = new Set(["indict", "talion", "sentence", "roundtable", "sovereign", "covenant", "havoc", "forfeiture", "prowl", "scorch", "offering", "campaign", "gordian", "rubicon", "vici", "alps", "cannae", "comrades", "chariot", "allure", "elenchus", "hemlock", "ambush", "gambit", "calling", "triumph", "domesday", "knights", "voyage", "scheme", "soliloquy", "plunder", "fireship", "volley", "reform", "lepanto", "quixote", "kanun", "siege", "judith", "austerlitz", "square", "address", "radiate", "coil", "destiny", "evolve", "delaware", "redshirts", "revolutionary", "intrigue", "inferno", "ashes", "revel", "cruelty", "tyranny", "marrow", "doomsign", "beguile", "thrice", "pursuit", "wrath", "charge", "supremacy", "dominion", "nightshade", "vendetta", "heresy", "barren", "overhang", "slander", "rapine", "venom", "purge", "eradicate", "charm", "glamour", "encroach", "scutage", "fiat", "parley", "embargo", "barrage", "boarding", "fabrication", "scapegoat", "ordeal", "surprise", "roar", "crescent", "majesty", "thunderbolt", "usurp"]);
-  E.SK_DEF = new Set(["rebirth", "reprisal", "testament", "deathless", "reaping", "divert", "zama", "narrows", "vengeance", "feud", "paladins", "valiant", "ransom", "undying", "retreat", "freedom", "bulwark", "lure", "unbeaten", "mystic", "mantle", "sophist", "gravity", "returnx", "lamp", "tend", "current", "neverlost", "teano", "ravage", "bloodmoon", "apotheosis", "abyss", "mandate", "graft", "ankh", "rewind", "allseeing", "impunity"]);
+  E.SK_OFF = new Set(["uprising", "preach", "pyre", "kingship", "indict", "talion", "sentence", "roundtable", "sovereign", "covenant", "havoc", "forfeiture", "prowl", "scorch", "offering", "campaign", "gordian", "rubicon", "vici", "alps", "cannae", "comrades", "chariot", "allure", "elenchus", "hemlock", "ambush", "gambit", "calling", "triumph", "domesday", "knights", "voyage", "scheme", "soliloquy", "plunder", "fireship", "volley", "reform", "lepanto", "quixote", "kanun", "siege", "judith", "austerlitz", "square", "address", "radiate", "coil", "destiny", "evolve", "delaware", "redshirts", "revolutionary", "intrigue", "inferno", "ashes", "revel", "cruelty", "tyranny", "marrow", "doomsign", "beguile", "thrice", "pursuit", "wrath", "charge", "supremacy", "dominion", "nightshade", "vendetta", "heresy", "barren", "overhang", "slander", "rapine", "venom", "purge", "eradicate", "charm", "glamour", "encroach", "scutage", "fiat", "parley", "embargo", "barrage", "boarding", "fabrication", "scapegoat", "ordeal", "surprise", "roar", "crescent", "majesty", "thunderbolt", "usurp"]);
+  E.SK_DEF = new Set(["homeward", "edict", "guernsey", "rebirth", "reprisal", "testament", "deathless", "reaping", "divert", "zama", "narrows", "vengeance", "feud", "paladins", "valiant", "ransom", "undying", "retreat", "freedom", "bulwark", "lure", "unbeaten", "mystic", "mantle", "sophist", "gravity", "returnx", "lamp", "tend", "current", "neverlost", "teano", "ravage", "bloodmoon", "apotheosis", "abyss", "mandate", "graft", "ankh", "rewind", "allseeing", "impunity"]);
   const pmPool = (g, t, tag) => { const out = new Set(); for (const f of ['classical', 'medieval', 'renaissance', 'revolution', 'god', 'fiend']) for (const id of facSkills(f)) out.add(id); return [...out].filter(id => (!tag || tag.has(id)) && !t.skills.includes(id) && g.canGainSkill(t, id) && skUseful(g, t, id) && S[id] && !S[id].hidden && !S[id].formation && !S[id].menace); };
   const pmGainRand = function* (g, t, n, tag) { for (let i = 0; i < n && !t.dead; i++) { const p = pmPool(g, t, tag); if (!p.length) break; yield* g.gainSkillY(t, g.pick(p), 'promethean'); } };
-  const pmOwnSk = t => t.skills.filter(id => { const d = S[id]; return d && !d.hidden && !d.formation && !d.menace && !d.perpetual; });
+  const pmOwnSk = t => t.skills.filter(id => { const d = S[id]; return E.losable(t, id) && !d.formation && !d.menace; });
   const emb = t => (t && t.piles && t.piles.ember) || [];
   // 「出牌阶段可以使用的」非转化实体基本牌或谋略牌（不含【闪】【无懈可击】）
   const fbType = c => { const d = E.CARD_DEFS[c.name]; return !!d && (d.type === 'basic' || d.type === 'stratagem') && !d.noActiveUse; };
@@ -11352,7 +11354,7 @@
       else if (kind === 'discard') yield* negApply(g, t, 'discard', n, o, reason);
       else if (kind === 'chain') yield* g.setChained(t, true, o);
       else if (kind === 'flip') yield* g.setFaceDown(t, true, o);
-      else { const pool = realSkills(t).filter(id => !S[id].perpetual && (kind === 'loseSkill' || !(t.nullSkills && t.nullSkills[id]))), ids = []; while (ids.length < n && pool.length) ids.push(pool.splice(Math.floor(g.rand() * pool.length), 1)[0]);
+      else { const pool = realSkills(t).filter(id => !S[id].perpetual && (kind === 'loseSkill' ? E.losable(t, id) : !(t.nullSkills && t.nullSkills[id]))), ids = []; while (ids.length < n && pool.length) ids.push(pool.splice(Math.floor(g.rand() * pool.length), 1)[0]);
         if (ids.length) { if (kind === 'loseSkill') yield* g.loseSkills(t, ids, until || null, o); else yield* g.nullifySkills(t, ids, until || 'ownTurnEnd', o); } }
     } finally { g._negLog = prev; }
     return L.some(x => x[0] === t.seat && x[1] === kind);
@@ -22809,7 +22811,7 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
     // ── 神将 ──
     gilgamesh: [
       B('「发现」：随机给出三个此时能发动的技能（不足三个就全部给出），你从中选一个获得。', '"Discover": you are offered three random skills that can be used right now (all of them if there are fewer) and gain the one you pick.'),
-      B('能被发现的是所有武将（含神将、魔将）的技能，但执笔技、阵法技、威慑技、机关技能和衍生技除外。【溯时归元】也不会出现：回溯要到回合结束时才发生，那时发现的技能已经失去了。', 'Any hero\'s skill can be discovered, Ascendants and Fiends included, except Chancellor, Formation, Menace, Mechanism and derived skills. Rewind never appears either: its rewind happens at the end of the turn, after the discovered skill is already gone.'),
+      B('能被发现的是所有武将（含神将、魔将）的技能，但执笔技、阵法技、威慑技、持恒技、机关技能和衍生技除外。【溯时归元】也不会出现：回溯要到回合结束时才发生，那时发现的技能已经失去了。', 'Any hero\'s skill can be discovered, Ascendants and Fiends included, except Chancellor, Formation, Menace, Perpetual, Mechanism and derived skills. Rewind never appears either: its rewind happens at the end of the turn, after the discovered skill is already gone.'),
       B('【永生夙愿】获得的技能是永久的。', 'A skill gained through Immortal is kept for good.'),
     ],
     laozi: [
@@ -22829,7 +22831,7 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
       B('「火种」放在武将牌上，点武将牌旁的「火种」按钮可查看。', 'Embers sit on a hero card; tap the Embers button beside it to see them.'),
       B('「赐火」：先选一种火，再从随机给出的三个效果中选一个执行，然后获得对应的临时牌。三个效果来自三个不同的类别，类别按权重抽取。', 'Boon: choose a fire, then choose one of three random effects and gain the matching temporary card. The three effects come from three different categories, drawn by weight.'),
       B('「赐火」中的伤害，来源为进行「赐火」的角色；「你」指进行「赐火」的角色。', 'In a Boon, "you" means the character receiving it, and its damage comes from them.'),
-      B('随机进攻 / 防御技能从四个时代的武将、神将和魔将的技能中按标签抽取（不含执笔技、阵法技、威慑技）。', 'Random offensive / defensive skills are drawn by tag from the skills of all era heroes, Ascendants and Fiends (no Chancellor, Formation or Menace skills).'),
+      B('随机进攻 / 防御技能从四个时代的武将、神将和魔将的技能中按标签抽取（不含执笔技、阵法技、威慑技和持恒技）。', 'Random offensive / defensive skills are drawn by tag from the skills of all era heroes, Ascendants and Fiends (no Chancellor, Formation, Menace or Perpetual skills).'),
     ],
     hammurabi: [
       B('「罪」标记共八种：技能无效、失去技能、受到伤害、失去体力、减少体力上限、弃置牌、横置、翻面。', 'There are eight Crime tokens: skill nullified, skill lost, damage, health loss, max health loss, discard, chained, flipped.'),
