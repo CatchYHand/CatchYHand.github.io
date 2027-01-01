@@ -18489,8 +18489,8 @@ body .qx-fbkn{color:#c8b88a;font-size:12px}
       const rr = box.querySelector('.qx-recroles'); if (rr && rr.dataset.k !== rh) { rr.dataset.k = rh; rr.innerHTML = `<div class="qx-reclab">${esc(t('recRoles'))}</div><div class="qx-rrolew">${rh}</div>`; }
       const shuf = g.logs.filter(l => l.type === 'reshuffle').length;
       const dk = `<div class="qx-recstat"><span>${esc(t('recDeck'))}</span><b>${g.deck.length}</b></div><div class="qx-recstat"><span>${esc(t('recShuffle'))}</span><b>${g.colossus ? `${shuf}/3` : shuf}</b></div>` + (g.seedOn || g.alive.some(q => g.hasSkill(q, 'equinox')) ? (() => {   // 珀耳塞福涅在场：再显示弃牌堆张数，以及「榴籽」在牌堆 / 弃牌堆里各有几张
-        const E = window.QXEngine, A = ((window.QX_NEW_ART || {}).tok || {}).seed, a = E.seedsIn(g.deck), b = E.seedsIn(g.discardPile), zh = this.lang === 'zh';
-        return `<div class="qx-recstat"><span>${esc(t('recDiscard'))}</span><b>${g.discardPile.length}</b></div><div class="qx-recstat qx-recseed" title="${esc(zh ? `「榴籽」：牌堆 ${a} 张，弃牌堆 ${b} 张` : `Seeds: ${a} in the deck, ${b} in the discard pile`)}"><span>${A ? `<img src="${A}" alt="">` : ''}${esc(t('recSeed'))}</span><b>${a}<i>/</i>${b}</b></div>`; })() : '');
+        const E = window.QXEngine, a = E.seedsIn(g.deck), b = E.seedsIn(g.discardPile), zh = this.lang === 'zh';
+        return `<div class="qx-recstat"><span>${esc(t('recDiscard'))}</span><b>${g.discardPile.length}</b></div><div class="qx-recstat qx-recseed" title="${esc(zh ? `「榴籽」：牌堆 ${a} 张，弃牌堆 ${b} 张` : `Seeds: ${a} in the deck, ${b} in the discard pile`)}"><span>${esc(t('recSeed'))}</span><b>${a}<i>/</i>${b}</b></div>`; })() : '');
       const dd = box.querySelector('.qx-recdeck'); if (dd && dd.dataset.k !== dk) { dd.dataset.k = dk; dd.innerHTML = dk; }
       const F = this.recF || 'all';
       const fh = `<button data-recf="all" class="${F === 'all' ? 'qx-on' : ''}">${esc(t('recAll'))}</button>` + g.players.slice().sort((a, b) => this.seatNum(a) - this.seatNum(b)).map(p => `<button data-recf="${p.seat}" class="${F === String(p.seat) ? 'qx-on' : ''}${p.dead ? ' qx-rfdead' : ''}">${ROM[this.seatNum(p) - 1]}</button>`).join('');   // 按现在的座位号排；筛选的是这个人
