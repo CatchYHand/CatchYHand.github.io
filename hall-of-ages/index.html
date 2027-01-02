@@ -5831,15 +5831,21 @@
       // 少摸一张换横置：场上只要已经或将要有可打的横置敌人（出牌阶段就能打 2 点雷电），就值得；三英模式里只有一个魔将也要横置它
       confirm: (g, me, req, A) => { const foes = g.alive.filter(t => t !== me && A.threat(g, me, t) > 0.3); return foes.some(t => !t.chained) && !(me.phaseState.coil); },
       // 先横置敌人（威胁大的优先）；有【化害为利】时把自己也横置，雷电传到自己身上就是回血
-      targets: (g, me, req, A) => { const os = req.options.map(s => g.p(s)); const foes = os.filter(t => t !== me && A.threat(g, me, t) > 0.2).sort((a, b) => A.threat(g, me, b) - A.threat(g, me, a)); const out = foes.slice(0, req.max); if (out.length < req.max && os.includes(me) && me.skills.includes('current') && me.hp < me.maxHp) out.push(me); return out.map(t => t.seat); },
+      targets: (g, me, req, A) => { const os = req.options.map(s => g.p(s)); const foes = os.filter(t => t !== me && A.threat(g, me, t) > 0.2).sort((a, b) => A.threat(g, me, b) - A.threat(g, me, a)); const lost = me.maxHp - me.hp, self = foes.length && lost > 0 && os.includes(me) && g.hasSkill(me, 'current');
+        const out = foes.slice(0, self && lost >= 2 ? req.max - 1 : req.max); if (self && out.length < req.max) out.push(me); return out.map(t => t.seat); },   // 伤得重时给自己留一个名额
       play(g, me, inst, A) {
         if (me.phaseState.coil || !g.alive.some(t => t.chained)) return [];
         let best = null, bv = 0;
         for (const t of g.alive) {
           if (!t.chained) continue;   // 只能指定横置的角色
-          // 雷电伤害会沿铁索传导：算上所有横置角色的得失；交流（自己受雷电伤害改为回复）也算进去
-          let v = 0; const hit = t.chained ? g.alive.filter(q => q.chained) : [t];
-          for (const q of hit) { const self = q === me; const heal = self && me.skills.includes('current'); v += self ? (heal ? 1.5 : -3) : A.threat(g, me, q) * 2 - (A.rel(g, me, q) > 0.3 ? 2 : 0); }
+          // 先算直接目标：伤害若在他身上被防止（【化害为利】改为回血、护甲挡下、【辐射四方】改为失去体力等），就不会传导，只算他一个；否则算上所有横置的角色。
+          // 所以自己也横置时要劈别人：敌人受伤，传到自己身上还能回血；直接劈自己只回血、不传导
+          const stop = g.hasSkill(t, 'current') || t.armorN > 0 || g.hasSkill(me, 'radiate') || (t !== me && S.indict && S.indict.shield && S.indict.shield(g, t, 'damage', me));
+          const val = q => { const self = q === me;
+            if (g.hasSkill(q, 'current')) { const h = Math.min(2, q.maxHp - q.hp); return self ? h * (me.hp <= 1 ? 2.2 : 1.4) : -Math.sign(A.threat(g, me, q)) * h; }
+            if (self) return me.armorN > 0 ? -0.6 : me.hp <= 2 ? -9 : -3;
+            const th = A.threat(g, me, q); return q.armorN > 0 ? th * 0.4 : th * 2 - (A.rel(g, me, q) > 0.3 ? 2 : 0); };
+          const v = (stop ? [t] : g.alive.filter(q => q.chained)).reduce((n, q) => n + val(q), 0) + (t === me ? 0 : Math.max(0, A.threat(g, me, t)) * 0.01);
           if (v > bv) { bv = v; best = t; } }
         return best && bv > 1 ? [{ score: bv, ans: { action: 'skill', skill: inst.key, targets: [best.seat] } }] : [];
       },
@@ -12434,7 +12440,7 @@ class SmartAgent {
     const hit = this.noDodge(g, me, T, card) ? 1 : 1 - pp;
     let v = th * hit * (0.6 + 0.4 * dmg) * 1.6;
     { const fd = this.dmgFeed(g, T, card); if (fd > 0 && T.hp > dmg) v -= Math.min(v * 0.5, fd * 0.06); }
-    if (T.chained && card.name !== 'strike') v += g.alive.filter(p => p !== T && p.chained).reduce((s, p) => s + this.threat(g, me, p) * 0.5, 0);
+    if (T.chained && card.name !== 'strike') if (!(T.armorN > 0)) v += g.alive.filter(p => p !== T && p.chained).reduce((s, p) => s + (card.name === 'thunder_strike' && g.hasSkill(p, 'current') ? (p === me ? Math.min(1, p.maxHp - p.hp) * 0.8 : 0) : this.threat(g, me, p) * 0.5), 0);   // 传导：自己有【化害为利】时，雷电传到自己身上是回血
     if (g.opts.mode === 'colossus' && me.role !== 'fiend' && T.role === 'fiend') v = Math.max(v, 0.4);   // 三英模式：就算多半被闪，也能逼魔将交出【闪】
     return v - selfCost;
   }
