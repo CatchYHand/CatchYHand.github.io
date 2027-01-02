@@ -2248,6 +2248,7 @@
       p.chained = false; p.faceDown = false;
       { const m0 = p.marks || {}, m = p.marks = {};   // 魔化：移除其他角色的技能带来的标记和效果；自己技能的标记保留（「忍」「冠」「心」等不在 marks 里，本来就保留）
         for (const k of OWN_MARKS) if (m0[k] != null) m[k] = m0[k];
+        if (m0.sins) m.sins = m0.sins;   // 「罪」写明「不会被移除」：魔化后也保留
         if (m0.guilt && m0.guiltBy === p.seat) { m.guilt = m0.guilt; m.guiltBy = m0.guiltBy; } }
       const old = { hero: p.hero, skills: p.skills.slice(), maxHp: p.maxHp, hp: p.hp };
       const nx = (HEROES[p.hero] || {}).fiendNext;
@@ -9524,7 +9525,7 @@
       for (const s0 of E.lkArr(m.rwBy)) { const by = P[s0]; if (t.dead || !by || !by.marks.rw || by.marks.rw.seat !== t.seat) { E.lkOff(t, 'rwBy', s0); if (m.rwBy == null) delete m.rwTurn; if (!t.dead) g.log('tokGone', { seat: t.seat, by: s0, tok: 'rw' }); } }
       // 【难逃一死】的无效记录：技能都已正常恢复就删掉记录
       // 「罪」：场上没有人拥有【铁律如山】【以眼还眼】【数罪并罚】，或持有者阵亡
-      if (m.sins && ((t.dead && t._dd !== false) || !P.some(q => !gone(g, q, ['indict', 'talion', 'sentence'])))) { delete m.sins; if (!t.dead) g.log('tokGone', { seat: t.seat, tok: 'sins' }); }
+      if (m.sins && ((t.dead && t._dd !== false && !t.retreat && !t.rallyPending) || !P.some(q => !gone(g, q, ['indict', 'talion', 'sentence'])))) { delete m.sins; if (!t.dead) g.log('tokGone', { seat: t.seat, tok: 'sins' }); }
       // 「罪名」：持有者阵亡 / 撤退，或场上没有人拥有【欲加之罪】【罪有应得】
       if (m.guilt && ((t.dead && t._dd !== false) || !P.some(q => !gone(g, q, ['fabrication', 'impunity'])))) { m.guilt = 0; delete m.guiltBy; if (!t.dead) g.log('tokGone', { seat: t.seat, tok: 'guilt' }); }
       if (m.fateNull) { const L = E.lkArr(m.fateNull).filter(e => e.ids.some(id => t.nullSkills && t.nullSkills[id]) || (e.equip && t.nullEquip)); if (L.length) m.fateNull = L; else delete m.fateNull; }
@@ -11345,7 +11346,7 @@
     },
   };
   // ── 汉谟拉比：铁律如山 / 以眼还眼 / 数罪并罚 ──
-  // 「罪」：marks.sins = { 效果种类: true }，每种至多 1 枚、不会移除；全场没有人拥有这三个技能时才清掉（tokSweep）
+  // 「罪」：marks.sins = { 效果种类: true }，每种至多 1 枚、不会移除（魔将魔化、盟军撤退后也保留）；全场没有人拥有这三个技能时才清掉（tokSweep）
   H.hammurabi = { faction: 'god', god: true, seatArt: 'fiend/seat-hammurabi.webp', hp: 3, gender: 'male', skills: ['indict', 'talion', 'sentence'], name: ['汉谟拉比', 'Hammurabi'], title: ['执法之王', 'The Lawgiver King'], rating: 10 };
   E.GOD_ORDER.push('hammurabi');
   const sinsOf = E.sinsOf = t => NEG_KINDS.filter(k => t.marks && t.marks.sins && t.marks.sins[k]);
@@ -22971,6 +22972,7 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
       B('「罪」标记共八种：技能无效、失去技能、受到伤害、失去体力、减少体力上限、弃置牌、横置、翻面。', 'There are eight Crime tokens: skill nullified, skill lost, damage, health loss, max health loss, discard, chained, flipped.'),
       B('代价、自己令自己受到的效果，以及没有来源或没有生效的效果，都不会获得「罪」标记。', 'Costs, self-inflicted effects, and effects that have no source or do nothing never give a Crime token.'),
       B('其他角色令你受到负面效果时，先获得「罪」标记，再结算【以眼还眼】。【以眼还眼】不会连锁触发。', 'When another character makes you suffer a negative effect, they gain the Crime token first, then Talion resolves. Talion never triggers itself.'),
+      B('魔将魔化、盟军撤退后，其「罪」标记保留。', 'Crime tokens stay when a Fiend transforms or an ally regroups.'),
       B('【数罪并罚】按上述顺序执行，技能和牌均随机，技能无效持续到其下个回合结束。', 'Judgment resolves in the order listed above. Skills and cards are random; the nullified skill returns after their next turn.'),
     ],
     sobieski: [
@@ -23610,7 +23612,7 @@ window.QX_RB_PQDARK = {"classical-en": "qxi/472c0dacd16d3c.webp", "classical-zh"
 
     C('shift', x('魔化', 'Transformation'),
       shiftFig() + p(x('魔将的体力降到 4 或以下时，立即魔化：', 'The moment the Fiend drops to 4 health or less, it transforms:'))
-      + `<ol class="qx-rb3ol"><li>${esc(x('当前正在进行的结算全部中止。', 'Whatever is resolving stops at once.'))}</li><li>${esc(x('弃置天兆区里所有的牌；横置、背面朝上的状态复原。', 'Its omen area is discarded, and it is unchained and turned face up.'))}</li><li>${esc(x('其他角色的技能带给它的标记全部移除；它自己的技能带来的标记和武将牌上的牌都保留。', 'Tokens placed on it by other characters\' skills are removed. Tokens from its own skills, and cards on its hero card, are kept.'))}</li><li>${esc(x('体力上限变为 4，并回复至 4 点体力。', 'Its max health becomes 4, and it recovers to 4.'))}</li><li>${esc(x('换上第二阶段的武将牌：保留手牌、军备区和第一阶段的技能，获得魔化后的新技能。', 'It turns to its stage-two card, keeping its hand, arsenal area and stage-one skills and gaining its new skills.'))}</li><li>${esc(x('随即开始新的一轮，从魔将开始行动。', 'A new round begins, starting with the Fiend.'))}</li></ol>`
+      + `<ol class="qx-rb3ol"><li>${esc(x('当前正在进行的结算全部中止。', 'Whatever is resolving stops at once.'))}</li><li>${esc(x('弃置天兆区里所有的牌；横置、背面朝上的状态复原。', 'Its omen area is discarded, and it is unchained and turned face up.'))}</li><li>${esc(x('其他角色的技能带给它的标记全部移除，「罪」标记除外；它自己的技能带来的标记和武将牌上的牌都保留。', 'Tokens placed on it by other characters\' skills are removed, except Crime tokens. Tokens from its own skills, and cards on its hero card, are kept.'))}</li><li>${esc(x('体力上限变为 4，并回复至 4 点体力。', 'Its max health becomes 4, and it recovers to 4.'))}</li><li>${esc(x('换上第二阶段的武将牌：保留手牌、军备区和第一阶段的技能，获得魔化后的新技能。', 'It turns to its stage-two card, keeping its hand, arsenal area and stage-one skills and gaining its new skills.'))}</li><li>${esc(x('随即开始新的一轮，从魔将开始行动。', 'A new round begins, starting with the Fiend.'))}</li></ol>`
       + sub(x('魔威滔天', 'Dread'), p(x('所有魔将魔化后都遵循这条规则（不作为技能显示）：摸牌阶段，魔将额外摸 X 张牌，X 为当前存活的角色数。', 'Every Fiend follows this rule after transforming (it is not shown as a skill): in its Draw phase it draws X extra cards, where X is the number of characters still in play.')))
       + p(x('第二阶段的魔将体力降到 0 且无人救回时阵亡，盟军获胜。', 'A stage-two Fiend that drops to 0 health and is not saved falls, and the Allies win.')));
 
